@@ -218,3 +218,11 @@ grant select, insert, update, delete on
 to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on function public.ist_mitglied(), public.ist_vorstand(), public.aktueller_trainingstag() to authenticated;
+
+-- Die Push-Funktion arbeitet mit der service_role und braucht ebenfalls Rechte.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on
+  public.profiles, public.training, public.spielorte, public.spiele, public.aufstellung,
+  public.spielberichte, public.ergebnisse, public.news, public.einsaetze, public.einsatz_personen, public.push_abos
+to service_role;
+grant usage, select on all sequences in schema public to service_role;
