@@ -226,3 +226,15 @@ grant select, insert, update, delete on
   public.spielberichte, public.ergebnisse, public.news, public.einsaetze, public.einsatz_personen, public.push_abos
 to service_role;
 grant usage, select on all sequences in schema public to service_role;
+
+-- ========== Fahrten (Fahrgeld) ==========
+-- Wer ist zu einem Auswärtsspiel gefahren? Trägt der Vorstand ein, meist nach dem Spieltag.
+create table public.fahrten (
+  spiel_id bigint not null references public.spiele(id) on delete cascade,
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  primary key (spiel_id, profile_id)
+);
+alter table public.fahrten enable row level security;
+create policy "mitglieder lesen" on public.fahrten for select using (public.ist_mitglied());
+create policy "vorstand schreibt" on public.fahrten for all using (public.ist_vorstand()) with check (public.ist_vorstand());
+grant select, insert, update, delete on public.fahrten to authenticated, service_role;

@@ -76,7 +76,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 4. **Spielplan**: Unter 👤 → Verwaltung → „Spielplan importieren“ die Spiele einfügen, eine Zeile pro Spiel:
    `Spieltag;Datum;Uhrzeit;Mannschaft;Heim/Auswärts;Gegner;Spielort`
    Das geht direkt aus dem Tab „Spielplan“ deiner Excel. Einzelne Spiele kannst du auch unter „Aufstellung → Spiel hinzufügen“ anlegen.
-5. **Spielberichte**: Unter Schnitt → Spielberichte die PDFs von kegel-sport.info hochladen, prüfen und speichern. Daraus entstehen Schnittliste und Fehlwurf-Kasse.
+5. **Spielberichte**: Unter Schnitt → Spielberichte die PDFs von kegel-sport.info hochladen, prüfen und speichern. Daraus entstehen Schnittliste und Fehlwurf-Geld.
 
 ## Was die App rechnet
 
@@ -84,11 +84,11 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Auswechslung:** Die App liest „ab Wurf 61“ aus dem Bericht. Die Bahnen davor gehören dem ausgewechselten Spieler, die Bahnen danach dem eingewechselten. Die Fehlwürfe zählen getrennt in „F. Auswechseln“. Liegt der Wechsel mitten in einer Bahn, trägt der Vorstand die Fehlwürfe beim Hochladen von Hand ein.
 
-**Fehlwurf-Kasse:** 0,25 € pro Fehlwurf.
+**Fehlwurf-Geld:** 0,25 € pro Fehlwurf.
 
-**Fahrgeld:** 0,20 € pro km, hin und zurück, für die in der Aufstellung als „fährt“ markierten Spieler. Es gilt nur für Auswärtsspiele ab Spieltag 4.
+**Fahrgeld:** 0,20 € pro km, hin und zurück, für jeden Fahrer, den der Vorstand unter „Aufstellung“ beim jeweiligen Auswärtsspiel mit „Fahrer eintragen“ erfasst. Das geht auch nach dem Spieltag. Es gilt nur für Auswärtsspiele ab Spieltag 4. Die Übersicht steht unter Schnitt → Fahrgeld.
 
-**Abfahrt:** Anpfiff minus 1 Stunde minus Fahrtzeit, auf 15 Minuten abgerundet. Treffpunkt ist die Hansjakob-Halle.
+**Abfahrt:** Spielbeginn minus 1 Stunde minus Fahrtzeit, auf 15 Minuten abgerundet. Treffpunkt ist die Hansjakob-Halle.
 
 **Training:** Die Umfrage ist von Sonntag 12 Uhr bis Dienstag 20 Uhr offen. Es gibt die Zeiten 17, 18, 19 und 20 Uhr mit maximal 4 Spielern pro Uhrzeit. Die Datenbank lässt keinen fünften Eintrag zu.
 

@@ -114,3 +114,10 @@ input.mini { width: 64px; padding: 4px; display: inline-block; }
 .ortForm, #neuOrt { border-bottom: 1px solid var(--linie); padding: 10px 0; }
 .ortForm input, #neuOrt input { margin: 6px 0; }
 code { font-size: 12px; background: #eef1f6; padding: 2px 4px; border-radius: 4px; }
+
+/* Fahrer pro Spiel */
+.fahrer { border-top: 1px dashed var(--linie); margin-top: 12px; padding-top: 10px; }
+.fahrer h4 { margin: 0 0 4px; font-size: 15px; color: var(--orange); }
+.fahrer p { margin: 2px 0 6px; }
+.fahrer .auswahl { max-height: 280px; overflow-y: auto; border: 1px solid var(--linie); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
+.fahrer .auswahl label.check { margin: 6px 0; }

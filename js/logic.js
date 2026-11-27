@@ -84,21 +84,21 @@ export function schnittliste(ergebnisse, profile = []) {
   return { zeilen, summe };
 }
 
-// Fahrgeld: Fahrer bekommen km hin und zurück x 0,20 € bei Auswärtsspielen ab Spieltag 4
-export function fahrgeld(spiele, aufstellung, spielorte) {
+// Fahrgeld: jeder eingetragene Fahrer bekommt km hin und zurück x 0,20 € bei Auswärtsspielen ab Spieltag 4
+// fahrten: [{spiel_id, profile_id}]
+export function fahrgeld(spiele, fahrten, spielorte) {
   const ort = new Map(spielorte.map(o => [o.id, o]));
   const spiel = new Map(spiele.map(s => [s.id, s]));
   const proPerson = new Map();
-  for (const a of aufstellung) {
-    if (!a.faehrt) continue;
-    const s = spiel.get(a.spiel_id);
+  for (const f of fahrten) {
+    const s = spiel.get(f.spiel_id);
     if (!s || s.heim || s.spieltag < EINSTELLUNGEN.fahrgeldAbSpieltag) continue;
     const o = ort.get(s.spielort_id);
     if (!o) continue;
     const km = o.km_einfach * 2;
-    const p = proPerson.get(a.profile_id) ?? { fahrten: 0, km: 0, euro: 0 };
+    const p = proPerson.get(f.profile_id) ?? { fahrten: 0, km: 0, euro: 0 };
     p.fahrten += 1; p.km = rund(p.km + km, 1); p.euro = rund(p.euro + km * EINSTELLUNGEN.euroProKm);
-    proPerson.set(a.profile_id, p);
+    proPerson.set(f.profile_id, p);
   }
   return proPerson;
 }

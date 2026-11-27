@@ -208,16 +208,17 @@ async function training() {
 
 // ---------- Aufstellung ----------
 async function ladeSpiele() {
-  const [spiele, orte, auf] = await Promise.all([
+  const [spiele, orte, auf, fahrten] = await Promise.all([
     pruef(sb.from('spiele').select('*').order('spieltag').order('mannschaft')),
     pruef(sb.from('spielorte').select('*').order('name')),
     pruef(sb.from('aufstellung').select('*')),
+    pruef(sb.from('fahrten').select('*')),
   ]);
-  return { spiele, orte, auf };
+  return { spiele, orte, auf, fahrten };
 }
 
 async function spiele() {
-  const { spiele: spListe, orte, auf } = await ladeSpiele();
+  const { spiele: spListe, orte, auf, fahrten } = await ladeSpiele();
   const tage = [...new Set(spListe.map(s => s.spieltag))].sort((a, b) => a - b);
   if (S.sub.spieltag == null) {
     const bald = spListe.filter(s => s.anpfiff && new Date(s.anpfiff) > Date.now() - 864e5).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff))[0];
@@ -236,18 +237,19 @@ async function spiele() {
       <div class="spielkopf"><strong>${MANNSCHAFTEN[m]}</strong><span class="badge ${s.heim ? 'gruen' : 'orange'}">${s.heim ? 'Heimspiel' : 'Auswärts'}</span></div>
       <h3>gegen ${esc(s.gegner)}</h3>
       <dl class="fakten">
-        <dt>Anpfiff</dt><dd>${fDatum(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr</dd>
+        <dt>Spielbeginn</dt><dd>${fDatum(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr</dd>
         <dt>Spielort</dt><dd>${esc(o?.name ?? '–')}${o?.adresse ? `<br><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Im Dorf 29, 77787 Nordrach')}&destination=${encodeURIComponent(o.adresse)}" target="_blank" rel="noopener">${esc(o.adresse)}</a>` : ''}</dd>
         ${!s.heim && o ? `<dt>Abfahrt</dt><dd class="gross">${fZeit(ab)} Uhr an der Hansjakob-Halle</dd>
-          <dt>Ankunft</dt><dd>${fZeit(ankunft(s.anpfiff))} Uhr (1 Std. vor Beginn)</dd>
+          <dt>Ankunft</dt><dd>${fZeit(ankunft(s.anpfiff))} Uhr (1 Std. vor Spielbeginn)</dd>
           <dt>Strecke</dt><dd>${n2(o.km_einfach * 2)} km hin und zurück, ca. ${o.minuten_einfach} Min. einfach</dd>` : ''}
         ${s.hinweis ? `<dt>Hinweis</dt><dd>${esc(s.hinweis)}</dd>` : ''}
       </dl>
       ${bearbeiten ? aufstellungEditor(s, leute) : `
-        <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${esc(name(person(a.profile_id)))}${a.faehrt ? ' <span title="Fahrer">🚗</span>' : ''}</li>`).join('')
+        <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${esc(name(person(a.profile_id)))}</li>`).join('')
           : '<li class="frei">Aufstellung noch offen</li>'}</ol>
         ${vorstand() ? `<button class="btn zweit" data-bearb="${s.id}">Aufstellung bearbeiten</button>
           <button class="link" data-spieledit="${s.id}">Spieldaten ändern</button>` : ''}`}
+      ${s.heim ? '' : fahrerBlock(s, o, fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id))}
     </div>`;
   }).join('');
   inhalt(`
@@ -266,13 +268,23 @@ async function spiele() {
   document.querySelectorAll('[data-bearb]').forEach(b => b.onclick = () => { S.sub.bearbeite = +b.dataset.bearb; spiele(); });
   document.querySelectorAll('[data-spieledit]').forEach(b => b.onclick = () => { S.sub.spielForm = spListe.find(s => s.id === +b.dataset.spieledit); spiele(); });
   $('#abbrechen')?.addEventListener('click', () => { S.sub.bearbeite = null; spiele(); });
+  document.querySelectorAll('[data-fahrer]').forEach(b => b.onclick = () => { S.sub.fahrer = +b.dataset.fahrer; spiele(); });
+  $('#fahrerAbbr')?.addEventListener('click', () => { S.sub.fahrer = null; spiele(); });
+  $('#fahrerForm')?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const sid = S.sub.fahrer;
+    const ids = [...e.target.querySelectorAll('input[name=fahrer]:checked')].map(i => i.value);
+    await pruef(sb.from('fahrten').delete().eq('spiel_id', sid));
+    if (ids.length) await pruef(sb.from('fahrten').insert(ids.map(id => ({ spiel_id: sid, profile_id: id }))));
+    toast('Fahrer gespeichert'); S.sub.fahrer = null; spiele();
+  });
   $('#aufForm')?.addEventListener('submit', async e => {
     e.preventDefault();
     const sid = S.sub.bearbeite, fd = new FormData(e.target);
     const zeilen = [];
     for (let p = 1; p <= 7; p++) {
       const id = fd.get('p' + p);
-      if (id) zeilen.push({ spiel_id: sid, position: p, profile_id: id, faehrt: fd.get('f' + p) === 'on' });
+      if (id) zeilen.push({ spiel_id: sid, position: p, profile_id: id });
     }
     if (new Set(zeilen.map(z => z.profile_id)).size !== zeilen.length) return toast('Ein Spieler ist doppelt eingetragen.', true);
     await pruef(sb.from('aufstellung').delete().eq('spiel_id', sid));
@@ -300,12 +312,26 @@ async function spiele() {
   });
 }
 
+function fahrerBlock(s, o, fahrerIds) {
+  const zaehlt = s.spieltag >= EINSTELLUNGEN.fahrgeldAbSpieltag;
+  const betrag = o ? o.km_einfach * 2 * EINSTELLUNGEN.euroProKm : 0;
+  if (S.sub.fahrer === s.id) return `<form id="fahrerForm" class="fahrer">
+    <h4>Wer ist gefahren?</h4>
+    <div class="auswahl">${aktiv().map(m => `<label class="check"><input type="checkbox" name="fahrer" value="${m.id}" ${fahrerIds.includes(m.id) ? 'checked' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</label>`).join('')}</div>
+    <button class="btn">Speichern</button> <button type="button" class="btn zweit" id="fahrerAbbr">Abbrechen</button>
+  </form>`;
+  return `<div class="fahrer"><h4>🚗 Gefahren</h4>
+    <p>${fahrerIds.length ? fahrerIds.map(id => esc(name(person(id)))).join(', ') : '<span class="grau">noch nicht eingetragen</span>'}</p>
+    <p class="klein">${zaehlt ? `${euro(betrag)} Fahrgeld pro Fahrer` : `Spieltag ${s.spieltag}: noch kein Fahrgeld (erst ab Spieltag ${EINSTELLUNGEN.fahrgeldAbSpieltag})`}</p>
+    ${vorstand() ? `<button class="btn zweit klein" data-fahrer="${s.id}">Fahrer eintragen</button>` : ''}</div>`;
+}
+
 function aufstellungEditor(s, leute) {
   const bei = p => leute.find(a => a.position === p);
   return `<form id="aufForm" class="aufedit">
     ${[1, 2, 3, 4, 5, 6, 7].map(p => `<div class="zeile"><span class="nr">${p === 7 ? 'E' : p}</span>
       <select name="p${p}">${personOptionen(bei(p)?.profile_id, p === 7 ? '– kein Ersatz –' : '– frei –')}</select>
-      ${s.heim ? '' : `<label class="check klein"><input type="checkbox" name="f${p}" ${bei(p)?.faehrt ? 'checked' : ''}>fährt</label>`}</div>`).join('')}
+</div>`).join('')}
     <label class="check"><input type="checkbox" name="push" checked> Eingeteilte per Push benachrichtigen</label>
     <button class="btn">Speichern</button> <button type="button" class="btn zweit" id="abbrechen">Abbrechen</button>
   </form>`;
@@ -318,7 +344,7 @@ function spielFormular(s, orte, st) {
     <div class="zwei"><label>Spieltag<input name="spieltag" type="number" min="1" value="${s.spieltag}" required></label>
     <label>Mannschaft<select name="mannschaft">${[1, 2, 3].map(m => `<option value="${m}" ${s.mannschaft === m ? 'selected' : ''}>${MANNSCHAFTEN[m]}</option>`).join('')}</select></label></div>
     <div class="zwei"><label>Heim/Auswärts<select name="heim"><option value="1" ${s.heim ? 'selected' : ''}>Heimspiel</option><option value="0" ${!s.heim ? 'selected' : ''}>Auswärts</option></select></label>
-    <label>Anpfiff<input name="anpfiff" type="datetime-local" value="${lokalInput(s.anpfiff)}"></label></div>
+    <label>Spielbeginn<input name="anpfiff" type="datetime-local" value="${lokalInput(s.anpfiff)}"></label></div>
     <label>Gegner<input name="gegner" value="${esc(s.gegner ?? '')}" required></label>
     <label>Spielort (bei Auswärts)<select name="spielort"><option value="">–</option>${orte.filter(o => !o.heim).map(o => `<option value="${o.id}" ${s.spielort_id === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>
     <label>Hinweis<input name="hinweis" value="${esc(s.hinweis ?? '')}"></label>
@@ -326,13 +352,14 @@ function spielFormular(s, orte, st) {
   </form>`;
 }
 
-// ---------- Schnittliste, Kasse, Spielberichte ----------
+// ---------- Schnittliste, Fehlwurf-Geld, Fahrgeld, Spielberichte ----------
 async function schnitt() {
   const sub = S.sub.schnitt ?? 'liste';
-  const reiter = [['liste', 'Schnittliste'], ['kasse', 'Kasse'], ...(vorstand() ? [['berichte', 'Spielberichte']] : [])];
+  const reiter = [['liste', 'Schnittliste'], ['fwgeld', 'Fehlwurf-Geld'], ['fahrgeld', 'Fahrgeld'], ...(vorstand() ? [['berichte', 'Berichte']] : [])];
   const kopf = `<div class="reiter">${reiter.map(([id, t]) => `<button data-sub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
   const binde = () => document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.sub.schnitt = b.dataset.sub; schnitt(); });
   if (sub === 'berichte') { inhalt(kopf + '<div id="berichte"></div>'); binde(); return berichte(); }
+  if (sub === 'fahrgeld') { await fahrgeldAnsicht(kopf); binde(); return; }
 
   const erg = await pruef(sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag)').limit(5000));
   const liste = schnittliste(erg.map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft })), S.mitglieder);
@@ -349,22 +376,35 @@ async function schnitt() {
       <tbody>${liste.zeilen.map(r => `<tr><td>${r.platz}</td><td class="links name">${esc(r.name)}</td><td>${r.mannschaft ?? ''}</td>${z(r.heim)}${z(r.auswaerts)}${z(r.gesamt)}</tr>`).join('')}</tbody>
     </table></div>` : '<p class="leer">Noch keine Spielberichte hochgeladen.</p>'}`);
   } else {
-    const { spiele: sp, orte, auf } = await ladeSpiele();
-    const fg = fahrgeld(sp, auf, orte);
-    const fgZeilen = [...fg.entries()].map(([id, v]) => ({ name: name(person(id)), ...v })).sort((a, b) => b.euro - a.euro);
     inhalt(kopf + `
-    <div class="karte"><h2>Fehlwurf-Kasse</h2><p class="klein">${euro(EINSTELLUNGEN.euroProFehlwurf)} pro Fehlwurf. Bei Auswechslungen zählen die Fehlwürfe extra.</p>
+    <div class="karte"><h2>Fehlwurf-Geld</h2><p class="klein">${euro(EINSTELLUNGEN.euroProFehlwurf)} pro Fehlwurf. Bei Auswechslungen zählen die Fehlwürfe extra.</p>
       <p class="summe">Gesamt: <strong>${euro(liste.summe)}</strong></p></div>
-    <div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Fehlwürfe €</th><th>F. Auswechseln €</th><th>Summe</th></tr></thead>
+    ${liste.zeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Fehlwürfe €</th><th>F. Auswechseln €</th><th>Summe</th></tr></thead>
       <tbody>${liste.zeilen.slice().sort((a, b) => (b.fw_euro + b.fw_wechsel_euro) - (a.fw_euro + a.fw_wechsel_euro)).map(r => `<tr><td class="links name">${esc(r.name)}</td>
-        <td>${euro(r.fw_euro)}</td><td>${r.fw_wechsel_euro ? euro(r.fw_wechsel_euro) : ''}</td><td class="fett">${euro(r.fw_euro + r.fw_wechsel_euro)}</td></tr>`).join('')}</tbody></table></div>
-    <div class="karte"><h2>Fahrgeld</h2><p class="klein">${euro(EINSTELLUNGEN.euroProKm)} pro km (hin und zurück) für Fahrer bei Auswärtsspielen ab Spieltag ${EINSTELLUNGEN.fahrgeldAbSpieltag}. Fahrer werden in der Aufstellung markiert.</p>
-      <p class="summe">Gesamt: <strong>${euro(fgZeilen.reduce((a, b) => a + b.euro, 0))}</strong></p></div>
-    ${fgZeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Fahrer</th><th>Fahrten</th><th>km</th><th>€</th></tr></thead>
-      <tbody>${fgZeilen.map(r => `<tr><td class="links name">${esc(r.name)}</td><td>${r.fahrten}</td><td>${n2(r.km)}</td><td class="fett">${euro(r.euro)}</td></tr>`).join('')}</tbody></table></div>`
-      : '<p class="leer">Noch keine Fahrten erfasst.</p>'}`);
+        <td>${euro(r.fw_euro)}</td><td>${r.fw_wechsel_euro ? euro(r.fw_wechsel_euro) : ''}</td><td class="fett">${euro(r.fw_euro + r.fw_wechsel_euro)}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="leer">Noch keine Spielberichte hochgeladen.</p>'}`);
   }
   binde();
+}
+
+async function fahrgeldAnsicht(kopf) {
+  const { spiele: sp, orte, fahrten } = await ladeSpiele();
+  const fg = fahrgeld(sp, fahrten, orte);
+  const zeilen = [...fg.entries()].map(([id, v]) => ({ name: name(person(id)), ...v })).sort((a, b) => b.euro - a.euro);
+  const ort = id => orte.find(o => o.id === id);
+  const fahrtenListe = fahrten.map(f => ({ ...f, s: sp.find(x => x.id === f.spiel_id) }))
+    .filter(f => f.s && !f.s.heim && f.s.spieltag >= EINSTELLUNGEN.fahrgeldAbSpieltag)
+    .sort((a, b) => a.s.spieltag - b.s.spieltag || a.s.mannschaft - b.s.mannschaft);
+  inhalt(kopf + `
+    <div class="karte"><h2>Fahrgeld</h2><p class="klein">${euro(EINSTELLUNGEN.euroProKm)} pro km (hin und zurück) für jeden eingetragenen Fahrer bei Auswärtsspielen ab Spieltag ${EINSTELLUNGEN.fahrgeldAbSpieltag}. Fahrer trägt der Vorstand unter „Aufstellung“ beim jeweiligen Spiel ein.</p>
+      <p class="summe">Gesamt: <strong>${euro(zeilen.reduce((a, b) => a + b.euro, 0))}</strong></p></div>
+    ${zeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Fahrer</th><th>Fahrten</th><th>km</th><th>€</th></tr></thead>
+      <tbody>${zeilen.map(r => `<tr><td class="links name">${esc(r.name)}</td><td>${r.fahrten}</td><td>${n2(r.km)}</td><td class="fett">${euro(r.euro)}</td></tr>`).join('')}</tbody></table></div>
+      <details class="karte"><summary>Alle Fahrten (${fahrtenListe.length})</summary>
+        <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Mannschaft</th><th class="links">Spielort</th><th class="links">Fahrer</th><th>€</th></tr></thead>
+        <tbody>${fahrtenListe.map(f => { const o = ort(f.s.spielort_id); return `<tr><td>${f.s.spieltag}</td><td class="links">${MANNSCHAFTEN[f.s.mannschaft]}</td>
+          <td class="links">${esc(o?.name ?? '–')}</td><td class="links">${esc(name(person(f.profile_id)))}</td><td>${o ? euro(o.km_einfach * 2 * EINSTELLUNGEN.euroProKm) : '–'}</td></tr>`; }).join('')}</tbody></table></div></details>`
+      : '<p class="leer">Noch keine Fahrten eingetragen.</p>'}`);
 }
 
 let pdfjsLib = null;
