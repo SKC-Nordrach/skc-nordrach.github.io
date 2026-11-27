@@ -3,6 +3,7 @@
 // Aufruf 2: per Cron                        -> { typ: "training" | "erinnerung" } mit Header x-cron-secret
 //   training:   Sonntag 12 Uhr, an alle
 //   erinnerung: täglich 18 Uhr, an die Aufgestellten der Spiele von morgen
+//   rueckmeldung: Montag 18 Uhr, an alle, die für den kommenden Spieltag noch nicht zu- oder abgesagt haben
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
@@ -95,6 +96,27 @@ Deno.serve(async (req) => {
           ergebnis.push({ spiel: s.id, ...(await sende(`Morgen: ${MANNSCHAFTEN[s.mannschaft]}`, text, "./?tab=spiele", an)) });
         }
         return antwort({ morgen, ergebnis });
+      }
+      if (body.typ === "rueckmeldung") {
+        if ((b.wd !== "Mon" || b.h !== 18) && !body.test) return antwort({ uebersprungen: true, berlin: b });
+        const { data: naechste, error } = await admin.from("spiele").select("spieltag, anpfiff")
+          .gte("anpfiff", new Date().toISOString()).lte("anpfiff", new Date(Date.now() + 7 * 864e5).toISOString())
+          .order("anpfiff").limit(1);
+        if (error) throw error;
+        if (!naechste?.length) return antwort({ kein_spieltag: true });
+        const { spieltag, anpfiff } = naechste[0];
+        const d = new Date(anpfiff), y = d.getUTCFullYear();
+        const saison = d.getUTCMonth() >= 6 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
+        const [{ data: leute }, { data: antworten }] = await Promise.all([
+          admin.from("profiles").select("id").eq("konto", true).eq("freigegeben", true),
+          admin.from("verfuegbarkeit").select("profile_id").eq("saison", saison).eq("spieltag", spieltag),
+        ]);
+        const geantwortet = new Set((antworten ?? []).map((a) => a.profile_id));
+        const an = (leute ?? []).map((p) => p.id).filter((id) => !geantwortet.has(id));
+        if (body.test) return antwort({ saison, spieltag, offen: an.length });
+        if (!an.length) return antwort({ saison, spieltag, offen: 0 });
+        return antwort({ saison, spieltag, ...(await sende(`Spieltag ${spieltag}: Kannst du spielen?`,
+          "Du hast für das kommende Wochenende noch nicht zu- oder abgesagt. Bitte kurz in der App unter „Aufstellung“ Bescheid geben.", "./?tab=spiele", an)) });
       }
       return antwort({ fehler: "Unbekannter Typ" }, 400);
     }

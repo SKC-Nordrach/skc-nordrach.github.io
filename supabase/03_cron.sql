@@ -19,3 +19,12 @@ select cron.schedule('spiel-erinnerung', '0 16,17 * * *', $$
     body := jsonb_build_object('typ','erinnerung')
   );
 $$);
+
+-- Erinnerung an die Rückmeldung: Montag 18 Uhr an alle ohne Zu-/Absage für den kommenden Spieltag
+select cron.schedule('rueckmelde-erinnerung', '0 16,17 * * 1', $$
+  select net.http_post(
+    url := 'https://DEIN-PROJEKT.supabase.co/functions/v1/push',
+    headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','DEIN-CRON-GEHEIMNIS'),
+    body := jsonb_build_object('typ','rueckmeldung')
+  );
+$$);

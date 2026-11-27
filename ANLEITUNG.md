@@ -94,6 +94,16 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Zu- und Absagen:** Unter „Aufstellung“ sagt jeder pro Spieltag zu oder ab. Beim Aufstellen siehst du ✅, ❌ oder ❔ vor jedem Namen. Der Vorstand kann auch für andere eintragen.
 
+**Rückmelde-Erinnerung:** Montag um 18 Uhr bekommt jeder, der für das kommende Wochenende noch nicht zu- oder abgesagt hat, eine Push-Nachricht.
+
+**Mitfahrbörse:** Bei jedem Auswärtsspiel kann jeder eine Fahrt mit freien Plätzen anbieten, andere tragen sich als Mitfahrer ein. Beim „Fahrer eintragen“ sind die Anbieter vorausgewählt, der Vorstand bestätigt.
+
+**Ergebnisse:** Unter Schnitt → Ergebnisse stehen pro Mannschaft Bilanz, Punkte, Holzschnitt und alle Spiele, dazu Rekorde und der Spieler des Spieltags.
+
+**Abstimmungen:** Unter News startet der Vorstand Abstimmungen, auf Wunsch mit Enddatum und mehreren Antworten.
+
+**Trainingsbeteiligung:** Unter Training steht, wer in dieser Saison wie oft eingetragen war.
+
 **Erinnerung:** Am Vortag um 18 Uhr bekommt jeder Aufgestellte eine Push-Nachricht mit Spielbeginn und Abfahrt.
 
 **Schnittliste:** ▲ bzw. ▼ zeigt, ob der Schnitt mit dem letzten Spiel gestiegen oder gefallen ist. „Vorspr.“ ist der Abstand zum nächsten Platz. Ein Tipp auf den Namen öffnet den Verlauf mit allen Spielen und einer Kurve.

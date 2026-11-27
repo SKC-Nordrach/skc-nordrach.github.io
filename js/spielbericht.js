@@ -95,5 +95,36 @@ export async function parseSpielbericht(pdfjs, data, vereinsname = 'SKC Nordrach
       }));
     }
   });
+  kopf.mannschaftsergebnis = mannschaftsergebnis(rows, items, seite);
   return { ...kopf, ergebnisse, warnungen };
+}
+
+// Mannschaftsergebnis aus dem Fußbereich: Holz, Satzpunkte (SP), Mannschaftspunkte (MP), Tabellenpunkte (TP)
+function mannschaftsergebnis(rows, items, seite) {
+  const zahl = t => Number(String(t).replace(',', '.'));
+  const naechstes = (row, x, tol = 14) => {
+    const c = row?.items.filter(i => /^\d+(,\d+)?$/.test(i.s) && Math.abs(i.x - x) < tol).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
+    return c?.length ? zahl(c[0].s) : null;
+  };
+  const kopf = rows.find(r => r.items.some(i => i.s === 'Mannschaftsführer') && r.items.some(i => i.s === 'KP'));
+  if (!kopf) return null;
+  const spalten = l => kopf.items.filter(i => i.s === l).map(i => i.x).sort((a, b) => a - b);
+  const [gesH, gesG] = spalten('Ges.'), [spH, spG] = spalten('SP');
+  // Zahlenzeile direkt unter der Kopfzeile (Holz liegt manchmal 1-2 Punkte tiefer)
+  const unter = rows.filter(r => r.y < kopf.y && kopf.y - r.y < 22);
+  const finde = x => { for (const r of unter) { const v = naechstes(r, x); if (v != null) return v; } return null; };
+  const tpKopf = rows.find(r => r.y < kopf.y && r.items.some(i => i.s === 'TP') && r.items.some(i => i.s === 'MP'));
+  let tp = [null, null], mp = [null, null];
+  if (tpKopf) {
+    const tpx = tpKopf.items.filter(i => i.s === 'TP').map(i => i.x).sort((a, b) => a - b);
+    const mpx = tpKopf.items.filter(i => i.s === 'MP').map(i => i.x).sort((a, b) => a - b);
+    const darunter = rows.filter(r => r.y < tpKopf.y && tpKopf.y - r.y < 24);
+    const f = x => { for (const r of darunter) { const v = naechstes(r, x); if (v != null) return v; } return null; };
+    tp = [f(tpx[0]), f(tpx[1])]; mp = [f(mpx[0]), f(mpx[1])];
+  }
+  const h = { holz: finde(gesH), sp: finde(spH), tp: tp[0], mp: mp[0] };
+  const g = { holz: finde(gesG), sp: finde(spG), tp: tp[1], mp: mp[1] };
+  const [wir, gegner] = seite === 'heim' ? [h, g] : [g, h];
+  return { holz_wir: wir.holz, holz_gegner: gegner.holz, sp_wir: wir.sp, sp_gegner: gegner.sp,
+    mp_wir: wir.mp, mp_gegner: gegner.mp, tp_wir: wir.tp, tp_gegner: gegner.tp };
 }

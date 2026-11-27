@@ -317,3 +317,78 @@ alter table public.kasse_status enable row level security;
 create policy "mitglieder lesen" on public.kasse_status for select using (public.ist_mitglied());
 create policy "vorstand schreibt" on public.kasse_status for all using (public.ist_vorstand()) with check (public.ist_vorstand());
 grant select, insert, update, delete on public.kasse_status to authenticated, service_role;
+
+-- ========== Mannschaftsergebnis je Spielbericht ==========
+alter table public.spielberichte
+  add column if not exists holz_wir integer, add column if not exists holz_gegner integer,
+  add column if not exists sp_wir numeric(4,1), add column if not exists sp_gegner numeric(4,1),
+  add column if not exists mp_wir numeric(4,1), add column if not exists mp_gegner numeric(4,1),
+  add column if not exists tp_wir smallint, add column if not exists tp_gegner smallint;
+
+-- ========== Abstimmungen ==========
+create table public.umfragen (
+  id bigint generated always as identity primary key,
+  frage text not null,
+  optionen text[] not null,
+  mehrfach boolean not null default false,
+  ende timestamptz,
+  erstellt_von uuid references public.profiles(id) on update cascade on delete set null,
+  created_at timestamptz not null default now()
+);
+create table public.umfrage_stimmen (
+  umfrage_id bigint not null references public.umfragen(id) on delete cascade,
+  profile_id uuid not null references public.profiles(id) on update cascade on delete cascade,
+  option smallint not null,
+  primary key (umfrage_id, profile_id, option)
+);
+alter table public.umfragen enable row level security;
+alter table public.umfrage_stimmen enable row level security;
+create policy "mitglieder lesen" on public.umfragen for select using (public.ist_mitglied());
+create policy "vorstand schreibt" on public.umfragen for all using (public.ist_vorstand()) with check (public.ist_vorstand());
+create policy "mitglieder lesen" on public.umfrage_stimmen for select using (public.ist_mitglied());
+create policy "selbst abstimmen" on public.umfrage_stimmen for insert with check (
+  public.ist_mitglied() and profile_id = auth.uid()
+  and exists (select 1 from public.umfragen u where u.id = umfrage_id and (u.ende is null or u.ende > now())));
+create policy "selbst zurücknehmen" on public.umfrage_stimmen for delete using (
+  (profile_id = auth.uid() and exists (select 1 from public.umfragen u where u.id = umfrage_id and (u.ende is null or u.ende > now())))
+  or public.ist_vorstand());
+grant select, insert, update, delete on public.umfragen, public.umfrage_stimmen to authenticated, service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;
+
+-- ========== Mitfahrbörse ==========
+create table public.mitfahrt_angebote (
+  spiel_id bigint not null references public.spiele(id) on delete cascade,
+  fahrer_id uuid not null references public.profiles(id) on update cascade on delete cascade,
+  plaetze smallint not null check (plaetze between 1 and 8),
+  hinweis text not null default '',
+  primary key (spiel_id, fahrer_id)
+);
+create table public.mitfahrer (
+  spiel_id bigint not null,
+  fahrer_id uuid not null,
+  profile_id uuid not null references public.profiles(id) on update cascade on delete cascade,
+  primary key (spiel_id, profile_id),
+  foreign key (spiel_id, fahrer_id) references public.mitfahrt_angebote(spiel_id, fahrer_id) on update cascade on delete cascade
+);
+alter table public.mitfahrt_angebote enable row level security;
+alter table public.mitfahrer enable row level security;
+create policy "mitglieder lesen" on public.mitfahrt_angebote for select using (public.ist_mitglied());
+create policy "selbst oder vorstand" on public.mitfahrt_angebote for all
+  using ((public.ist_mitglied() and fahrer_id = auth.uid()) or public.ist_vorstand())
+  with check ((public.ist_mitglied() and fahrer_id = auth.uid()) or public.ist_vorstand());
+create policy "mitglieder lesen" on public.mitfahrer for select using (public.ist_mitglied());
+create policy "selbst oder vorstand" on public.mitfahrer for all
+  using ((public.ist_mitglied() and profile_id = auth.uid()) or public.ist_vorstand())
+  with check ((public.ist_mitglied() and profile_id = auth.uid()) or public.ist_vorstand());
+grant select, insert, update, delete on public.mitfahrt_angebote, public.mitfahrer to authenticated, service_role;
+create function public.mitfahrt_platz() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('mitfahrt' || new.spiel_id || new.fahrer_id));
+  if (select count(*) from public.mitfahrer where spiel_id = new.spiel_id and fahrer_id = new.fahrer_id)
+     >= (select plaetze from public.mitfahrt_angebote where spiel_id = new.spiel_id and fahrer_id = new.fahrer_id) then
+    raise exception 'Das Auto ist schon voll.';
+  end if;
+  return new;
+end $$;
+create trigger mitfahrt_platz before insert on public.mitfahrer for each row execute function public.mitfahrt_platz();

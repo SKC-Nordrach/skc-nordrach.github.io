@@ -166,3 +166,34 @@ svg.grafik .schnittlinie { fill: none; stroke: #2e5596; stroke-width: 2.5; }
 svg.grafik .punkt { fill: #c65a00; }
 .legende .l-punkt { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #c65a00; margin: 0 3px 0 0; }
 .legende .l-linie { display: inline-block; width: 16px; height: 3px; background: #2e5596; vertical-align: middle; margin: 0 3px 0 10px; }
+
+/* Abstimmungen */
+.umfrage.beendet { opacity: .85; }
+.option { position: relative; display: flex; justify-content: space-between; align-items: center; width: 100%; margin: 6px 0 2px;
+  padding: 10px 12px; border: 1px solid #cfd6e2; border-radius: 9px; background: #fff; font: inherit; text-align: left; overflow: hidden; cursor: pointer; }
+.option .balken { position: absolute; left: 0; top: 0; bottom: 0; background: #e8edf6; z-index: 0; }
+.option .otext, .option .ozahl { position: relative; z-index: 1; }
+.option .ozahl { font-weight: 700; color: var(--blau); }
+.option.gewaehlt { border-color: var(--blau2); }
+.option.gewaehlt .balken { background: #d3def2; }
+.option:disabled { cursor: default; color: var(--text); }
+.onamen { margin: 0 0 4px 4px; }
+
+/* Mitfahrbörse */
+.mitfahrt { border-top: 1px dashed var(--linie); margin-top: 12px; padding-top: 10px; }
+.mitfahrt h4 { margin: 0 0 6px; font-size: 15px; color: var(--blau2); }
+.angebot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid var(--linie); }
+.angebot .btn { margin: 0; }
+.angebotForm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 14px; }
+.angebotForm select { width: auto; margin: 0; padding: 6px; }
+.angebotForm input { flex: 1 1 140px; margin: 0; padding: 7px; }
+.angebotForm .btn { margin: 0; }
+.gruentext { color: var(--gruen); }
+
+/* Ergebnisse und Rekorde */
+.ergebnis { display: inline-block; min-width: 22px; text-align: center; border-radius: 6px; font-weight: 700; color: #fff; padding: 1px 4px; }
+.ergebnis.S { background: var(--gruen); } .ergebnis.U { background: #9aa3b2; } .ergebnis.N { background: var(--rot); }
+.rekorde h4 { margin: 12px 0 4px; font-size: 14px; color: var(--blau); }
+.rekorde ol { margin: 0; padding-left: 22px; } .rekorde li { padding: 2px 0; }
+.spieler-des-tages { background: #fff6e0; border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+tr.ich td { font-weight: 700; }
