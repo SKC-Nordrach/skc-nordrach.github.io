@@ -40,8 +40,11 @@ async function ladeMitglieder() {
   S.mitglieder = await pruef(sb.from('profiles').select('*').order('nachname'));
 }
 const aktiv = () => S.mitglieder.filter(m => m.freigegeben);
+// Für Aufstellung, Fahrer und Einsätze: freigeschaltete Mitglieder und Spieler ohne App-Konto
+const waehlbar = () => S.mitglieder.filter(m => m.freigegeben || !m.konto)
+  .sort((a, b) => (a.nachname + a.vorname).localeCompare(b.nachname + b.vorname, 'de'));
 const personOptionen = (sel, leer = '– frei –') =>
-  `<option value="">${leer}</option>` + aktiv().map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('');
+  `<option value="">${leer}</option>` + waehlbar().map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('');
 
 // ---------- Start / Login ----------
 async function start() {
@@ -337,7 +340,7 @@ function fahrerBlock(s, o, fahrerIds) {
   const betrag = o ? o.km_einfach * 2 * EINSTELLUNGEN.euroProKm : 0;
   if (S.sub.fahrer === s.id) return `<form id="fahrerForm" class="fahrer">
     <h4>Wer ist gefahren?</h4>
-    <div class="auswahl">${aktiv().map(m => `<label class="check"><input type="checkbox" name="fahrer" value="${m.id}" ${fahrerIds.includes(m.id) ? 'checked' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</label>`).join('')}</div>
+    <div class="auswahl">${waehlbar().map(m => `<label class="check"><input type="checkbox" name="fahrer" value="${m.id}" ${fahrerIds.includes(m.id) ? 'checked' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</label>`).join('')}</div>
     <button class="btn">Speichern</button> <button type="button" class="btn zweit" id="fahrerAbbr">Abbrechen</button>
   </form>`;
   return `<div class="fahrer"><h4>🚗 Gefahren</h4>
@@ -596,16 +599,21 @@ async function profil() {
   if (vorstand()) {
     await ladeMitglieder();
     const orte = await pruef(sb.from('spielorte').select('*').order('name'));
-    const wartend = S.mitglieder.filter(m => !m.freigegeben);
+    const wartend = S.mitglieder.filter(m => m.konto && !m.freigegeben);
     admin = `<h2 class="zwischen">Verwaltung</h2>
       ${wartend.length ? `<div class="karte markiert"><h3>Wartet auf Freigabe</h3>${wartend.map(m => `<div class="zeile-karte"><span>${esc(name(m))}</span>
         <span><button class="btn klein" data-frei="${m.id}">Freigeben</button> <button class="link rot" data-loesch="${m.id}">Ablehnen</button></span></div>`).join('')}</div>` : ''}
-      <details class="karte"><summary>Mitglieder (${aktiv().length})</summary>
-        ${aktiv().map(m => `<div class="mitglied"><strong>${esc(m.nachname)} ${esc(m.vorname)}</strong>
+      <details class="karte"><summary>Spieler und Mitglieder (${waehlbar().length})</summary>
+        <p class="klein">„ohne Konto“ heißt: Der Spieler hat sich noch nicht in der App registriert, kann aber schon aufgestellt und als Fahrer eingetragen werden. Registriert er sich mit genau diesem Vor- und Nachnamen, wird er automatisch verknüpft und erscheint oben zur Freigabe.</p>
+        ${waehlbar().map(m => `<div class="mitglied"><strong>${esc(m.nachname)} ${esc(m.vorname)}${m.konto ? '' : ' <span class="badge grau">ohne Konto</span>'}</strong>
           <select data-mann="${m.id}"><option value="">M. –</option>${[1, 2, 3].map(x => `<option value="${x}" ${m.mannschaft === x ? 'selected' : ''}>${MANNSCHAFTEN[x]}</option>`).join('')}</select>
-          <select data-rolle="${m.id}" ${m.id === S.ich.id ? 'disabled' : ''}><option value="spieler">Spieler</option><option value="vorstand" ${m.rolle === 'vorstand' ? 'selected' : ''}>Vorstand</option></select>
-          ${m.id !== S.ich.id ? `<button class="link rot" data-sperr="${m.id}">Sperren</button>` : ''}</div>`).join('')}
-        <p class="klein">Wichtig für die Schnittliste: Vor- und Nachname müssen genau so geschrieben sein wie im Spielbericht.</p></details>
+          <select data-rolle="${m.id}" ${m.id === S.ich.id || !m.konto ? 'disabled' : ''}><option value="spieler">Spieler</option><option value="vorstand" ${m.rolle === 'vorstand' ? 'selected' : ''}>Vorstand</option></select>
+          ${m.id === S.ich.id ? '' : m.konto ? `<button class="link rot" data-sperr="${m.id}">Sperren</button>` : `<button class="link rot" data-entf="${m.id}">Entfernen</button>`}</div>`).join('')}
+        <p class="klein">Wichtig für die Schnittliste: Vor- und Nachname müssen genau so geschrieben sein wie im Spielbericht.</p>
+        <form id="neuSpieler"><strong>Spieler ohne Konto anlegen</strong>
+          <div class="zwei"><input name="nachname" placeholder="Nachname" required><input name="vorname" placeholder="Vorname" required></div>
+          <select name="mannschaft"><option value="">Stammmannschaft –</option>${[1, 2, 3].map(x => `<option value="${x}">${MANNSCHAFTEN[x]}</option>`).join('')}</select>
+          <button class="btn klein">Anlegen</button></form></details>
       <details class="karte"><summary>Spielorte (${orte.length})</summary>
         ${orte.map(o => `<form class="ortForm" data-ort="${o.id}"><strong>${esc(o.name)}</strong>
           <input name="adresse" value="${esc(o.adresse)}">
@@ -653,9 +661,24 @@ async function profil() {
   const upd = async (id, werte, ok) => { await pruef(sb.from('profiles').update(werte).eq('id', id), ok); await ladeMitglieder(); };
   document.querySelectorAll('[data-frei]').forEach(b => b.onclick = async () => { await upd(b.dataset.frei, { freigegeben: true }, 'Freigegeben'); profil(); });
   document.querySelectorAll('[data-loesch]').forEach(b => b.onclick = async () => {
-    if (!confirm('Anfrage ablehnen? Das Profil wird gelöscht.')) return;
-    await pruef(sb.from('profiles').delete().eq('id', b.dataset.loesch), 'Abgelehnt'); profil();
+    if (!confirm('Anfrage ablehnen? Die Person bekommt keinen Zugang zur App.')) return;
+    const id = b.dataset.loesch;
+    const zaehl = async t => (await sb.from(t).select('profile_id', { count: 'exact', head: true }).eq('profile_id', id)).count ?? 0;
+    const verlauf = (await zaehl('aufstellung')) + (await zaehl('fahrten')) + (await zaehl('einsatz_personen'));
+    if (verlauf) await pruef(sb.from('profiles').update({ konto: false, freigegeben: false }).eq('id', id), 'Abgelehnt, Spieler bleibt ohne Konto erhalten');
+    else await pruef(sb.from('profiles').delete().eq('id', id), 'Abgelehnt');
+    profil();
   });
+  document.querySelectorAll('[data-entf]').forEach(b => b.onclick = async () => {
+    if (!confirm('Spieler entfernen? Seine Einträge in Aufstellungen, Fahrten und Einsätzen werden mit gelöscht.')) return;
+    await pruef(sb.from('profiles').delete().eq('id', b.dataset.entf), 'Entfernt'); await ladeMitglieder(); profil();
+  });
+  $('#neuSpieler').onsubmit = async e => {
+    e.preventDefault(); const d = formDaten(e.target);
+    await pruef(sb.from('profiles').insert({ nachname: d.nachname.trim(), vorname: d.vorname.trim(), mannschaft: d.mannschaft ? +d.mannschaft : null,
+      rolle: 'spieler', freigegeben: false, konto: false }), 'Spieler angelegt');
+    await ladeMitglieder(); profil();
+  };
   document.querySelectorAll('[data-sperr]').forEach(b => b.onclick = async () => {
     if (!confirm('Mitglied sperren? Es sieht dann nichts mehr, bis es wieder freigegeben wird.')) return;
     await upd(b.dataset.sperr, { freigegeben: false }, 'Gesperrt'); profil();

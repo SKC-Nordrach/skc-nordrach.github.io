@@ -238,3 +238,52 @@ alter table public.fahrten enable row level security;
 create policy "mitglieder lesen" on public.fahrten for select using (public.ist_mitglied());
 create policy "vorstand schreibt" on public.fahrten for all using (public.ist_vorstand()) with check (public.ist_vorstand());
 grant select, insert, update, delete on public.fahrten to authenticated, service_role;
+
+-- ========== Spieler ohne App-Konto ==========
+-- Spieler können vom Vorstand ohne Konto angelegt werden (Aufstellung, Fahrgeld).
+-- Registriert sich später jemand mit genau diesem Vor- und Nachnamen, wird er verknüpft.
+alter table public.profiles add column if not exists konto boolean not null default true;
+alter table public.profiles drop constraint if exists profiles_id_fkey;
+alter table public.profiles alter column id set default gen_random_uuid();
+do $$
+declare r record;
+begin
+  for r in select c.conname, c.conrelid::regclass as tab, a.attname as col, c.confdeltype
+           from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+           where c.contype = 'f' and c.confrelid = 'public.profiles'::regclass loop
+    execute format('alter table %s drop constraint %I', r.tab, r.conname);
+    execute format('alter table %s add constraint %I foreign key (%I) references public.profiles(id) on update cascade on delete %s',
+      r.tab, r.conname, r.col, case r.confdeltype when 'n' then 'set null' else 'cascade' end);
+  end loop;
+end $$;
+create or replace function public.neues_profil() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare erster boolean; v text; n text; platzhalter uuid;
+begin
+  v := trim(coalesce(new.raw_user_meta_data->>'vorname',''));
+  n := trim(coalesce(new.raw_user_meta_data->>'nachname',''));
+  select not exists(select 1 from public.profiles where konto) into erster;
+  select id into platzhalter from public.profiles
+    where not konto and lower(vorname) = lower(v) and lower(nachname) = lower(n);
+  if platzhalter is not null and (select count(*) from public.profiles where not konto and lower(vorname) = lower(v) and lower(nachname) = lower(n)) = 1 then
+    update public.profiles set id = new.id, konto = true, freigegeben = erster,
+      rolle = case when erster then 'vorstand' else rolle end
+    where id = platzhalter;
+  else
+    insert into public.profiles(id, vorname, nachname, rolle, freigegeben, konto)
+    values (new.id, v, n, case when erster then 'vorstand' else 'spieler' end, erster, true);
+  end if;
+  return new;
+end $$;
+create or replace function public.konto_geloescht() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.push_abos where profile_id = old.id;
+  update public.profiles set konto = false, freigegeben = false, rolle = 'spieler' where id = old.id;
+  return old;
+end $$;
+drop trigger if exists on_auth_user_deleted on auth.users;
+create trigger on_auth_user_deleted after delete on auth.users
+  for each row execute function public.konto_geloescht();
+drop policy if exists "vorstand legt spieler an" on public.profiles;
+create policy "vorstand legt spieler an" on public.profiles for insert with check (public.ist_vorstand() and not konto);

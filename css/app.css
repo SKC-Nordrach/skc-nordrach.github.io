@@ -124,3 +124,6 @@ code { font-size: 12px; background: #eef1f6; padding: 2px 4px; border-radius: 4p
 .saisonwahl { margin: -4px 0 10px; }
 .saisonwahl label { display: flex; align-items: center; gap: 8px; margin: 0; }
 .saisonwahl select { width: auto; margin: 0; padding: 6px 10px; }
+#neuSpieler { padding-top: 10px; }
+#neuSpieler input, #neuSpieler select { margin: 6px 0; }
+.mitglied .badge { font-size: 11px; padding: 2px 7px; vertical-align: middle; }
