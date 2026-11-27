@@ -208,3 +208,13 @@ create policy "training austragen" on public.training for delete
 -- Push-Abos: nur die eigenen
 create policy "push eigene" on public.push_abos for all
   using (profile_id = auth.uid()) with check (profile_id = auth.uid() and public.ist_mitglied());
+
+-- ========== Tabellenrechte ==========
+-- Neue Supabase-Projekte vergeben diese nicht mehr automatisch. Was jemand wirklich darf, regeln die Policies oben.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on
+  public.profiles, public.training, public.spielorte, public.spiele, public.aufstellung,
+  public.spielberichte, public.ergebnisse, public.news, public.einsaetze, public.einsatz_personen, public.push_abos
+to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.ist_mitglied(), public.ist_vorstand(), public.aktueller_trainingstag() to authenticated;
