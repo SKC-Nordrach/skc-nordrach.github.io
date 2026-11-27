@@ -399,7 +399,7 @@ async function schnitt() {
     const z = (s) => s.spiele ? `<td>${s.spiele}</td><td>${n2(s.volle)}</td><td>${n2(s.abr)}</td><td>${n2(s.fw)}</td><td class="fett">${n2(s.ges)}</td>`
       : `<td>0</td><td colspan="4" class="grau">–</td>`;
     inhalt(kopfS + `<div class="karte"><h2>${esc(VEREIN)} ${sw.saison}</h2><p class="klein">Stand nach Spieltag ${letzter || '–'}. Ausgewechselte Spiele zählen nicht zum Schnitt.</p></div>
-    ${liste.zeilen.length ? `<div class="tabelle"><table>
+    ${liste.zeilen.length ? `<div class="tabelle"><table class="schnitt">
       <thead><tr><th rowspan="2">Pl.</th><th rowspan="2" class="links">Name</th><th rowspan="2">M.</th>
         <th colspan="5" class="gruppe heimf">Heim</th><th colspan="5" class="gruppe auswf">Auswärts</th><th colspan="5" class="gruppe">Gesamt</th></tr>
         <tr>${'<th>Sp.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th>'.repeat(3)}</tr></thead>

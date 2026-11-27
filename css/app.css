@@ -127,3 +127,14 @@ code { font-size: 12px; background: #eef1f6; padding: 2px 4px; border-radius: 4p
 #neuSpieler { padding-top: 10px; }
 #neuSpieler input, #neuSpieler select { margin: 6px 0; }
 .mitglied .badge { font-size: 11px; padding: 2px 7px; vertical-align: middle; }
+
+/* Schnittliste: Platz und Name bleiben beim seitlichen Scrollen stehen */
+table.schnitt td:first-child, table.schnitt thead tr:first-child th:first-child {
+  position: sticky; left: 0; z-index: 2; width: 34px; min-width: 34px; max-width: 34px; text-align: center; background: #fff;
+}
+table.schnitt thead tr:first-child th:first-child { background: #f0f3f8; z-index: 3; }
+table.schnitt td.name, table.schnitt th.links {
+  position: sticky; left: 34px; z-index: 2; box-shadow: 2px 0 3px -1px rgba(0,0,0,.12);
+}
+table.schnitt thead th.links { background: #f0f3f8; z-index: 3; }
+table.schnitt tbody tr:nth-child(even) td:first-child, table.schnitt tbody tr:nth-child(even) td.name { background: #fafbfd; }
