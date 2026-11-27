@@ -1,0 +1,128 @@
+// Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
+import { EINSTELLUNGEN } from './config.js';
+
+export const MANNSCHAFTEN = { 1: 'Männer 1', 2: 'Mixed 1', 3: 'Mixed 2' };
+export const UHRZEITEN = [17, 18, 19, 20];
+export const MAX_PRO_UHRZEIT = 4;
+
+// Datum/Uhrzeit in deutscher Zeit zerlegen
+function berlinTeile(d) {
+  const f = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false,
+  });
+  const p = Object.fromEntries(f.formatToParts(d).map(x => [x.type, x.value]));
+  const wd = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[p.weekday];
+  return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour % 24, min: +p.minute, wd };
+}
+
+// Dienstag der aktuellen Umfrage: der Dienstag nach dem letzten Sonntag 12:00 Uhr (gleich wie in der Datenbank)
+export function trainingstag(jetzt = new Date()) {
+  const t = berlinTeile(jetzt);
+  const tag = new Date(Date.UTC(t.y, t.m - 1, t.d));
+  const sonntag = (t.wd === 7 && t.h >= 12) ? tag : new Date(tag.getTime() - (t.wd === 7 ? 7 : t.wd) * 864e5);
+  const di = new Date(sonntag.getTime() + 2 * 864e5);
+  return di.toISOString().slice(0, 10);
+}
+
+// Ist die Umfrage noch offen (bis Dienstag 20 Uhr)?
+export function umfrageOffen(jetzt = new Date()) {
+  const di = trainingstag(jetzt);
+  const t = berlinTeile(jetzt);
+  const heute = `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`;
+  return heute < di || (heute === di && t.h < 20);
+}
+
+// Abfahrt = Anpfiff - 1 Stunde - Fahrtzeit, auf 15 Minuten abgerundet
+export function abfahrt(anpfiff, minutenEinfach) {
+  if (!anpfiff) return null;
+  const ms = new Date(anpfiff).getTime() - (60 + minutenEinfach) * 60000;
+  const viertel = 15 * 60000;
+  return new Date(Math.floor(ms / viertel) * viertel);
+}
+
+export function ankunft(anpfiff) {
+  return anpfiff ? new Date(new Date(anpfiff).getTime() - 60 * 60000) : null;
+}
+
+const rund = (x, n = 2) => Math.round(x * 10 ** n) / 10 ** n;
+
+function schnitt(liste) {
+  const n = liste.length;
+  const s = f => liste.reduce((a, b) => a + b[f], 0);
+  return n ? { spiele: n, volle: s('volle') / n, abr: s('abr') / n, fw: s('fw') / n, ges: s('ges') / n }
+           : { spiele: 0, volle: 0, abr: 0, fw: 0, ges: 0 };
+}
+
+// ergebnisse: [{name, gewertet, volle, abr, fw, ges, heim}]  profile: [{vorname, nachname, mannschaft}]
+export function schnittliste(ergebnisse, profile = []) {
+  const proName = new Map();
+  for (const e of ergebnisse) {
+    if (!proName.has(e.name)) proName.set(e.name, []);
+    proName.get(e.name).push(e);
+  }
+  const mannschaftVon = new Map(profile.map(p => [`${p.nachname} ${p.vorname}`.trim(), p.mannschaft]));
+  const zeilen = [...proName.entries()].map(([name, alle]) => {
+    const gew = alle.filter(e => e.gewertet);
+    const wechsel = alle.filter(e => !e.gewertet);
+    const fwGewertet = gew.reduce((a, b) => a + b.fw, 0);
+    const fwWechsel = wechsel.reduce((a, b) => a + b.fw, 0);
+    // Stammmannschaft aus dem Profil, sonst die Mannschaft, in der er am häufigsten gespielt hat
+    const zaehl = {};
+    for (const e of alle) if (e.mannschaft) zaehl[e.mannschaft] = (zaehl[e.mannschaft] ?? 0) + 1;
+    const haeufigste = Object.entries(zaehl).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0];
+    return {
+      name, mannschaft: mannschaftVon.get(name) ?? (haeufigste ? +haeufigste : null),
+      heim: schnitt(gew.filter(e => e.heim)), auswaerts: schnitt(gew.filter(e => !e.heim)), gesamt: schnitt(gew),
+      fw_euro: rund(fwGewertet * EINSTELLUNGEN.euroProFehlwurf),
+      fw_wechsel_euro: rund(fwWechsel * EINSTELLUNGEN.euroProFehlwurf),
+    };
+  });
+  zeilen.sort((a, b) => b.gesamt.ges - a.gesamt.ges || b.gesamt.spiele - a.gesamt.spiele);
+  zeilen.forEach((z, i) => { z.platz = i + 1; });
+  const summe = rund(zeilen.reduce((a, z) => a + z.fw_euro + z.fw_wechsel_euro, 0));
+  return { zeilen, summe };
+}
+
+// Fahrgeld: Fahrer bekommen km hin und zurück x 0,20 € bei Auswärtsspielen ab Spieltag 4
+export function fahrgeld(spiele, aufstellung, spielorte) {
+  const ort = new Map(spielorte.map(o => [o.id, o]));
+  const spiel = new Map(spiele.map(s => [s.id, s]));
+  const proPerson = new Map();
+  for (const a of aufstellung) {
+    if (!a.faehrt) continue;
+    const s = spiel.get(a.spiel_id);
+    if (!s || s.heim || s.spieltag < EINSTELLUNGEN.fahrgeldAbSpieltag) continue;
+    const o = ort.get(s.spielort_id);
+    if (!o) continue;
+    const km = o.km_einfach * 2;
+    const p = proPerson.get(a.profile_id) ?? { fahrten: 0, km: 0, euro: 0 };
+    p.fahrten += 1; p.km = rund(p.km + km, 1); p.euro = rund(p.euro + km * EINSTELLUNGEN.euroProKm);
+    proPerson.set(a.profile_id, p);
+  }
+  return proPerson;
+}
+
+// Spielplan-Import: "Spieltag;Datum;Uhrzeit;Mannschaft;H/A;Gegner;Spielort" pro Zeile
+export function parseSpielplanCsv(text, spielorte) {
+  const ortNachName = new Map(spielorte.map(o => [o.name.toLowerCase(), o.id]));
+  const zeilen = [], fehler = [];
+  text.split(/\r?\n/).forEach((roh, i) => {
+    const z = roh.trim();
+    if (!z || /^spieltag/i.test(z)) return;
+    const t = z.split(/;|\t/).map(x => x.trim());
+    if (t.length < 6) { fehler.push(`Zeile ${i + 1}: zu wenige Spalten`); return; }
+    const [st, datum, zeit, mann, ha, gegner, ortName = ''] = t;
+    const dm = datum.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+    const zm = (zeit || '').match(/(\d{1,2}):(\d{2})/);
+    const mannschaft = /^\d$/.test(mann) ? +mann : +Object.entries(MANNSCHAFTEN).find(([, n]) => n.toLowerCase() === mann.toLowerCase())?.[0];
+    const heim = /^h/i.test(ha);
+    let anpfiff = null;
+    if (dm) anpfiff = new Date(+dm[3], +dm[2] - 1, +dm[1], zm ? +zm[1] : 0, zm ? +zm[2] : 0).toISOString();
+    const spielort_id = heim ? spielorte.find(o => o.heim)?.id : ortNachName.get(ortName.toLowerCase());
+    if (!mannschaft) fehler.push(`Zeile ${i + 1}: Mannschaft "${mann}" unbekannt`);
+    if (!spielort_id) fehler.push(`Zeile ${i + 1}: Spielort "${ortName}" nicht in der Spielort-Liste`);
+    zeilen.push({ spieltag: +st, anpfiff: zm ? anpfiff : (dm ? anpfiff : null), mannschaft, heim, gegner, spielort_id: spielort_id ?? null });
+  });
+  return { zeilen, fehler };
+}

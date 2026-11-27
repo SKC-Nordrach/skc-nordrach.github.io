@@ -1,0 +1,99 @@
+# SKC Nordrach App – Einrichtung
+
+Die App ist eine Web-App (PWA). Sie läuft kostenlos auf **GitHub Pages** (Webseite) und **Supabase** (Datenbank, Login, Push). Rechne für die Einrichtung mit etwa einer Stunde. Am besten machst du sie am PC.
+
+Was im Ordner liegt:
+
+| Datei/Ordner | Wofür |
+|---|---|
+| `index.html`, `css/`, `js/`, `icons/`, `sw.js`, `manifest.webmanifest` | die App selbst, kommt auf GitHub |
+| `js/config.js` | hier trägst du die Supabase-Adresse und den Schlüssel ein |
+| `supabase/01_schema.sql` | legt alle Tabellen und Rechte an |
+| `supabase/02_spielorte.sql` | die 17 Spielorte mit km und Fahrtzeit |
+| `supabase/03_cron.sql` | die Push-Nachricht am Sonntag um 12 Uhr |
+| `supabase/functions/push/index.ts` | verschickt die Push-Nachrichten |
+| `GEHEIM_Schluessel.txt` (liegt separat) | geheime Schlüssel, **nicht** auf GitHub hochladen |
+
+---
+
+## 1. Supabase-Projekt anlegen
+
+1. Auf **supabase.com** auf „Start your project“ klicken und mit **„Continue with GitHub“** anmelden.
+2. **New project**. Als Name `skc-nordrach` eingeben und als Region **Central EU (Frankfurt)** wählen. Ein Datenbank-Passwort erzeugen und notieren. Den Plan **Free** lassen.
+3. Warten, bis das Projekt fertig ist (1 bis 2 Minuten).
+
+## 2. Datenbank einrichten
+
+1. Links auf **SQL Editor**, dann auf **New query**.
+2. Den kompletten Inhalt von `supabase/01_schema.sql` einfügen und **Run** drücken. Es sollte „Success“ erscheinen.
+3. Eine neue Abfrage öffnen, `supabase/02_spielorte.sql` einfügen und **Run** drücken.
+
+## 3. Schlüssel in die App eintragen
+
+1. Links unten auf **Project Settings** (Zahnrad), dann auf **API Keys** bzw. **Data API**.
+2. Die **Project URL** kopieren, z. B. `https://abcdefgh.supabase.co`.
+3. Den **anon / public**- bzw. **publishable**-Schlüssel kopieren. Den **service_role / secret**-Schlüssel **nicht** nehmen.
+4. In `js/config.js` beide Werte bei `SUPABASE_URL` und `SUPABASE_ANON_KEY` eintragen. Der VAPID-Schlüssel steht schon drin.
+
+Der öffentliche Schlüssel darf auf GitHub stehen. Die Rechte in der Datenbank sorgen dafür, dass nur freigeschaltete Mitglieder etwas sehen.
+
+## 4. Login einstellen
+
+1. Links auf **Authentication**, dann **Sign In / Providers**, dann **Email**: **„Confirm email“ ausschalten** und speichern.
+   Grund: Ohne eigenen Mailserver schickt Supabase Mails nur an Mitglieder deines Supabase-Teams, also nicht an die Spieler. Neue Konten musst du in der App ohnehin selbst freischalten.
+2. Unter **Authentication → URL Configuration** bei **Site URL** die spätere App-Adresse aus Schritt 7 eintragen. Das kannst du auch nachholen.
+3. Ohne eigenen Mailserver funktioniert **„Passwort vergessen“ nicht**. Wenn jemand sein Passwort vergisst, löschst du ihn unter Authentication → Users, und er registriert sich neu. Willst du die Funktion trotzdem haben, geht das kostenlos mit Brevo: Unter Authentication → Emails → SMTP Settings tragen. Das ist optional.
+
+## 5. Push-Funktion anlegen
+
+1. Links auf **Edge Functions**, dann **Deploy a new function** und **Via Editor**.
+2. Als Name genau `push` eingeben. Den Beispielcode löschen, den Inhalt von `supabase/functions/push/index.ts` einfügen und **Deploy** drücken.
+3. In den Details der Funktion die Option **„Verify JWT“ / „Enforce JWT verification“ ausschalten**. Die Funktion prüft selbst, wer sie aufruft.
+4. **Edge Functions → Secrets**: Die vier Werte aus `GEHEIM_Schluessel.txt` als Secrets anlegen: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (mit deiner E-Mail, z. B. `mailto:daniel@...`) und `CRON_SECRET`.
+
+## 6. Sonntags-Push um 12 Uhr
+
+1. **Database → Extensions**: **pg_cron** und **pg_net** suchen und aktivieren.
+2. In `supabase/03_cron.sql` `DEIN-PROJEKT` (der Teil vor `.supabase.co`) und `DEIN-ANON-KEY` ersetzen. Das Cron-Geheimnis ist schon eingetragen.
+3. Die Datei im **SQL Editor** ausführen.
+
+Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr automatisch den nächsten Dienstag an. Der Cron-Job verschickt nur die Push-Nachricht.
+
+## 7. App auf GitHub veröffentlichen
+
+1. Auf **github.com** oben rechts auf **+**, dann **New repository**. Als Name `skc-nordrach-app` eingeben und **Public** wählen. GitHub Pages ist im kostenlosen Konto nur für öffentliche Repositories möglich.
+2. Im neuen Repository auf **„uploading an existing file“** klicken. Alle Dateien und Ordner aus diesem Paket hineinziehen, also `index.html`, `sw.js`, `manifest.webmanifest`, `css`, `js`, `icons` und gerne auch `supabase` und diese Anleitung. **`GEHEIM_Schluessel.txt` nicht hochladen.** Danach **Commit changes** drücken.
+3. **Settings → Pages**: Bei Source **„Deploy from a branch“** wählen, Branch **main** und Ordner **/(root)**, dann **Save**.
+4. Nach 1 bis 2 Minuten läuft die App unter `https://DEIN-GITHUB-NAME.github.io/skc-nordrach-app/`. Diese Adresse in Schritt 4.2 als Site URL eintragen.
+
+Änderungen machst du später genauso: die geänderte Datei auf GitHub hochladen, und nach 1 bis 2 Minuten ist sie aktiv.
+
+## 8. Loslegen
+
+1. Die App-Adresse öffnen und auf **Neues Konto** tippen. **Das erste Konto wird automatisch Vorstand.** Deshalb musst du dich als Erster registrieren.
+2. Unter 👤 → **Push einschalten**. Auf dem iPhone geht das erst, wenn die App über Teilen → „Zum Home-Bildschirm“ installiert und von dort geöffnet wurde.
+3. Den Link an die Spieler schicken. Jeder registriert sich mit Vor- und Nachnamen **genau so, wie sie im Spielbericht stehen**. Unter 👤 → **Verwaltung** schaltest du die Spieler frei, legst die Stammmannschaft (M.) fest und machst andere Vorstände zu „Vorstand“.
+4. **Spielplan**: Unter 👤 → Verwaltung → „Spielplan importieren“ die Spiele einfügen, eine Zeile pro Spiel:
+   `Spieltag;Datum;Uhrzeit;Mannschaft;Heim/Auswärts;Gegner;Spielort`
+   Das geht direkt aus dem Tab „Spielplan“ deiner Excel. Einzelne Spiele kannst du auch unter „Aufstellung → Spiel hinzufügen“ anlegen.
+5. **Spielberichte**: Unter Schnitt → Spielberichte die PDFs von kegel-sport.info hochladen, prüfen und speichern. Daraus entstehen Schnittliste und Fehlwurf-Kasse.
+
+## Was die App rechnet
+
+**Schnitt:** Heim, Auswärts und Gesamt, jeweils mit Anzahl Spiele, Volle, Abräumen, Fehlwürfen und Gesamt. Spiele mit Auswechslung zählen nicht zum Schnitt.
+
+**Auswechslung:** Die App liest „ab Wurf 61“ aus dem Bericht. Die Bahnen davor gehören dem ausgewechselten Spieler, die Bahnen danach dem eingewechselten. Die Fehlwürfe zählen getrennt in „F. Auswechseln“. Liegt der Wechsel mitten in einer Bahn, trägt der Vorstand die Fehlwürfe beim Hochladen von Hand ein.
+
+**Fehlwurf-Kasse:** 0,25 € pro Fehlwurf.
+
+**Fahrgeld:** 0,20 € pro km, hin und zurück, für die in der Aufstellung als „fährt“ markierten Spieler. Es gilt nur für Auswärtsspiele ab Spieltag 4.
+
+**Abfahrt:** Anpfiff minus 1 Stunde minus Fahrtzeit, auf 15 Minuten abgerundet. Treffpunkt ist die Hansjakob-Halle.
+
+**Training:** Die Umfrage ist von Sonntag 12 Uhr bis Dienstag 20 Uhr offen. Es gibt die Zeiten 17, 18, 19 und 20 Uhr mit maximal 4 Spielern pro Uhrzeit. Die Datenbank lässt keinen fünften Eintrag zu.
+
+Die Beträge und Regeln stehen in `js/config.js` (`EINSTELLUNGEN`) und lassen sich dort ändern.
+
+## Kosten
+
+Für einen Verein dieser Größe ist alles kostenlos. Eine Einschränkung gibt es: Supabase pausiert Gratis-Projekte nach einer Woche ohne Nutzung. Während der Saison passiert das durch die wöchentliche Umfrage nicht. Nach einer langen Sommerpause startest du das Projekt im Supabase-Dashboard mit einem Klick wieder.

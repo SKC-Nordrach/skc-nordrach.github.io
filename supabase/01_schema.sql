@@ -1,0 +1,210 @@
+-- SKC Nordrach App: Datenbank
+-- Im Supabase-Dashboard unter "SQL Editor" komplett einfügen und "Run" drücken.
+
+-- ========== Mitglieder ==========
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  vorname text not null default '',
+  nachname text not null default '',
+  mannschaft smallint check (mannschaft in (1,2,3)),          -- Stammmannschaft für die Schnittliste (M.)
+  rolle text not null default 'spieler' check (rolle in ('spieler','vorstand')),
+  freigegeben boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+-- Neues Konto -> Profil anlegen. Das allererste Konto wird automatisch Vorstand.
+create function public.neues_profil() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare erster boolean;
+begin
+  select not exists(select 1 from public.profiles) into erster;
+  insert into public.profiles(id, vorname, nachname, rolle, freigegeben)
+  values (new.id,
+          coalesce(new.raw_user_meta_data->>'vorname',''),
+          coalesce(new.raw_user_meta_data->>'nachname',''),
+          case when erster then 'vorstand' else 'spieler' end,
+          erster);
+  return new;
+end $$;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.neues_profil();
+
+create function public.ist_mitglied() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select freigegeben from public.profiles where id = auth.uid()), false) $$;
+
+create function public.ist_vorstand() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select freigegeben and rolle = 'vorstand' from public.profiles where id = auth.uid()), false) $$;
+
+-- Spieler dürfen nur ihren Namen ändern, nicht Rolle/Freigabe/Mannschaft
+create function public.profil_schutz() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.ist_vorstand() then
+    new.rolle := old.rolle; new.freigegeben := old.freigegeben; new.mannschaft := old.mannschaft;
+  end if;
+  return new;
+end $$;
+create trigger profil_schutz before update on public.profiles
+  for each row execute function public.profil_schutz();
+
+-- ========== Training dienstags ==========
+-- Umfrage-Dienstag: der Dienstag nach dem letzten Sonntag 12:00 Uhr (deutsche Zeit)
+create function public.aktueller_trainingstag() returns date
+language sql stable as $$
+  with n as (select (now() at time zone 'Europe/Berlin') as t)
+  select (case when extract(isodow from t) = 7 and t::time >= time '12:00'
+               then t::date
+               else date_trunc('week', t)::date - 1 end) + 2
+  from n $$;
+
+create table public.training (
+  id bigint generated always as identity primary key,
+  datum date not null default public.aktueller_trainingstag(),
+  uhrzeit smallint not null check (uhrzeit in (17,18,19,20)),
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (datum, uhrzeit, profile_id)
+);
+
+create function public.training_max4() returns trigger
+language plpgsql as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('training'||new.datum||new.uhrzeit));
+  if (select count(*) from public.training where datum = new.datum and uhrzeit = new.uhrzeit) >= 4 then
+    raise exception 'Um % Uhr sind schon 4 Spieler eingetragen.', new.uhrzeit;
+  end if;
+  return new;
+end $$;
+create trigger training_max4 before insert on public.training
+  for each row execute function public.training_max4();
+
+-- ========== Spielorte, Spielplan, Aufstellung ==========
+create table public.spielorte (
+  id bigint generated always as identity primary key,
+  name text not null unique,
+  adresse text not null default '',
+  km_einfach numeric(6,1) not null default 0,
+  minuten_einfach integer not null default 0,
+  heim boolean not null default false
+);
+
+create table public.spiele (
+  id bigint generated always as identity primary key,
+  spieltag smallint not null,
+  anpfiff timestamptz,
+  mannschaft smallint not null check (mannschaft in (1,2,3)),
+  heim boolean not null,
+  gegner text not null,
+  spielort_id bigint references public.spielorte(id),
+  hinweis text not null default ''
+);
+
+create table public.aufstellung (
+  spiel_id bigint not null references public.spiele(id) on delete cascade,
+  position smallint not null check (position between 1 and 7),   -- 7 = Ersatz
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  faehrt boolean not null default false,                          -- Fahrer bekommt Fahrgeld
+  primary key (spiel_id, position),
+  unique (spiel_id, profile_id)
+);
+
+-- ========== Spielberichte und Ergebnisse ==========
+create table public.spielberichte (
+  id bigint generated always as identity primary key,
+  ks_spiel_id text not null unique,                 -- Spiel-ID von kegel-sport.info
+  datum date not null,
+  spieltag smallint not null,
+  liga text not null default '',
+  mannschaft smallint check (mannschaft in (1,2,3)),
+  heim boolean not null,
+  gegner text not null default '',
+  hochgeladen_von uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table public.ergebnisse (
+  id bigint generated always as identity primary key,
+  bericht_id bigint not null references public.spielberichte(id) on delete cascade,
+  name text not null,                               -- "Nachname Vorname" wie im Spielbericht
+  gewertet boolean not null default true,           -- false = Auswechslung, zählt nur für Fehlwürfe
+  volle integer not null default 0,
+  abr integer not null default 0,
+  fw integer not null default 0,
+  ges integer not null default 0,
+  bahnen smallint not null default 4
+);
+
+-- ========== News und Arbeitseinsatz ==========
+create table public.news (
+  id bigint generated always as identity primary key,
+  titel text not null,
+  text text not null default '',
+  erstellt_von uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table public.einsaetze (
+  id bigint generated always as identity primary key,
+  titel text not null,
+  datum date not null,
+  von time, bis time,
+  ort text not null default '',
+  beschreibung text not null default ''
+);
+
+create table public.einsatz_personen (
+  einsatz_id bigint not null references public.einsaetze(id) on delete cascade,
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  aufgabe text not null default '',
+  primary key (einsatz_id, profile_id)
+);
+
+-- ========== Push ==========
+create table public.push_abos (
+  endpoint text primary key,
+  profile_id uuid not null references public.profiles(id) on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+
+-- ========== Rechte (Row Level Security) ==========
+alter table public.profiles enable row level security;
+alter table public.training enable row level security;
+alter table public.spielorte enable row level security;
+alter table public.spiele enable row level security;
+alter table public.aufstellung enable row level security;
+alter table public.spielberichte enable row level security;
+alter table public.ergebnisse enable row level security;
+alter table public.news enable row level security;
+alter table public.einsaetze enable row level security;
+alter table public.einsatz_personen enable row level security;
+alter table public.push_abos enable row level security;
+
+-- Profile: eigenes immer sichtbar (für "wartet auf Freigabe"), alle für Mitglieder
+create policy "profil lesen" on public.profiles for select using (id = auth.uid() or public.ist_mitglied());
+create policy "profil ändern" on public.profiles for update using (id = auth.uid() or public.ist_vorstand());
+create policy "profil löschen" on public.profiles for delete using (public.ist_vorstand());
+
+-- Lesen für alle freigegebenen Mitglieder, Schreiben nur Vorstand
+do $$
+declare t text;
+begin
+  foreach t in array array['spielorte','spiele','aufstellung','spielberichte','ergebnisse','news','einsaetze','einsatz_personen'] loop
+    execute format('create policy "mitglieder lesen" on public.%I for select using (public.ist_mitglied())', t);
+    execute format('create policy "vorstand schreibt" on public.%I for all using (public.ist_vorstand()) with check (public.ist_vorstand())', t);
+  end loop;
+end $$;
+
+-- Training: alle lesen, jeder trägt nur sich selbst ein und nur für den aktuellen Dienstag
+create policy "training lesen" on public.training for select using (public.ist_mitglied());
+create policy "training eintragen" on public.training for insert
+  with check (public.ist_mitglied() and profile_id = auth.uid() and datum = public.aktueller_trainingstag());
+create policy "training austragen" on public.training for delete
+  using ((profile_id = auth.uid() and datum = public.aktueller_trainingstag()) or public.ist_vorstand());
+
+-- Push-Abos: nur die eigenen
+create policy "push eigene" on public.push_abos for all
+  using (profile_id = auth.uid()) with check (profile_id = auth.uid() and public.ist_mitglied());

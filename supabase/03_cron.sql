@@ -1,0 +1,12 @@
+-- Push am Sonntag um 12 Uhr: "Neue Trainingsumfrage"
+-- Vorher in Supabase unter Database -> Extensions "pg_cron" und "pg_net" aktivieren.
+-- DEIN-PROJEKT, DEIN-ANON-KEY und DEIN-CRON-GEHEIMNIS ersetzen (siehe ANLEITUNG.md, Schritt 6).
+-- Cron läuft in UTC: 10:00 und 11:00 UTC decken Sommer- und Winterzeit ab,
+-- die Funktion sendet nur, wenn es in Deutschland gerade 12 Uhr ist.
+select cron.schedule('trainingsumfrage', '0 10,11 * * 0', $$
+  select net.http_post(
+    url := 'https://DEIN-PROJEKT.supabase.co/functions/v1/push',
+    headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','DEIN-CRON-GEHEIMNIS'),
+    body := jsonb_build_object('typ','training')
+  );
+$$);
