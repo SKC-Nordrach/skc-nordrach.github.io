@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, SAISON, EINSTELLUNGEN } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, EINSTELLUNGEN } from './config.js';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, parseSpielplanCsv } from './logic.js';
+         schnittliste, fahrgeld, parseSpielplanCsv, saisonVon } from './logic.js';
 import { parseSpielbericht } from './spielbericht.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -206,6 +206,21 @@ async function training() {
   });
 }
 
+// ---------- Saison ----------
+// Gewählte Saison: Standard ist die aktuelle, sonst die neueste mit Daten
+function saisonAuswahl(daten) {
+  const liste = [...new Set([saisonVon(), ...daten.filter(Boolean).map(saisonVon)])].sort().reverse();
+  if (!S.sub.saison || !liste.includes(S.sub.saison)) S.sub.saison = saisonVon();
+  const html = liste.length > 1
+    ? `<div class="saisonwahl"><label>Saison<select id="saisonSel">${liste.map(x => `<option ${x === S.sub.saison ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>`
+    : '';
+  return { saison: S.sub.saison, html };
+}
+function bindeSaison(neuZeichnen) {
+  $('#saisonSel')?.addEventListener('change', e => { S.sub.saison = e.target.value; S.sub.spieltag = null; neuZeichnen(); });
+}
+const inSaison = (datum, saison) => saisonVon(datum) === saison;
+
 // ---------- Aufstellung ----------
 async function ladeSpiele() {
   const [spiele, orte, auf, fahrten] = await Promise.all([
@@ -218,7 +233,9 @@ async function ladeSpiele() {
 }
 
 async function spiele() {
-  const { spiele: spListe, orte, auf, fahrten } = await ladeSpiele();
+  const { spiele: alleSpiele, orte, auf, fahrten } = await ladeSpiele();
+  const sw = saisonAuswahl(alleSpiele.map(s => s.anpfiff));
+  const spListe = alleSpiele.filter(s => inSaison(s.anpfiff, sw.saison));
   const tage = [...new Set(spListe.map(s => s.spieltag))].sort((a, b) => a - b);
   if (S.sub.spieltag == null) {
     const bald = spListe.filter(s => s.anpfiff && new Date(s.anpfiff) > Date.now() - 864e5).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff))[0];
@@ -253,6 +270,7 @@ async function spiele() {
     </div>`;
   }).join('');
   inhalt(`
+    ${sw.html}
     <div class="spieltagwahl">
       <button class="icon" data-st="-1" ${tage.indexOf(st) <= 0 ? 'disabled' : ''}>‹</button>
       <select id="stSel">${(tage.length ? tage : [st]).map(t => `<option value="${t}" ${t === st ? 'selected' : ''}>Spieltag ${t}</option>`).join('')}</select>
@@ -261,6 +279,7 @@ async function spiele() {
     ${spListe.length ? karten : '<p class="leer">Noch kein Spielplan eingetragen.' + (vorstand() ? ' Unter 👤 → Verwaltung kannst du ihn importieren.' : '') + '</p>'}
     ${vorstand() ? `<details class="karte" ${S.sub.spielForm ? 'open' : ''}><summary>${S.sub.spielForm?.id ? 'Spiel ändern' : 'Spiel hinzufügen'}</summary>${spielFormular(S.sub.spielForm, orte, st)}</details>` : ''}`);
 
+  bindeSaison(spiele);
   $('#stSel').onchange = e => { S.sub.spieltag = +e.target.value; S.sub.bearbeite = null; spiele(); };
   document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
     S.sub.spieltag = tage[tage.indexOf(st) + +b.dataset.st]; S.sub.bearbeite = null; spiele();
@@ -360,16 +379,23 @@ async function schnitt() {
   const kopf = `<div class="reiter">${reiter.map(([id, t]) => `<button data-sub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
   const binde = () => document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.sub.schnitt = b.dataset.sub; schnitt(); });
   if (sub === 'berichte') { inhalt(kopf + '<div id="berichte"></div>'); binde(); return berichte(); }
-  if (sub === 'fahrgeld') { await fahrgeldAnsicht(kopf); binde(); return; }
+  const [ber, sp0] = await Promise.all([
+    pruef(sb.from('spielberichte').select('datum')), pruef(sb.from('spiele').select('anpfiff')),
+  ]);
+  const sw = saisonAuswahl([...ber.map(b => b.datum), ...sp0.map(s => s.anpfiff)]);
+  const kopfS = kopf + sw.html;
+  const fertig = () => { binde(); bindeSaison(schnitt); };
+  if (sub === 'fahrgeld') { await fahrgeldAnsicht(kopfS, sw.saison); fertig(); return; }
 
-  const erg = await pruef(sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag)').limit(5000));
+  const erg = (await pruef(sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag, datum)').limit(5000)))
+    .filter(e => inSaison(e.spielberichte.datum, sw.saison));
   const liste = schnittliste(erg.map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft })), S.mitglieder);
   const letzter = Math.max(0, ...erg.map(e => e.spielberichte.spieltag));
 
   if (sub === 'liste') {
     const z = (s) => s.spiele ? `<td>${s.spiele}</td><td>${n2(s.volle)}</td><td>${n2(s.abr)}</td><td>${n2(s.fw)}</td><td class="fett">${n2(s.ges)}</td>`
       : `<td>0</td><td colspan="4" class="grau">–</td>`;
-    inhalt(kopf + `<div class="karte"><h2>${esc(VEREIN)} ${SAISON}</h2><p class="klein">Stand nach Spieltag ${letzter || '–'}. Ausgewechselte Spiele zählen nicht zum Schnitt.</p></div>
+    inhalt(kopfS + `<div class="karte"><h2>${esc(VEREIN)} ${sw.saison}</h2><p class="klein">Stand nach Spieltag ${letzter || '–'}. Ausgewechselte Spiele zählen nicht zum Schnitt.</p></div>
     ${liste.zeilen.length ? `<div class="tabelle"><table>
       <thead><tr><th rowspan="2">Pl.</th><th rowspan="2" class="links">Name</th><th rowspan="2">M.</th>
         <th colspan="5" class="gruppe heimf">Heim</th><th colspan="5" class="gruppe auswf">Auswärts</th><th colspan="5" class="gruppe">Gesamt</th></tr>
@@ -377,19 +403,21 @@ async function schnitt() {
       <tbody>${liste.zeilen.map(r => `<tr><td>${r.platz}</td><td class="links name">${esc(r.name)}</td><td>${r.mannschaft ?? ''}</td>${z(r.heim)}${z(r.auswaerts)}${z(r.gesamt)}</tr>`).join('')}</tbody>
     </table></div>` : '<p class="leer">Noch keine Spielberichte hochgeladen.</p>'}`);
   } else {
-    inhalt(kopf + `
-    <div class="karte"><h2>Fehlwurf-Geld</h2><p class="klein">${euro(EINSTELLUNGEN.euroProFehlwurf)} pro Fehlwurf. Bei Auswechslungen zählen die Fehlwürfe extra.</p>
+    inhalt(kopfS + `
+    <div class="karte"><h2>Fehlwurf-Geld ${sw.saison}</h2><p class="klein">${euro(EINSTELLUNGEN.euroProFehlwurf)} pro Fehlwurf. Bei Auswechslungen zählen die Fehlwürfe extra.</p>
       <p class="summe">Gesamt: <strong>${euro(liste.summe)}</strong></p></div>
     ${liste.zeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Fehlwürfe €</th><th>F. Auswechseln €</th><th>Summe</th></tr></thead>
       <tbody>${liste.zeilen.slice().sort((a, b) => (b.fw_euro + b.fw_wechsel_euro) - (a.fw_euro + a.fw_wechsel_euro)).map(r => `<tr><td class="links name">${esc(r.name)}</td>
         <td>${euro(r.fw_euro)}</td><td>${r.fw_wechsel_euro ? euro(r.fw_wechsel_euro) : ''}</td><td class="fett">${euro(r.fw_euro + r.fw_wechsel_euro)}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="leer">Noch keine Spielberichte hochgeladen.</p>'}`);
   }
-  binde();
+  fertig();
 }
 
-async function fahrgeldAnsicht(kopf) {
-  const { spiele: sp, orte, fahrten } = await ladeSpiele();
+async function fahrgeldAnsicht(kopf, saison) {
+  const daten = await ladeSpiele();
+  const { orte, fahrten } = daten;
+  const sp = daten.spiele.filter(s => inSaison(s.anpfiff, saison));
   const fg = fahrgeld(sp, fahrten, orte);
   const zeilen = [...fg.entries()].map(([id, v]) => ({ name: name(person(id)), ...v })).sort((a, b) => b.euro - a.euro);
   const ort = id => orte.find(o => o.id === id);
@@ -397,7 +425,7 @@ async function fahrgeldAnsicht(kopf) {
     .filter(f => f.s && !f.s.heim && f.s.spieltag >= EINSTELLUNGEN.fahrgeldAbSpieltag(f.s.anpfiff))
     .sort((a, b) => a.s.spieltag - b.s.spieltag || a.s.mannschaft - b.s.mannschaft);
   inhalt(kopf + `
-    <div class="karte"><h2>Fahrgeld</h2><p class="klein">${euro(EINSTELLUNGEN.euroProKm)} pro km (hin und zurück) für jeden eingetragenen Fahrer bei Auswärtsspielen. In der Saison 2026/2027 zählt es ab Spieltag 4, ab der nächsten Saison ab Spieltag 1. Fahrer trägt der Vorstand unter „Aufstellung“ beim jeweiligen Spiel ein.</p>
+    <div class="karte"><h2>Fahrgeld ${saison}</h2><p class="klein">${euro(EINSTELLUNGEN.euroProKm)} pro km (hin und zurück) für jeden eingetragenen Fahrer bei Auswärtsspielen. In der Saison 2026/2027 zählt es ab Spieltag 4, ab der nächsten Saison ab Spieltag 1. Fahrer trägt der Vorstand unter „Aufstellung“ beim jeweiligen Spiel ein.</p>
       <p class="summe">Gesamt: <strong>${euro(zeilen.reduce((a, b) => a + b.euro, 0))}</strong></p></div>
     ${zeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Fahrer</th><th>Fahrten</th><th>km</th><th>€</th></tr></thead>
       <tbody>${zeilen.map(r => `<tr><td class="links name">${esc(r.name)}</td><td>${r.fahrten}</td><td>${n2(r.km)}</td><td class="fett">${euro(r.euro)}</td></tr>`).join('')}</tbody></table></div>

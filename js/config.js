@@ -4,7 +4,7 @@ export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiO
 export const VAPID_PUBLIC_KEY = 'BGn8aJB8K4Uau3hS9u8Yay9SydGJ_FdiY2r9aK0tkJmi7NL_tXol_bpIJFNzjer-83gFZblwVPBTHoaZc_-nsjo';
 
 export const VEREIN = 'SKC Nordrach';
-export const SAISON = '2026/2027';
+
 
 export const EINSTELLUNGEN = {
   euroProFehlwurf: 0.25,

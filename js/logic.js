@@ -1,6 +1,13 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
 import { EINSTELLUNGEN } from './config.js';
 
+// Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
+export function saisonVon(datum) {
+  const d = datum ? new Date(datum) : new Date();
+  const y = d.getFullYear();
+  return d.getMonth() >= 6 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
+}
+
 export const MANNSCHAFTEN = { 1: 'Männer 1', 2: 'Mixed 1', 3: 'Mixed 2' };
 export const UHRZEITEN = [17, 18, 19, 20];
 export const MAX_PRO_UHRZEIT = 4;

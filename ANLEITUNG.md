@@ -86,6 +86,8 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Fehlwurf-Geld:** 0,25 € pro Fehlwurf.
 
+**Saisons:** Schnittliste, Fehlwurf-Geld, Fahrgeld und Aufstellung zeigen immer eine Saison, von Juli bis Juni. Die Saison ergibt sich aus dem Datum des Spiels bzw. Spielberichts. Alte Saisons bleiben erhalten und lassen sich oben über „Saison“ auswählen, sobald es mehr als eine gibt.
+
 **Fahrgeld:** 0,20 € pro km, hin und zurück, für jeden Fahrer, den der Vorstand unter „Aufstellung“ beim jeweiligen Auswärtsspiel mit „Fahrer eintragen“ erfasst. Das geht auch nach dem Spieltag. Es gilt nur für Auswärtsspiele, in der Saison 2026/2027 ab Spieltag 4, ab der Saison 2027/2028 ab Spieltag 1. Spiele bis 30.06.2027 zählen zur Saison 2026/2027. Die Übersicht steht unter Schnitt → Fahrgeld.
 
 **Abfahrt:** Spielbeginn minus 1 Stunde minus Fahrtzeit, auf 15 Minuten abgerundet. Treffpunkt ist die Hansjakob-Halle.
