@@ -10,3 +10,12 @@ select cron.schedule('trainingsumfrage', '0 10,11 * * 0', $$
     body := jsonb_build_object('typ','training')
   );
 $$);
+
+-- Erinnerung am Vortag um 18 Uhr an alle Aufgestellten (16 und 17 Uhr UTC, die Funktion prüft die deutsche Uhrzeit)
+select cron.schedule('spiel-erinnerung', '0 16,17 * * *', $$
+  select net.http_post(
+    url := 'https://DEIN-PROJEKT.supabase.co/functions/v1/push',
+    headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','DEIN-CRON-GEHEIMNIS'),
+    body := jsonb_build_object('typ','erinnerung')
+  );
+$$);

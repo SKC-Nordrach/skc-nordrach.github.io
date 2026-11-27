@@ -1,6 +1,8 @@
 // Supabase Edge Function "push": verschickt Web-Push-Nachrichten an die App.
 // Aufruf 1: aus der App durch den Vorstand  -> { titel, text, url, an?: [profile_id] }
-// Aufruf 2: per Cron am Sonntag             -> { typ: "training" } mit Header x-cron-secret
+// Aufruf 2: per Cron                        -> { typ: "training" | "erinnerung" } mit Header x-cron-secret
+//   training:   Sonntag 12 Uhr, an alle
+//   erinnerung: täglich 18 Uhr, an die Aufgestellten der Spiele von morgen
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
@@ -10,63 +12,106 @@ const CORS = {
 };
 const antwort = (daten: unknown, status = 200) =>
   new Response(JSON.stringify(daten), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+const MANNSCHAFTEN: Record<number, string> = { 1: "Männer 1", 2: "Mixed 1", 3: "Mixed 2" };
 
 function berlin(d = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Berlin", weekday: "short", hour: "2-digit", hour12: false, day: "2-digit", month: "2-digit",
+    timeZone: "Europe/Berlin", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false,
+    day: "2-digit", month: "2-digit", year: "numeric",
   }).formatToParts(d).map((x) => [x.type, x.value]));
-  return { wd: p.weekday, h: Number(p.hour) % 24, tag: p.day, monat: p.month };
+  return { wd: p.weekday, h: Number(p.hour) % 24, min: p.minute, tag: p.day, monat: p.month, jahr: p.year,
+    iso: `${p.year}-${p.month}-${p.day}`, zeit: `${p.hour}:${p.minute}` };
 }
+// Abfahrt = Spielbeginn - 1 Stunde - Fahrtzeit, auf 15 Minuten abgerundet
+const abfahrt = (anpfiff: string, minuten: number) => {
+  const ms = new Date(anpfiff).getTime() - (60 + minuten) * 60000;
+  return new Date(Math.floor(ms / 900000) * 900000);
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const body = await req.json().catch(() => ({}));
-  let titel = "", text = "", url = "./", an: string[] | null = null;
-
-  const cron = req.headers.get("x-cron-secret");
-  if (cron) {
-    if (cron !== Deno.env.get("CRON_SECRET")) return antwort({ fehler: "Falsches Cron-Geheimnis" }, 403);
-    const b = berlin();
-    // Cron läuft um 10 und 11 Uhr UTC: nur senden, wenn es in Deutschland Sonntag 12 Uhr ist
-    if (body.typ !== "training" || b.wd !== "Sun" || b.h !== 12) return antwort({ uebersprungen: true, berlin: b });
-    const di = berlin(new Date(Date.now() + 2 * 864e5));
-    titel = "Trainingsumfrage ist offen";
-    text = `Dienstag, ${di.tag}.${di.monat}.: Trag dich für 17, 18, 19 oder 20 Uhr ein (max. 4 pro Uhrzeit).`;
-    url = "./?tab=training";
-  } else {
-    const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
-    const { data: u } = await admin.auth.getUser(jwt);
-    if (!u?.user) return antwort({ fehler: "Nicht angemeldet" }, 401);
-    const { data: p } = await admin.from("profiles").select("rolle, freigegeben").eq("id", u.user.id).single();
-    if (!p?.freigegeben || p.rolle !== "vorstand") return antwort({ fehler: "Nur der Vorstand darf Push senden" }, 403);
-    titel = String(body.titel ?? "SKC Nordrach").slice(0, 80);
-    text = String(body.text ?? "").slice(0, 200);
-    url = String(body.url ?? "./");
-    an = Array.isArray(body.an) ? body.an : null;
-  }
-
-  let q = admin.from("push_abos").select("endpoint, p256dh, auth, profiles!inner(freigegeben)").eq("profiles.freigegeben", true);
-  if (an) q = q.in("profile_id", an);
-  const { data: abos, error } = await q;
-  if (error) return antwort({ fehler: error.message }, 500);
-
   webpush.setVapidDetails(
     Deno.env.get("VAPID_SUBJECT") ?? "mailto:vorstand@example.com",
     Deno.env.get("VAPID_PUBLIC_KEY")!,
     Deno.env.get("VAPID_PRIVATE_KEY")!,
   );
-  const nutzlast = JSON.stringify({ titel, text, url });
-  let gesendet = 0, entfernt = 0, fehler = 0;
-  await Promise.all((abos ?? []).map(async (a) => {
-    try {
-      await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, nutzlast, { TTL: 86400 });
-      gesendet++;
-    } catch (e) {
-      const code = (e as { statusCode?: number }).statusCode;
-      if (code === 404 || code === 410) { await admin.from("push_abos").delete().eq("endpoint", a.endpoint); entfernt++; }
-      else fehler++;
+
+  // Verschickt eine Nachricht an alle (an = null) oder an bestimmte Profile
+  async function sende(titel: string, text: string, url: string, an: string[] | null) {
+    let q = admin.from("push_abos").select("endpoint, p256dh, auth, profiles!inner(freigegeben)").eq("profiles.freigegeben", true);
+    if (an) q = q.in("profile_id", an);
+    const { data: abos, error } = await q;
+    if (error) throw error;
+    const nutzlast = JSON.stringify({ titel, text, url });
+    let gesendet = 0, entfernt = 0, fehler = 0;
+    await Promise.all((abos ?? []).map(async (a) => {
+      try {
+        await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, nutzlast, { TTL: 86400 });
+        gesendet++;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) { await admin.from("push_abos").delete().eq("endpoint", a.endpoint); entfernt++; }
+        else fehler++;
+      }
+    }));
+    return { gesendet, entfernt, fehler };
+  }
+
+  try {
+    const cron = req.headers.get("x-cron-secret");
+    if (cron) {
+      if (cron !== Deno.env.get("CRON_SECRET")) return antwort({ fehler: "Falsches Cron-Geheimnis" }, 403);
+      const b = berlin();
+
+      if (body.typ === "training") {
+        // Cron läuft um 10 und 11 Uhr UTC: nur senden, wenn es in Deutschland Sonntag 12 Uhr ist
+        if (b.wd !== "Sun" || b.h !== 12) return antwort({ uebersprungen: true, berlin: b });
+        const di = berlin(new Date(Date.now() + 2 * 864e5));
+        return antwort(await sende("Trainingsumfrage ist offen",
+          `Dienstag, ${di.tag}.${di.monat}.: Trag dich für 17, 18, 19 oder 20 Uhr ein (max. 4 pro Uhrzeit).`, "./?tab=training", null));
+      }
+
+      if (body.typ === "erinnerung") {
+        // Cron läuft um 16 und 17 Uhr UTC: nur um 18 Uhr deutscher Zeit senden
+        if (b.h !== 18 && !body.test) return antwort({ uebersprungen: true, berlin: b });
+        const morgen = berlin(new Date(Date.now() + 864e5)).iso;
+        const von = new Date(Date.now() - 864e5).toISOString(), bis = new Date(Date.now() + 3 * 864e5).toISOString();
+        const { data: spiele, error } = await admin.from("spiele")
+          .select("id, mannschaft, heim, gegner, anpfiff, spielorte(name, minuten_einfach), aufstellung(profile_id, position)")
+          .gte("anpfiff", von).lte("anpfiff", bis);
+        if (error) throw error;
+        const ergebnis = [];
+        for (const s of (spiele ?? []).filter((s) => berlin(new Date(s.anpfiff)).iso === morgen)) {
+          const an = (s.aufstellung ?? []).map((a: { profile_id: string }) => a.profile_id);
+          if (!an.length) continue;
+          const ort = s.spielorte as unknown as { name: string; minuten_einfach: number } | null;
+          const beginn = berlin(new Date(s.anpfiff)).zeit;
+          const text = s.heim
+            ? `Heimspiel gegen ${s.gegner}, Spielbeginn ${beginn} Uhr im Kegelstüble.`
+            : `Auswärts gegen ${s.gegner}, Spielbeginn ${beginn} Uhr. Abfahrt ${berlin(abfahrt(s.anpfiff, ort?.minuten_einfach ?? 0)).zeit} Uhr an der Hansjakob-Halle${ort ? ` (${ort.name})` : ""}.`;
+          if (body.test) { ergebnis.push({ spiel: s.id, an: an.length, text }); continue; }
+          ergebnis.push({ spiel: s.id, ...(await sende(`Morgen: ${MANNSCHAFTEN[s.mannschaft]}`, text, "./?tab=spiele", an)) });
+        }
+        return antwort({ morgen, ergebnis });
+      }
+      return antwort({ fehler: "Unbekannter Typ" }, 400);
     }
-  }));
-  return antwort({ gesendet, entfernt, fehler });
+
+    // Aufruf aus der App: nur Vorstand
+    const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
+    const { data: u } = await admin.auth.getUser(jwt);
+    if (!u?.user) return antwort({ fehler: "Nicht angemeldet" }, 401);
+    const { data: p } = await admin.from("profiles").select("rolle, freigegeben").eq("id", u.user.id).single();
+    if (!p?.freigegeben || p.rolle !== "vorstand") return antwort({ fehler: "Nur der Vorstand darf Push senden" }, 403);
+    return antwort(await sende(
+      String(body.titel ?? "SKC Nordrach").slice(0, 80),
+      String(body.text ?? "").slice(0, 200),
+      String(body.url ?? "./"),
+      Array.isArray(body.an) ? body.an : null,
+    ));
+  } catch (e) {
+    return antwort({ fehler: String((e as Error).message ?? e) }, 500);
+  }
 });

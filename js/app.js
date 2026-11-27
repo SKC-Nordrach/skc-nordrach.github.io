@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, EINSTELLUNGEN } from './config.js';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, parseSpielplanCsv, saisonVon } from './logic.js';
+         schnittliste, fahrgeld, parseSpielplanCsv, saisonVon, verlauf } from './logic.js';
 import { parseSpielbericht } from './spielbericht.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -43,8 +43,9 @@ const aktiv = () => S.mitglieder.filter(m => m.freigegeben);
 // Für Aufstellung, Fahrer und Einsätze: freigeschaltete Mitglieder und Spieler ohne App-Konto
 const waehlbar = () => S.mitglieder.filter(m => m.freigegeben || !m.konto)
   .sort((a, b) => (a.nachname + a.vorname).localeCompare(b.nachname + b.vorname, 'de'));
-const personOptionen = (sel, leer = '– frei –') =>
-  `<option value="">${leer}</option>` + waehlbar().map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('');
+const ZEICHEN = { ja: '✅ ', nein: '❌ ' };
+const personOptionen = (sel, leer = '– frei –', rueck = null) =>
+  `<option value="">${leer}</option>` + waehlbar().map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${rueck ? (ZEICHEN[rueck.get(m.id)] ?? '❔ ') : ''}${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('');
 
 // ---------- Start / Login ----------
 async function start() {
@@ -246,6 +247,8 @@ async function spiele() {
   }
   const st = S.sub.spieltag;
   const ort = id => orte.find(o => o.id === id);
+  const rueckListe = await pruef(sb.from('verfuegbarkeit').select('*').eq('saison', sw.saison).eq('spieltag', st));
+  const rueck = new Map(rueckListe.map(r => [r.profile_id, r.status]));
   const karten = [1, 2, 3].map(m => {
     const s = spListe.find(x => x.spieltag === st && x.mannschaft === m);
     if (!s) return `<div class="karte spiel frei"><div class="spielkopf"><strong>${MANNSCHAFTEN[m]}</strong><span class="badge grau">Spielfrei</span></div></div>`;
@@ -264,7 +267,7 @@ async function spiele() {
           <dt>Strecke</dt><dd>${n2(o.km_einfach * 2)} km hin und zurück, ca. ${o.minuten_einfach} Min. einfach</dd>` : ''}
         ${s.hinweis ? `<dt>Hinweis</dt><dd>${esc(s.hinweis)}</dd>` : ''}
       </dl>
-      ${bearbeiten ? aufstellungEditor(s, leute) : `
+      ${bearbeiten ? aufstellungEditor(s, leute, rueck) : `
         <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${esc(name(person(a.profile_id)))}</li>`).join('')
           : '<li class="frei">Aufstellung noch offen</li>'}</ol>
         ${vorstand() ? `<button class="btn zweit" data-bearb="${s.id}">Aufstellung bearbeiten</button>
@@ -279,10 +282,17 @@ async function spiele() {
       <select id="stSel">${(tage.length ? tage : [st]).map(t => `<option value="${t}" ${t === st ? 'selected' : ''}>Spieltag ${t}</option>`).join('')}</select>
       <button class="icon" data-st="1" ${tage.indexOf(st) >= tage.length - 1 ? 'disabled' : ''}>›</button>
     </div>
+    ${spListe.length ? verfuegbarkeitKarte(st, rueck, rueckListe) : ''}
     ${spListe.length ? karten : '<p class="leer">Noch kein Spielplan eingetragen.' + (vorstand() ? ' Unter 👤 → Verwaltung kannst du ihn importieren.' : '') + '</p>'}
     ${vorstand() ? `<details class="karte" ${S.sub.spielForm ? 'open' : ''}><summary>${S.sub.spielForm?.id ? 'Spiel ändern' : 'Spiel hinzufügen'}</summary>${spielFormular(S.sub.spielForm, orte, st)}</details>` : ''}`);
 
   bindeSaison(spiele);
+  const melde = async (pid, status) => {
+    if (status) await pruef(sb.from('verfuegbarkeit').upsert({ saison: sw.saison, spieltag: st, profile_id: pid, status, geaendert: new Date().toISOString() }));
+    else await pruef(sb.from('verfuegbarkeit').delete().eq('saison', sw.saison).eq('spieltag', st).eq('profile_id', pid));
+    spiele();
+  };
+  document.querySelectorAll('[data-melde]').forEach(b => b.onclick = () => melde(b.dataset.pid || S.ich.id, b.dataset.melde));
   $('#stSel').onchange = e => { S.sub.spieltag = +e.target.value; S.sub.bearbeite = null; spiele(); };
   document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
     S.sub.spieltag = tage[tage.indexOf(st) + +b.dataset.st]; S.sub.bearbeite = null; spiele();
@@ -334,6 +344,29 @@ async function spiele() {
   });
 }
 
+function verfuegbarkeitKarte(st, rueck, liste) {
+  const meins = rueck.get(S.ich.id);
+  const knopf = (status, text, pid = '') => {
+    const an = (pid ? rueck.get(pid) : meins) === status;
+    return `<button class="btn klein ${an ? (status === 'ja' ? 'gruen' : 'rot') : 'zweit'}" data-melde="${an ? '' : status}" data-pid="${pid}">${text}</button>`;
+  };
+  const leute = waehlbar();
+  const ja = leute.filter(m => rueck.get(m.id) === 'ja'), nein = leute.filter(m => rueck.get(m.id) === 'nein');
+  const offen = leute.filter(m => !rueck.has(m.id));
+  const namen = l => l.map(m => esc(name(m))).join(', ') || '–';
+  return `<div class="karte verf">
+    <div class="zeile-karte"><strong>Kannst du an Spieltag ${st} spielen?</strong></div>
+    <div class="knoepfe">${knopf('ja', '✅ Ich kann')} ${knopf('nein', '❌ Ich kann nicht')}</div>
+    <p class="klein">${meins ? 'Tippe nochmal, um deine Antwort zurückzunehmen.' : 'Noch keine Antwort von dir.'} Gilt für das ganze Wochenende.</p>
+    <details><summary class="klein">Rückmeldungen: ${ja.length} ✅ · ${nein.length} ❌ · ${offen.length} ❔</summary>
+      <p class="klein"><strong>Zugesagt:</strong> ${namen(ja)}</p>
+      <p class="klein"><strong>Abgesagt:</strong> ${namen(nein)}</p>
+      <p class="klein"><strong>Keine Antwort:</strong> ${namen(offen)}</p>
+      ${vorstand() ? `<p class="klein">Als Vorstand kannst du für andere eintragen, z. B. wenn jemand Bescheid gibt, der die App nicht nutzt:</p>
+        ${leute.map(m => `<div class="verfzeile"><span>${esc(m.nachname)} ${esc(m.vorname)}</span><span>${knopf('ja', '✅', m.id)} ${knopf('nein', '❌', m.id)}</span></div>`).join('')}` : ''}
+    </details></div>`;
+}
+
 function fahrerBlock(s, o, fahrerIds) {
   const ab = EINSTELLUNGEN.fahrgeldAbSpieltag(s.anpfiff);
   const zaehlt = s.spieltag >= ab;
@@ -349,12 +382,13 @@ function fahrerBlock(s, o, fahrerIds) {
     ${vorstand() ? `<button class="btn zweit klein" data-fahrer="${s.id}">Fahrer eintragen</button>` : ''}</div>`;
 }
 
-function aufstellungEditor(s, leute) {
+function aufstellungEditor(s, leute, rueck) {
   const bei = p => leute.find(a => a.position === p);
   return `<form id="aufForm" class="aufedit">
     ${[1, 2, 3, 4, 5, 6, 7].map(p => `<div class="zeile"><span class="nr">${p === 7 ? 'E' : p}</span>
-      <select name="p${p}">${personOptionen(bei(p)?.profile_id, p === 7 ? '– kein Ersatz –' : '– frei –')}</select>
+      <select name="p${p}">${personOptionen(bei(p)?.profile_id, p === 7 ? '– kein Ersatz –' : '– frei –', rueck)}</select>
 </div>`).join('')}
+    <p class="klein">✅ hat zugesagt · ❌ hat abgesagt · ❔ keine Rückmeldung</p>
     <label class="check"><input type="checkbox" name="push" checked> Eingeteilte per Push benachrichtigen</label>
     <button class="btn">Speichern</button> <button type="button" class="btn zweit" id="abbrechen">Abbrechen</button>
   </form>`;
@@ -380,41 +414,119 @@ async function schnitt() {
   const sub = S.sub.schnitt ?? 'liste';
   const reiter = [['liste', 'Schnittliste'], ['fwgeld', 'Fehlwurf-Geld'], ['fahrgeld', 'Fahrgeld'], ...(vorstand() ? [['berichte', 'Berichte']] : [])];
   const kopf = `<div class="reiter">${reiter.map(([id, t]) => `<button data-sub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
-  const binde = () => document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.sub.schnitt = b.dataset.sub; schnitt(); });
+  const binde = () => document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.sub.schnitt = b.dataset.sub; S.sub.spieler = null; schnitt(); });
   if (sub === 'berichte') { inhalt(kopf + '<div id="berichte"></div>'); binde(); return berichte(); }
   const [ber, sp0] = await Promise.all([
     pruef(sb.from('spielberichte').select('datum')), pruef(sb.from('spiele').select('anpfiff')),
   ]);
   const sw = saisonAuswahl([...ber.map(b => b.datum), ...sp0.map(s => s.anpfiff)]);
   const kopfS = kopf + sw.html;
-  const fertig = () => { binde(); bindeSaison(schnitt); };
+  const fertig = () => { binde(); bindeSaison(schnitt); bindeKasse(sw.saison); };
   if (sub === 'fahrgeld') { await fahrgeldAnsicht(kopfS, sw.saison); fertig(); return; }
 
-  const erg = (await pruef(sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag, datum)').limit(5000)))
-    .filter(e => inSaison(e.spielberichte.datum, sw.saison));
-  const liste = schnittliste(erg.map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft })), S.mitglieder);
-  const letzter = Math.max(0, ...erg.map(e => e.spielberichte.spieltag));
+  const erg = (await pruef(sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag, datum, gegner)').limit(5000)))
+    .filter(e => inSaison(e.spielberichte.datum, sw.saison))
+    .map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum,
+      spieltag: e.spielberichte.spieltag, gegner: e.spielberichte.gegner }));
+  const liste = schnittliste(erg, S.mitglieder);
+  const letzter = Math.max(0, ...erg.map(e => e.spieltag));
+
+  if (sub === 'liste' && S.sub.spieler) { spielerAnsicht(kopfS, S.sub.spieler, erg, liste); fertig(); return; }
 
   if (sub === 'liste') {
     const z = (s) => s.spiele ? `<td>${s.spiele}</td><td>${n2(s.volle)}</td><td>${n2(s.abr)}</td><td>${n2(s.fw)}</td><td class="fett">${n2(s.ges)}</td>`
       : `<td>0</td><td colspan="4" class="grau">–</td>`;
-    inhalt(kopfS + `<div class="karte"><h2>${esc(VEREIN)} ${sw.saison}</h2><p class="klein">Stand nach Spieltag ${letzter || '–'}. Ausgewechselte Spiele zählen nicht zum Schnitt.</p></div>
+    const pfeil = t => t == null || Math.abs(t) < 0.005 ? '' : t > 0
+      ? `<span class="trend hoch" title="Schnitt um ${n2(t)} verbessert">▲</span>` : `<span class="trend runter" title="Schnitt um ${n2(-t)} verschlechtert">▼</span>`;
+    inhalt(kopfS + `<div class="karte"><h2>${esc(VEREIN)} ${sw.saison}</h2><p class="klein">Stand nach Spieltag ${letzter || '–'}. Ausgewechselte Spiele zählen nicht zum Schnitt.
+      <span class="trend hoch">▲</span>/<span class="trend runter">▼</span> zeigt, ob der Schnitt mit dem letzten Spiel gestiegen oder gefallen ist. „Vorspr.“ ist der Abstand zum nächsten Platz. Tippe auf einen Namen für den Verlauf.</p></div>
     ${liste.zeilen.length ? `<div class="tabelle"><table class="schnitt">
       <thead><tr><th rowspan="2">Pl.</th><th rowspan="2" class="links">Name</th><th rowspan="2">M.</th>
-        <th colspan="5" class="gruppe heimf">Heim</th><th colspan="5" class="gruppe auswf">Auswärts</th><th colspan="5" class="gruppe">Gesamt</th></tr>
-        <tr>${'<th>Sp.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th>'.repeat(3)}</tr></thead>
-      <tbody>${liste.zeilen.map(r => `<tr><td>${r.platz}</td><td class="links name">${esc(r.name)}</td><td>${r.mannschaft ?? ''}</td>${z(r.heim)}${z(r.auswaerts)}${z(r.gesamt)}</tr>`).join('')}</tbody>
+        <th colspan="5" class="gruppe heimf">Heim</th><th colspan="5" class="gruppe auswf">Auswärts</th><th colspan="6" class="gruppe">Gesamt</th></tr>
+        <tr>${'<th>Sp.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th>'.repeat(3)}<th>Vorspr.</th></tr></thead>
+      <tbody>${liste.zeilen.map(r => `<tr><td>${r.platz}</td><td class="links name"><a href="#" data-spieler="${esc(r.name)}">${esc(r.name)}</a> ${pfeil(r.trend)}</td><td>${r.mannschaft ?? ''}</td>${z(r.heim)}${z(r.auswaerts)}${z(r.gesamt)}
+        <td class="grau">${r.vorsprung == null ? '' : '+' + n2(r.vorsprung)}</td></tr>`).join('')}</tbody>
     </table></div>` : '<p class="leer">Noch keine Spielberichte hochgeladen.</p>'}`);
+    document.querySelectorAll('[data-spieler]').forEach(a => a.onclick = e => { e.preventDefault(); S.sub.spieler = a.dataset.spieler; schnitt(); scrollTo(0, 0); });
   } else {
+    const status = await ladeKasse(sw.saison, 'fehlwurf');
+    const zeilen = liste.zeilen.map(r => ({ name: r.name, fw: r.fw_euro, wechsel: r.fw_wechsel_euro, summe: r.fw_euro + r.fw_wechsel_euro }))
+      .filter(r => r.summe > 0).sort((a, b) => b.summe - a.summe);
     inhalt(kopfS + `
-    <div class="karte"><h2>Fehlwurf-Geld ${sw.saison}</h2><p class="klein">${euro(EINSTELLUNGEN.euroProFehlwurf)} pro Fehlwurf. Bei Auswechslungen zählen die Fehlwürfe extra.</p>
-      <p class="summe">Gesamt: <strong>${euro(liste.summe)}</strong></p></div>
-    ${liste.zeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Fehlwürfe €</th><th>F. Auswechseln €</th><th>Summe</th></tr></thead>
-      <tbody>${liste.zeilen.slice().sort((a, b) => (b.fw_euro + b.fw_wechsel_euro) - (a.fw_euro + a.fw_wechsel_euro)).map(r => `<tr><td class="links name">${esc(r.name)}</td>
-        <td>${euro(r.fw_euro)}</td><td>${r.fw_wechsel_euro ? euro(r.fw_wechsel_euro) : ''}</td><td class="fett">${euro(r.fw_euro + r.fw_wechsel_euro)}</td></tr>`).join('')}</tbody></table></div>`
+    <div class="karte"><h2>Fehlwurf-Geld ${sw.saison}</h2><p class="klein">${euro(EINSTELLUNGEN.euroProFehlwurf)} pro Fehlwurf. Bei Auswechslungen zählen die Fehlwürfe extra. Fällig nach Saisonende.</p>
+      ${kasseSumme(zeilen, status)}</div>
+    ${zeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Fehlwürfe €</th><th>F. Auswechseln €</th><th>Summe</th><th>Bezahlt</th></tr></thead>
+      <tbody>${zeilen.map(r => `<tr class="${status.has(r.name) ? 'erledigt' : ''}"><td class="links name">${esc(r.name)}</td>
+        <td>${euro(r.fw)}</td><td>${r.wechsel ? euro(r.wechsel) : ''}</td><td class="fett">${euro(r.summe)}</td><td>${kasseHaken('fehlwurf', r.name, status)}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="leer">Noch keine Spielberichte hochgeladen.</p>'}`);
   }
   fertig();
+}
+
+// ----- Bezahlt-Haken -----
+async function ladeKasse(saison, art) {
+  const l = await pruef(sb.from('kasse_status').select('*').eq('saison', saison).eq('art', art));
+  return new Map(l.map(x => [x.name, x.erledigt_am]));
+}
+function kasseSumme(zeilen, status) {
+  const ges = zeilen.reduce((a, r) => a + r.summe, 0);
+  const bezahlt = zeilen.filter(r => status.has(r.name)).reduce((a, r) => a + r.summe, 0);
+  return `<p class="summe">Gesamt: <strong>${euro(ges)}</strong></p>
+    <p class="klein">Erledigt: ${euro(bezahlt)} · Offen: <strong>${euro(ges - bezahlt)}</strong></p>`;
+}
+function kasseHaken(art, nm, status) {
+  const am = status.get(nm);
+  if (!vorstand()) return am ? `<span title="erledigt am ${fDatum(am)}">✅</span>` : '';
+  return `<input type="checkbox" class="haken" data-art="${art}" data-name="${esc(nm)}" ${am ? 'checked' : ''} title="${am ? 'erledigt am ' + fDatum(am) : 'offen'}">`;
+}
+function bindeKasse(saison) {
+  document.querySelectorAll('input.haken').forEach(h => h.onchange = async () => {
+    const z = { saison, art: h.dataset.art, name: h.dataset.name };
+    if (h.checked) await pruef(sb.from('kasse_status').upsert({ ...z, erledigt_am: new Date().toISOString() }));
+    else await pruef(sb.from('kasse_status').delete().eq('saison', saison).eq('art', z.art).eq('name', z.name));
+    schnitt();
+  });
+}
+
+// ----- Verlauf eines Spielers -----
+function spielerAnsicht(kopf, nm, erg, liste) {
+  const z = liste.zeilen.find(r => r.name === nm);
+  const v = verlauf(nm, erg);
+  const punkte = v.filter(x => x.gewertet);
+  inhalt(kopf + `
+    <button class="link" id="zurueck">‹ Zurück zur Schnittliste</button>
+    <div class="karte"><h2>${esc(nm)}</h2>
+      ${z ? `<p>Platz ${z.platz}${z.mannschaft ? ' · ' + MANNSCHAFTEN[z.mannschaft] : ''} · ${z.gesamt.spiele} gewertete Spiele</p>
+      <div class="kennzahlen"><div><span>Schnitt</span><strong>${z.gesamt.spiele ? n2(z.gesamt.ges) : '–'}</strong></div>
+        <div><span>Heim</span><strong>${z.heim.spiele ? n2(z.heim.ges) : '–'}</strong></div>
+        <div><span>Auswärts</span><strong>${z.auswaerts.spiele ? n2(z.auswaerts.ges) : '–'}</strong></div>
+        <div><span>Bestes Spiel</span><strong>${punkte.length ? Math.max(...punkte.map(p => p.ges)) : '–'}</strong></div></div>` : ''}
+      ${punkte.length >= 2 ? verlaufsGrafik(punkte) : '<p class="klein">Die Kurve erscheint ab zwei gewerteten Spielen.</p>'}
+    </div>
+    <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Datum</th><th class="links">Gegner</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th>Schnitt</th></tr></thead>
+      <tbody>${v.slice().reverse().map(x => `<tr class="${x.gewertet ? '' : 'grau'}"><td>${x.spieltag}</td>
+        <td class="links">${new Date(x.datum).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}</td>
+        <td class="links">${x.heim ? '' : '@ '}${esc(x.gegner)}${x.gewertet ? '' : ' <span class="badge grau">Wechsel</span>'}</td>
+        <td>${x.volle}</td><td>${x.abr}</td><td>${x.fw}</td><td class="fett">${x.ges}</td><td>${x.schnitt != null ? n2(x.schnitt) : ''}</td></tr>`).join('')}</tbody></table></div>`);
+  $('#zurueck').onclick = () => { S.sub.spieler = null; schnitt(); };
+}
+
+// Einfache Linien-Grafik: Ergebnis pro Spiel (Punkte) und laufender Schnitt (Linie)
+function verlaufsGrafik(p) {
+  const W = 340, H = 170, L = 34, R = 8, T = 10, B = 24;
+  const werte = [...p.map(x => x.ges), ...p.map(x => x.schnitt)];
+  let min = Math.floor((Math.min(...werte) - 5) / 10) * 10, max = Math.ceil((Math.max(...werte) + 5) / 10) * 10;
+  if (max - min < 20) { min -= 10; max += 10; }
+  const x = i => L + (p.length === 1 ? 0 : i * (W - L - R) / (p.length - 1));
+  const y = v => T + (max - v) * (H - T - B) / (max - min);
+  const schritte = 4, linien = Array.from({ length: schritte + 1 }, (_, i) => min + i * (max - min) / schritte);
+  return `<svg class="grafik" viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf">
+    ${linien.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="gitter"/><text x="${L - 4}" y="${y(v) + 3}" class="achse" text-anchor="end">${Math.round(v)}</text>`).join('')}
+    <polyline class="schnittlinie" points="${p.map((q, i) => `${x(i)},${y(q.schnitt)}`).join(' ')}"/>
+    ${p.map((q, i) => `<circle cx="${x(i)}" cy="${y(q.ges)}" r="3.5" class="punkt"><title>ST ${q.spieltag}: ${q.ges}</title></circle>`).join('')}
+    ${p.map((q, i) => `<text x="${x(i)}" y="${H - 6}" class="achse" text-anchor="middle">${q.spieltag}</text>`).join('')}
+  </svg>
+  <p class="klein legende"><span class="l-punkt"></span> Ergebnis je Spiel <span class="l-linie"></span> Schnitt · unten: Spieltag</p>`;
 }
 
 async function fahrgeldAnsicht(kopf, saison) {
@@ -422,20 +534,22 @@ async function fahrgeldAnsicht(kopf, saison) {
   const { orte, fahrten } = daten;
   const sp = daten.spiele.filter(s => inSaison(s.anpfiff, saison));
   const fg = fahrgeld(sp, fahrten, orte);
-  const zeilen = [...fg.entries()].map(([id, v]) => ({ name: name(person(id)), ...v })).sort((a, b) => b.euro - a.euro);
+  const kname = id => { const p = person(id); return p ? `${p.nachname} ${p.vorname}`.trim() : '?'; };
+  const zeilen = [...fg.entries()].map(([id, v]) => ({ name: kname(id), ...v, summe: v.euro })).sort((a, b) => b.euro - a.euro);
+  const status = await ladeKasse(saison, 'fahrgeld');
   const ort = id => orte.find(o => o.id === id);
   const fahrtenListe = fahrten.map(f => ({ ...f, s: sp.find(x => x.id === f.spiel_id) }))
     .filter(f => f.s && !f.s.heim && f.s.spieltag >= EINSTELLUNGEN.fahrgeldAbSpieltag(f.s.anpfiff))
     .sort((a, b) => a.s.spieltag - b.s.spieltag || a.s.mannschaft - b.s.mannschaft);
   inhalt(kopf + `
-    <div class="karte"><h2>Fahrgeld ${saison}</h2><p class="klein">${euro(EINSTELLUNGEN.euroProKm)} pro km (hin und zurück) für jeden eingetragenen Fahrer bei Auswärtsspielen. In der Saison 2026/2027 zählt es ab Spieltag 4, ab der nächsten Saison ab Spieltag 1. Fahrer trägt der Vorstand unter „Aufstellung“ beim jeweiligen Spiel ein.</p>
-      <p class="summe">Gesamt: <strong>${euro(zeilen.reduce((a, b) => a + b.euro, 0))}</strong></p></div>
-    ${zeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Fahrer</th><th>Fahrten</th><th>km</th><th>€</th></tr></thead>
-      <tbody>${zeilen.map(r => `<tr><td class="links name">${esc(r.name)}</td><td>${r.fahrten}</td><td>${n2(r.km)}</td><td class="fett">${euro(r.euro)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="karte"><h2>Fahrgeld ${saison}</h2><p class="klein">${euro(EINSTELLUNGEN.euroProKm)} pro km (hin und zurück) für jeden eingetragenen Fahrer bei Auswärtsspielen. In der Saison 2026/2027 zählt es ab Spieltag 4, ab der nächsten Saison ab Spieltag 1. Fahrer trägt der Vorstand unter „Aufstellung“ beim jeweiligen Spiel ein. Auszahlung nach Saisonende.</p>
+      ${kasseSumme(zeilen, status)}</div>
+    ${zeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Fahrer</th><th>Fahrten</th><th>km</th><th>€</th><th>Ausgezahlt</th></tr></thead>
+      <tbody>${zeilen.map(r => `<tr class="${status.has(r.name) ? 'erledigt' : ''}"><td class="links name">${esc(r.name)}</td><td>${r.fahrten}</td><td>${n2(r.km)}</td><td class="fett">${euro(r.euro)}</td><td>${kasseHaken('fahrgeld', r.name, status)}</td></tr>`).join('')}</tbody></table></div>
       <details class="karte"><summary>Alle Fahrten (${fahrtenListe.length})</summary>
         <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Mannschaft</th><th class="links">Spielort</th><th class="links">Fahrer</th><th>€</th></tr></thead>
         <tbody>${fahrtenListe.map(f => { const o = ort(f.s.spielort_id); return `<tr><td>${f.s.spieltag}</td><td class="links">${MANNSCHAFTEN[f.s.mannschaft]}</td>
-          <td class="links">${esc(o?.name ?? '–')}</td><td class="links">${esc(name(person(f.profile_id)))}</td><td>${o ? euro(o.km_einfach * 2 * EINSTELLUNGEN.euroProKm) : '–'}</td></tr>`; }).join('')}</tbody></table></div></details>`
+          <td class="links">${esc(o?.name ?? '–')}</td><td class="links">${esc(kname(f.profile_id))}</td><td>${o ? euro(o.km_einfach * 2 * EINSTELLUNGEN.euroProKm) : '–'}</td></tr>`; }).join('')}</tbody></table></div></details>`
       : '<p class="leer">Noch keine Fahrten eingetragen.</p>'}`);
 }
 
@@ -623,6 +737,9 @@ async function profil() {
         <form id="neuOrt"><strong>Neuer Spielort</strong><input name="name" placeholder="Name" required><input name="adresse" placeholder="Adresse">
           <div class="zwei"><input name="km" type="number" step="0.1" placeholder="km einfach"><input name="min" type="number" placeholder="Min. einfach"></div>
           <button class="btn klein">Anlegen</button></form></details>
+      <div class="karte"><h3>Datensicherung</h3>
+        <p class="klein">Lädt alle Daten der App als Excel-Datei herunter, ein Tabellenblatt pro Bereich. Im kostenlosen Supabase-Tarif gibt es keine Sicherung zum Herunterladen, deshalb am besten einmal im Monat und am Saisonende sichern.</p>
+        <button class="btn zweit" id="backup">Alles als Excel sichern</button></div>
       <details class="karte"><summary>Spielplan importieren</summary>
         <p class="klein">Eine Zeile pro Spiel, getrennt mit Semikolon oder Tab (direkt aus Excel kopierbar):<br>
         <code>Spieltag;Datum;Uhrzeit;Mannschaft;Heim/Auswärts;Gegner;Spielort</code><br>
@@ -692,6 +809,24 @@ async function profil() {
   $('#neuOrt').onsubmit = async e => {
     e.preventDefault(); const d = formDaten(e.target);
     await pruef(sb.from('spielorte').insert({ name: d.name.trim(), adresse: d.adresse, km_einfach: +d.km || 0, minuten_einfach: +d.min || 0 }), 'Angelegt'); profil();
+  };
+  $('#backup').onclick = async () => {
+    const knopf = $('#backup'); knopf.disabled = true; knopf.textContent = 'Wird erstellt …';
+    try {
+      const XLSX = await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+      const tabellen = [['Spieler', 'profiles'], ['Spielplan', 'spiele'], ['Spielorte', 'spielorte'], ['Aufstellung', 'aufstellung'],
+        ['Fahrten', 'fahrten'], ['Spielberichte', 'spielberichte'], ['Ergebnisse', 'ergebnisse'], ['Rueckmeldungen', 'verfuegbarkeit'],
+        ['Kasse', 'kasse_status'], ['Training', 'training'], ['News', 'news'], ['Einsaetze', 'einsaetze'], ['Einsatz_Personen', 'einsatz_personen']];
+      const wb = XLSX.utils.book_new();
+      for (const [blatt, t] of tabellen) {
+        const daten = await pruef(sb.from(t).select('*').limit(20000));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(daten.length ? daten : [{ leer: '' }]), blatt);
+      }
+      const heute = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `SKC-Nordrach-Sicherung-${heute}.xlsx`);
+      toast('Sicherung heruntergeladen');
+    } catch (e) { toast('Sicherung fehlgeschlagen: ' + e.message, true); }
+    knopf.disabled = false; knopf.textContent = 'Alles als Excel sichern';
   };
   $('#csvImport').onclick = async () => {
     const orte = await pruef(sb.from('spielorte').select('*'));

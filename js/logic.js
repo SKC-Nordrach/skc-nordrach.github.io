@@ -61,7 +61,10 @@ function schnitt(liste) {
            : { spiele: 0, volle: 0, abr: 0, fw: 0, ges: 0 };
 }
 
-// ergebnisse: [{name, gewertet, volle, abr, fw, ges, heim}]  profile: [{vorname, nachname, mannschaft}]
+// Reihenfolge der Spiele: nach Datum, dann nach Bericht
+const chrono = (a, b) => String(a.datum ?? '').localeCompare(String(b.datum ?? '')) || (a.bericht_id ?? 0) - (b.bericht_id ?? 0);
+
+// ergebnisse: [{name, gewertet, volle, abr, fw, ges, heim, datum, bericht_id}]  profile: [{vorname, nachname, mannschaft}]
 export function schnittliste(ergebnisse, profile = []) {
   const proName = new Map();
   for (const e of ergebnisse) {
@@ -78,15 +81,23 @@ export function schnittliste(ergebnisse, profile = []) {
     const zaehl = {};
     for (const e of alle) if (e.mannschaft) zaehl[e.mannschaft] = (zaehl[e.mannschaft] ?? 0) + 1;
     const haeufigste = Object.entries(zaehl).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0];
+    // Trend: Gesamtschnitt jetzt gegenüber dem Schnitt vor seinem letzten gewerteten Spiel
+    const sortiert = gew.slice().sort(chrono);
+    const trend = sortiert.length >= 2 ? schnitt(sortiert).ges - schnitt(sortiert.slice(0, -1)).ges : null;
     return {
-      name, mannschaft: mannschaftVon.get(name) ?? (haeufigste ? +haeufigste : null),
+      name, mannschaft: mannschaftVon.get(name) ?? (haeufigste ? +haeufigste : null), trend,
       heim: schnitt(gew.filter(e => e.heim)), auswaerts: schnitt(gew.filter(e => !e.heim)), gesamt: schnitt(gew),
       fw_euro: rund(fwGewertet * EINSTELLUNGEN.euroProFehlwurf),
       fw_wechsel_euro: rund(fwWechsel * EINSTELLUNGEN.euroProFehlwurf),
     };
   });
   zeilen.sort((a, b) => b.gesamt.ges - a.gesamt.ges || b.gesamt.spiele - a.gesamt.spiele);
-  zeilen.forEach((z, i) => { z.platz = i + 1; });
+  zeilen.forEach((z, i) => {
+    z.platz = i + 1;
+    // Vorsprung auf den nächsten Platz (nur zwischen Spielern mit gewerteten Spielen)
+    const naechster = zeilen[i + 1];
+    z.vorsprung = z.gesamt.spiele && naechster?.gesamt.spiele ? z.gesamt.ges - naechster.gesamt.ges : null;
+  });
   const summe = rund(zeilen.reduce((a, z) => a + z.fw_euro + z.fw_wechsel_euro, 0));
   return { zeilen, summe };
 }
@@ -132,4 +143,14 @@ export function parseSpielplanCsv(text, spielorte) {
     zeilen.push({ spieltag: +st, anpfiff: zm ? anpfiff : (dm ? anpfiff : null), mannschaft, heim, gegner, spielort_id: spielort_id ?? null });
   });
   return { zeilen, fehler };
+}
+
+// Verlauf eines Spielers: alle Spiele chronologisch mit laufendem Schnitt (nur gewertete zählen)
+export function verlauf(name, ergebnisse) {
+  const alle = ergebnisse.filter(e => e.name === name).sort(chrono);
+  let summe = 0, n = 0;
+  return alle.map(e => {
+    if (e.gewertet) { summe += e.ges; n += 1; }
+    return { ...e, schnitt: n ? summe / n : null };
+  });
 }

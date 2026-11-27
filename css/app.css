@@ -138,3 +138,31 @@ table.schnitt td.name, table.schnitt th.links {
 }
 table.schnitt thead th.links { background: #f0f3f8; z-index: 3; }
 table.schnitt tbody tr:nth-child(even) td:first-child, table.schnitt tbody tr:nth-child(even) td.name { background: #fafbfd; }
+
+/* Zu- und Absagen */
+.verf .knoepfe { display: flex; gap: 8px; margin: 8px 0 4px; }
+.verf .knoepfe .btn { flex: 1; }
+.btn.gruen { background: var(--gruen); color: #fff; }
+.verf details summary { cursor: pointer; padding: 6px 0; }
+.verfzeile { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--linie); font-size: 14px; }
+.verfzeile .btn { padding: 4px 10px; margin: 0; }
+
+/* Trend, Vorsprung, Verlauf, Kasse */
+.trend { font-size: 11px; margin-left: 3px; }
+.trend.hoch { color: var(--gruen); }
+.trend.runter { color: var(--rot); }
+td.name a { color: inherit; text-decoration: none; border-bottom: 1px dotted #9aa3b2; }
+tr.erledigt td { color: var(--grau); }
+tr.erledigt td.fett { text-decoration: line-through; }
+input.haken { width: 22px; height: 22px; margin: 0; display: inline-block; }
+.kennzahlen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; text-align: center; }
+.kennzahlen div { background: #f0f3f8; border-radius: 8px; padding: 6px 2px; }
+.kennzahlen span { display: block; font-size: 11px; color: var(--grau); }
+.kennzahlen strong { font-size: 16px; color: var(--blau); }
+svg.grafik { width: 100%; height: auto; margin-top: 6px; }
+svg.grafik .gitter { stroke: #e3e7ee; stroke-width: 1; }
+svg.grafik .achse { font-size: 10px; fill: #6b7280; }
+svg.grafik .schnittlinie { fill: none; stroke: #2e5596; stroke-width: 2.5; }
+svg.grafik .punkt { fill: #c65a00; }
+.legende .l-punkt { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #c65a00; margin: 0 3px 0 0; }
+.legende .l-linie { display: inline-block; width: 16px; height: 3px; background: #2e5596; vertical-align: middle; margin: 0 3px 0 10px; }

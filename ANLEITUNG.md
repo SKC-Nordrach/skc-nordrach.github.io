@@ -92,6 +92,16 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Abfahrt:** Spielbeginn minus 1 Stunde minus Fahrtzeit, auf 15 Minuten abgerundet. Treffpunkt ist die Hansjakob-Halle.
 
+**Zu- und Absagen:** Unter „Aufstellung“ sagt jeder pro Spieltag zu oder ab. Beim Aufstellen siehst du ✅, ❌ oder ❔ vor jedem Namen. Der Vorstand kann auch für andere eintragen.
+
+**Erinnerung:** Am Vortag um 18 Uhr bekommt jeder Aufgestellte eine Push-Nachricht mit Spielbeginn und Abfahrt.
+
+**Schnittliste:** ▲ bzw. ▼ zeigt, ob der Schnitt mit dem letzten Spiel gestiegen oder gefallen ist. „Vorspr.“ ist der Abstand zum nächsten Platz. Ein Tipp auf den Namen öffnet den Verlauf mit allen Spielen und einer Kurve.
+
+**Bezahlt-Haken:** Bei Fehlwurf-Geld und Fahrgeld hakt der Vorstand ab, wer bezahlt hat bzw. wem ausgezahlt wurde. Oben stehen Erledigt und Offen.
+
+**Datensicherung:** Unter 👤 → Verwaltung → „Alles als Excel sichern“. Einmal im Monat und am Saisonende empfohlen.
+
 **Training:** Die Umfrage ist von Sonntag 12 Uhr bis Dienstag 20 Uhr offen. Es gibt die Zeiten 17, 18, 19 und 20 Uhr mit maximal 4 Spielern pro Uhrzeit. Die Datenbank lässt keinen fünften Eintrag zu.
 
 Die Beträge und Regeln stehen in `js/config.js` (`EINSTELLUNGEN`) und lassen sich dort ändern.

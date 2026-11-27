@@ -287,3 +287,33 @@ create trigger on_auth_user_deleted after delete on auth.users
   for each row execute function public.konto_geloescht();
 drop policy if exists "vorstand legt spieler an" on public.profiles;
 create policy "vorstand legt spieler an" on public.profiles for insert with check (public.ist_vorstand() and not konto);
+
+-- ========== Zu- und Absagen pro Spieltag ==========
+create table public.verfuegbarkeit (
+  saison text not null,
+  spieltag smallint not null,
+  profile_id uuid not null references public.profiles(id) on update cascade on delete cascade,
+  status text not null check (status in ('ja','nein')),
+  notiz text not null default '',
+  geaendert timestamptz not null default now(),
+  primary key (saison, spieltag, profile_id)
+);
+alter table public.verfuegbarkeit enable row level security;
+create policy "mitglieder lesen" on public.verfuegbarkeit for select using (public.ist_mitglied());
+create policy "selbst oder vorstand" on public.verfuegbarkeit for all
+  using ((public.ist_mitglied() and profile_id = auth.uid()) or public.ist_vorstand())
+  with check ((public.ist_mitglied() and profile_id = auth.uid()) or public.ist_vorstand());
+grant select, insert, update, delete on public.verfuegbarkeit to authenticated, service_role;
+
+-- ========== Bezahlt-Haken (Fehlwurf-Geld, Fahrgeld) ==========
+create table public.kasse_status (
+  saison text not null,
+  art text not null check (art in ('fehlwurf','fahrgeld')),
+  name text not null,
+  erledigt_am timestamptz not null default now(),
+  primary key (saison, art, name)
+);
+alter table public.kasse_status enable row level security;
+create policy "mitglieder lesen" on public.kasse_status for select using (public.ist_mitglied());
+create policy "vorstand schreibt" on public.kasse_status for all using (public.ist_vorstand()) with check (public.ist_vorstand());
+grant select, insert, update, delete on public.kasse_status to authenticated, service_role;
