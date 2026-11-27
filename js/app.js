@@ -313,7 +313,8 @@ async function spiele() {
 }
 
 function fahrerBlock(s, o, fahrerIds) {
-  const zaehlt = s.spieltag >= EINSTELLUNGEN.fahrgeldAbSpieltag;
+  const ab = EINSTELLUNGEN.fahrgeldAbSpieltag(s.anpfiff);
+  const zaehlt = s.spieltag >= ab;
   const betrag = o ? o.km_einfach * 2 * EINSTELLUNGEN.euroProKm : 0;
   if (S.sub.fahrer === s.id) return `<form id="fahrerForm" class="fahrer">
     <h4>Wer ist gefahren?</h4>
@@ -322,7 +323,7 @@ function fahrerBlock(s, o, fahrerIds) {
   </form>`;
   return `<div class="fahrer"><h4>🚗 Gefahren</h4>
     <p>${fahrerIds.length ? fahrerIds.map(id => esc(name(person(id)))).join(', ') : '<span class="grau">noch nicht eingetragen</span>'}</p>
-    <p class="klein">${zaehlt ? `${euro(betrag)} Fahrgeld pro Fahrer` : `Spieltag ${s.spieltag}: noch kein Fahrgeld (erst ab Spieltag ${EINSTELLUNGEN.fahrgeldAbSpieltag})`}</p>
+    <p class="klein">${zaehlt ? `${euro(betrag)} Fahrgeld pro Fahrer` : `Spieltag ${s.spieltag}: noch kein Fahrgeld (diese Saison erst ab Spieltag ${ab})`}</p>
     ${vorstand() ? `<button class="btn zweit klein" data-fahrer="${s.id}">Fahrer eintragen</button>` : ''}</div>`;
 }
 
@@ -393,10 +394,10 @@ async function fahrgeldAnsicht(kopf) {
   const zeilen = [...fg.entries()].map(([id, v]) => ({ name: name(person(id)), ...v })).sort((a, b) => b.euro - a.euro);
   const ort = id => orte.find(o => o.id === id);
   const fahrtenListe = fahrten.map(f => ({ ...f, s: sp.find(x => x.id === f.spiel_id) }))
-    .filter(f => f.s && !f.s.heim && f.s.spieltag >= EINSTELLUNGEN.fahrgeldAbSpieltag)
+    .filter(f => f.s && !f.s.heim && f.s.spieltag >= EINSTELLUNGEN.fahrgeldAbSpieltag(f.s.anpfiff))
     .sort((a, b) => a.s.spieltag - b.s.spieltag || a.s.mannschaft - b.s.mannschaft);
   inhalt(kopf + `
-    <div class="karte"><h2>Fahrgeld</h2><p class="klein">${euro(EINSTELLUNGEN.euroProKm)} pro km (hin und zurück) für jeden eingetragenen Fahrer bei Auswärtsspielen ab Spieltag ${EINSTELLUNGEN.fahrgeldAbSpieltag}. Fahrer trägt der Vorstand unter „Aufstellung“ beim jeweiligen Spiel ein.</p>
+    <div class="karte"><h2>Fahrgeld</h2><p class="klein">${euro(EINSTELLUNGEN.euroProKm)} pro km (hin und zurück) für jeden eingetragenen Fahrer bei Auswärtsspielen. In der Saison 2026/2027 zählt es ab Spieltag 4, ab der nächsten Saison ab Spieltag 1. Fahrer trägt der Vorstand unter „Aufstellung“ beim jeweiligen Spiel ein.</p>
       <p class="summe">Gesamt: <strong>${euro(zeilen.reduce((a, b) => a + b.euro, 0))}</strong></p></div>
     ${zeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Fahrer</th><th>Fahrten</th><th>km</th><th>€</th></tr></thead>
       <tbody>${zeilen.map(r => `<tr><td class="links name">${esc(r.name)}</td><td>${r.fahrten}</td><td>${n2(r.km)}</td><td class="fett">${euro(r.euro)}</td></tr>`).join('')}</tbody></table></div>

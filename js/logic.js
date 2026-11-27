@@ -84,7 +84,7 @@ export function schnittliste(ergebnisse, profile = []) {
   return { zeilen, summe };
 }
 
-// Fahrgeld: jeder eingetragene Fahrer bekommt km hin und zurück x 0,20 € bei Auswärtsspielen ab Spieltag 4
+// Fahrgeld: jeder eingetragene Fahrer bekommt km hin und zurück x 0,20 € bei Auswärtsspielen (ab Spieltag laut config.js)
 // fahrten: [{spiel_id, profile_id}]
 export function fahrgeld(spiele, fahrten, spielorte) {
   const ort = new Map(spielorte.map(o => [o.id, o]));
@@ -92,7 +92,7 @@ export function fahrgeld(spiele, fahrten, spielorte) {
   const proPerson = new Map();
   for (const f of fahrten) {
     const s = spiel.get(f.spiel_id);
-    if (!s || s.heim || s.spieltag < EINSTELLUNGEN.fahrgeldAbSpieltag) continue;
+    if (!s || s.heim || s.spieltag < EINSTELLUNGEN.fahrgeldAbSpieltag(s.anpfiff)) continue;
     const o = ort.get(s.spielort_id);
     if (!o) continue;
     const km = o.km_einfach * 2;
