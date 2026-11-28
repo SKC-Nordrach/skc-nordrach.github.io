@@ -116,6 +116,8 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Trainingsergebnisse:** Unter Training trägt jeder nach dem Training sein Gesamtergebnis ein, Volle, Abräumen und Fehlwürfe freiwillig. Daraus entsteht eine eigene Trainings-Schnittliste je Saison, hochgerechnet auf 120 Wurf.
 
+**Taktik (auswärts):** Unter „Aufstellung → Taktik (auswärts)“ wählst du das Auswärtsspiel und trägst ein, was der Gegner auf den Zettel geschrieben hat (unbekannte Positionen bleiben „unbekannt“). Die App zeigt für jede Position die Siegchance unseres Spielers und schlägt die statistisch beste Aufstellung aus dem angehakten Kader vor, mit Chance auf Sieg, Unentschieden und Niederlage. Spieler lassen sich von Hand tauschen, die Prozente rechnen sich sofort neu. Der Vorstand kann die Aufstellung mit „In Aufstellung übernehmen“ eintragen. Grundlage sind die Einzelschnittlisten der Ligen von kegel-sport.info; der Vorstand lädt sie unten im Reiter als PDF hoch (mehrere auf einmal, die alte Liste derselben Liga wird ersetzt). Gerechnet wird mit Heimschnitt der Gegner und unserem Auswärtsschnitt, ein Duell zählt dabei nach Gesamtholz statt nach Satzpunkten, die Prozente sind also eine Näherung.
+
 **PDF-Export:** Schnittliste, Fehlwurf-Geld, Aufstellung (pro Spieltag) und Trainings-Schnittliste haben einen Knopf „📄 Als PDF“, ebenso das Fahrgeld (mit Übersicht je Fahrer und allen Fahrten).
 
 **Training:** Die Umfrage ist von Sonntag 12 Uhr bis Dienstag 20 Uhr offen. Es gibt die Zeiten 17, 18, 19 und 20 Uhr mit maximal 4 Spielern pro Uhrzeit. Die Datenbank lässt keinen fünften Eintrag zu.

@@ -412,3 +412,17 @@ create policy "selbst oder vorstand" on public.training_ergebnisse for all
   with check ((public.ist_mitglied() and profile_id = auth.uid() and datum <= (now() at time zone 'Europe/Berlin')::date) or public.ist_vorstand());
 grant select, insert, update, delete on public.training_ergebnisse to authenticated, service_role;
 grant usage, select on all sequences in schema public to authenticated, service_role;
+
+-- ========== Liga-Schnittlisten für den Taktik-Rechner ==========
+create table if not exists public.liga_spieler (
+  saison text not null, liga text not null, name text not null, club text not null,
+  sp integer, schnitt numeric(6,2), min integer, max integer, l3 numeric(6,2),
+  h_sp integer, h_schnitt numeric(6,2), h_min integer, h_max integer, h_l3 numeric(6,2),
+  a_sp integer, a_schnitt numeric(6,2), a_min integer, a_max integer, a_l3 numeric(6,2),
+  stand timestamptz not null default now(),
+  primary key (saison, liga, name, club)
+);
+alter table public.liga_spieler enable row level security;
+create policy liga_lesen on public.liga_spieler for select using (public.ist_mitglied());
+create policy liga_schreiben on public.liga_spieler for all using (public.ist_vorstand()) with check (public.ist_vorstand());
+grant select, insert, update, delete on public.liga_spieler to authenticated, service_role;

@@ -3,6 +3,8 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, EINSTELLUNGE
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, trainingstag, umfrageOffen, abfahrt, ankunft,
          schnittliste, fahrgeld, parseSpielplanCsv, saisonVon, verlauf } from './logic.js';
 import { parseSpielbericht } from './spielbericht.js';
+import { parseLigaliste } from './ligaliste.js';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js';
 import { neuesPdf, tabelle, ueberschrift, absatz, speichern } from './pdf.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -428,7 +430,14 @@ async function ladeSpiele() {
   return { spiele, orte, auf, fahrten };
 }
 
+const aufstReiter = () => {
+  const sub = S.sub.aufst ?? 'spieltag';
+  return `<div class="reiter">${[['spieltag', 'Spieltag'], ['taktik', 'Taktik (auswärts)']].map(([id, t]) => `<button data-aufst="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
+};
+const bindeAufstReiter = () => document.querySelectorAll('[data-aufst]').forEach(b => b.onclick = () => { S.sub.aufst = b.dataset.aufst; spiele(); });
+
 async function spiele() {
+  if (S.sub.aufst === 'taktik') return taktik();
   const { spiele: alleSpiele, orte, auf, fahrten } = await ladeSpiele();
   const sw = saisonAuswahl(alleSpiele.map(s => s.anpfiff));
   const spListe = alleSpiele.filter(s => inSaison(s.anpfiff, sw.saison));
@@ -474,6 +483,7 @@ async function spiele() {
     </div>`;
   }).join('');
   inhalt(`
+    ${aufstReiter()}
     ${sw.html}
     ${spListe.some(x => x.spieltag === st) ? `<div class="pdfzeile">${pdfKnopf('pdfAufst')}</div>` : ''}
     <div class="spieltagwahl">
@@ -486,6 +496,7 @@ async function spiele() {
     ${vorstand() ? `<details class="karte" ${S.sub.spielForm ? 'open' : ''}><summary>${S.sub.spielForm?.id ? 'Spiel ändern' : 'Spiel hinzufügen'}</summary>${spielFormular(S.sub.spielForm, orte, st)}</details>` : ''}`);
 
   bindeSaison(spiele);
+  bindeAufstReiter();
   bindePdf('pdfAufst', async () => {
     const tagSp = spListe.filter(x => x.spieltag === st);
     const datum = tagSp.map(x => x.anpfiff).filter(Boolean).sort()[0];
@@ -670,6 +681,173 @@ function spielFormular(s, orte, st) {
     <label>Hinweis<input name="hinweis" value="${esc(s.hinweis ?? '')}"></label>
     <button class="btn">Speichern</button> ${s.id ? '<button type="button" class="btn rot" id="spielLoeschen">Löschen</button>' : ''}
   </form>`;
+}
+
+// ---------- Taktik für Auswärtsspiele ----------
+// Der Gegner schreibt bei seinem Heimspiel zuerst seine Spieler auf den Zettel, wir stellen dagegen.
+async function taktik() {
+  const [ausw, auf, ligaAlle, ergAlle] = await Promise.all([
+    pruef(sb.from('spiele').select('*').eq('heim', false).order('anpfiff')),
+    pruef(sb.from('aufstellung').select('*')),
+    pruef(sb.from('liga_spieler').select('*')),
+    pruef(sb.from('ergebnisse').select('name,ges,gewertet,spielberichte(datum,heim)')),
+  ]);
+  const kopf = aufstReiter();
+  if (!ausw.length) { inhalt(kopf + '<p class="leer">Keine Auswärtsspiele im Spielplan.</p>'); return bindeAufstReiter(); }
+  const tk = S.sub.tk ?? {};
+  let s = ausw.find(x => x.id === tk.spiel);
+  if (!s) {
+    s = ausw.find(x => x.anpfiff && new Date(x.anpfiff) > Date.now() - 864e5) ?? ausw[ausw.length - 1];
+    Object.assign(tk, { spiel: s.id, club: null, zettel: [], kader: null, wahl: null });
+  }
+  S.sub.tk = tk;
+  // Liga-Schnittliste der Saison des Spiels, sonst die neueste vorhandene
+  const saisons = [...new Set(ligaAlle.map(z => z.saison))].sort();
+  const saison = saisons.includes(saisonVon(s.anpfiff)) ? saisonVon(s.anpfiff) : saisons[saisons.length - 1];
+  const liga = ligaAlle.filter(z => z.saison === saison);
+  const ligen = [...new Set(liga.map(z => z.liga))];
+  let ligaName = LIGA_VON[s.mannschaft];
+  const club0 = clubAusGegner(s.gegner);
+  if (!ligen.includes(ligaName)) ligaName = ligen.find(l => liga.some(z => z.liga === l && z.club === club0)) ?? ligen[0];
+  const k = spielerZahl(ligaName);
+  const ligaZeilen = liga.filter(z => z.liga === ligaName);
+  const clubs = [...new Set(ligaZeilen.map(z => z.club))].filter(c => c !== VEREIN).sort((a, b) => a.localeCompare(b, 'de'));
+  if (!tk.club || !clubs.includes(tk.club)) tk.club = clubs.includes(club0) ? club0 : clubs.find(c => club0.startsWith(c) || c.startsWith(club0)) ?? '';
+  const form = !!tk.form;
+
+  // Gegner: Heimseite, weil sie zu Hause spielen
+  const clubSpieler = ligaZeilen.filter(z => z.club === tk.club)
+    .map(z => ({ name: z.name, ...modellAusLiga(z, 'h', form) })).sort((a, b) => b.mu - a.mu);
+  const zettel = Array.from({ length: k }, (_, i) => clubSpieler.some(p => p.name === tk.zettel[i]) ? tk.zettel[i] : '');
+  tk.zettel = zettel;
+  const bekannt = zettel.filter(Boolean);
+  const unbek = unbekannterGegner(clubSpieler, bekannt);
+  const gegner = zettel.map(n => n ? clubSpieler.find(p => p.name === n) : unbek);
+
+  // Wir: Auswärtsseite aus der Liga-Schnittliste, sonst andere Liga, sonst eigene Spielberichte
+  const erg = ergAlle.map(e => ({ ...e, heim: e.spielberichte?.heim, datum: e.spielberichte?.datum }));
+  const unsere = liga.filter(z => z.club === VEREIN);
+  const modelle = new Map();
+  for (const m of waehlbar()) {
+    const nm = `${m.nachname} ${m.vorname}`;
+    const hier = unsere.find(z => z.liga === ligaName && z.name === nm);
+    const anders = unsere.filter(z => z.name === nm).sort((a, b) => b.sp - a.sp)[0];
+    let mod = hier ? modellAusLiga(hier, 'a', form) : anders ? { ...modellAusLiga(anders, 'a', form), quelle: anders.liga } : modellAusErgebnissen(erg.filter(e => e.name === nm), form);
+    if (mod) modelle.set(m.id, { id: m.id, name: name(m), ...mod, inLiga: !!hier });
+  }
+  if (!tk.kader) {
+    const ausAufst = auf.filter(a => a.spiel_id === s.id).map(a => a.profile_id).filter(id => modelle.has(id));
+    tk.kader = ausAufst.length >= k ? ausAufst : [...modelle.values()].filter(p => p.inLiga).map(p => p.id);
+  }
+  tk.kader = tk.kader.filter(id => modelle.has(id));
+  const kader = tk.kader.map(id => modelle.get(id));
+  const MAXKADER = k === 4 ? 16 : 13;
+
+  let ergebnis = '', beste = null;
+  if (!ligaZeilen.length) ergebnis = `<p class="leer">Für ${esc(MANNSCHAFTEN[s.mannschaft])} ist noch keine Liga-Schnittliste hochgeladen.${vorstand() ? ' Unten kannst du sie hochladen.' : ''}</p>`;
+  else if (kader.length < k) ergebnis = `<p class="leer">Bitte mindestens ${k} Spieler im Kader anhaken.</p>`;
+  else if (kader.length > MAXKADER) ergebnis = `<p class="leer">Bitte höchstens ${MAXKADER} Spieler anhaken, sonst dauert die Rechnung zu lange.</p>`;
+  else {
+    beste = besteAufstellung(kader, gegner);
+    const besteIds = beste.spieler.map(p => p.id);
+    if (!tk.wahl || tk.wahl.length !== k || tk.wahl.some(id => !tk.kader.includes(id)) || new Set(tk.wahl).size !== k) tk.wahl = besteIds;
+    const wir = tk.wahl.map(id => modelle.get(id));
+    const bew = bewerte(wir, gegner), sim = simuliere(wir, gegner);
+    const manuell = tk.wahl.some((id, i) => id !== besteIds[i]);
+    const pz = x => `${Math.round(x * 100)} %`;
+    const klasse = x => x >= 0.6 ? 'gut' : x <= 0.4 ? 'schlecht' : 'mittel';
+    ergebnis = `
+      <div class="taktik-summe">
+        <div><span class="gross ${klasse(sim.sieg + sim.remis / 2)}">${pz(sim.sieg)}</span><span class="klein">Sieg</span></div>
+        <div><span class="gross">${pz(sim.remis)}</span><span class="klein">Unentschieden</span></div>
+        <div><span class="gross">${pz(sim.niederlage)}</span><span class="klein">Niederlage</span></div>
+      </div>
+      <p class="klein">Erwartet ${zahl1(sim.mp)} von ${k + 2} Mannschaftspunkten · Chance auf mehr Gesamtholz (2 MP): ${pz(bew.holz)}
+        · Holz erwartet ${Math.round(wir.reduce((a, p) => a + p.mu, 0))} : ${Math.round(gegner.reduce((a, p) => a + p.mu, 0))}</p>
+      ${manuell ? `<p class="hinweis">Von Hand geändert. Die statistisch beste Aufstellung hätte ${pz(beste.sieg)} Siegchance.
+        <button class="link" id="tkBeste">Beste Aufstellung wiederherstellen</button></p>` : '<p class="klein gruentext">Das ist die statistisch beste Aufstellung.</p>'}
+      <div class="tabelle"><table class="taktik"><thead><tr><th>Pos.</th><th>Gegner</th><th>Unser Spieler</th><th>Sieg</th></tr></thead><tbody>
+      ${gegner.map((g, i) => `<tr><td>${i + 1}</td>
+        <td>${esc(zettel[i] || 'unbekannt')}<br><span class="klein grau">Ø ${Math.round(g.mu)} ±${Math.round(g.sigma)}</span></td>
+        <td><select data-tkpos="${i}">${kader.map(p => `<option value="${p.id}" ${p.id === tk.wahl[i] ? 'selected' : ''}>${esc(p.name)} (Ø ${Math.round(p.mu)})</option>`).join('')}</select></td>
+        <td class="${klasse(bew.duelle[i])}"><strong>${pz(bew.duelle[i])}</strong></td></tr>`).join('')}
+      </tbody></table></div>
+      ${beste.alternativen.length ? `<details><summary class="klein">Weitere gute Aufstellungen</summary>${beste.alternativen.map((a, j) =>
+        `<p class="klein"><button class="link" data-tkalt="${j}">${a.wahl.map((x, i) => `${i + 1}. ${esc(kader[x].name)}`).join(' · ')}</button><br>Sieg ${pz(a.sieg)}, Unentschieden ${pz(a.remis)}, erwartet ${zahl1(a.mp)} MP</p>`).join('')}</details>` : ''}
+      <details><summary class="klein">Alle Duelle: wer schlägt wen?</summary><div class="tabelle"><table class="matrix"><thead><tr><th></th>${gegner.map((g, i) => `<th>${i + 1}</th>`).join('')}</tr></thead><tbody>
+        ${kader.map((p, r) => `<tr><td>${esc(p.name)}</td>${gegner.map((g, i) => `<td class="${klasse(beste.P[r][i])} ${tk.wahl[i] === p.id ? 'gewaehlt' : ''}">${Math.round(beste.P[r][i] * 100)}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div><p class="klein">Siegchance in Prozent, umrandet = aktuelle Aufstellung.</p></details>
+      ${vorstand() ? '<button class="btn" id="tkUebernehmen">In Aufstellung übernehmen</button>' : ''}`;
+  }
+
+  const ohneDaten = waehlbar().filter(m => !modelle.has(m.id));
+  inhalt(`${kopf}
+    <div class="karte">
+      <label>Auswärtsspiel<select id="tkSpiel">${ausw.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>ST ${x.spieltag} · ${esc(MANNSCHAFTEN[x.mannschaft])} · ${esc(x.gegner)} · ${x.anpfiff ? new Date(x.anpfiff).toLocaleDateString('de-DE', TZ) : ''}</option>`).join('')}</select></label>
+      ${ligaZeilen.length ? `<label>Gegner (Club in der Liga-Schnittliste)<select id="tkClub"><option value="">–</option>${clubs.map(c => `<option ${c === tk.club ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      <p class="klein">${esc(ligaName)}, Saison ${esc(saison)}, ${k} Spieler je Mannschaft, Stand ${ligaZeilen[0]?.stand ? fDatum(ligaZeilen[0].stand) : '–'}</p>` : ''}
+    </div>
+    ${ligaZeilen.length ? `<div class="karte"><h3>Zettel des Gegners</h3>
+      <p class="klein">Trag ein, was auf dem Zettel steht. Unbekannte Positionen rechnen mit dem Durchschnitt der Stammspieler (Ø ${Math.round(unbek.mu)}).</p>
+      ${zettel.map((n, i) => `<div class="zeile"><span class="nr">${i + 1}</span><select data-tkzettel="${i}"><option value="">❔ unbekannt</option>
+        ${clubSpieler.map(p => `<option value="${esc(p.name)}" ${p.name === n ? 'selected' : ''} ${bekannt.includes(p.name) && p.name !== n ? 'disabled' : ''}>${esc(p.name)} · Ø ${Math.round(p.mu)} (${p.spiele} Sp.)</option>`).join('')}</select></div>`).join('')}
+      ${bekannt.length ? '<button class="link" id="tkZettelLeer">Zettel leeren</button>' : ''}
+    </div>` : ''}
+    <details class="karte" ${tk.kaderOffen ? 'open' : ''} id="tkKaderBox"><summary>Unser Kader: ${kader.length} Spieler</summary>
+      <div class="auswahl">${[...modelle.values()].sort((a, b) => b.mu - a.mu).map(p => `<label class="check"><input type="checkbox" data-tkkader="${p.id}" ${tk.kader.includes(p.id) ? 'checked' : ''}>${esc(p.name)} <span class="klein grau">Ø ${Math.round(p.mu)}${p.inLiga ? '' : ' · ' + esc(p.quelle)}</span></label>`).join('')}</div>
+      ${ohneDaten.length ? `<p class="klein grau">Ohne Ergebnisse: ${ohneDaten.map(m => esc(name(m))).join(', ')}</p>` : ''}
+      <label class="check"><input type="checkbox" id="tkForm" ${form ? 'checked' : ''}> Form der letzten 3 Spiele stärker gewichten</label>
+    </details>
+    <div class="karte"><h3>Aufstellung und Siegchancen</h3>${ergebnis}</div>
+    <details class="karte"><summary>So wird gerechnet</summary><p class="klein">
+      Grundlage ist die Einzelschnittliste der Liga von kegel-sport.info. Für die Gegner zählt ihr Heimschnitt, für uns der Auswärtsschnitt, jeweils mit dem Gesamtschnitt abgefedert, damit ein einzelnes Spiel nicht zu viel Gewicht hat.
+      Wie stark ein Spieler schwankt, wird aus seinem besten und schlechtesten Spiel geschätzt (mindestens 15, höchstens 60 Holz, Erfahrungswert 29).
+      Ein Duell zählt hier nach Gesamtholz; im echten Spiel entscheiden Satzpunkte, das Ergebnis ist also eine Näherung.
+      Die beste Aufstellung prüft alle Kombinationen aus dem Kader und wählt die mit der höchsten Siegchance (20.000 simulierte Spiele).
+      Fehlerhafte Werte in der Liste (z. B. ein Heimschnitt unter dem schlechtesten Spiel) werden ignoriert.</p></details>
+    ${vorstand() ? `<details class="karte"><summary>Liga-Schnittlisten hochladen</summary>
+      <p class="klein">PDF „Einzelschnittliste“ von kegel-sport.info, mehrere auf einmal möglich. Die bisherige Liste derselben Liga und Saison wird ersetzt.</p>
+      <input type="file" id="tkUpload" accept="application/pdf" multiple></details>` : ''}`);
+
+  bindeAufstReiter();
+  const neu = (aenderung) => { Object.assign(tk, aenderung); taktik(); };
+  $('#tkSpiel').onchange = e => { S.sub.tk = { spiel: +e.target.value, zettel: [], kader: null, wahl: null, club: null }; taktik(); };
+  $('#tkClub')?.addEventListener('change', e => neu({ club: e.target.value, zettel: [], wahl: null }));
+  document.querySelectorAll('[data-tkzettel]').forEach(sel => sel.onchange = () => { tk.zettel[+sel.dataset.tkzettel] = sel.value; neu({ wahl: null }); });
+  $('#tkZettelLeer')?.addEventListener('click', () => neu({ zettel: [], wahl: null }));
+  $('#tkKaderBox')?.addEventListener('toggle', e => { tk.kaderOffen = e.target.open; });
+  document.querySelectorAll('[data-tkkader]').forEach(c => c.onchange = () => {
+    const id = c.dataset.tkkader;
+    neu({ kader: c.checked ? [...tk.kader, id] : tk.kader.filter(x => x !== id), wahl: null, kaderOffen: true });
+  });
+  $('#tkForm')?.addEventListener('change', e => neu({ form: e.target.checked, wahl: null, kaderOffen: true }));
+  document.querySelectorAll('[data-tkpos]').forEach(sel => sel.onchange = () => {
+    const i = +sel.dataset.tkpos, w = tk.wahl.slice(), alt = w.indexOf(sel.value);
+    if (alt >= 0) w[alt] = w[i];   // war schon aufgestellt: Plätze tauschen
+    w[i] = sel.value; neu({ wahl: w });
+  });
+  $('#tkBeste')?.addEventListener('click', () => neu({ wahl: null }));
+  document.querySelectorAll('[data-tkalt]').forEach(b => b.onclick = () => neu({ wahl: beste.alternativen[+b.dataset.tkalt].wahl.map(x => kader[x].id) }));
+  $('#tkUebernehmen')?.addEventListener('click', async () => {
+    if (!confirm(`Aufstellung für ${MANNSCHAFTEN[s.mannschaft]} gegen ${s.gegner} überschreiben?`)) return;
+    const ersatz = auf.filter(a => a.spiel_id === s.id && a.position === 7 && !tk.wahl.includes(a.profile_id));
+    await pruef(sb.from('aufstellung').delete().eq('spiel_id', s.id));
+    await pruef(sb.from('aufstellung').insert([...tk.wahl.map((id, i) => ({ spiel_id: s.id, position: i + 1, profile_id: id })),
+      ...ersatz.map(a => ({ spiel_id: s.id, position: 7, profile_id: a.profile_id }))]), 'In die Aufstellung übernommen');
+  });
+  $('#tkUpload')?.addEventListener('change', async e => {
+    const lib = await pdfjs();
+    for (const f of e.target.files) {
+      try {
+        const r = await parseLigaliste(lib, new Uint8Array(await f.arrayBuffer()));
+        if (!r.liga || !r.saison || !r.spieler.length) { toast(`${f.name}: keine Einzelschnittliste erkannt`, true); continue; }
+        await pruef(sb.from('liga_spieler').delete().eq('saison', r.saison).eq('liga', r.liga));
+        await pruef(sb.from('liga_spieler').insert(r.spieler.map(p => ({ saison: r.saison, liga: r.liga, ...p, stand: new Date().toISOString() }))));
+        toast(`${r.liga}: ${r.spieler.length} Spieler übernommen`);
+      } catch (err) { console.error(err); toast(`${f.name}: ${err.message}`, true); }
+    }
+    taktik();
+  });
 }
 
 // ---------- Schnittliste, Fehlwurf-Geld, Fahrgeld, Spielberichte ----------

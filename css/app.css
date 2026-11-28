@@ -218,3 +218,21 @@ tbody tr.zeile-ausw td { background: #f6f7f8; }
 .pdfzeile { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
 .pdfzeile .pdfknopf { margin: 0; }
 input.gross { font-size: 20px; font-weight: 700; }
+
+/* Taktik */
+.karte .zeile { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.karte .zeile select { margin: 0; }
+.karte .zeile .nr { width: 22px; font-weight: 700; color: var(--grau); text-align: center; }
+.taktik-summe { display: flex; gap: 8px; margin-bottom: 8px; }
+.taktik-summe div { flex: 1; background: #f0f3f8; border-radius: 10px; padding: 8px 4px; text-align: center; }
+.taktik-summe .gross { display: block; font-size: 24px; font-weight: 800; color: var(--blau); }
+.taktik-summe .gross.gut { color: var(--gruen); } .taktik-summe .gross.schlecht { color: var(--rot); }
+table.taktik td { vertical-align: middle; }
+table.taktik td:nth-child(2), table.taktik td:nth-child(3) { text-align: left; white-space: normal; }
+table.taktik select { margin: 0; padding: 6px; font-size: 13px; max-width: 170px; }
+td.gut { color: var(--gruen); background: var(--gruenbg) !important; }
+td.schlecht { color: var(--rot); background: #fbe3e3 !important; }
+table.matrix td:first-child { text-align: left; position: sticky; left: 0; background: #fff; font-weight: 600; }
+table.matrix td.gewaehlt { outline: 2px solid var(--blau); outline-offset: -2px; font-weight: 800; }
+.karte .auswahl { max-height: 320px; overflow-y: auto; border: 1px solid var(--linie); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
+.hinweis { background: var(--orangebg); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
