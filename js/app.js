@@ -262,11 +262,19 @@ function bindeUmfragen(umfragen, stimmen) {
 
 // ---------- Training ----------
 async function training() {
+  const sub = S.sub.training ?? 'umfrage';
+  const reiter = `<div class="reiter">${[['umfrage', 'Umfrage'], ['schnitt', 'Schnittliste']].map(([id, t]) => `<button data-trsub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
+  const bindeReiter = () => document.querySelectorAll('[data-trsub]').forEach(b => b.onclick = () => { S.sub.training = b.dataset.trsub; training(); });
+  if (sub === 'schnitt') {
+    inhalt(reiter + await trainingErgebnisseHtml());
+    bindeReiter(); bindeTrainingErgebnisse(); return;
+  }
   const tag = trainingstag();
   const offen = umfrageOffen();
   const eintraege = await pruef(sb.from('training').select('*').eq('datum', tag).order('created_at'));
   const meine = eintraege.filter(e => e.profile_id === S.ich.id);
   inhalt(`
+    ${reiter}
     <div class="karte kopf"><h2>Training ${fTag(tag)}</h2>
     <p class="klein">${offen ? 'Trag dich für eine Uhrzeit ein. Maximal 4 Spieler pro Uhrzeit.'
       : 'Die Umfrage ist geschlossen. Die nächste startet am Sonntag um 12 Uhr.'}</p></div>
@@ -284,9 +292,9 @@ async function training() {
       </div>`;
     }).join('')}
     ${meine.length ? `<p class="klein mitte">Du bist eingetragen um ${meine.map(m => m.uhrzeit + ':00').join(' und ')} Uhr.</p>` : ''}
-    ${await trainingErgebnisseHtml()}
+    <p class="klein mitte">Ergebnis nach dem Training eintragen: Reiter <button class="link" data-trsub="schnitt">Schnittliste</button></p>
     ${await trainingStatistik()}`);
-  bindeTrainingErgebnisse();
+  bindeReiter();
   document.querySelectorAll('[data-ein]').forEach(b => b.onclick = async () => {
     await pruef(sb.from('training').insert({ uhrzeit: +b.dataset.ein, profile_id: S.ich.id, datum: tag }), 'Eingetragen').catch(() => {});
     training();
