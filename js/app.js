@@ -1177,11 +1177,11 @@ async function einsatzPdf(einsaetze, pers, titel, datei) {
     const leute = pers.filter(p => p.einsatz_id === e.id);
     const leer = Math.max(3, 8 - leute.length);
     tabelle(doc, {
-      head: [['Nr.', 'Name', 'Aufgabe', 'Erledigt / Unterschrift']],
-      body: [...leute.map((p, i) => [i + 1, helferName(p) + (p.profile_id ? '' : ' (Helfer)'), p.aufgabe || '', '']),
-             ...Array.from({ length: leer }, (_, i) => [leute.length + i + 1, '', '', ''])],
+      head: [['Nr.', 'Name', 'Aufgabe']],
+      body: [...leute.map((p, i) => [i + 1, helferName(p) + (p.profile_id ? '' : ' (Helfer)'), p.aufgabe || '']),
+             ...Array.from({ length: leer }, (_, i) => [leute.length + i + 1, '', ''])],
       styles: { fontSize: 10, cellPadding: 2.6, minCellHeight: 9 },
-      columnStyles: { 0: { cellWidth: 12, halign: 'center' }, 1: { cellWidth: 62 }, 2: { cellWidth: 62 } },
+      columnStyles: { 0: { cellWidth: 12, halign: 'center' }, 1: { cellWidth: 85 } },
     });
   }
   speichern(doc, datei);
