@@ -247,3 +247,5 @@ a.btn { text-decoration: none; text-align: center; }
 .drei > *, .zwei > * { min-width: 0; } .drei input, .zwei input { min-width: 0; width: 100%; }
 .orangetext { color: var(--orange); }
 .zeile-karte .rechts { text-align: right; }
+.durchgang { border-top: 1px solid var(--linie); padding-top: 6px; margin-top: 6px; }
+.durchgang h4 { margin: 4px 0; display: flex; justify-content: space-between; align-items: center; }

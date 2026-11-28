@@ -115,7 +115,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Datensicherung:** Unter 👤 → Verwaltung → „Alles als Excel sichern“. Einmal im Monat und am Saisonende empfohlen.
 
-**Trainingsergebnisse:** Unter Training → Reiter „Schnittliste“ trägt jeder nach dem Training sein Gesamtergebnis ein, Volle, Abräumen und Fehlwürfe freiwillig. Daraus entsteht eine eigene Trainings-Schnittliste je Saison, hochgerechnet auf 120 Wurf.
+**Trainingsergebnisse:** Unter Training → Reiter „Schnittliste“ trägt jeder nach dem Training sein Gesamtergebnis pro Durchgang (120 Wurf) ein, bei mehreren Durchgängen mit „+ weiterer Durchgang“; Volle, Abräumen und Fehlwürfe sind freiwillig. Daraus entsteht eine eigene Trainings-Schnittliste je Saison mit Schnitt pro Durchgang.
 
 **Arbeitseinsatz:** Der Vorstand teilt Mitglieder ein oder trägt über „✏️ Name eingeben“ Helfer von außerhalb ein; mit „+ 3 weitere Zeilen“ gibt es beliebig viele Plätze. Mit „Auch als Vorlage speichern“ wird der Einsatz samt Einteilung als Vorlage abgelegt und lässt sich beim nächsten Mal über „Aus Vorlage“ laden; „Als Vorlage nutzen“ kopiert außerdem jeden bisherigen Einsatz in ein neues Formular. Jeder Einsatz und alle anstehenden zusammen lassen sich als PDF mit freien Zeilen für Nachträge ausdrucken.
 

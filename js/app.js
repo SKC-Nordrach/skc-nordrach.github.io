@@ -313,7 +313,6 @@ async function training() {
 }
 
 // ----- Trainingsergebnisse: eigene Schnittliste fürs Training -----
-const WURF_NORM = 120;
 function letzterDienstag() {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' })
     .formatToParts(new Date()).map(x => [x.type, x.value]));
@@ -326,62 +325,81 @@ const heuteIso = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berl
 function trainingsListe(eintraege) {
   const pro = new Map();
   for (const e of eintraege) { if (!pro.has(e.profile_id)) pro.set(e.profile_id, []); pro.get(e.profile_id).push(e); }
-  const norm = (e, f) => e[f] * WURF_NORM / e.wurf;
   const zeilen = [...pro.entries()].map(([id, l]) => {
-    // Volle, Abräumen und Fehlwürfe sind optional: Schnitt nur über die Einträge, die sie haben
-    const avg = f => { const m = l.filter(e => e[f] != null); return m.length ? m.reduce((a, e) => a + norm(e, f), 0) / m.length : null; };
-    return { id, name: S.mitglieder.find(m => m.id === id) ? `${person(id).nachname} ${person(id).vorname}` : '?', n: l.length,
-      volle: avg('volle'), abr: avg('abr'), fw: avg('fw'), ges: avg('ges'), bestes: Math.max(...l.map(e => norm(e, 'ges'))) };
+    // Jeder Eintrag ist ein Durchgang mit 120 Wurf. Volle, Abräumen und Fehlwürfe sind optional:
+    // Schnitt nur über die Durchgänge, die sie haben
+    const avg = f => { const m = l.filter(e => e[f] != null); return m.length ? m.reduce((a, e) => a + e[f], 0) / m.length : null; };
+    return { id, name: S.mitglieder.find(m => m.id === id) ? `${person(id).nachname} ${person(id).vorname}` : '?',
+      tage: new Set(l.map(e => e.datum)).size, n: l.length,
+      volle: avg('volle'), abr: avg('abr'), fw: avg('fw'), ges: avg('ges'), bestes: Math.max(...l.map(e => e.ges)) };
   }).sort((a, b) => b.ges - a.ges);
   zeilen.forEach((z, i) => { z.platz = i + 1; });
   return zeilen;
 }
 
+const durchgangHtml = i => `<div class="durchgang" data-dg="${i}"><h4>${i + 1}. Durchgang${i ? ' <button type="button" class="link rot dgweg">entfernen</button>' : ''}</h4>
+  <label>Gesamt (Holz)<input type="number" name="ges${i}" min="0" max="1200" inputmode="numeric" required class="gross"></label>
+  <div class="drei"><label>Volle<input type="number" name="volle${i}" min="0" inputmode="numeric"></label>
+  <label>Abräumen<input type="number" name="abr${i}" min="0" inputmode="numeric"></label>
+  <label>Fehlwürfe<input type="number" name="fw${i}" min="0" inputmode="numeric"></label></div></div>`;
+
 async function trainingErgebnisseHtml() {
   const saison = saisonVon(), [y1] = saison.split('/').map(Number);
-  const daten = await pruef(sb.from('training_ergebnisse').select('*').gte('datum', `${y1}-07-01`).lte('datum', `${y1 + 1}-06-30`).order('datum', { ascending: false }).limit(10000));
+  const daten = await pruef(sb.from('training_ergebnisse').select('*').gte('datum', `${y1}-07-01`).lte('datum', `${y1 + 1}-06-30`).order('datum', { ascending: false }).order('id').limit(10000));
   S.cache.trainingErg = { saison, daten };
   const liste = trainingsListe(daten);
   const meine = daten.filter(e => e.profile_id === S.ich.id);
   const n2n = x => n2(x);
+  // Nummer des Durchgangs je Spieler und Tag für die Übersicht
+  const nr = new Map(); const zaehl = {};
+  for (const e of daten.slice().sort((a, b) => a.id - b.id)) { const k = e.profile_id + e.datum; zaehl[k] = (zaehl[k] ?? 0) + 1; nr.set(e.id, zaehl[k]); }
   return `<div class="karte" id="trErgKarte"><h2>Trainingsergebnis eintragen</h2>
-      <p class="klein">Nach dem Training trägt jeder sein Gesamtergebnis ein. Volle, Abräumen und Fehlwürfe sind freiwillig.</p>
+      <p class="klein">Ein Durchgang sind 120 Wurf. Wer mehrere Durchgänge gespielt hat, trägt jeden einzeln ein. Volle, Abräumen und Fehlwürfe sind freiwillig.</p>
       <form id="trErgForm">
         ${vorstand() ? `<label>Spieler<select name="profile_id">${waehlbar().map(m => `<option value="${m.id}" ${m.id === S.ich.id ? 'selected' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('')}</select></label>` : ''}
-        <div class="zwei"><label>Datum<input type="date" name="datum" value="${letzterDienstag()}" max="${heuteIso()}" required></label>
-        <label>Wurf<input type="number" name="wurf" value="${WURF_NORM}" min="10" max="400" required></label></div>
-        <label>Gesamt (Holz)<input type="number" name="ges" min="0" inputmode="numeric" required class="gross"></label>
-        <p class="klein">Freiwillig:</p>
-        <div class="drei"><label>Volle<input type="number" name="volle" min="0" inputmode="numeric"></label>
-        <label>Abräumen<input type="number" name="abr" min="0" inputmode="numeric"></label>
-        <label>Fehlwürfe<input type="number" name="fw" min="0" inputmode="numeric"></label></div>
+        <label>Datum<input type="date" name="datum" value="${letzterDienstag()}" max="${heuteIso()}" required></label>
+        <div id="durchgaenge">${durchgangHtml(0)}</div>
+        <button type="button" class="btn zweit klein" id="dgPlus">+ weiterer Durchgang</button>
         <button class="btn">Speichern</button>
       </form></div>
     <div class="karte"><h2>Trainings-Schnittliste ${saison}</h2>
-      <p class="klein">Eigene Wertung nur aus dem Training. Wer nicht ${WURF_NORM} Wurf gespielt hat, wird auf ${WURF_NORM} Wurf hochgerechnet.</p>
+      <p class="klein">Eigene Wertung nur aus dem Training, Schnitt pro Durchgang (120 Wurf). Tage = Trainingstage, Dg. = Durchgänge.</p>
       ${liste.length ? pdfKnopf('pdfTraining') : ''}</div>
-    ${liste.length ? `<div class="tabelle"><table class="schnitt"><thead><tr><th>Pl.</th><th class="links">Name</th><th>Tr.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th>Bestes</th></tr></thead>
-      <tbody>${liste.map(z => `<tr class="${z.id === S.ich.id ? 'ich' : ''}"><td>${z.platz}</td><td class="links name">${esc(z.name)}</td><td>${z.n}</td><td>${z.volle == null ? '–' : n2n(z.volle)}</td><td>${z.abr == null ? '–' : n2n(z.abr)}</td><td>${z.fw == null ? '–' : n2n(z.fw)}</td><td class="fett">${n2n(z.ges)}</td><td>${Math.round(z.bestes)}</td></tr>`).join('')}</tbody></table></div>`
+    ${liste.length ? `<div class="tabelle"><table class="schnitt"><thead><tr><th>Pl.</th><th class="links">Name</th><th>Tage</th><th>Dg.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th>Bestes</th></tr></thead>
+      <tbody>${liste.map(z => `<tr class="${z.id === S.ich.id ? 'ich' : ''}"><td>${z.platz}</td><td class="links name">${esc(z.name)}</td><td>${z.tage}</td><td>${z.n}</td><td>${z.volle == null ? '–' : n2n(z.volle)}</td><td>${z.abr == null ? '–' : n2n(z.abr)}</td><td>${z.fw == null ? '–' : n2n(z.fw)}</td><td class="fett">${n2n(z.ges)}</td><td>${z.bestes}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="leer">Noch keine Trainingsergebnisse in dieser Saison.</p>'}
     ${meine.length || vorstand() ? `<details class="karte"><summary>${vorstand() ? 'Alle Trainingsergebnisse' : 'Meine Trainingsergebnisse'}</summary>
-      <div class="tabelle"><table><thead><tr><th class="links">Datum</th>${vorstand() ? '<th class="links">Name</th>' : ''}<th>Wurf</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th></th></tr></thead>
+      <div class="tabelle"><table><thead><tr><th class="links">Datum</th>${vorstand() ? '<th class="links">Name</th>' : ''}<th>Dg.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th></th></tr></thead>
       <tbody>${(vorstand() ? daten : meine).map(e => `<tr><td class="links">${new Date(e.datum + 'T12:00:00Z').toLocaleDateString('de-DE')}</td>${vorstand() ? `<td class="links">${esc(name(person(e.profile_id)))}</td>` : ''}
-        <td>${e.wurf}</td><td>${e.volle ?? '–'}</td><td>${e.abr ?? '–'}</td><td>${e.fw ?? '–'}</td><td class="fett">${e.ges}</td><td><button class="link rot" data-trdel="${e.id}">löschen</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
+        <td>${nr.get(e.id)}</td><td>${e.volle ?? '–'}</td><td>${e.abr ?? '–'}</td><td>${e.fw ?? '–'}</td><td class="fett">${e.ges}</td><td><button class="link rot" data-trdel="${e.id}">löschen</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
 }
 
 function bindeTrainingErgebnisse() {
   const f = $('#trErgForm'); if (!f) return;
+  const box = $('#durchgaenge');
   // Sind Volle und Abräumen eingetragen und Gesamt noch leer, füllt die App Gesamt vor
-  let gesAuto = true;
-  f.ges.oninput = () => { gesAuto = !f.ges.value; };
-  const rechne = () => { if (gesAuto && f.volle.value && f.abr.value) f.ges.value = +f.volle.value + +f.abr.value; };
-  f.volle.oninput = rechne; f.abr.oninput = rechne;
+  const bindeDg = dg => {
+    const i = dg.dataset.dg, g = f[`ges${i}`], v = f[`volle${i}`], a = f[`abr${i}`];
+    let auto = true;
+    g.oninput = () => { auto = !g.value; };
+    v.oninput = a.oninput = () => { if (auto && v.value && a.value) g.value = +v.value + +a.value; };
+    dg.querySelector('.dgweg')?.addEventListener('click', () => dg.remove());
+  };
+  box.querySelectorAll('.durchgang').forEach(bindeDg);
+  let naechste = 1;
+  $('#dgPlus').onclick = () => {
+    box.insertAdjacentHTML('beforeend', durchgangHtml(naechste));
+    const neu = box.lastElementChild; bindeDg(neu); neu.querySelector('input').focus(); naechste++;
+  };
   f.onsubmit = async e => {
     e.preventDefault(); const d = formDaten(f);
     const opt = x => x === '' || x == null ? null : +x;
-    if (d.volle && d.abr && +d.volle + +d.abr !== +d.ges && !confirm(`Volle + Abräumen ergibt ${+d.volle + +d.abr}, eingetragen ist ${d.ges}. Trotzdem speichern?`)) return;
-    await pruef(sb.from('training_ergebnisse').insert({ datum: d.datum, profile_id: d.profile_id || S.ich.id, wurf: +d.wurf,
-      ges: +d.ges, volle: opt(d.volle), abr: opt(d.abr), fw: opt(d.fw) }), 'Ergebnis gespeichert');
+    const zeilen = [...box.querySelectorAll('.durchgang')].map(dg => dg.dataset.dg).map(i => ({
+      datum: d.datum, profile_id: d.profile_id || S.ich.id,
+      ges: +d[`ges${i}`], volle: opt(d[`volle${i}`]), abr: opt(d[`abr${i}`]), fw: opt(d[`fw${i}`]) }));
+    for (const [k, z] of zeilen.entries())
+      if (z.volle != null && z.abr != null && z.volle + z.abr !== z.ges && !confirm(`${k + 1}. Durchgang: Volle + Abräumen ergibt ${z.volle + z.abr}, eingetragen ist ${z.ges}. Trotzdem speichern?`)) return;
+    await pruef(sb.from('training_ergebnisse').insert(zeilen), zeilen.length > 1 ? `${zeilen.length} Durchgänge gespeichert` : 'Ergebnis gespeichert');
     training();
   };
   document.querySelectorAll('[data-trdel]').forEach(b => b.onclick = async () => {
@@ -391,11 +409,11 @@ function bindeTrainingErgebnisse() {
   bindePdf('pdfTraining', async () => {
     const { saison, daten } = S.cache.trainingErg;
     const liste = trainingsListe(daten);
-    const doc = await neuesPdf(`Trainings-Schnittliste ${saison}`, `${VEREIN} · nur Dienstagstraining · auf ${WURF_NORM} Wurf hochgerechnet`);
+    const doc = await neuesPdf(`Trainings-Schnittliste ${saison}`, `${VEREIN} · nur Training · Schnitt pro Durchgang (120 Wurf)`);
     tabelle(doc, {
-      head: [['Pl.', 'Name', 'Trainings', 'Voll', 'Abr.', 'F', 'Ges.', 'Bestes']],
-      body: liste.map(z => [z.platz, z.name, z.n, z.volle == null ? '–' : pdfZahl(z.volle), z.abr == null ? '–' : pdfZahl(z.abr), z.fw == null ? '–' : pdfZahl(z.fw), pdfZahl(z.ges), Math.round(z.bestes)]),
-      styles: { halign: 'right' }, columnStyles: { 0: { halign: 'center' }, 1: { halign: 'left', fontStyle: 'bold' }, 6: { fontStyle: 'bold' } },
+      head: [['Pl.', 'Name', 'Tage', 'Durchgänge', 'Voll', 'Abr.', 'F', 'Ges.', 'Bestes']],
+      body: liste.map(z => [z.platz, z.name, z.tage, z.n, z.volle == null ? '–' : pdfZahl(z.volle), z.abr == null ? '–' : pdfZahl(z.abr), z.fw == null ? '–' : pdfZahl(z.fw), pdfZahl(z.ges), z.bestes]),
+      styles: { halign: 'right' }, columnStyles: { 0: { halign: 'center' }, 1: { halign: 'left', fontStyle: 'bold' }, 7: { fontStyle: 'bold' } },
     });
     speichern(doc, `Trainings-Schnittliste_${saison.replace('/', '-')}_${dateiDatum()}.pdf`);
   });
