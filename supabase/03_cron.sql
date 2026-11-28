@@ -28,12 +28,3 @@ select cron.schedule('rueckmelde-erinnerung', '0 16,17 * * 1', $$
     body := jsonb_build_object('typ','rueckmeldung')
   );
 $$);
-
--- Erinnerung an den Vorstand: Sonntag 19 Uhr, wenn Tabellen vom Wochenende noch fehlen
-select cron.schedule('tabellen-erinnerung', '0 17,18 * * 0', $$
-  select net.http_post(
-    url := 'https://DEIN-PROJEKT.supabase.co/functions/v1/push',
-    headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','DEIN-CRON-GEHEIMNIS'),
-    body := jsonb_build_object('typ','tabellen')
-  );
-$$);

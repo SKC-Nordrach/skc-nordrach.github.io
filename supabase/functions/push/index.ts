@@ -4,7 +4,7 @@
 //   training:   Sonntag 12 Uhr, an alle
 //   erinnerung: täglich 18 Uhr, an die Aufgestellten der Spiele von morgen
 //   rueckmeldung: Montag 18 Uhr, an alle, die für den kommenden Spieltag noch nicht zu- oder abgesagt haben
-//   tabellen:   Sonntag 19 Uhr, an den Vorstand, wenn Tabellen vom Wochenende fehlen
+//   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
 //   meldet dem Vorstand, wenn ein Aufgestellter absagt
 // Aufruf 4: aus der App durch einen noch nicht Freigeschalteten -> { typ: "registrierung" }

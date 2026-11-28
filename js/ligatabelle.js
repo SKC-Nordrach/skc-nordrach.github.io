@@ -48,13 +48,14 @@ export async function parseLigaTabelle(pdfjs, data) {
       const gast = l.items.filter(i => i.x >= kopfGast.x - 5 && i.x < kopfMP.x - 10).map(i => i.s).join(' ');
       const werte = l.items.filter(i => i.x >= kopfMP.x - 10).map(i => i.s);
       const erg = werte.filter(w => /^[\d,]+:[\d,]+$/.test(w));
-      if (gast && erg.length >= 1) {
+      if (heim && gast) {
+        // neue Begegnung; ohne Ergebnis steht dort ein Status wie "Spielbeginn: So. 29.11. 11:00"
         const [mp, sp, kegel] = erg;
-        begegnungen.push({ heim, gast, mp: mp ?? '', sp: sp ?? '', kegel: kegel ?? '', ort: '', hinweis: '' });
+        begegnungen.push({ heim, gast, mp: mp ?? '', sp: sp ?? '', kegel: kegel ?? '', status: erg.length ? '' : werte.join(' '), ort: '', hinweis: '' });
       } else if (begegnungen.length) {
         // Folgezeile: Spielort und ggf. Hinweis
         const b = begegnungen[begegnungen.length - 1];
-        if (!b.ort) b.ort = heim;
+        if (heim && !b.ort) b.ort = heim;
         const rest = l.items.filter(i => i.x >= kopfGast.x - 5).map(i => i.s).join(' ');
         if (rest) b.hinweis = rest;
       }
@@ -72,7 +73,8 @@ export async function parseLigaTabelle(pdfjs, data) {
     for (const w of werte) {
       if (/^\d+:\d+$/.test(w)) r.tp = w;
       else if (/^[+-][\d,]+$/.test(w)) r.diff = zahl(w);
-      else if (/^\d+,\d+$/.test(w)) r.mp = zahl(w);
+      // erste Kommazahl = Mannschaftspunkte, zweite (z. B. "0,0" ohne Vorzeichen) = Differenz
+      else if (/^\d+,\d+$/.test(w)) { if (r.mp == null) r.mp = zahl(w); else r.diff = zahl(w); }
       else if (/^\d{3,4}$/.test(w) && r.sp != null) r.kegel = +w;
       else if (/^\d{1,2}$/.test(w) && r.sp == null) r.sp = +w;
       else if (/^\d{3,4}$/.test(w)) r.kegel = +w;

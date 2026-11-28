@@ -103,7 +103,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Ergebnisse:** Unter Schnitt → Ergebnisse stehen pro Mannschaft Bilanz, Punkte, Holzschnitt und alle Spiele, dazu Rekorde und der Spieler des Spieltags.
 
-**Tabelle:** Unter Schnitt → Tabelle steht für jede Mannschaft die aktuelle Ligatabelle (Gesamt, Heim, Auswärts), die Ergebnisse des Spieltags und der nächste Spieltag; unsere Mannschaft ist hervorgehoben, dazu der Platzverlauf. Der Vorstand lädt dort jeden Sonntag das PDF „Tabelle“ jeder Liga hoch (mehrere auf einmal möglich); die Mannschaft wird an der Liga erkannt, ältere Stände bleiben auswählbar. Sonntag um 19 Uhr bekommt der Vorstand eine Push-Erinnerung, falls für eine Mannschaft, die am Wochenende gespielt hat, die Tabelle noch fehlt.
+**Tabelle:** Unter Schnitt → Tabelle steht für jede Mannschaft die aktuelle Ligatabelle (Gesamt, Heim, Auswärts), die Ergebnisse des Spieltags und der nächste Spieltag; unsere Mannschaft ist hervorgehoben, dazu der Platzverlauf. Der Vorstand lädt dort jeden Sonntag das PDF „Tabelle“ jeder Liga hoch (mehrere auf einmal möglich); die Mannschaft wird an der Liga erkannt, ältere Stände bleiben auswählbar.
 
 **Nicht angetreten:** Für Spiele ohne Spielbericht trägt der Vorstand unter Schnitt → Berichte → „Spiel ohne Spielbericht eintragen“ ein, wer nicht angetreten ist. Gewertet wird mit allen Mannschaftspunkten (8:0, bei Mixed 2 6:0) und 2:0 Tabellenpunkten; Holz und Schnittliste bleiben unberührt.
 

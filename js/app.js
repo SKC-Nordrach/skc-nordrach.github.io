@@ -1094,7 +1094,7 @@ async function tabellenAnsicht(kopf, saison) {
       <tbody>${d.tabelle.map(r => { const w = r[ansicht] ?? {}; return `<tr class="${istWir(r.team) ? 'ich' : ''}"><td>${r.pl}</td><td class="links name">${esc(r.team)}</td>
         <td>${w.sp ?? ''}</td><td class="fett">${esc(w.tp ?? '')}</td><td>${w.mp == null ? '' : zahl1(w.mp)}</td><td class="${w.diff > 0 ? 'gruentext' : w.diff < 0 ? 'rot' : ''}">${vz(w.diff)}</td><td>${w.kegel ?? ''}</td></tr>`; }).join('')}</tbody></table></div>` : '';
   const spiel = (b, mitErg) => `<div class="zeile-karte ${istWir(b.heim) || istWir(b.gast) ? 'wir' : ''}"><span>${esc(b.heim)}<br>${esc(b.gast)}${b.ort ? `<br><span class="klein grau">${esc(b.ort)}${b.hinweis ? ' · ' + esc(b.hinweis) : ''}</span>` : ''}</span>
-    <span class="rechts">${mitErg ? `<strong>${esc(b.mp)}</strong><br><span class="klein grau">${esc(b.kegel)}</span>` : `<span class="klein">${esc(b.datum)}</span>`}</span></div>`;
+    <span class="rechts">${mitErg ? (b.mp ? `<strong>${esc(b.mp)}</strong><br><span class="klein grau">${esc(b.kegel)}</span>` : `<span class="klein">${esc(b.status || 'offen')}</span>`) : `<span class="klein">${esc(b.datum)}</span>`}</span></div>`;
   inhalt(kopf + `
     ${mannschaften.length ? `<div class="reiter klein-reiter">${mannschaften.map(x => `<button data-tabm="${x}" class="${x === m ? 'an' : ''}">${MANNSCHAFTEN[x]}</button>`).join('')}</div>` : ''}
     ${d ? `<div class="karte"><h2>${esc(d.liga)}</h2>
