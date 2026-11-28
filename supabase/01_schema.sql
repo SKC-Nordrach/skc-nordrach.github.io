@@ -399,10 +399,10 @@ create table public.training_ergebnisse (
   datum date not null,
   profile_id uuid not null references public.profiles(id) on update cascade on delete cascade,
   wurf smallint not null default 120 check (wurf between 10 and 400),
-  volle integer not null check (volle >= 0),
-  abr integer not null check (abr >= 0),
-  fw integer not null default 0 check (fw >= 0),
-  ges integer generated always as (volle + abr) stored,
+  ges integer not null check (ges >= 0),          -- Gesamt wird eingetragen
+  volle integer check (volle >= 0),                -- optional
+  abr integer check (abr >= 0),                    -- optional
+  fw integer check (fw >= 0),                      -- optional
   created_at timestamptz not null default now()
 );
 alter table public.training_ergebnisse enable row level security;

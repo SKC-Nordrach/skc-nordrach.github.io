@@ -217,3 +217,4 @@ tbody tr.zeile-ausw td { background: #f6f7f8; }
 .pdfknopf { margin-top: 8px; }
 .pdfzeile { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
 .pdfzeile .pdfknopf { margin: 0; }
+input.gross { font-size: 20px; font-weight: 700; }

@@ -114,7 +114,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Datensicherung:** Unter 👤 → Verwaltung → „Alles als Excel sichern“. Einmal im Monat und am Saisonende empfohlen.
 
-**Trainingsergebnisse:** Unter Training trägt jeder nach dem Training Volle, Abräumen und Fehlwürfe ein. Daraus entsteht eine eigene Trainings-Schnittliste je Saison, hochgerechnet auf 120 Wurf.
+**Trainingsergebnisse:** Unter Training trägt jeder nach dem Training sein Gesamtergebnis ein, Volle, Abräumen und Fehlwürfe freiwillig. Daraus entsteht eine eigene Trainings-Schnittliste je Saison, hochgerechnet auf 120 Wurf.
 
 **PDF-Export:** Schnittliste, Fehlwurf-Geld, Aufstellung (pro Spieltag) und Trainings-Schnittliste haben einen Knopf „📄 Als PDF“.
 
