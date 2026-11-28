@@ -75,8 +75,11 @@ label.check input { width: 20px; height: 20px; margin: 0; flex: none; }
 /* Aufstellung */
 .spieltagwahl { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
 .spieltagwahl select { margin: 0; font-weight: 700; }
-.spiel.heim, .spiel.auswaerts { border-left: 6px solid var(--blau2); }
-.badge.ort { background: #e8edf6; color: var(--blau); }
+:root { --heim: #2e5596; --heimbg: #e6edf8; --ausw: #8a919c; --auswbg: #f0f1f3; }
+.spiel.heim { border-left: 6px solid var(--heim); }
+.spiel.auswaerts { border-left: 6px solid var(--ausw); }
+.badge.ort.heim { background: var(--heimbg); color: var(--heim); }
+.badge.ort.ausw { background: var(--auswbg); color: #4b5260; }
 .spiel.frei { border-left: 6px solid #c5cad3; background: #f7f8fa; }
 .spiel h3 { margin-top: 2px; }
 .fakten { display: grid; grid-template-columns: 82px 1fr; gap: 4px 8px; margin: 8px 0 10px; font-size: 15px; }
@@ -97,7 +100,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-nu
 th, td { padding: 7px 6px; text-align: right; border-bottom: 1px solid var(--linie); white-space: nowrap; }
 th { background: #f0f3f8; color: var(--blau); font-weight: 700; }
 th.gruppe { text-align: center; border-left: 2px solid #fff; }
-th.heimf, th.auswf { background: #e8edf6; color: var(--blau); }
+th.heimf { background: var(--heimbg); color: var(--heim); } th.auswf { background: var(--auswbg); color: #4b5260; }
 .links { text-align: left; }
 td.name { position: sticky; left: 0; background: #fff; font-weight: 600; }
 th.links { position: sticky; left: 0; z-index: 1; }
@@ -163,11 +166,13 @@ svg.grafik { width: 100%; height: auto; margin-top: 6px; }
 svg.grafik .gitter { stroke: #e3e7ee; stroke-width: 1; }
 svg.grafik .achse { font-size: 10px; fill: #6b7280; }
 svg.grafik .schnittlinie { fill: none; stroke: #2e5596; stroke-width: 2.5; }
-svg.grafik .punkt.heim { fill: #1f3864; }
-svg.grafik .punkt.ausw { fill: #fff; stroke: #1f3864; stroke-width: 2; }
+svg.grafik .punkt.heim { fill: #2e5596; }
+svg.grafik .punkt.ausw { fill: #fff; stroke: #8a919c; stroke-width: 2.5; }
+svg.grafik .schnittlinie { stroke: #1b1f27; }
 .legende .l-punkt { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 3px 0 8px; }
 .legende .l-punkt:first-child { margin-left: 0; }
-.legende .l-punkt.heim { background: #1f3864; } .legende .l-punkt.ausw { background: #fff; border: 2px solid #1f3864; box-sizing: border-box; }
+.legende .l-punkt.heim { background: #2e5596; } .legende .l-punkt.ausw { background: #fff; border: 2px solid #8a919c; box-sizing: border-box; }
+.legende .l-linie { background: #1b1f27 !important; }
 .legende .l-linie { display: inline-block; width: 16px; height: 3px; background: #2e5596; vertical-align: middle; margin: 0 3px 0 10px; }
 
 /* Abstimmungen */
@@ -203,3 +208,8 @@ tr.ich td { font-weight: 700; }
 
 /* Heim/Auswärts in Tabellen */
 .ha { display: inline-block; width: 22px; font-size: 14px; }
+
+tr.zeile-heim td:first-child { box-shadow: inset 4px 0 0 var(--heim); }
+tr.zeile-ausw td:first-child { box-shadow: inset 4px 0 0 var(--ausw); }
+tbody tr.zeile-heim td { background: #f2f6fc; }
+tbody tr.zeile-ausw td { background: #f6f7f8; }

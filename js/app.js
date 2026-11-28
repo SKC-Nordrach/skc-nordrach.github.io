@@ -349,7 +349,7 @@ async function spiele() {
     const ab = !s.heim && o ? abfahrt(s.anpfiff, o.minuten_einfach) : null;
     const bearbeiten = S.sub.bearbeite === s.id;
     return `<div class="karte spiel ${s.heim ? 'heim' : 'auswaerts'}">
-      <div class="spielkopf"><strong>${MANNSCHAFTEN[m]}</strong><span class="badge ort">${s.heim ? '🏠 Heimspiel' : '🚗 Auswärts'}</span></div>
+      <div class="spielkopf"><strong>${MANNSCHAFTEN[m]}</strong><span class="badge ort ${s.heim ? 'heim' : 'ausw'}">${s.heim ? '🏠 Heimspiel' : '🚗 Auswärts'}</span></div>
       <h3>gegen ${esc(s.gegner)}</h3>
       <dl class="fakten">
         <dt>Spielbeginn</dt><dd>${fDatum(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr</dd>
@@ -615,7 +615,7 @@ async function ergebnisAnsicht(kopf, saison, erg) {
       <div class="kennzahlen"><div><span>Bilanz S-U-N</span><strong>${z.S}-${z.U}-${z.N}</strong></div><div><span>Punkte</span><strong>${tp}:${tpg}</strong></div>
         <div><span>Ø Holz</span><strong>${schnitt ? Math.round(schnitt) : '–'}</strong></div><div><span>Bestes</span><strong>${mitHolz.length ? Math.max(...mitHolz.map(b => b.holz_wir)) : '–'}</strong></div></div>
       <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Gegner</th><th>Holz</th><th>MP</th><th></th></tr></thead><tbody>
-      ${l.slice().reverse().map(b => { const a = ausgang(b); return `<tr><td>${b.spieltag}</td><td class="links"><span class="ha" title="${b.heim ? 'Heimspiel' : 'Auswärts'}">${b.heim ? '🏠' : '🚗'}</span>${esc(b.gegner)}</td>
+      ${l.slice().reverse().map(b => { const a = ausgang(b); return `<tr class="${b.heim ? 'zeile-heim' : 'zeile-ausw'}"><td>${b.spieltag}</td><td class="links"><span class="ha" title="${b.heim ? 'Heimspiel' : 'Auswärts'}">${b.heim ? '🏠' : '🚗'}</span>${esc(b.gegner)}</td>
         <td>${b.holz_wir ?? '–'}${b.holz_gegner != null ? ' : ' + b.holz_gegner : ''}</td><td>${b.mp_wir != null ? zahl1(b.mp_wir) + ':' + zahl1(b.mp_gegner) : '–'}</td>
         <td>${a ? `<span class="ergebnis ${a}">${a}</span>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
       ${fehltGegner && vorstand() ? '<p class="klein">Bei einigen älteren Spielen fehlt das Gegnerergebnis. Lade diese Spielberichte unter „Berichte“ einfach noch einmal hoch.</p>' : ''}
@@ -683,7 +683,7 @@ function spielerAnsicht(kopf, nm, erg, liste) {
       ${punkte.length >= 2 ? verlaufsGrafik(punkte) : '<p class="klein">Die Kurve erscheint ab zwei gewerteten Spielen.</p>'}
     </div>
     <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Datum</th><th class="links">Gegner</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th>Schnitt</th></tr></thead>
-      <tbody>${v.slice().reverse().map(x => `<tr class="${x.gewertet ? '' : 'grau'}"><td>${x.spieltag}</td>
+      <tbody>${v.slice().reverse().map(x => `<tr class="${x.gewertet ? '' : 'grau'} ${x.heim ? 'zeile-heim' : 'zeile-ausw'}"><td>${x.spieltag}</td>
         <td class="links">${new Date(x.datum).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}</td>
         <td class="links"><span class="ha" title="${x.heim ? 'Heimspiel' : 'Auswärts'}">${x.heim ? '🏠' : '🚗'}</span>${esc(x.gegner)}${x.gewertet ? '' : ' <span class="badge grau">Wechsel</span>'}</td>
         <td>${x.volle}</td><td>${x.abr}</td><td>${x.fw}</td><td class="fett">${x.ges}</td><td>${x.schnitt != null ? n2(x.schnitt) : ''}</td></tr>`).join('')}</tbody></table></div>`);
