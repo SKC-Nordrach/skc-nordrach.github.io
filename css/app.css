@@ -236,3 +236,4 @@ table.matrix td:first-child { text-align: left; position: sticky; left: 0; backg
 table.matrix td.gewaehlt { outline: 2px solid var(--blau); outline-offset: -2px; font-weight: 800; }
 .karte .auswahl { max-height: 320px; overflow-y: auto; border: 1px solid var(--linie); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
 .hinweis { background: var(--orangebg); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
+a.btn { text-decoration: none; text-align: center; }

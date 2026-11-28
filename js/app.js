@@ -62,6 +62,8 @@ function bindePdf(id, erstellen) {
   };
 }
 const pdfZahl = x => Number(x).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const APP_LINK = 'https://skc-nordrach.github.io/';
+const TEILEN_TEXT = `Die App vom ${VEREIN}: Aufstellung, Schnittliste, Training und News.`;
 const dateiDatum = () => new Date().toISOString().slice(0, 10);
 
 // ---------- Start / Login ----------
@@ -1302,8 +1304,24 @@ async function profil() {
       : '<p>Du bekommst Nachrichten zu News, Aufstellung, Arbeitseinsatz, Schnittliste und am Sonntag zur Trainingsumfrage.</p><button class="btn" id="pushAn">Push einschalten</button>'}
     </div>
     ${!installiert() && !istIOS() ? '<div class="karte"><p class="klein">Tipp: Über das Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ liegt die App wie eine normale App auf dem Handy.</p></div>' : ''}
+    <div class="karte"><h3>App teilen</h3>
+      <p class="klein">Schick den Link an Spieler und Mitglieder. Sie registrieren sich mit Vor- und Nachnamen und werden vom Vorstand freigeschaltet.</p>
+      <p><a href="${APP_LINK}" target="_blank" rel="noopener">${APP_LINK.replace('https://', '')}</a></p>
+      <button class="btn" id="teilen">🔗 Link teilen</button> <button class="btn zweit" id="kopieren">Kopieren</button>
+      <a class="btn zweit" href="https://wa.me/?text=${encodeURIComponent(TEILEN_TEXT + ' ' + APP_LINK)}" target="_blank" rel="noopener">WhatsApp</a>
+    </div>
     <button class="btn zweit voll" id="logout">Abmelden</button>
     ${admin}`);
+  const kopiere = async () => {
+    try { await navigator.clipboard.writeText(APP_LINK); toast('Link kopiert'); }
+    catch { prompt('Link zum Kopieren:', APP_LINK); }
+  };
+  $('#kopieren').onclick = kopiere;
+  $('#teilen').onclick = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: VEREIN, text: TEILEN_TEXT, url: APP_LINK }); } catch (e) { if (e.name !== 'AbortError') kopiere(); }
+    } else kopiere();
+  };
 
   $('#profilForm').onsubmit = async e => {
     e.preventDefault(); const f = formDaten(e.target);
