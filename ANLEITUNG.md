@@ -123,6 +123,8 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Mein Konto:** Unter 👤 sieht jeder sein Fehlwurf-Geld und Fahrgeld je Saison, ob es schon erledigt ist, und den Betrag nach Gegenrechnung.
 
+**Neue Registrierung:** Öffnet jemand nach der Registrierung die App, bekommen alle Vorstände eine Push-Nachricht zum Freischalten (höchstens einmal am Tag pro Person).
+
 **Absage-Alarm:** Sagt jemand ab, der für den Spieltag schon aufgestellt ist, bekommt der Vorstand sofort eine Push-Nachricht mit Mannschaft, Position und den Spielern, die zugesagt haben und noch frei sind.
 
 **Kalender-Abo:** Unter 👤 → „Kalender abonnieren“ kommen Spiele der Stammmannschaft und alle Spiele, in denen man aufgestellt ist (auswärts ab Abfahrtszeit), die eigenen Trainingszeiten und Arbeitseinsätze in den Handy-Kalender. Der Link ist persönlich und lässt sich neu erzeugen.

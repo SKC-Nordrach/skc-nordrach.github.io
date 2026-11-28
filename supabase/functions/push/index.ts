@@ -6,6 +6,8 @@
 //   rueckmeldung: Montag 18 Uhr, an alle, die für den kommenden Spieltag noch nicht zu- oder abgesagt haben
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
 //   meldet dem Vorstand, wenn ein Aufgestellter absagt
+// Aufruf 4: aus der App durch einen noch nicht Freigeschalteten -> { typ: "registrierung" }
+//   meldet dem Vorstand die neue Registrierung (höchstens einmal pro Tag)
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
@@ -127,7 +129,19 @@ Deno.serve(async (req) => {
     const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
     const { data: u } = await admin.auth.getUser(jwt);
     if (!u?.user) return antwort({ fehler: "Nicht angemeldet" }, 401);
-    const { data: p } = await admin.from("profiles").select("rolle, freigegeben").eq("id", u.user.id).single();
+    const { data: p } = await admin.from("profiles").select("rolle, freigegeben, konto, vorname, nachname, freigabe_gemeldet").eq("id", u.user.id).single();
+
+    // Neue Registrierung: der noch nicht Freigeschaltete meldet sich selbst beim Vorstand (höchstens einmal pro Tag)
+    if (body.typ === "registrierung") {
+      if (!p || p.freigegeben) return antwort({ kein_alarm: "schon freigeschaltet" });
+      if (p.freigabe_gemeldet && Date.now() - new Date(p.freigabe_gemeldet).getTime() < 864e5) return antwort({ kein_alarm: "schon gemeldet" });
+      await admin.from("profiles").update({ freigabe_gemeldet: new Date().toISOString() }).eq("id", u.user.id);
+      const { data: vs } = await admin.from("profiles").select("id").eq("rolle", "vorstand").eq("freigegeben", true);
+      const an = (vs ?? []).map((v) => v.id);
+      if (!an.length) return antwort({ kein_alarm: "kein Vorstand" });
+      const wer = `${p.vorname ?? ""} ${p.nachname ?? ""}`.trim() || u.user.email || "Jemand";
+      return antwort(await sende("Neue Registrierung", `${wer} hat sich registriert und wartet auf Freischaltung. Unter 👤 → Verwaltung freigeben.`, "./?tab=profil", an));
+    }
 
     // Absage-Alarm: darf jedes Mitglied auslösen, die Daten werden hier selbst geprüft
     if (body.typ === "absage") {

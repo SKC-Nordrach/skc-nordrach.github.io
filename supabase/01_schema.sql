@@ -456,3 +456,6 @@ alter table public.kalender_token enable row level security;
 create policy "eigenes token" on public.kalender_token for all
   using (profile_id = auth.uid()) with check (profile_id = auth.uid() and public.ist_mitglied());
 grant select, insert, update, delete on public.kalender_token to authenticated, service_role;
+
+-- Zeitpunkt, zu dem der Vorstand über eine neue Registrierung benachrichtigt wurde (gegen Mehrfach-Push)
+alter table public.profiles add column if not exists freigabe_gemeldet timestamptz;

@@ -85,7 +85,11 @@ async function starteApp() {
   if (!S.session) return zeigeLogin();
   const { data } = await sb.from('profiles').select('*').eq('id', S.session.user.id).single();
   S.ich = data;
-  if (!S.ich?.freigegeben) return zeigeWarten();
+  if (!S.ich?.freigegeben) {
+    // Vorstand per Push informieren; die Funktion verhindert Wiederholungen
+    sb.functions.invoke('push', { body: { typ: 'registrierung' } }).catch(() => {});
+    return zeigeWarten();
+  }
   await ladeMitglieder();
   render();
 }
@@ -141,7 +145,7 @@ function zeigePasswortNeu() {
 function zeigeWarten() {
   $('#app').innerHTML = `<div class="login"><h1>${esc(VEREIN)}</h1>
     <div class="karte"><p>Hallo ${esc(S.ich?.vorname || '')}, dein Konto ist angelegt.</p>
-    <p>Ein Vorstandsmitglied muss dich noch freischalten. Danach siehst du hier alle Bereiche.</p>
+    <p>Ein Vorstandsmitglied muss dich noch freischalten, der Vorstand wurde benachrichtigt. Danach siehst du hier alle Bereiche.</p>
     <button class="btn" id="neu">Nochmal prüfen</button>
     <button class="btn zweit" id="raus">Abmelden</button></div></div>`;
   $('#neu').onclick = starteApp;
