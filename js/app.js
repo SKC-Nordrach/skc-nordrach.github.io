@@ -3,6 +3,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, EINSTELLUNGE
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, trainingstag, umfrageOffen, abfahrt, ankunft,
          schnittliste, fahrgeld, parseSpielplanCsv, saisonVon, verlauf } from './logic.js';
 import { parseSpielbericht } from './spielbericht.js';
+import { neuesPdf, tabelle, ueberschrift, absatz, speichern } from './pdf.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const S = { session: null, ich: null, mitglieder: [], tab: 'news', sub: {}, cache: {}, entwurf: null };
@@ -47,6 +48,19 @@ const waehlbar = () => S.mitglieder.filter(m => m.freigegeben || !m.konto)
 const ZEICHEN = { ja: '✅ ', nein: '❌ ' };
 const personOptionen = (sel, leer = '– frei –', rueck = null) =>
   `<option value="">${leer}</option>` + waehlbar().map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${rueck ? (ZEICHEN[rueck.get(m.id)] ?? '❔ ') : ''}${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('');
+
+// PDF-Knopf: zeigt Ladezustand und fängt Fehler ab
+const pdfKnopf = id => `<button class="btn zweit klein pdfknopf" id="${id}">📄 Als PDF</button>`;
+function bindePdf(id, erstellen) {
+  const k = document.getElementById(id); if (!k) return;
+  k.onclick = async () => {
+    k.disabled = true; const t = k.textContent; k.textContent = 'PDF wird erstellt …';
+    try { await erstellen(); } catch (e) { console.error(e); toast('PDF fehlgeschlagen: ' + e.message, true); }
+    k.disabled = false; k.textContent = t;
+  };
+}
+const pdfZahl = x => Number(x).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dateiDatum = () => new Date().toISOString().slice(0, 10);
 
 // ---------- Start / Login ----------
 async function start() {
@@ -266,7 +280,9 @@ async function training() {
       </div>`;
     }).join('')}
     ${meine.length ? `<p class="klein mitte">Du bist eingetragen um ${meine.map(m => m.uhrzeit + ':00').join(' und ')} Uhr.</p>` : ''}
+    ${await trainingErgebnisseHtml()}
     ${await trainingStatistik()}`);
+  bindeTrainingErgebnisse();
   document.querySelectorAll('[data-ein]').forEach(b => b.onclick = async () => {
     await pruef(sb.from('training').insert({ uhrzeit: +b.dataset.ein, profile_id: S.ich.id, datum: tag }), 'Eingetragen').catch(() => {});
     training();
@@ -277,6 +293,87 @@ async function training() {
   });
   document.querySelectorAll('[data-raus]').forEach(b => b.onclick = async () => {
     await pruef(sb.from('training').delete().eq('id', b.dataset.raus), 'Entfernt'); training();
+  });
+}
+
+// ----- Trainingsergebnisse: eigene Schnittliste fürs Training -----
+const WURF_NORM = 120;
+function letzterDienstag() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' })
+    .formatToParts(new Date()).map(x => [x.type, x.value]));
+  const wd = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[p.weekday];
+  const d = new Date(Date.UTC(+p.year, +p.month - 1, +p.day) - ((wd - 2 + 7) % 7) * 864e5);
+  return d.toISOString().slice(0, 10);
+}
+const heuteIso = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
+
+function trainingsListe(eintraege) {
+  const pro = new Map();
+  for (const e of eintraege) { if (!pro.has(e.profile_id)) pro.set(e.profile_id, []); pro.get(e.profile_id).push(e); }
+  const norm = (e, f) => e[f] * WURF_NORM / e.wurf;
+  const zeilen = [...pro.entries()].map(([id, l]) => {
+    const avg = f => l.reduce((a, e) => a + norm(e, f), 0) / l.length;
+    return { id, name: S.mitglieder.find(m => m.id === id) ? `${person(id).nachname} ${person(id).vorname}` : '?', n: l.length,
+      volle: avg('volle'), abr: avg('abr'), fw: avg('fw'), ges: avg('ges'), bestes: Math.max(...l.map(e => norm(e, 'ges'))) };
+  }).sort((a, b) => b.ges - a.ges);
+  zeilen.forEach((z, i) => { z.platz = i + 1; });
+  return zeilen;
+}
+
+async function trainingErgebnisseHtml() {
+  const saison = saisonVon(), [y1] = saison.split('/').map(Number);
+  const daten = await pruef(sb.from('training_ergebnisse').select('*').gte('datum', `${y1}-07-01`).lte('datum', `${y1 + 1}-06-30`).order('datum', { ascending: false }).limit(10000));
+  S.cache.trainingErg = { saison, daten };
+  const liste = trainingsListe(daten);
+  const meine = daten.filter(e => e.profile_id === S.ich.id);
+  const n2n = x => n2(x);
+  return `<div class="karte" id="trErgKarte"><h2>Trainingsergebnis eintragen</h2>
+      <p class="klein">Nach dem Training trägt jeder sein Ergebnis ein. Gesamt rechnet die App aus Volle + Abräumen.</p>
+      <form id="trErgForm">
+        ${vorstand() ? `<label>Spieler<select name="profile_id">${waehlbar().map(m => `<option value="${m.id}" ${m.id === S.ich.id ? 'selected' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('')}</select></label>` : ''}
+        <div class="zwei"><label>Datum<input type="date" name="datum" value="${letzterDienstag()}" max="${heuteIso()}" required></label>
+        <label>Wurf<input type="number" name="wurf" value="${WURF_NORM}" min="10" max="400" required></label></div>
+        <div class="drei"><label>Volle<input type="number" name="volle" min="0" inputmode="numeric" required></label>
+        <label>Abräumen<input type="number" name="abr" min="0" inputmode="numeric" required></label>
+        <label>Fehlwürfe<input type="number" name="fw" min="0" value="0" inputmode="numeric" required></label></div>
+        <p class="summe">Gesamt: <strong id="trGes">–</strong></p>
+        <button class="btn">Speichern</button>
+      </form></div>
+    <div class="karte"><h2>Trainings-Schnittliste ${saison}</h2>
+      <p class="klein">Eigene Wertung nur aus dem Training. Wer nicht ${WURF_NORM} Wurf gespielt hat, wird auf ${WURF_NORM} Wurf hochgerechnet.</p>
+      ${liste.length ? pdfKnopf('pdfTraining') : ''}</div>
+    ${liste.length ? `<div class="tabelle"><table class="schnitt"><thead><tr><th>Pl.</th><th class="links">Name</th><th>Tr.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th>Bestes</th></tr></thead>
+      <tbody>${liste.map(z => `<tr class="${z.id === S.ich.id ? 'ich' : ''}"><td>${z.platz}</td><td class="links name">${esc(z.name)}</td><td>${z.n}</td><td>${n2n(z.volle)}</td><td>${n2n(z.abr)}</td><td>${n2n(z.fw)}</td><td class="fett">${n2n(z.ges)}</td><td>${Math.round(z.bestes)}</td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="leer">Noch keine Trainingsergebnisse in dieser Saison.</p>'}
+    ${meine.length || vorstand() ? `<details class="karte"><summary>${vorstand() ? 'Alle Trainingsergebnisse' : 'Meine Trainingsergebnisse'}</summary>
+      <div class="tabelle"><table><thead><tr><th class="links">Datum</th>${vorstand() ? '<th class="links">Name</th>' : ''}<th>Wurf</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th></th></tr></thead>
+      <tbody>${(vorstand() ? daten : meine).map(e => `<tr><td class="links">${new Date(e.datum + 'T12:00:00Z').toLocaleDateString('de-DE')}</td>${vorstand() ? `<td class="links">${esc(name(person(e.profile_id)))}</td>` : ''}
+        <td>${e.wurf}</td><td>${e.volle}</td><td>${e.abr}</td><td>${e.fw}</td><td class="fett">${e.ges}</td><td><button class="link rot" data-trdel="${e.id}">löschen</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
+}
+
+function bindeTrainingErgebnisse() {
+  const f = $('#trErgForm'); if (!f) return;
+  const rechne = () => { const v = +f.volle.value || 0, a = +f.abr.value || 0; $('#trGes').textContent = (f.volle.value || f.abr.value) ? v + a : '–'; };
+  f.volle.oninput = rechne; f.abr.oninput = rechne;
+  f.onsubmit = async e => {
+    e.preventDefault(); const d = formDaten(f);
+    await pruef(sb.from('training_ergebnisse').insert({ datum: d.datum, profile_id: d.profile_id || S.ich.id, wurf: +d.wurf, volle: +d.volle, abr: +d.abr, fw: +d.fw }), 'Ergebnis gespeichert');
+    training();
+  };
+  document.querySelectorAll('[data-trdel]').forEach(b => b.onclick = async () => {
+    if (!confirm('Trainingsergebnis löschen?')) return;
+    await pruef(sb.from('training_ergebnisse').delete().eq('id', b.dataset.trdel), 'Gelöscht'); training();
+  });
+  bindePdf('pdfTraining', async () => {
+    const { saison, daten } = S.cache.trainingErg;
+    const liste = trainingsListe(daten);
+    const doc = await neuesPdf(`Trainings-Schnittliste ${saison}`, `${VEREIN} · nur Dienstagstraining · auf ${WURF_NORM} Wurf hochgerechnet`);
+    tabelle(doc, {
+      head: [['Pl.', 'Name', 'Trainings', 'Voll', 'Abr.', 'F', 'Ges.', 'Bestes']],
+      body: liste.map(z => [z.platz, z.name, z.n, pdfZahl(z.volle), pdfZahl(z.abr), pdfZahl(z.fw), pdfZahl(z.ges), Math.round(z.bestes)]),
+      styles: { halign: 'right' }, columnStyles: { 0: { halign: 'center' }, 1: { halign: 'left', fontStyle: 'bold' }, 6: { fontStyle: 'bold' } },
+    });
+    speichern(doc, `Trainings-Schnittliste_${saison.replace('/', '-')}_${dateiDatum()}.pdf`);
   });
 }
 
@@ -370,6 +467,7 @@ async function spiele() {
   }).join('');
   inhalt(`
     ${sw.html}
+    ${spListe.some(x => x.spieltag === st) ? `<div class="pdfzeile">${pdfKnopf('pdfAufst')}</div>` : ''}
     <div class="spieltagwahl">
       <button class="icon" data-st="-1" ${tage.indexOf(st) <= 0 ? 'disabled' : ''}>‹</button>
       <select id="stSel">${(tage.length ? tage : [st]).map(t => `<option value="${t}" ${t === st ? 'selected' : ''}>Spieltag ${t}</option>`).join('')}</select>
@@ -380,6 +478,30 @@ async function spiele() {
     ${vorstand() ? `<details class="karte" ${S.sub.spielForm ? 'open' : ''}><summary>${S.sub.spielForm?.id ? 'Spiel ändern' : 'Spiel hinzufügen'}</summary>${spielFormular(S.sub.spielForm, orte, st)}</details>` : ''}`);
 
   bindeSaison(spiele);
+  bindePdf('pdfAufst', async () => {
+    const tagSp = spListe.filter(x => x.spieltag === st);
+    const datum = tagSp.map(x => x.anpfiff).filter(Boolean).sort()[0];
+    const doc = await neuesPdf(`Aufstellung Spieltag ${st}`, `${VEREIN} · Saison ${sw.saison}${datum ? ' · Wochenende ' + fDatum(datum) : ''}`, true);
+    const body = [1, 2, 3].map(m => {
+      const s = tagSp.find(x => x.mannschaft === m);
+      if (!s) return [MANNSCHAFTEN[m], { content: 'spielfrei', colSpan: 7, styles: { textColor: 120, fontStyle: 'italic' } }];
+      const o = ort(s.spielort_id);
+      const leute = auf.filter(a => a.spiel_id === s.id).sort((a, b) => a.position - b.position);
+      const spieler = leute.filter(a => a.position <= 6).map((a, i) => `${i + 1}. ${name(person(a.profile_id))}`).join('\n') || 'noch offen';
+      const ersatz = leute.filter(a => a.position === 7).map(a => name(person(a.profile_id))).join(', ');
+      const ab = !s.heim && o ? `${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))} Uhr\nHansjakob-Halle` : '–';
+      const fahrer = fahrten.filter(f => f.spiel_id === s.id).map(f => name(person(f.profile_id))).join('\n');
+      return [MANNSCHAFTEN[m], s.heim ? 'Heim' : 'Auswärts', s.gegner, `${fDatum(s.anpfiff)}\n${fZeit(s.anpfiff)} Uhr`,
+        `${o?.name ?? '–'}${o?.adresse ? '\n' + o.adresse : ''}`, ab, spieler, `${ersatz}${fahrer ? (ersatz ? '\n' : '') + 'Fahrer: ' + fahrer.replace(/\n/g, ', ') : ''}`];
+    });
+    tabelle(doc, {
+      head: [['Mannschaft', 'H/A', 'Gegner', 'Spielbeginn', 'Spielort', 'Abfahrt', 'Spieler', 'Ersatz / Fahrer']],
+      body, styles: { fontSize: 9, cellPadding: 2, valign: 'top' },
+      columnStyles: { 0: { fontStyle: 'bold', cellWidth: 24 }, 1: { cellWidth: 18 }, 2: { cellWidth: 38 }, 3: { cellWidth: 30 }, 4: { cellWidth: 48 }, 5: { cellWidth: 28 }, 6: { cellWidth: 50 } },
+    });
+    absatz(doc, 'Abfahrt: Spielbeginn minus 1 Stunde minus Fahrtzeit, auf 15 Minuten abgerundet. Treffpunkt Hansjakob-Halle Nordrach.');
+    speichern(doc, `Aufstellung_Spieltag-${st}_${sw.saison.replace('/', '-')}.pdf`);
+  });
   const melde = async (pid, status) => {
     if (status) await pruef(sb.from('verfuegbarkeit').upsert({ saison: sw.saison, spieltag: st, profile_id: pid, status, geaendert: new Date().toISOString() }));
     else await pruef(sb.from('verfuegbarkeit').delete().eq('saison', sw.saison).eq('spieltag', st).eq('profile_id', pid));
@@ -573,7 +695,8 @@ async function schnitt() {
     const pfeil = t => t == null || Math.abs(t) < 0.005 ? '' : t > 0
       ? `<span class="trend hoch" title="Schnitt um ${n2(t)} verbessert">▲</span>` : `<span class="trend runter" title="Schnitt um ${n2(-t)} verschlechtert">▼</span>`;
     inhalt(kopfS + `<div class="karte"><h2>${esc(VEREIN)} ${sw.saison}</h2><p class="klein">Stand nach Spieltag ${letzter || '–'}. Ausgewechselte Spiele zählen nicht zum Schnitt.
-      <span class="trend hoch">▲</span>/<span class="trend runter">▼</span> zeigt, ob der Schnitt mit dem letzten Spiel gestiegen oder gefallen ist. „Vorspr.“ ist der Abstand zum nächsten Platz. Tippe auf einen Namen für den Verlauf.</p></div>
+      <span class="trend hoch">▲</span>/<span class="trend runter">▼</span> zeigt, ob der Schnitt mit dem letzten Spiel gestiegen oder gefallen ist. „Vorspr.“ ist der Abstand zum nächsten Platz. Tippe auf einen Namen für den Verlauf.</p>
+      ${liste.zeilen.length ? pdfKnopf('pdfSchnitt') : ''}</div>
     ${liste.zeilen.length ? `<div class="tabelle"><table class="schnitt">
       <thead><tr><th rowspan="2">Pl.</th><th rowspan="2" class="links">Name</th><th rowspan="2">M.</th>
         <th colspan="5" class="gruppe heimf"><span class="ha h">H</span>Heim</th><th colspan="5" class="gruppe auswf"><span class="ha a">A</span>Auswärts</th><th colspan="6" class="gruppe">Gesamt</th></tr>
@@ -582,17 +705,46 @@ async function schnitt() {
         <td class="grau">${r.vorsprung == null ? '' : '+' + n2(r.vorsprung)}</td></tr>`).join('')}</tbody>
     </table></div>` : '<p class="leer">Noch keine Spielberichte hochgeladen.</p>'}`);
     document.querySelectorAll('[data-spieler]').forEach(a => a.onclick = e => { e.preventDefault(); S.sub.spieler = a.dataset.spieler; schnitt(); scrollTo(0, 0); });
+    bindePdf('pdfSchnitt', async () => {
+      const doc = await neuesPdf(`Schnittliste ${VEREIN} ${sw.saison}`, `Stand nach Spieltag ${letzter || '–'} · Ausgewechselte Spiele zählen nicht zum Schnitt`, true);
+      const t = s => s.spiele ? [s.spiele, pdfZahl(s.volle), pdfZahl(s.abr), pdfZahl(s.fw), pdfZahl(s.ges)] : [0, '', '', '', ''];
+      const trend = x => x == null || Math.abs(x) < 0.005 ? '' : (x > 0 ? '+' : '') + pdfZahl(x);
+      tabelle(doc, {
+        head: [[{ content: 'Pl.', rowSpan: 2 }, { content: 'Name', rowSpan: 2 }, { content: 'M.', rowSpan: 2 },
+          { content: 'Heim', colSpan: 5 }, { content: 'Auswärts', colSpan: 5 }, { content: 'Gesamt', colSpan: 5 },
+          { content: 'Trend', rowSpan: 2 }, { content: 'Vorspr.', rowSpan: 2 }],
+          ['Sp.', 'Voll', 'Abr.', 'F', 'Ges.', 'Sp.', 'Voll', 'Abr.', 'F', 'Ges.', 'Sp.', 'Voll', 'Abr.', 'F', 'Ges.']],
+        body: liste.zeilen.map(r => [r.platz, r.name, r.mannschaft ?? '', ...t(r.heim), ...t(r.auswaerts), ...t(r.gesamt), trend(r.trend), r.vorsprung == null ? '' : '+' + pdfZahl(r.vorsprung)]),
+        styles: { fontSize: 7.5, cellPadding: 1.2, halign: 'right' },
+        columnStyles: { 1: { halign: 'left', fontStyle: 'bold' }, 0: { halign: 'center' }, 2: { halign: 'center' }, 17: { fontStyle: 'bold' } },
+        didParseCell: d => { if (d.section === 'head' && d.row.index === 0) { if (d.column.index === 3) d.cell.styles.fillColor = [46, 85, 150]; if (d.column.index === 8) d.cell.styles.fillColor = [110, 116, 126]; } },
+      });
+      absatz(doc, 'Trend: Veränderung des Gesamtschnitts durch das letzte gewertete Spiel. Vorspr.: Abstand im Gesamtschnitt zum nächsten Platz. M.: Stammmannschaft (1 = Männer 1, 2 = Mixed 1, 3 = Mixed 2).');
+      speichern(doc, `Schnittliste_${sw.saison.replace('/', '-')}_${dateiDatum()}.pdf`);
+    });
   } else {
     const status = await ladeKasse(sw.saison, 'fehlwurf');
     const zeilen = liste.zeilen.map(r => ({ name: r.name, fw: r.fw_euro, wechsel: r.fw_wechsel_euro, summe: r.fw_euro + r.fw_wechsel_euro }))
       .filter(r => r.summe > 0).sort((a, b) => b.summe - a.summe);
     inhalt(kopfS + `
     <div class="karte"><h2>Fehlwurf-Geld ${sw.saison}</h2><p class="klein">${euro(EINSTELLUNGEN.euroProFehlwurf)} pro Fehlwurf. Bei Auswechslungen zählen die Fehlwürfe extra. Fällig nach Saisonende.</p>
-      ${kasseSumme(zeilen, status)}</div>
+      ${kasseSumme(zeilen, status)}${zeilen.length ? pdfKnopf('pdfFw') : ''}</div>
     ${zeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Fehlwürfe €</th><th>F. Auswechseln €</th><th>Summe</th><th>Bezahlt</th></tr></thead>
       <tbody>${zeilen.map(r => `<tr class="${status.has(r.name) ? 'erledigt' : ''}"><td class="links name">${esc(r.name)}</td>
         <td>${euro(r.fw)}</td><td>${r.wechsel ? euro(r.wechsel) : ''}</td><td class="fett">${euro(r.summe)}</td><td>${kasseHaken('fehlwurf', r.name, status)}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="leer">Noch keine Spielberichte hochgeladen.</p>'}`);
+    bindePdf('pdfFw', async () => {
+      const ges = zeilen.reduce((a, r) => a + r.summe, 0), bez = zeilen.filter(r => status.has(r.name)).reduce((a, r) => a + r.summe, 0);
+      const doc = await neuesPdf(`Fehlwurf-Geld ${sw.saison}`, `${euro(EINSTELLUNGEN.euroProFehlwurf)} pro Fehlwurf · Stand nach Spieltag ${letzter || '–'} · fällig nach Saisonende`);
+      tabelle(doc, {
+        head: [['Name', 'Fehlwürfe €', 'F. Auswechseln €', 'Summe €', 'Bezahlt']],
+        body: zeilen.map(r => [r.name, pdfZahl(r.fw), r.wechsel ? pdfZahl(r.wechsel) : '', pdfZahl(r.summe), status.has(r.name) ? 'ja, ' + new Date(status.get(r.name)).toLocaleDateString('de-DE') : '']),
+        foot: [['Gesamt', '', '', pdfZahl(ges), `offen: ${pdfZahl(ges - bez)} €`]],
+        footStyles: { fillColor: [232, 237, 246], textColor: 0, fontStyle: 'bold' },
+        columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right', fontStyle: 'bold' }, 4: { halign: 'center' } },
+      });
+      speichern(doc, `Fehlwurf-Geld_${sw.saison.replace('/', '-')}_${dateiDatum()}.pdf`);
+    });
   }
   fertig();
 }

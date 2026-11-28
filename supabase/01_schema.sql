@@ -392,3 +392,23 @@ begin
   return new;
 end $$;
 create trigger mitfahrt_platz before insert on public.mitfahrer for each row execute function public.mitfahrt_platz();
+
+-- ========== Trainingsergebnisse (eigene Schnittliste) ==========
+create table public.training_ergebnisse (
+  id bigint generated always as identity primary key,
+  datum date not null,
+  profile_id uuid not null references public.profiles(id) on update cascade on delete cascade,
+  wurf smallint not null default 120 check (wurf between 10 and 400),
+  volle integer not null check (volle >= 0),
+  abr integer not null check (abr >= 0),
+  fw integer not null default 0 check (fw >= 0),
+  ges integer generated always as (volle + abr) stored,
+  created_at timestamptz not null default now()
+);
+alter table public.training_ergebnisse enable row level security;
+create policy "mitglieder lesen" on public.training_ergebnisse for select using (public.ist_mitglied());
+create policy "selbst oder vorstand" on public.training_ergebnisse for all
+  using ((public.ist_mitglied() and profile_id = auth.uid()) or public.ist_vorstand())
+  with check ((public.ist_mitglied() and profile_id = auth.uid() and datum <= (now() at time zone 'Europe/Berlin')::date) or public.ist_vorstand());
+grant select, insert, update, delete on public.training_ergebnisse to authenticated, service_role;
+grant usage, select on all sequences in schema public to authenticated, service_role;

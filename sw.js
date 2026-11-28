@@ -1,7 +1,7 @@
 // Service Worker: Offline-Grundgerüst und Push-Nachrichten
-const CACHE = 'skc-v14';
+const CACHE = 'skc-v15';
 const DATEIEN = ['./', './index.html', './css/app.css', './js/app.js', './js/logic.js', './js/config.js',
-  './js/spielbericht.js', './manifest.webmanifest', './icons/icon-192.png'];
+  './js/spielbericht.js', './js/pdf.js', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

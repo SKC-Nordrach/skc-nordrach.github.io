@@ -214,3 +214,6 @@ tr.zeile-heim td:first-child { box-shadow: inset 4px 0 0 var(--heim); }
 tr.zeile-ausw td:first-child { box-shadow: inset 4px 0 0 var(--ausw); }
 tbody tr.zeile-heim td { background: #f2f6fc; }
 tbody tr.zeile-ausw td { background: #f6f7f8; }
+.pdfknopf { margin-top: 8px; }
+.pdfzeile { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+.pdfzeile .pdfknopf { margin: 0; }
