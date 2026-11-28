@@ -207,7 +207,8 @@ svg.grafik .schnittlinie { stroke: #1b1f27; }
 tr.ich td { font-weight: 700; }
 
 /* Heim/Auswärts in Tabellen */
-.ha { display: inline-block; width: 22px; font-size: 14px; }
+.ha { display: inline-block; min-width: 17px; padding: 0 3px; margin-right: 5px; border-radius: 4px; text-align: center; font-size: 11px; font-weight: 700; line-height: 17px; color: #fff; vertical-align: 1px; }
+.ha.h { background: var(--heim); } .ha.a { background: var(--ausw); }
 
 tr.zeile-heim td:first-child { box-shadow: inset 4px 0 0 var(--heim); }
 tr.zeile-ausw td:first-child { box-shadow: inset 4px 0 0 var(--ausw); }
