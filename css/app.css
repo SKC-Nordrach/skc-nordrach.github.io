@@ -245,3 +245,5 @@ a.btn { text-decoration: none; text-align: center; }
 .versteckt { display: none !important; }
 .knopfzeile { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
 .drei > *, .zwei > * { min-width: 0; } .drei input, .zwei input { min-width: 0; width: 100%; }
+.orangetext { color: var(--orange); }
+.zeile-karte .rechts { text-align: right; }

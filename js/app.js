@@ -534,6 +534,9 @@ async function spiele() {
   const melde = async (pid, status) => {
     if (status) await pruef(sb.from('verfuegbarkeit').upsert({ saison: sw.saison, spieltag: st, profile_id: pid, status, geaendert: new Date().toISOString() }));
     else await pruef(sb.from('verfuegbarkeit').delete().eq('saison', sw.saison).eq('spieltag', st).eq('profile_id', pid));
+    // Absage eines bereits Aufgestellten: Vorstand sofort informieren (die Funktion prüft selbst, ob das zutrifft)
+    if (status === 'nein' && auf.some(a => a.profile_id === pid && spListe.some(x => x.id === a.spiel_id && x.spieltag === st && new Date(x.anpfiff) > Date.now())))
+      sb.functions.invoke('push', { body: { typ: 'absage', saison: sw.saison, spieltag: st, profile_id: pid } }).catch(() => {});
     spiele();
   };
   document.querySelectorAll('[data-melde]').forEach(b => b.onclick = () => melde(b.dataset.pid || S.ich.id, b.dataset.melde));
@@ -1110,6 +1113,28 @@ async function pdfjs() {
   return pdfjsLib;
 }
 
+// Text für die Ergebnis-News aus den hochgeladenen Berichten
+function ergebnisMeldung(berichte) {
+  const tage = [...new Set(berichte.map(b => b.spieltag))].sort((a, b) => a - b);
+  const titel = `Ergebnisse Spieltag ${tage.join(' und ')}`;
+  const zeilen = [], kurz = [];
+  for (const b of berichte.slice().sort((a, c) => (a.mannschaft ?? 9) - (c.mannschaft ?? 9))) {
+    const me = b.mannschaftsergebnis ?? {};
+    const team = MANNSCHAFTEN[b.mannschaft] ?? b.unser_team;
+    const mpW = me.mp_wir, mpG = me.mp_gegner;
+    const ausgang = mpW == null ? '' : mpW > mpG ? 'Sieg' : mpW < mpG ? 'Niederlage' : 'Unentschieden';
+    const bester = b.ergebnisse.filter(r => r.gewertet).sort((x, y) => y.ges - x.ges)[0];
+    const ha = b.seite === 'heim' ? 'gegen' : 'bei';
+    zeilen.push(`${team}: ${ausgang ? ausgang + ' ' : ''}${ha} ${b.gegner}` +
+      (mpW != null ? `, ${zahl1(mpW)}:${zahl1(mpG)} MP` : '') + (me.holz_wir ? `, ${me.holz_wir}:${me.holz_gegner} Holz` : '') +
+      (bester ? `\nBester Spieler: ${bester.name} mit ${bester.ges} Holz` : ''));
+    kurz.push(`${team}: ${ausgang || 'gespielt'}${mpW != null ? ' ' + zahl1(mpW) + ':' + zahl1(mpG) : ''}`);
+  }
+  const top = berichte.flatMap(b => b.ergebnisse.filter(r => r.gewertet)).sort((x, y) => y.ges - x.ges)[0];
+  const text = zeilen.join('\n\n') + (top && berichte.length > 1 ? `\n\nSpieler des Spieltags: ${top.name} mit ${top.ges} Holz` : '') + '\n\nDie Schnittliste ist aktualisiert.';
+  return { titel, text, kurz: kurz.join(' · ') + (top ? ` · Bester: ${top.name} ${top.ges}` : '') };
+}
+
 async function berichte() {
   const box = $('#berichte');
   const liste = await pruef(sb.from('spielberichte').select('*').order('datum', { ascending: false }).order('mannschaft'));
@@ -1128,7 +1153,8 @@ async function berichte() {
       <div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Wertung</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th></tr></thead>
       <tbody>${b.ergebnisse.map((r, j) => `<tr><td class="links">${esc(r.name)}</td><td>${r.gewertet ? 'Schnitt' : `Wechsel (${r.bahnen} Bahnen)`}</td>
         <td>${r.volle}</td><td>${r.abr}</td><td>${r.pruefen ? `<input type="number" min="0" class="mini" data-fw="${i}-${j}" value="${r.fw}">` : r.fw}</td><td>${r.ges}</td></tr>`).join('')}</tbody></table></div>
-    </div>`).join('') + `<div class="karte"><label class="check"><input type="checkbox" id="pushSchnitt" checked> Push „Neue Schnittliste“ an alle</label>
+    </div>`).join('') + `<div class="karte"><label class="check"><input type="checkbox" id="newsErgebnis" checked> Ergebnisse als News veröffentlichen</label>
+      <label class="check"><input type="checkbox" id="pushSchnitt" checked> Push an alle</label>
       <button class="btn" id="speichern">Alle speichern</button> <button class="btn zweit" id="verwerfen">Verwerfen</button></div>` : ''}
     <h3 class="zwischen">Gespeicherte Berichte</h3>
     ${liste.length ? liste.map(b => `<div class="karte zeile-karte"><div><strong>ST ${b.spieltag}</strong> ${MANNSCHAFTEN[b.mannschaft] ?? ''} ${b.heim ? 'gegen' : 'bei'} ${esc(b.gegner)}<br>
@@ -1163,7 +1189,9 @@ async function berichte() {
       }))));
     }
     toast(`${S.entwurf.length} Bericht(e) gespeichert`);
-    if ($('#pushSchnitt').checked) await sendePush('Neue Schnittliste', `Spieltag ${Math.max(...S.entwurf.map(b => b.spieltag))} ist eingetragen.`, '?tab=schnitt');
+    const meldung = ergebnisMeldung(S.entwurf);
+    if ($('#newsErgebnis').checked) await pruef(sb.from('news').insert({ titel: meldung.titel, text: meldung.text, erstellt_von: S.ich.id }));
+    if ($('#pushSchnitt').checked) await sendePush(meldung.titel, meldung.kurz, $('#newsErgebnis').checked ? '?tab=news' : '?tab=schnitt');
     S.entwurf = null; berichte();
   });
   document.querySelectorAll('[data-delb]').forEach(b => b.onclick = async () => {
@@ -1333,6 +1361,66 @@ async function einsatz() {
 }
 
 // ---------- Profil, Push, Verwaltung ----------
+// ----- Mein Konto: eigenes Fehlwurf-Geld und Fahrgeld -----
+async function meinKontoHtml() {
+  const ich = `${S.ich.nachname} ${S.ich.vorname}`.trim();
+  const [ergAlle, daten, kasse] = await Promise.all([
+    pruef(sb.from('ergebnisse').select('name, gewertet, fw, ges, volle, abr, bahnen, spielberichte(heim, mannschaft, spieltag, datum, gegner)').eq('name', ich).limit(2000)),
+    ladeSpiele(),
+    pruef(sb.from('kasse_status').select('*').eq('name', ich)),
+  ]);
+  const erledigt = (saison, art) => kasse.find(k => k.saison === saison && k.art === art);
+  const meineFahrten = daten.fahrten.filter(f => f.profile_id === S.ich.id);
+  const saisons = [...new Set([...ergAlle.map(e => saisonVon(e.spielberichte.datum)),
+    ...meineFahrten.map(f => daten.spiele.find(x => x.id === f.spiel_id)?.anpfiff).filter(Boolean).map(saisonVon)])].sort().reverse();
+  const zeilen = saisons.map(saison => {
+    const erg = ergAlle.filter(e => inSaison(e.spielberichte.datum, saison))
+      .map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum, spieltag: e.spielberichte.spieltag }));
+    const z = schnittliste(erg, S.mitglieder).zeilen[0];
+    const fw = z ? z.fw_euro + z.fw_wechsel_euro : 0;
+    const fwAnzahl = erg.reduce((a, e) => a + e.fw, 0);
+    const fg = fahrgeld(daten.spiele.filter(x => inSaison(x.anpfiff, saison)), meineFahrten, daten.orte).get(S.ich.id);
+    return { saison, fw, fwAnzahl, fg, fwOk: erledigt(saison, 'fehlwurf'), fgOk: erledigt(saison, 'fahrgeld') };
+  }).filter(z => z.fw > 0 || z.fg);
+  const status = (ok, offenText) => ok ? `<span class="gruentext">✅ erledigt ${new Date(ok.erledigt_am).toLocaleDateString('de-DE')}</span>` : `<span class="orangetext">${offenText}</span>`;
+  return `<div class="karte"><h2>Mein Konto</h2>
+    ${zeilen.length ? zeilen.map(z => `<h4>Saison ${z.saison}</h4>
+      ${z.fw > 0 ? `<div class="zeile-karte"><span>Fehlwurf-Geld<br><span class="klein grau">${z.fwAnzahl} Fehlwürfe × ${euro(EINSTELLUNGEN.euroProFehlwurf)}</span></span>
+        <span class="rechts"><strong>${euro(z.fw)}</strong><br><span class="klein">${status(z.fwOk, 'offen, zahlst du')}</span></span></div>` : ''}
+      ${z.fg ? `<div class="zeile-karte"><span>Fahrgeld<br><span class="klein grau">${z.fg.fahrten} Fahrt${z.fg.fahrten === 1 ? '' : 'en'}, ${n2(z.fg.km)} km</span></span>
+        <span class="rechts"><strong>${euro(z.fg.euro)}</strong><br><span class="klein">${status(z.fgOk, 'offen, bekommst du')}</span></span></div>` : ''}
+      ${z.fg && z.fw > 0 && !z.fwOk && !z.fgOk ? `<p class="klein">Gegengerechnet: ${z.fg.euro >= z.fw ? `du bekommst ${euro(z.fg.euro - z.fw)}` : `du zahlst ${euro(z.fw - z.fg.euro)}`}</p>` : ''}`).join('')
+      : '<p class="klein">Noch kein Fehlwurf-Geld und kein Fahrgeld.</p>'}
+    <p class="klein grau">Fällig bzw. ausgezahlt nach Saisonende. Den Haken setzt der Vorstand.</p></div>`;
+}
+
+// ----- Kalender-Abo -----
+const KALENDER_URL = `${SUPABASE_URL}/functions/v1/kalender`;
+async function kalenderHtml() {
+  let [t] = await pruef(sb.from('kalender_token').select('token').eq('profile_id', S.ich.id));
+  if (!t) [t] = await pruef(sb.from('kalender_token').insert({ profile_id: S.ich.id }).select('token'));
+  const https = `${KALENDER_URL}?t=${t.token}`, webcal = https.replace(/^https:/, 'webcal:');
+  S.cache.kalender = https;
+  return `<div class="karte"><h2>Kalender-Abo</h2>
+    <p class="klein">Deine Spiele (Stammmannschaft und wo du aufgestellt bist, bei Auswärtsspielen ab Abfahrt), deine Trainingszeiten und deine Arbeitseinsätze erscheinen automatisch im Handy-Kalender und aktualisieren sich selbst.</p>
+    <a class="btn" href="${webcal}">📅 Kalender abonnieren</a> <button class="btn zweit" id="kalKopie">Link kopieren</button>
+    <details><summary class="klein">Anleitung</summary><p class="klein">
+      <strong>iPhone:</strong> „Kalender abonnieren“ tippen und bestätigen.<br>
+      <strong>Android / Google Kalender:</strong> Link kopieren, am PC calendar.google.com öffnen, links bei „Weitere Kalender“ auf + und „Per URL“ den Link einfügen. Danach erscheint er auch in der Kalender-App auf dem Handy. Google aktualisiert abonnierte Kalender nur alle paar Stunden.<br>
+      <strong>Outlook:</strong> Kalender hinzufügen, „Aus dem Internet abonnieren“ und den Link einfügen.</p>
+      <p class="klein">Der Link ist persönlich. Wurde er weitergegeben, kannst du ihn <button class="link" id="kalNeu">neu erzeugen</button>; der alte funktioniert dann nicht mehr.</p></details></div>`;
+}
+function bindeKalender() {
+  $('#kalKopie')?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(S.cache.kalender); toast('Kalender-Link kopiert'); } catch { prompt('Kalender-Link:', S.cache.kalender); }
+  });
+  $('#kalNeu')?.addEventListener('click', async () => {
+    if (!confirm('Neuen Kalender-Link erzeugen? Bestehende Abos müssen neu eingerichtet werden.')) return;
+    await pruef(sb.from('kalender_token').delete().eq('profile_id', S.ich.id));
+    await pruef(sb.from('kalender_token').insert({ profile_id: S.ich.id }), 'Neuer Link erzeugt'); profil();
+  });
+}
+
 const istIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 const installiert = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 
@@ -1403,6 +1491,8 @@ async function profil() {
       <label>Nachname<input name="nachname" value="${esc(S.ich.nachname)}"></label></div>
       <p class="klein">${esc(S.session.user.email)} · ${S.ich.rolle === 'vorstand' ? 'Vorstand' : 'Spieler'}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</p>
       <button class="btn zweit">Name speichern</button></form></div>
+    ${await meinKontoHtml()}
+    ${await kalenderHtml()}
     <div class="karte"><h2>Push-Benachrichtigungen</h2>
       ${iosHinweis ? `<p class="warnung">Auf dem iPhone funktionieren Push-Nachrichten nur, wenn die App auf dem Home-Bildschirm liegt (ab iOS 16.4):
         In Safari unten auf <strong>Teilen</strong> tippen, dann <strong>„Zum Home-Bildschirm“</strong>. Danach die App über das neue Symbol öffnen und hier Push einschalten.</p>`
@@ -1430,6 +1520,7 @@ async function profil() {
     } else kopiere();
   };
 
+  bindeKalender();
   $('#profilForm').onsubmit = async e => {
     e.preventDefault(); const f = formDaten(e.target);
     await pruef(sb.from('profiles').update({ vorname: f.vorname.trim(), nachname: f.nachname.trim() }).eq('id', S.ich.id), 'Gespeichert');

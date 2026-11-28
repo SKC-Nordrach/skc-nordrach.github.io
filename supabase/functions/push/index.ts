@@ -4,6 +4,8 @@
 //   training:   Sonntag 12 Uhr, an alle
 //   erinnerung: täglich 18 Uhr, an die Aufgestellten der Spiele von morgen
 //   rueckmeldung: Montag 18 Uhr, an alle, die für den kommenden Spieltag noch nicht zu- oder abgesagt haben
+// Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
+//   meldet dem Vorstand, wenn ein Aufgestellter absagt
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
@@ -121,11 +123,48 @@ Deno.serve(async (req) => {
       return antwort({ fehler: "Unbekannter Typ" }, 400);
     }
 
-    // Aufruf aus der App: nur Vorstand
+    // Aufruf aus der App
     const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
     const { data: u } = await admin.auth.getUser(jwt);
     if (!u?.user) return antwort({ fehler: "Nicht angemeldet" }, 401);
     const { data: p } = await admin.from("profiles").select("rolle, freigegeben").eq("id", u.user.id).single();
+
+    // Absage-Alarm: darf jedes Mitglied auslösen, die Daten werden hier selbst geprüft
+    if (body.typ === "absage") {
+      if (!p?.freigegeben) return antwort({ fehler: "Nicht freigeschaltet" }, 403);
+      const { saison, spieltag, profile_id } = body;
+      const { data: v } = await admin.from("verfuegbarkeit").select("status")
+        .eq("saison", saison).eq("spieltag", spieltag).eq("profile_id", profile_id).maybeSingle();
+      if (v?.status !== "nein") return antwort({ kein_alarm: "keine Absage" });
+      const { data: spiele, error } = await admin.from("spiele")
+        .select("id, mannschaft, gegner, anpfiff, aufstellung(profile_id, position)")
+        .eq("spieltag", spieltag).gte("anpfiff", new Date().toISOString());
+      if (error) throw error;
+      const tagSpiele = (spiele ?? []).filter((s) => {
+        const d = new Date(s.anpfiff), y = d.getUTCFullYear();
+        return (d.getUTCMonth() >= 6 ? `${y}/${y + 1}` : `${y - 1}/${y}`) === saison;
+      });
+      const betroffen = tagSpiele.filter((s) => (s.aufstellung ?? []).some((a: { profile_id: string }) => a.profile_id === profile_id));
+      if (!betroffen.length) return antwort({ kein_alarm: "nicht aufgestellt" });
+      const aufgestellt = new Set(tagSpiele.flatMap((s) => (s.aufstellung ?? []).map((a: { profile_id: string }) => a.profile_id)));
+      const [{ data: ja }, { data: leute }] = await Promise.all([
+        admin.from("verfuegbarkeit").select("profile_id").eq("saison", saison).eq("spieltag", spieltag).eq("status", "ja"),
+        admin.from("profiles").select("id, vorname, nachname, rolle, freigegeben"),
+      ]);
+      const nm = (id: string) => { const x = (leute ?? []).find((l) => l.id === id); return x ? `${x.vorname} ${x.nachname}` : "?"; };
+      const frei = (ja ?? []).map((j) => j.profile_id).filter((id) => !aufgestellt.has(id)).map(nm);
+      const wo = betroffen.map((s) => {
+        const pos = (s.aufstellung ?? []).find((a: { profile_id: string }) => a.profile_id === profile_id)?.position;
+        return `${MANNSCHAFTEN[s.mannschaft]} gegen ${s.gegner}${pos ? (pos === 7 ? ", Ersatz" : `, Pos. ${pos}`) : ""}`;
+      }).join("; ");
+      const vorstand = (leute ?? []).filter((l) => l.rolle === "vorstand" && l.freigegeben && l.id !== u.user.id).map((l) => l.id);
+      if (!vorstand.length) return antwort({ kein_alarm: "kein Vorstand" });
+      const text = `${nm(profile_id)} kann an Spieltag ${spieltag} nicht (${wo}). ` +
+        (frei.length ? `Zugesagt und noch frei: ${frei.join(", ")}.` : "Niemand mit Zusage ist noch frei.");
+      return antwort(await sende("⚠️ Absage eines Aufgestellten", text.slice(0, 230), "./?tab=spiele", vorstand));
+    }
+
+    // Alles andere: nur Vorstand
     if (!p?.freigegeben || p.rolle !== "vorstand") return antwort({ fehler: "Nur der Vorstand darf Push senden" }, 403);
     return antwort(await sende(
       String(body.titel ?? "SKC Nordrach").slice(0, 80),

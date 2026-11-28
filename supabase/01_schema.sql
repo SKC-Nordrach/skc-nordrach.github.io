@@ -445,3 +445,14 @@ alter table public.einsatz_vorlagen enable row level security;
 create policy "mitglieder lesen" on public.einsatz_vorlagen for select using (public.ist_mitglied());
 create policy "vorstand schreibt" on public.einsatz_vorlagen for all using (public.ist_vorstand()) with check (public.ist_vorstand());
 grant select, insert, update, delete on public.einsatz_vorlagen to authenticated, service_role;
+
+-- ========== Kalender-Abo: persönlicher Link je Mitglied ==========
+create table if not exists public.kalender_token (
+  profile_id uuid primary key references public.profiles(id) on delete cascade on update cascade,
+  token uuid not null unique default gen_random_uuid(),
+  created_at timestamptz not null default now()
+);
+alter table public.kalender_token enable row level security;
+create policy "eigenes token" on public.kalender_token for all
+  using (profile_id = auth.uid()) with check (profile_id = auth.uid() and public.ist_mitglied());
+grant select, insert, update, delete on public.kalender_token to authenticated, service_role;

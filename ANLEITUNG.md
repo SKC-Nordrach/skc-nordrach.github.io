@@ -14,6 +14,7 @@ Was im Ordner liegt:
 | `supabase/02_spielorte.sql` | die 17 Spielorte mit km und Fahrtzeit |
 | `supabase/03_cron.sql` | die Push-Nachricht am Sonntag um 12 Uhr |
 | `supabase/functions/push/index.ts` | verschickt die Push-Nachrichten |
+| `supabase/functions/kalender/index.ts` | liefert das persönliche Kalender-Abo (wie `push` anlegen, „Verify JWT“ aus) |
 | `GEHEIM_Schluessel.txt` (liegt separat) | geheime Schlüssel, **nicht** auf GitHub hochladen |
 
 ---
@@ -119,6 +120,14 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 **Arbeitseinsatz:** Der Vorstand teilt Mitglieder ein oder trägt über „✏️ Name eingeben“ Helfer von außerhalb ein; mit „+ 3 weitere Zeilen“ gibt es beliebig viele Plätze. Mit „Auch als Vorlage speichern“ wird der Einsatz samt Einteilung als Vorlage abgelegt und lässt sich beim nächsten Mal über „Aus Vorlage“ laden; „Als Vorlage nutzen“ kopiert außerdem jeden bisherigen Einsatz in ein neues Formular. Jeder Einsatz und alle anstehenden zusammen lassen sich als PDF mit freien Zeilen für Nachträge ausdrucken.
 
 **Taktik (auswärts):** Unter „Aufstellung → Taktik (auswärts)“ wählst du das Auswärtsspiel und trägst ein, was der Gegner auf den Zettel geschrieben hat (unbekannte Positionen bleiben „unbekannt“). Die App zeigt für jede Position die Siegchance unseres Spielers und schlägt die statistisch beste Aufstellung aus dem angehakten Kader vor, mit Chance auf Sieg, Unentschieden und Niederlage. Spieler lassen sich von Hand tauschen, die Prozente rechnen sich sofort neu. Der Vorstand kann die Aufstellung mit „In Aufstellung übernehmen“ eintragen. Grundlage sind die Einzelschnittlisten der Ligen von kegel-sport.info; der Vorstand lädt sie unten im Reiter als PDF hoch (mehrere auf einmal, die alte Liste derselben Liga wird ersetzt). Gerechnet wird mit Heimschnitt der Gegner und unserem Auswärtsschnitt, ein Duell zählt dabei nach Gesamtholz statt nach Satzpunkten, die Prozente sind also eine Näherung.
+
+**Mein Konto:** Unter 👤 sieht jeder sein Fehlwurf-Geld und Fahrgeld je Saison, ob es schon erledigt ist, und den Betrag nach Gegenrechnung.
+
+**Absage-Alarm:** Sagt jemand ab, der für den Spieltag schon aufgestellt ist, bekommt der Vorstand sofort eine Push-Nachricht mit Mannschaft, Position und den Spielern, die zugesagt haben und noch frei sind.
+
+**Kalender-Abo:** Unter 👤 → „Kalender abonnieren“ kommen Spiele der Stammmannschaft und alle Spiele, in denen man aufgestellt ist (auswärts ab Abfahrtszeit), die eigenen Trainingszeiten und Arbeitseinsätze in den Handy-Kalender. Der Link ist persönlich und lässt sich neu erzeugen.
+
+**Ergebnis-News:** Beim Speichern von Spielberichten entsteht auf Wunsch automatisch eine News mit Ergebnis, Mannschaftspunkten, Holz und dem besten Spieler jeder Mannschaft, dazu eine Push-Nachricht.
 
 **PDF-Export:** Schnittliste, Fehlwurf-Geld, Aufstellung (pro Spieltag) und Trainings-Schnittliste haben einen Knopf „📄 Als PDF“, ebenso das Fahrgeld (mit Übersicht je Fahrer und allen Fahrten).
 
