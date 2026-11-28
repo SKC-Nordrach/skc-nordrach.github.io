@@ -462,3 +462,20 @@ alter table public.profiles add column if not exists freigabe_gemeldet timestamp
 
 -- Hinweis zu einem Spiel ohne Spielbericht, z. B. "Nordrach nicht angetreten"
 alter table public.spielberichte add column if not exists hinweis text not null default '';
+
+-- ========== Liga-Tabellen (PDF vom Verband, je Liga und Spieltag) ==========
+create table if not exists public.liga_tabellen (
+  saison text not null,
+  liga text not null,
+  spieltag smallint not null,
+  mannschaft smallint check (mannschaft in (1,2,3)),
+  stand text not null default '',
+  daten jsonb not null,               -- {begegnungen, tabelle, naechster}
+  hochgeladen_von uuid references public.profiles(id) on delete set null,
+  hochgeladen_am timestamptz not null default now(),
+  primary key (saison, liga, spieltag)
+);
+alter table public.liga_tabellen enable row level security;
+create policy "mitglieder lesen" on public.liga_tabellen for select using (public.ist_mitglied());
+create policy "vorstand schreibt" on public.liga_tabellen for all using (public.ist_vorstand()) with check (public.ist_vorstand());
+grant select, insert, update, delete on public.liga_tabellen to authenticated, service_role;

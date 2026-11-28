@@ -251,3 +251,10 @@ a.btn { text-decoration: none; text-align: center; }
 .durchgang h4 { margin: 4px 0; display: flex; justify-content: space-between; align-items: center; }
 .trend { font-weight: 700; white-space: nowrap; }
 .trend.neu { color: var(--blau); font-size: 10px; font-weight: 600; }
+/* Liga-Tabelle */
+.umschalter { display: flex; gap: 6px; margin-top: 6px; }
+.umschalter button { flex: 1; padding: 7px; border-radius: 8px; border: 1px solid var(--linie); background: #fff; font-weight: 600; color: var(--blau); }
+.umschalter button.an { background: var(--blau); color: #fff; border-color: var(--blau); }
+table.ligatab tr.ich td { background: #e6eefb !important; color: var(--blau); }
+table.ligatab td.name { white-space: nowrap; }
+.zeile-karte.wir { background: #e6eefb; border-radius: 8px; padding-left: 6px; padding-right: 6px; }

@@ -2,7 +2,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, EINSTELLUNGEN } from './config.js';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, trainingstag, umfrageOffen, abfahrt, ankunft,
          schnittliste, fahrgeld, parseSpielplanCsv, saisonVon, verlauf } from './logic.js';
-import { parseSpielbericht } from './spielbericht.js';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js';
+import { parseLigaTabelle } from './ligatabelle.js';
 import { parseLigaliste } from './ligaliste.js';
 import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js';
 import { neuesPdf, tabelle, ueberschrift, absatz, speichern } from './pdf.js';
@@ -942,7 +943,7 @@ async function taktik() {
 // ---------- Schnittliste, Fehlwurf-Geld, Fahrgeld, Spielberichte ----------
 async function schnitt() {
   const sub = S.sub.schnitt ?? 'liste';
-  const reiter = [['liste', 'Schnittliste'], ['ergebnisse', 'Ergebnisse'], ['fwgeld', 'Fehlwurf-Geld'], ['fahrgeld', 'Fahrgeld'], ...(vorstand() ? [['berichte', 'Berichte']] : [])];
+  const reiter = [['liste', 'Schnittliste'], ['ergebnisse', 'Ergebnisse'], ['tabelle', 'Tabelle'], ['fwgeld', 'Fehlwurf-Geld'], ['fahrgeld', 'Fahrgeld'], ...(vorstand() ? [['berichte', 'Berichte']] : [])];
   const kopf = `<div class="reiter">${reiter.map(([id, t]) => `<button data-sub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
   const binde = () => document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.sub.schnitt = b.dataset.sub; S.sub.spieler = null; schnitt(); });
   if (sub === 'berichte') { inhalt(kopf + '<div id="berichte"></div>'); binde(); return berichte(); }
@@ -953,6 +954,7 @@ async function schnitt() {
   const kopfS = kopf + sw.html;
   const fertig = () => { binde(); bindeSaison(schnitt); bindeKasse(sw.saison); };
   if (sub === 'fahrgeld') { await fahrgeldAnsicht(kopfS, sw.saison); fertig(); return; }
+  if (sub === 'tabelle') { await tabellenAnsicht(kopfS, sw.saison); fertig(); return; }
 
   const erg = (await pruef(sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag, datum, gegner)').limit(5000)))
     .filter(e => inSaison(e.spielberichte.datum, sw.saison))
@@ -1070,6 +1072,69 @@ async function ergebnisAnsicht(kopf, saison, erg) {
     ${alleErg.length ? `<h4>Vereinsrekord Einzel (alle Saisons)</h4><ol>${alleErg.slice(0, 3).map(e => `<li><strong>${e.ges}</strong> ${esc(e.name)} <span class="klein grau">${new Date(e.datum).toLocaleDateString('de-DE')}, ${esc(e.gegner)}</span></li>`).join('')}</ol>` : ''}
   </div>` : '';
   inhalt(kopf + (berichte.length ? rekorde + mannschaften : '<p class="leer">Noch keine Spielberichte für diese Saison.</p>'));
+}
+
+// ----- Liga-Tabellen (PDF vom Verband, vom Vorstand hochgeladen) -----
+const LIGA_ZU_MANNSCHAFT = Object.fromEntries(Object.entries(LIGA_VON).map(([m, l]) => [l, +m]));
+const istWir = team => /SKC Nordrach/i.test(team ?? '');
+
+async function tabellenAnsicht(kopf, saison) {
+  const alle = await pruef(sb.from('liga_tabellen').select('*').eq('saison', saison).order('spieltag', { ascending: false }));
+  const mannschaften = [1, 2, 3].filter(m => alle.some(t => t.mannschaft === m));
+  const m = mannschaften.includes(S.sub.tabM) ? S.sub.tabM : mannschaften[0];
+  const stande = alle.filter(t => t.mannschaft === m);
+  const t = stande.find(x => x.spieltag === S.sub.tabST) ?? stande[0];
+  const ansicht = S.sub.tabSicht ?? 'gesamt';
+  const d = t?.daten;
+  const vz = x => x == null ? '' : (x > 0 ? '+' : '') + zahl1(x);
+  // Platzverlauf unserer Mannschaft aus allen hochgeladenen Ständen
+  const verlauf = stande.slice().reverse().map(x => ({ st: x.spieltag, pl: x.daten.tabelle.find(r => istWir(r.team))?.pl })).filter(x => x.pl);
+  const tabelleHtml = d ? `<div class="tabelle"><table class="ligatab">
+      <thead><tr><th>Pl.</th><th class="links">Mannschaft</th><th>Sp.</th><th>Pkt.</th><th>MP</th><th>±</th><th>Ø Kegel</th></tr></thead>
+      <tbody>${d.tabelle.map(r => { const w = r[ansicht] ?? {}; return `<tr class="${istWir(r.team) ? 'ich' : ''}"><td>${r.pl}</td><td class="links name">${esc(r.team)}</td>
+        <td>${w.sp ?? ''}</td><td class="fett">${esc(w.tp ?? '')}</td><td>${w.mp == null ? '' : zahl1(w.mp)}</td><td class="${w.diff > 0 ? 'gruentext' : w.diff < 0 ? 'rot' : ''}">${vz(w.diff)}</td><td>${w.kegel ?? ''}</td></tr>`; }).join('')}</tbody></table></div>` : '';
+  const spiel = (b, mitErg) => `<div class="zeile-karte ${istWir(b.heim) || istWir(b.gast) ? 'wir' : ''}"><span>${esc(b.heim)}<br>${esc(b.gast)}${b.ort ? `<br><span class="klein grau">${esc(b.ort)}${b.hinweis ? ' · ' + esc(b.hinweis) : ''}</span>` : ''}</span>
+    <span class="rechts">${mitErg ? `<strong>${esc(b.mp)}</strong><br><span class="klein grau">${esc(b.kegel)}</span>` : `<span class="klein">${esc(b.datum)}</span>`}</span></div>`;
+  inhalt(kopf + `
+    ${mannschaften.length ? `<div class="reiter klein-reiter">${mannschaften.map(x => `<button data-tabm="${x}" class="${x === m ? 'an' : ''}">${MANNSCHAFTEN[x]}</button>`).join('')}</div>` : ''}
+    ${d ? `<div class="karte"><h2>${esc(d.liga)}</h2>
+      <p class="klein">Stand nach dem ${d.spieltag}. Spieltag · ${esc(t.stand)}</p>
+      ${stande.length > 1 ? `<label>Stand<select id="tabST">${stande.map(x => `<option value="${x.spieltag}" ${x === t ? 'selected' : ''}>nach Spieltag ${x.spieltag}</option>`).join('')}</select></label>` : ''}
+      ${verlauf.length > 1 ? `<p class="klein">Unser Platz: ${verlauf.map(v => `ST ${v.st}: <strong>${v.pl}.</strong>`).join(' → ')}</p>` : ''}
+      <div class="umschalter">${[['gesamt', 'Gesamt'], ['heim', 'Heim'], ['ausw', 'Auswärts']].map(([id, txt]) => `<button data-tabsicht="${id}" class="${ansicht === id ? 'an' : ''}">${txt}</button>`).join('')}</div></div>
+      ${tabelleHtml}
+      <div class="karte"><h3>Ergebnisse ${d.spieltag}. Spieltag</h3>${d.begegnungen.map(b => spiel(b, true)).join('') || '<p class="leer">–</p>'}</div>
+      ${d.naechster.length ? `<div class="karte"><h3>Nächster Spieltag</h3>${d.naechster.map(b => spiel(b, false)).join('')}</div>` : ''}`
+    : '<p class="leer">Für diese Saison ist noch keine Tabelle hochgeladen.</p>'}
+    ${vorstand() ? `<div class="karte"><h3>Tabelle hochladen</h3>
+      <p class="klein">PDF „Tabelle“ von kegel-sport.info bzw. skvs.de, mehrere Ligen auf einmal möglich. Die Mannschaft wird an der Liga erkannt. Ein Stand vom gleichen Spieltag wird ersetzt.</p>
+      <input type="file" id="tabUpload" accept="application/pdf" multiple>
+      ${t ? `<p><button class="link rot" id="tabWeg">Angezeigten Stand löschen</button></p>` : ''}</div>` : ''}`);
+  document.querySelectorAll('[data-tabm]').forEach(b => b.onclick = () => { S.sub.tabM = +b.dataset.tabm; S.sub.tabST = null; schnitt(); });
+  document.querySelectorAll('[data-tabsicht]').forEach(b => b.onclick = () => { S.sub.tabSicht = b.dataset.tabsicht; schnitt(); });
+  $('#tabST')?.addEventListener('change', e => { S.sub.tabST = +e.target.value; schnitt(); });
+  $('#tabWeg')?.addEventListener('click', async () => {
+    if (!confirm(`Stand nach Spieltag ${t.spieltag} löschen?`)) return;
+    await pruef(sb.from('liga_tabellen').delete().eq('saison', t.saison).eq('liga', t.liga).eq('spieltag', t.spieltag), 'Gelöscht');
+    S.sub.tabST = null; schnitt();
+  });
+  $('#tabUpload')?.addEventListener('change', async e => {
+    const lib = await pdfjs();
+    for (const f of e.target.files) {
+      try {
+        const r = await parseLigaTabelle(lib, new Uint8Array(await f.arrayBuffer()));
+        if (!r.tabelle.length || !r.spieltag) { toast(`${f.name}: keine Tabelle erkannt`, true); continue; }
+        const wir = r.tabelle.find(x => istWir(x.team));
+        const mann = LIGA_ZU_MANNSCHAFT[r.liga] ?? (wir ? mannschaftAusTeamname(wir.team) : null);
+        if (!mann) { toast(`${f.name}: ${r.liga} gehört zu keiner unserer Mannschaften`, true); continue; }
+        await pruef(sb.from('liga_tabellen').upsert({ saison: r.saison, liga: r.liga, spieltag: r.spieltag, mannschaft: mann, stand: r.stand, daten: r,
+          hochgeladen_von: S.ich.id, hochgeladen_am: new Date().toISOString() }, { onConflict: 'saison,liga,spieltag' }));
+        toast(`${MANNSCHAFTEN[mann]}: Tabelle nach Spieltag ${r.spieltag} übernommen${wir ? `, wir auf Platz ${wir.pl}` : ''}`);
+        S.sub.tabM = mann; S.sub.tabST = null;
+      } catch (err) { console.error(err); toast(`${f.name}: ${err.message}`, true); }
+    }
+    schnitt();
+  });
 }
 
 // ----- Bezahlt-Haken -----
