@@ -987,17 +987,17 @@ async function schnitt() {
       const t = s => s.spiele ? [s.spiele, pdfZahl(s.volle), pdfZahl(s.abr), pdfZahl(s.fw), pdfZahl(s.ges)] : [0, '', '', '', ''];
       const trend = d => d === 'neu' ? 'neu' : !d ? '' : d > 0 ? `+${d}` : `${d}`;
       tabelle(doc, {
-        head: [[{ content: 'Pl.', rowSpan: 2 }, { content: 'Name', rowSpan: 2 }, { content: 'M.', rowSpan: 2 },
+        head: [[{ content: 'Pl.', rowSpan: 2 }, { content: 'Name', rowSpan: 2 }, { content: '±', rowSpan: 2 }, { content: 'M.', rowSpan: 2 },
           { content: 'Heim', colSpan: 5 }, { content: 'Auswärts', colSpan: 5 }, { content: 'Gesamt', colSpan: 5 },
-          { content: 'Platz ±', rowSpan: 2 }, { content: 'Vorspr.', rowSpan: 2 }],
+          { content: 'Vorspr.', rowSpan: 2 }],
           ['Sp.', 'Voll', 'Abr.', 'F', 'Ges.', 'Sp.', 'Voll', 'Abr.', 'F', 'Ges.', 'Sp.', 'Voll', 'Abr.', 'F', 'Ges.']],
-        body: liste.zeilen.map(r => [r.platz, r.name, r.mannschaft ?? '', ...t(r.heim), ...t(r.auswaerts), ...t(r.gesamt), trend(r.platzDelta), r.vorsprung == null ? '' : '+' + pdfZahl(r.vorsprung)]),
+        body: liste.zeilen.map(r => [r.platz, r.name, trend(r.platzDelta), r.mannschaft ?? '', ...t(r.heim), ...t(r.auswaerts), ...t(r.gesamt), r.vorsprung == null ? '' : '+' + pdfZahl(r.vorsprung)]),
         styles: { fontSize: 7.5, cellPadding: 1.2, halign: 'right' },
-        columnStyles: { 1: { halign: 'left', fontStyle: 'bold' }, 0: { halign: 'center' }, 2: { halign: 'center' }, 17: { fontStyle: 'bold' } },
-        didParseCell: d => { if (d.section === 'body' && d.column.index === 18) { const v = String(d.cell.raw); if (v.startsWith('+')) d.cell.styles.textColor = [30, 130, 60]; else if (v.startsWith('-')) d.cell.styles.textColor = [200, 40, 40]; }
-          if (d.section === 'head' && d.row.index === 0) { if (d.column.index === 3) d.cell.styles.fillColor = [46, 85, 150]; if (d.column.index === 8) d.cell.styles.fillColor = [110, 116, 126]; } },
+        columnStyles: { 1: { halign: 'left', fontStyle: 'bold' }, 0: { halign: 'center' }, 2: { halign: 'left', fontStyle: 'bold' }, 3: { halign: 'center' }, 18: { fontStyle: 'bold' } },
+        didParseCell: d => { if (d.section === 'body' && d.column.index === 2) { const v = String(d.cell.raw); if (v.startsWith('+')) d.cell.styles.textColor = [30, 130, 60]; else if (v.startsWith('-')) d.cell.styles.textColor = [200, 40, 40]; }
+          if (d.section === 'head' && d.row.index === 0) { if (d.column.index === 4) d.cell.styles.fillColor = [46, 85, 150]; if (d.column.index === 9) d.cell.styles.fillColor = [110, 116, 126]; } },
       });
-      absatz(doc, 'Platz ±: Plätze gewonnen (+) oder verloren (−) seit dem vorigen Spieltag. Vorspr.: Abstand im Gesamtschnitt zum nächsten Platz. M.: Stammmannschaft (1 = Männer 1, 2 = Mixed 1, 3 = Mixed 2).');
+      absatz(doc, '±: Plätze gewonnen (+) oder verloren (-) seit dem vorigen Spieltag. Vorspr.: Abstand im Gesamtschnitt zum nächsten Platz. M.: Stammmannschaft (1 = Männer 1, 2 = Mixed 1, 3 = Mixed 2).');
       speichern(doc, `Schnittliste_${sw.saison.replace('/', '-')}_${dateiDatum()}.pdf`);
     });
   } else {
