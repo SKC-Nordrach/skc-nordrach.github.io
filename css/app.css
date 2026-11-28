@@ -237,3 +237,11 @@ table.matrix td.gewaehlt { outline: 2px solid var(--blau); outline-offset: -2px;
 .karte .auswahl { max-height: 320px; overflow-y: auto; border: 1px solid var(--linie); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
 .hinweis { background: var(--orangebg); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
 a.btn { text-decoration: none; text-align: center; }
+.helfer { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--linie); }
+.helfer select, .helfer input { margin: 0; }
+.helfer select { grid-column: 1 / -1; }
+.helfer input:not(.versteckt) + input { grid-column: auto; }
+.helfer input.versteckt + input { grid-column: 1 / -1; }
+.versteckt { display: none !important; }
+.knopfzeile { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
+.drei > *, .zwei > * { min-width: 0; } .drei input, .zwei input { min-width: 0; width: 100%; }

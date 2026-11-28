@@ -155,11 +155,14 @@ create table public.einsaetze (
 );
 
 create table public.einsatz_personen (
+  id bigint generated always as identity primary key,
   einsatz_id bigint not null references public.einsaetze(id) on delete cascade,
-  profile_id uuid not null references public.profiles(id) on delete cascade,
+  profile_id uuid references public.profiles(id) on delete cascade,   -- leer = Helfer von außerhalb
+  name_frei text not null default '',                                 -- Name des Helfers ohne Profil
   aufgabe text not null default '',
-  primary key (einsatz_id, profile_id)
+  constraint einsatz_person_oder_name check (profile_id is not null or name_frei <> '')
 );
+create unique index einsatz_personen_einmal on public.einsatz_personen (einsatz_id, profile_id) where profile_id is not null;
 
 -- ========== Push ==========
 create table public.push_abos (
@@ -426,3 +429,19 @@ alter table public.liga_spieler enable row level security;
 create policy liga_lesen on public.liga_spieler for select using (public.ist_mitglied());
 create policy liga_schreiben on public.liga_spieler for all using (public.ist_vorstand()) with check (public.ist_vorstand());
 grant select, insert, update, delete on public.liga_spieler to authenticated, service_role;
+
+-- ========== Vorlagen für Arbeitseinsätze ==========
+create table if not exists public.einsatz_vorlagen (
+  id bigint generated always as identity primary key,
+  name text not null unique,
+  titel text not null default '',
+  von time, bis time,
+  ort text not null default '',
+  beschreibung text not null default '',
+  personen jsonb not null default '[]',   -- [{profile_id, name_frei, aufgabe}]
+  created_at timestamptz not null default now()
+);
+alter table public.einsatz_vorlagen enable row level security;
+create policy "mitglieder lesen" on public.einsatz_vorlagen for select using (public.ist_mitglied());
+create policy "vorstand schreibt" on public.einsatz_vorlagen for all using (public.ist_vorstand()) with check (public.ist_vorstand());
+grant select, insert, update, delete on public.einsatz_vorlagen to authenticated, service_role;

@@ -1165,10 +1165,45 @@ async function berichte() {
 }
 
 // ---------- Arbeitseinsatz ----------
+const FREI = '__frei';
+const helferName = p => p.profile_id ? name(person(p.profile_id)) : p.name_frei;
+const zeitText = e => e.von ? `${e.von.slice(0, 5)}${e.bis ? '–' + e.bis.slice(0, 5) : ''} Uhr` : '';
+
+async function einsatzPdf(einsaetze, pers, titel, datei) {
+  const doc = await neuesPdf(titel, `${VEREIN}`);
+  for (const e of einsaetze) {
+    ueberschrift(doc, `${e.titel} · ${fDatum(e.datum + 'T12:00:00Z')}${e.von ? ' · ' + zeitText(e) : ''}`);
+    if (e.ort || e.beschreibung) absatz(doc, [e.ort ? 'Ort: ' + e.ort : '', e.beschreibung].filter(Boolean).join('\n'));
+    const leute = pers.filter(p => p.einsatz_id === e.id);
+    const leer = Math.max(3, 8 - leute.length);
+    tabelle(doc, {
+      head: [['Nr.', 'Name', 'Aufgabe', 'Erledigt / Unterschrift']],
+      body: [...leute.map((p, i) => [i + 1, helferName(p) + (p.profile_id ? '' : ' (Helfer)'), p.aufgabe || '', '']),
+             ...Array.from({ length: leer }, (_, i) => [leute.length + i + 1, '', '', ''])],
+      styles: { fontSize: 10, cellPadding: 2.6, minCellHeight: 9 },
+      columnStyles: { 0: { cellWidth: 12, halign: 'center' }, 1: { cellWidth: 62 }, 2: { cellWidth: 62 } },
+    });
+  }
+  speichern(doc, datei);
+}
+
+// Formularinhalt in den Entwurf übernehmen (damit nichts verloren geht, wenn Zeilen dazukommen)
+function einsatzEntwurfLesen(form) {
+  const fd = new FormData(form), d = Object.fromEntries(fd);
+  const personen = [];
+  for (let i = 0; fd.has('p' + i); i++) {
+    const v = fd.get('p' + i), frei = (fd.get('f' + i) ?? '').trim();
+    personen.push({ profile_id: v && v !== FREI ? v : null, name_frei: v === FREI ? frei : '', aufgabe: (fd.get('a' + i) ?? '').trim(), frei: v === FREI });
+  }
+  return { id: d.id ? +d.id : null, titel: d.titel, datum: d.datum, von: d.von || null, bis: d.bis || null, ort: d.ort, beschreibung: d.beschreibung,
+    personen, vorlage: d.vorlage === 'on', vorlageName: d.vorlageName ?? '' };
+}
+
 async function einsatz() {
-  const [liste, pers] = await Promise.all([
+  const [liste, pers, vorlagen] = await Promise.all([
     pruef(sb.from('einsaetze').select('*').order('datum')),
-    pruef(sb.from('einsatz_personen').select('*')),
+    pruef(sb.from('einsatz_personen').select('*').order('id')),
+    pruef(sb.from('einsatz_vorlagen').select('*').order('name')),
   ]);
   const heute = new Date().toISOString().slice(0, 10);
   const kommend = liste.filter(e => e.datum >= heute), vorbei = liste.filter(e => e.datum < heute).reverse();
@@ -1176,52 +1211,116 @@ async function einsatz() {
     const leute = pers.filter(p => p.einsatz_id === e.id);
     const ich = leute.some(p => p.profile_id === S.ich.id);
     return `<div class="karte ${ich ? 'markiert' : ''}">
-      <div class="meta">${fDatum(e.datum + 'T12:00:00Z')}${e.von ? ` · ${e.von.slice(0, 5)}${e.bis ? '–' + e.bis.slice(0, 5) : ''} Uhr` : ''}${e.ort ? ' · ' + esc(e.ort) : ''}</div>
+      <div class="meta">${fDatum(e.datum + 'T12:00:00Z')}${e.von ? ' · ' + zeitText(e) : ''}${e.ort ? ' · ' + esc(e.ort) : ''}</div>
       <h3>${esc(e.titel)}</h3>${e.beschreibung ? `<p class="text">${esc(e.beschreibung).replace(/\n/g, '<br>')}</p>` : ''}
-      <ul class="namen">${leute.map(p => `<li>${esc(name(person(p.profile_id)))}${p.aufgabe ? ` <span class="grau">– ${esc(p.aufgabe)}</span>` : ''}</li>`).join('') || '<li class="frei">Noch niemand eingeteilt</li>'}</ul>
+      <ul class="namen">${leute.map(p => `<li>${esc(helferName(p))}${p.profile_id ? '' : ' <span class="badge grau">Helfer</span>'}${p.aufgabe ? ` <span class="grau">– ${esc(p.aufgabe)}</span>` : ''}</li>`).join('') || '<li class="frei">Noch niemand eingeteilt</li>'}</ul>
       ${ich ? '<p class="badge gruen">Du bist eingeteilt</p>' : ''}
-      ${vorstand() ? `<button class="link" data-edit="${e.id}">Bearbeiten</button> <button class="link rot" data-dele="${e.id}">Löschen</button>` : ''}
+      <div class="knopfzeile"><button class="btn zweit klein" data-epdf="${e.id}">📄 PDF</button>
+      ${vorstand() ? `<button class="link" data-edit="${e.id}">Bearbeiten</button> <button class="link" data-kopie="${e.id}">Als Vorlage nutzen</button> <button class="link rot" data-dele="${e.id}">Löschen</button>` : ''}</div>
     </div>`;
   };
-  const f = S.sub.einsatzForm, fp = f ? pers.filter(p => p.einsatz_id === f.id) : [];
+  const f = S.sub.einsatzForm;
+  const zeilen = f?.personen ?? [];
+  const zeilenZahl = Math.max(S.sub.einsatzZeilen ?? 0, 6, zeilen.length + 1);
+  const zeile = (p, i) => {
+    const frei = p && (p.frei || (!p.profile_id && p.name_frei));
+    return `<div class="helfer"><select name="p${i}" data-helfer="${i}">${personOptionen(p?.profile_id, '–')}<option value="${FREI}" ${frei ? 'selected' : ''}>✏️ Name eingeben (Helfer)</option></select>
+      <input name="f${i}" placeholder="Name des Helfers" value="${esc(p?.name_frei ?? '')}" class="${frei ? '' : 'versteckt'}">
+      <input name="a${i}" placeholder="Aufgabe" value="${esc(p?.aufgabe ?? '')}"></div>`;
+  };
   inhalt(`
-    ${vorstand() ? `<details class="karte" ${f ? 'open' : ''}><summary>${f?.id ? 'Einsatz bearbeiten' : 'Neuer Arbeitseinsatz'}</summary>
+    ${kommend.length ? `<div class="pdfzeile"><button class="btn zweit klein pdfknopf" id="pdfEinsaetze">📄 Alle anstehenden als PDF</button></div>` : ''}
+    ${vorstand() ? `<details class="karte" ${f ? 'open' : ''} id="einsatzBox"><summary>${f?.id ? 'Einsatz bearbeiten' : 'Neuer Arbeitseinsatz'}</summary>
+      ${!f?.id && vorlagen.length ? `<label>Aus Vorlage<select id="vorlageWahl"><option value="">– leer beginnen –</option>${vorlagen.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join('')}</select></label>` : ''}
       <form id="einsatzForm"><input type="hidden" name="id" value="${f?.id ?? ''}">
         <label>Titel<input name="titel" value="${esc(f?.titel ?? '')}" required></label>
         <div class="drei"><label>Datum<input type="date" name="datum" value="${f?.datum ?? ''}" required></label>
         <label>von<input type="time" name="von" value="${f?.von?.slice(0, 5) ?? ''}"></label><label>bis<input type="time" name="bis" value="${f?.bis?.slice(0, 5) ?? ''}"></label></div>
         <label>Ort<input name="ort" value="${esc(f?.ort ?? '')}"></label>
         <label>Beschreibung<textarea name="beschreibung" rows="3">${esc(f?.beschreibung ?? '')}</textarea></label>
-        <p class="klein">Einteilung: Person wählen, Aufgabe optional</p>
-        ${Array.from({ length: Math.max(6, fp.length + 2) }, (_, i) => `<div class="zeile"><select name="p${i}">${personOptionen(fp[i]?.profile_id, '–')}</select>
-          <input name="a${i}" placeholder="Aufgabe" value="${esc(fp[i]?.aufgabe ?? '')}"></div>`).join('')}
-        <label class="check"><input type="checkbox" name="push" checked> Eingeteilte per Push benachrichtigen</label>
+        <p class="klein">Einteilung: Mitglied wählen oder „✏️ Name eingeben“ für Helfer von außerhalb. Aufgabe optional.</p>
+        ${Array.from({ length: zeilenZahl }, (_, i) => zeile(zeilen[i], i)).join('')}
+        <button type="button" class="btn zweit klein" id="mehrZeilen">+ 3 weitere Zeilen</button>
+        <label class="check"><input type="checkbox" name="push" checked> Eingeteilte Mitglieder per Push benachrichtigen</label>
+        <label class="check"><input type="checkbox" name="vorlage" id="alsVorlage" ${f?.vorlage ? 'checked' : ''}> Auch als Vorlage speichern</label>
+        <input name="vorlageName" id="vorlageName" placeholder="Name der Vorlage, z. B. Bahnpflege" value="${esc(f?.vorlageName ?? '')}" class="${f?.vorlage ? '' : 'versteckt'}">
         <button class="btn">Speichern</button> ${f ? '<button type="button" class="btn zweit" id="abbr">Abbrechen</button>' : ''}
-      </form></details>` : ''}
+      </form></details>
+      ${vorlagen.length ? `<details class="karte"><summary>Vorlagen (${vorlagen.length})</summary>
+        ${vorlagen.map(v => `<div class="zeile-karte"><span><strong>${esc(v.name)}</strong><br><span class="klein grau">${esc(v.titel)}${v.von ? ' · ' + zeitText(v) : ''} · ${v.personen.length} Personen</span></span>
+          <span><button class="btn klein" data-vnutzen="${v.id}">Nutzen</button> <button class="link rot" data-vweg="${v.id}">Löschen</button></span></div>`).join('')}</details>` : ''}` : ''}
     <h3 class="zwischen">Anstehend</h3>${kommend.map(karte).join('') || '<p class="leer">Keine Einsätze geplant.</p>'}
     ${vorbei.length ? `<details><summary class="zwischen">Vergangene (${vorbei.length})</summary>${vorbei.map(karte).join('')}</details>` : ''}`);
-  document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { S.sub.einsatzForm = liste.find(e => e.id === +b.dataset.edit); einsatz(); scrollTo(0, 0); });
-  $('#abbr')?.addEventListener('click', () => { S.sub.einsatzForm = null; einsatz(); });
+
+  const form = $('#einsatzForm');
+  const ausVorlage = v => {
+    S.sub.einsatzForm = { titel: v.titel, datum: '', von: v.von, bis: v.bis, ort: v.ort, beschreibung: v.beschreibung,
+      personen: (v.personen ?? []).filter(p => !p.profile_id || person(p.profile_id)), vorlageName: v.name };
+    S.sub.einsatzZeilen = 0; einsatz(); scrollTo(0, 0);
+  };
+  $('#vorlageWahl')?.addEventListener('change', e => { const v = vorlagen.find(x => x.id === +e.target.value); if (v) ausVorlage(v); });
+  document.querySelectorAll('[data-vnutzen]').forEach(b => b.onclick = () => ausVorlage(vorlagen.find(x => x.id === +b.dataset.vnutzen)));
+  document.querySelectorAll('[data-vweg]').forEach(b => b.onclick = async () => {
+    if (!confirm('Vorlage löschen?')) return;
+    await pruef(sb.from('einsatz_vorlagen').delete().eq('id', +b.dataset.vweg), 'Vorlage gelöscht'); einsatz();
+  });
+  document.querySelectorAll('[data-helfer]').forEach(sel => sel.onchange = () => {
+    const inp = form.querySelector(`[name=f${sel.dataset.helfer}]`);
+    inp.classList.toggle('versteckt', sel.value !== FREI); if (sel.value === FREI) inp.focus();
+  });
+  $('#alsVorlage')?.addEventListener('change', e => {
+    const n = $('#vorlageName'); n.classList.toggle('versteckt', !e.target.checked);
+    if (e.target.checked && !n.value) n.value = form.titel.value;
+  });
+  $('#mehrZeilen')?.addEventListener('click', () => {
+    S.sub.einsatzForm = einsatzEntwurfLesen(form);
+    S.sub.einsatzZeilen = form.querySelectorAll('.helfer').length + 3; einsatz();
+  });
+  document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
+    const e = liste.find(x => x.id === +b.dataset.edit);
+    S.sub.einsatzForm = { ...e, personen: pers.filter(p => p.einsatz_id === e.id) }; S.sub.einsatzZeilen = 0; einsatz(); scrollTo(0, 0);
+  });
+  document.querySelectorAll('[data-kopie]').forEach(b => b.onclick = () => {
+    const e = liste.find(x => x.id === +b.dataset.kopie);
+    S.sub.einsatzForm = { titel: e.titel, datum: '', von: e.von, bis: e.bis, ort: e.ort, beschreibung: e.beschreibung,
+      personen: pers.filter(p => p.einsatz_id === e.id).map(({ profile_id, name_frei, aufgabe }) => ({ profile_id, name_frei, aufgabe })) };
+    S.sub.einsatzZeilen = 0; einsatz(); scrollTo(0, 0); toast('Übernommen, bitte Datum eintragen');
+  });
+  $('#abbr')?.addEventListener('click', () => { S.sub.einsatzForm = null; S.sub.einsatzZeilen = 0; einsatz(); });
   document.querySelectorAll('[data-dele]').forEach(b => b.onclick = async () => {
     if (!confirm('Einsatz löschen?')) return;
     await pruef(sb.from('einsaetze').delete().eq('id', b.dataset.dele), 'Gelöscht'); einsatz();
   });
-  $('#einsatzForm')?.addEventListener('submit', async ev => {
-    ev.preventDefault(); const fd = new FormData(ev.target), d = Object.fromEntries(fd);
-    const row = { titel: d.titel, datum: d.datum, von: d.von || null, bis: d.bis || null, ort: d.ort, beschreibung: d.beschreibung };
-    let id = +d.id;
+  document.querySelectorAll('[data-epdf]').forEach(b => bindePdf(b.id = 'epdf' + b.dataset.epdf, () => {
+    const e = liste.find(x => x.id === +b.dataset.epdf);
+    return einsatzPdf([e], pers, 'Arbeitseinsatz', `Arbeitseinsatz_${e.titel.replace(/[^\wäöüÄÖÜß-]+/g, '_')}_${e.datum}.pdf`);
+  }));
+  bindePdf('pdfEinsaetze', () => einsatzPdf(kommend, pers, 'Arbeitseinsätze', `Arbeitseinsaetze_${dateiDatum()}.pdf`));
+  form?.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const d = einsatzEntwurfLesen(form), push = new FormData(form).get('push') === 'on';
+    if (d.personen.some(p => p.frei && !p.name_frei)) return toast('Bitte bei „Name eingeben“ auch einen Namen eintragen.', true);
+    const helfer = [];
+    for (const p of d.personen) {
+      if (!p.profile_id && !p.name_frei) continue;
+      if (p.profile_id && helfer.some(h => h.profile_id === p.profile_id)) continue;
+      helfer.push({ profile_id: p.profile_id, name_frei: p.name_frei, aufgabe: p.aufgabe });
+    }
+    const row = { titel: d.titel, datum: d.datum, von: d.von, bis: d.bis, ort: d.ort, beschreibung: d.beschreibung };
+    let id = d.id;
     if (id) await pruef(sb.from('einsaetze').update(row).eq('id', id));
     else id = (await pruef(sb.from('einsaetze').insert(row).select()))[0].id;
-    const zuteilung = [];
-    for (const [k, v] of fd.entries()) if (/^p\d+$/.test(k) && v && !zuteilung.some(z => z.profile_id === v))
-      zuteilung.push({ einsatz_id: id, profile_id: v, aufgabe: fd.get('a' + k.slice(1)) || '' });
     const vorher = pers.filter(p => p.einsatz_id === id).map(p => p.profile_id);
     await pruef(sb.from('einsatz_personen').delete().eq('einsatz_id', id));
-    if (zuteilung.length) await pruef(sb.from('einsatz_personen').insert(zuteilung));
-    toast('Gespeichert');
-    const neu = zuteilung.map(z => z.profile_id).filter(p => !vorher.includes(p));
-    if (d.push && neu.length) await sendePush('Arbeitseinsatz: ' + d.titel, `Du bist eingeteilt am ${fDatum(d.datum + 'T12:00:00Z')}${d.von ? ' ab ' + d.von + ' Uhr' : ''}.`, '?tab=einsatz', neu);
-    S.sub.einsatzForm = null; einsatz();
+    if (helfer.length) await pruef(sb.from('einsatz_personen').insert(helfer.map(h => ({ einsatz_id: id, ...h }))));
+    if (d.vorlage) {
+      const vn = d.vorlageName.trim() || d.titel;
+      await pruef(sb.from('einsatz_vorlagen').upsert({ name: vn, titel: d.titel, von: d.von, bis: d.bis, ort: d.ort, beschreibung: d.beschreibung, personen: helfer }, { onConflict: 'name' }));
+      toast(`Gespeichert, Vorlage „${vn}“ angelegt`);
+    } else toast('Gespeichert');
+    const neu = helfer.map(h => h.profile_id).filter(p => p && !vorher.includes(p));
+    if (push && neu.length) await sendePush('Arbeitseinsatz: ' + d.titel, `Du bist eingeteilt am ${fDatum(d.datum + 'T12:00:00Z')}${d.von ? ' ab ' + d.von.slice(0, 5) + ' Uhr' : ''}.`, '?tab=einsatz', neu);
+    S.sub.einsatzForm = null; S.sub.einsatzZeilen = 0; einsatz();
   });
 }
 
