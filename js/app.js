@@ -615,7 +615,7 @@ async function ergebnisAnsicht(kopf, saison, erg) {
       <div class="kennzahlen"><div><span>Bilanz S-U-N</span><strong>${z.S}-${z.U}-${z.N}</strong></div><div><span>Punkte</span><strong>${tp}:${tpg}</strong></div>
         <div><span>Ø Holz</span><strong>${schnitt ? Math.round(schnitt) : '–'}</strong></div><div><span>Bestes</span><strong>${mitHolz.length ? Math.max(...mitHolz.map(b => b.holz_wir)) : '–'}</strong></div></div>
       <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Gegner</th><th>Holz</th><th>MP</th><th></th></tr></thead><tbody>
-      ${l.slice().reverse().map(b => { const a = ausgang(b); return `<tr><td>${b.spieltag}</td><td class="links">${b.heim ? '' : '@ '}${esc(b.gegner)}</td>
+      ${l.slice().reverse().map(b => { const a = ausgang(b); return `<tr class="${b.heim ? 'zeile-heim' : 'zeile-ausw'}"><td>${b.spieltag}</td><td class="links"><span class="ha ${b.heim ? 'h' : 'a'}">${b.heim ? 'H' : 'A'}</span> ${esc(b.gegner)}</td>
         <td>${b.holz_wir ?? '–'}${b.holz_gegner != null ? ' : ' + b.holz_gegner : ''}</td><td>${b.mp_wir != null ? zahl1(b.mp_wir) + ':' + zahl1(b.mp_gegner) : '–'}</td>
         <td>${a ? `<span class="ergebnis ${a}">${a}</span>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
       ${fehltGegner && vorstand() ? '<p class="klein">Bei einigen älteren Spielen fehlt das Gegnerergebnis. Lade diese Spielberichte unter „Berichte“ einfach noch einmal hoch.</p>' : ''}
@@ -683,9 +683,9 @@ function spielerAnsicht(kopf, nm, erg, liste) {
       ${punkte.length >= 2 ? verlaufsGrafik(punkte) : '<p class="klein">Die Kurve erscheint ab zwei gewerteten Spielen.</p>'}
     </div>
     <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Datum</th><th class="links">Gegner</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th>Schnitt</th></tr></thead>
-      <tbody>${v.slice().reverse().map(x => `<tr class="${x.gewertet ? '' : 'grau'}"><td>${x.spieltag}</td>
+      <tbody>${v.slice().reverse().map(x => `<tr class="${x.gewertet ? '' : 'grau'} ${x.heim ? 'zeile-heim' : 'zeile-ausw'}"><td>${x.spieltag}</td>
         <td class="links">${new Date(x.datum).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}</td>
-        <td class="links">${x.heim ? '' : '@ '}${esc(x.gegner)}${x.gewertet ? '' : ' <span class="badge grau">Wechsel</span>'}</td>
+        <td class="links"><span class="ha ${x.heim ? 'h' : 'a'}">${x.heim ? 'H' : 'A'}</span> ${esc(x.gegner)}${x.gewertet ? '' : ' <span class="badge grau">Wechsel</span>'}</td>
         <td>${x.volle}</td><td>${x.abr}</td><td>${x.fw}</td><td class="fett">${x.ges}</td><td>${x.schnitt != null ? n2(x.schnitt) : ''}</td></tr>`).join('')}</tbody></table></div>`);
   $('#zurueck').onclick = () => { S.sub.spieler = null; schnitt(); };
 }
@@ -702,10 +702,10 @@ function verlaufsGrafik(p) {
   return `<svg class="grafik" viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf">
     ${linien.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="gitter"/><text x="${L - 4}" y="${y(v) + 3}" class="achse" text-anchor="end">${Math.round(v)}</text>`).join('')}
     <polyline class="schnittlinie" points="${p.map((q, i) => `${x(i)},${y(q.schnitt)}`).join(' ')}"/>
-    ${p.map((q, i) => `<circle cx="${x(i)}" cy="${y(q.ges)}" r="3.5" class="punkt"><title>ST ${q.spieltag}: ${q.ges}</title></circle>`).join('')}
+    ${p.map((q, i) => `<circle cx="${x(i)}" cy="${y(q.ges)}" r="4" class="punkt ${q.heim ? 'heim' : 'ausw'}"><title>ST ${q.spieltag} ${q.heim ? 'Heim' : 'Auswärts'}: ${q.ges}</title></circle>`).join('')}
     ${p.map((q, i) => `<text x="${x(i)}" y="${H - 6}" class="achse" text-anchor="middle">${q.spieltag}</text>`).join('')}
   </svg>
-  <p class="klein legende"><span class="l-punkt"></span> Ergebnis je Spiel <span class="l-linie"></span> Schnitt · unten: Spieltag</p>`;
+  <p class="klein legende"><span class="l-punkt heim"></span> Heimspiel <span class="l-punkt ausw"></span> Auswärtsspiel <span class="l-linie"></span> Schnitt · unten: Spieltag</p>`;
 }
 
 async function fahrgeldAnsicht(kopf, saison) {
