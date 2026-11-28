@@ -4,6 +4,7 @@
 //   training:   Sonntag 12 Uhr, an alle
 //   erinnerung: täglich 18 Uhr, an die Aufgestellten der Spiele von morgen
 //   rueckmeldung: Montag 18 Uhr, an alle, die für den kommenden Spieltag noch nicht zu- oder abgesagt haben
+//   tabellen:   Sonntag 19 Uhr, an den Vorstand, wenn Tabellen vom Wochenende fehlen
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
 //   meldet dem Vorstand, wenn ein Aufgestellter absagt
 // Aufruf 4: aus der App durch einen noch nicht Freigeschalteten -> { typ: "registrierung" }
@@ -121,6 +122,28 @@ Deno.serve(async (req) => {
         if (!an.length) return antwort({ saison, spieltag, offen: 0 });
         return antwort({ saison, spieltag, ...(await sende(`Spieltag ${spieltag}: Kannst du spielen?`,
           "Du hast für das kommende Wochenende noch nicht zu- oder abgesagt. Bitte kurz in der App unter „Aufstellung“ Bescheid geben.", "./?tab=spiele", an)) });
+      }
+      if (body.typ === "tabellen") {
+        // Sonntag 19 Uhr: Vorstand erinnern, wenn für eine Mannschaft vom Wochenende noch keine Tabelle hochgeladen ist
+        if ((b.wd !== "Sun" || b.h !== 19) && !body.test) return antwort({ uebersprungen: true, berlin: b });
+        const { data: wochenende, error } = await admin.from("spiele").select("mannschaft, spieltag, anpfiff")
+          .gte("anpfiff", new Date(Date.now() - 3 * 864e5).toISOString()).lte("anpfiff", new Date().toISOString());
+        if (error) throw error;
+        if (!wochenende?.length) return antwort({ kein_spieltag: true });
+        const d = new Date(wochenende[0].anpfiff), y = d.getUTCFullYear();
+        const saison = d.getUTCMonth() >= 6 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
+        const { data: tabs } = await admin.from("liga_tabellen").select("mannschaft, spieltag").eq("saison", saison);
+        const fehlt = [...new Set(wochenende.map((s) => s.mannschaft))].sort().filter((m) => {
+          const st = Math.max(...wochenende.filter((s) => s.mannschaft === m).map((s) => s.spieltag));
+          const hoch = Math.max(0, ...(tabs ?? []).filter((t) => t.mannschaft === m).map((t) => t.spieltag));
+          return hoch < st;
+        });
+        if (body.test) return antwort({ saison, fehlt });
+        if (!fehlt.length) return antwort({ saison, fehlt: [] });
+        const { data: vs } = await admin.from("profiles").select("id").eq("rolle", "vorstand").eq("freigegeben", true);
+        const namen = fehlt.map((m) => MANNSCHAFTEN[m]).join(", ");
+        return antwort({ saison, fehlt, ...(await sende("Tabellen hochladen",
+          `Für ${namen} fehlt noch die aktuelle Tabelle. Unter Schnitt → Tabelle das PDF hochladen.`, "./?tab=schnitt", (vs ?? []).map((v) => v.id))) });
       }
       return antwort({ fehler: "Unbekannter Typ" }, 400);
     }
