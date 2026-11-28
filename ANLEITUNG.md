@@ -1,5 +1,7 @@
 # SKC Nordrach App – Einrichtung
 
+Die App läuft unter **https://skc-nordrach.github.io**. Den Code verwaltet die GitHub-Organisation „SKC-Nordrach“ im Repository „skc-nordrach.github.io“.
+
 Die App ist eine Web-App (PWA). Sie läuft kostenlos auf **GitHub Pages** (Webseite) und **Supabase** (Datenbank, Login, Push). Rechne für die Einrichtung mit etwa einer Stunde. Am besten machst du sie am PC.
 
 Was im Ordner liegt:
