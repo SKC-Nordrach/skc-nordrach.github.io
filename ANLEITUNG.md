@@ -103,6 +103,8 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Ergebnisse:** Unter Schnitt → Ergebnisse stehen pro Mannschaft Bilanz, Punkte, Holzschnitt und alle Spiele, dazu Rekorde und der Spieler des Spieltags.
 
+**Nicht angetreten:** Für Spiele ohne Spielbericht trägt der Vorstand unter Schnitt → Berichte → „Spiel ohne Spielbericht eintragen“ ein, wer nicht angetreten ist. Gewertet wird mit allen Mannschaftspunkten (8:0, bei Mixed 2 6:0) und 2:0 Tabellenpunkten; Holz und Schnittliste bleiben unberührt.
+
 **Abstimmungen:** Unter News startet der Vorstand Abstimmungen, auf Wunsch mit Enddatum und mehreren Antworten.
 
 **Trainingsbeteiligung:** Unter Training steht, wer in dieser Saison wie oft eingetragen war.
