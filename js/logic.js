@@ -98,6 +98,24 @@ export function schnittliste(ergebnisse, profile = []) {
     const naechster = zeilen[i + 1];
     z.vorsprung = z.gesamt.spiele && naechster?.gesamt.spiele ? z.gesamt.ges - naechster.gesamt.ges : null;
   });
+  // Platzierung vor dem letzten Spielwochenende (alle Spiele der letzten 6 Tage vor dem neuesten Spiel weglassen)
+  const daten = ergebnisse.map(e => e.datum).filter(Boolean).sort();
+  if (daten.length) {
+    const grenze = new Date(new Date(daten[daten.length - 1]).getTime() - 6 * 864e5).toISOString().slice(0, 10);
+    const vorher = ergebnisse.filter(e => e.datum && e.datum <= grenze);
+    const platzVorher = new Map();
+    if (vorher.length) {
+      const proN = new Map();
+      for (const e of vorher) { if (!proN.has(e.name)) proN.set(e.name, []); proN.get(e.name).push(e); }
+      [...proN.entries()].map(([name, l]) => ({ name, g: schnitt(l.filter(e => e.gewertet)) }))
+        .sort((a, b) => b.g.ges - a.g.ges || b.g.spiele - a.g.spiele)
+        .forEach((z, i) => platzVorher.set(z.name, i + 1));
+    }
+    for (const z of zeilen) {
+      z.platzVorher = platzVorher.get(z.name) ?? null;
+      z.platzDelta = vorher.length ? (z.platzVorher == null ? 'neu' : z.platzVorher - z.platz) : null;
+    }
+  }
   const summe = rund(zeilen.reduce((a, z) => a + z.fw_euro + z.fw_wechsel_euro, 0));
   return { zeilen, summe };
 }

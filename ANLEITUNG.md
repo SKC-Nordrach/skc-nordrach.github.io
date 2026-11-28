@@ -109,7 +109,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Erinnerung:** Am Vortag um 18 Uhr bekommt jeder Aufgestellte eine Push-Nachricht mit Spielbeginn und Abfahrt.
 
-**Schnittliste:** ▲ bzw. ▼ zeigt, ob der Schnitt mit dem letzten Spiel gestiegen oder gefallen ist. „Vorspr.“ ist der Abstand zum nächsten Platz. Ein Tipp auf den Namen öffnet den Verlauf mit allen Spielen und einer Kurve.
+**Schnittliste:** ▲ bzw. ▼ mit Zahl zeigt, um wie viele Plätze sich jemand seit dem vorigen Spieltag verbessert (grün) oder verschlechtert (rot) hat. „Vorspr.“ ist der Abstand zum nächsten Platz. Ein Tipp auf den Namen öffnet den Verlauf mit allen Spielen und einer Kurve.
 
 **Bezahlt-Haken:** Bei Fehlwurf-Geld und Fahrgeld hakt der Vorstand ab, wer bezahlt hat bzw. wem ausgezahlt wurde. Oben stehen Erledigt und Offen.
 

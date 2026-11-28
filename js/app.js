@@ -913,34 +913,37 @@ async function schnitt() {
   if (sub === 'liste') {
     const z = (s) => s.spiele ? `<td>${s.spiele}</td><td>${n2(s.volle)}</td><td>${n2(s.abr)}</td><td>${n2(s.fw)}</td><td class="fett">${n2(s.ges)}</td>`
       : `<td>0</td><td colspan="4" class="grau">–</td>`;
-    const pfeil = t => t == null || Math.abs(t) < 0.005 ? '' : t > 0
-      ? `<span class="trend hoch" title="Schnitt um ${n2(t)} verbessert">▲</span>` : `<span class="trend runter" title="Schnitt um ${n2(-t)} verschlechtert">▼</span>`;
+    const pfeil = r => r.platzDelta === 'neu' ? '<span class="trend neu" title="Neu in der Liste">neu</span>'
+      : !r.platzDelta ? '' : r.platzDelta > 0
+      ? `<span class="trend hoch" title="${r.platzDelta} Platz/Plätze gestiegen (vorher ${r.platzVorher}.)">▲${r.platzDelta}</span>`
+      : `<span class="trend runter" title="${-r.platzDelta} Platz/Plätze gefallen (vorher ${r.platzVorher}.)">▼${-r.platzDelta}</span>`;
     inhalt(kopfS + `<div class="karte"><h2>${esc(VEREIN)} ${sw.saison}</h2><p class="klein">Stand nach Spieltag ${letzter || '–'}. Ausgewechselte Spiele zählen nicht zum Schnitt.
-      <span class="trend hoch">▲</span>/<span class="trend runter">▼</span> zeigt, ob der Schnitt mit dem letzten Spiel gestiegen oder gefallen ist. „Vorspr.“ ist der Abstand zum nächsten Platz. Tippe auf einen Namen für den Verlauf.</p>
+      <span class="trend hoch">▲</span>/<span class="trend runter">▼</span> zeigt, um wie viele Plätze sich jemand seit dem vorigen Spieltag verbessert oder verschlechtert hat. „Vorspr.“ ist der Abstand zum nächsten Platz. Tippe auf einen Namen für den Verlauf.</p>
       ${liste.zeilen.length ? pdfKnopf('pdfSchnitt') : ''}</div>
     ${liste.zeilen.length ? `<div class="tabelle"><table class="schnitt">
       <thead><tr><th rowspan="2">Pl.</th><th rowspan="2" class="links">Name</th><th rowspan="2">M.</th>
         <th colspan="5" class="gruppe heimf"><span class="ha h">H</span>Heim</th><th colspan="5" class="gruppe auswf"><span class="ha a">A</span>Auswärts</th><th colspan="6" class="gruppe">Gesamt</th></tr>
         <tr>${'<th>Sp.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th>'.repeat(3)}<th>Vorspr.</th></tr></thead>
-      <tbody>${liste.zeilen.map(r => `<tr><td>${r.platz}</td><td class="links name"><a href="#" data-spieler="${esc(r.name)}">${esc(r.name)}</a> ${pfeil(r.trend)}</td><td>${r.mannschaft ?? ''}</td>${z(r.heim)}${z(r.auswaerts)}${z(r.gesamt)}
+      <tbody>${liste.zeilen.map(r => `<tr><td>${r.platz}</td><td class="links name"><a href="#" data-spieler="${esc(r.name)}">${esc(r.name)}</a> ${pfeil(r)}</td><td>${r.mannschaft ?? ''}</td>${z(r.heim)}${z(r.auswaerts)}${z(r.gesamt)}
         <td class="grau">${r.vorsprung == null ? '' : '+' + n2(r.vorsprung)}</td></tr>`).join('')}</tbody>
     </table></div>` : '<p class="leer">Noch keine Spielberichte hochgeladen.</p>'}`);
     document.querySelectorAll('[data-spieler]').forEach(a => a.onclick = e => { e.preventDefault(); S.sub.spieler = a.dataset.spieler; schnitt(); scrollTo(0, 0); });
     bindePdf('pdfSchnitt', async () => {
       const doc = await neuesPdf(`Schnittliste ${VEREIN} ${sw.saison}`, `Stand nach Spieltag ${letzter || '–'} · Ausgewechselte Spiele zählen nicht zum Schnitt`, true);
       const t = s => s.spiele ? [s.spiele, pdfZahl(s.volle), pdfZahl(s.abr), pdfZahl(s.fw), pdfZahl(s.ges)] : [0, '', '', '', ''];
-      const trend = x => x == null || Math.abs(x) < 0.005 ? '' : (x > 0 ? '+' : '') + pdfZahl(x);
+      const trend = d => d === 'neu' ? 'neu' : !d ? '' : d > 0 ? `+${d}` : `${d}`;
       tabelle(doc, {
         head: [[{ content: 'Pl.', rowSpan: 2 }, { content: 'Name', rowSpan: 2 }, { content: 'M.', rowSpan: 2 },
           { content: 'Heim', colSpan: 5 }, { content: 'Auswärts', colSpan: 5 }, { content: 'Gesamt', colSpan: 5 },
-          { content: 'Trend', rowSpan: 2 }, { content: 'Vorspr.', rowSpan: 2 }],
+          { content: 'Platz ±', rowSpan: 2 }, { content: 'Vorspr.', rowSpan: 2 }],
           ['Sp.', 'Voll', 'Abr.', 'F', 'Ges.', 'Sp.', 'Voll', 'Abr.', 'F', 'Ges.', 'Sp.', 'Voll', 'Abr.', 'F', 'Ges.']],
-        body: liste.zeilen.map(r => [r.platz, r.name, r.mannschaft ?? '', ...t(r.heim), ...t(r.auswaerts), ...t(r.gesamt), trend(r.trend), r.vorsprung == null ? '' : '+' + pdfZahl(r.vorsprung)]),
+        body: liste.zeilen.map(r => [r.platz, r.name, r.mannschaft ?? '', ...t(r.heim), ...t(r.auswaerts), ...t(r.gesamt), trend(r.platzDelta), r.vorsprung == null ? '' : '+' + pdfZahl(r.vorsprung)]),
         styles: { fontSize: 7.5, cellPadding: 1.2, halign: 'right' },
         columnStyles: { 1: { halign: 'left', fontStyle: 'bold' }, 0: { halign: 'center' }, 2: { halign: 'center' }, 17: { fontStyle: 'bold' } },
-        didParseCell: d => { if (d.section === 'head' && d.row.index === 0) { if (d.column.index === 3) d.cell.styles.fillColor = [46, 85, 150]; if (d.column.index === 8) d.cell.styles.fillColor = [110, 116, 126]; } },
+        didParseCell: d => { if (d.section === 'body' && d.column.index === 18) { const v = String(d.cell.raw); if (v.startsWith('+')) d.cell.styles.textColor = [30, 130, 60]; else if (v.startsWith('-')) d.cell.styles.textColor = [200, 40, 40]; }
+          if (d.section === 'head' && d.row.index === 0) { if (d.column.index === 3) d.cell.styles.fillColor = [46, 85, 150]; if (d.column.index === 8) d.cell.styles.fillColor = [110, 116, 126]; } },
       });
-      absatz(doc, 'Trend: Veränderung des Gesamtschnitts durch das letzte gewertete Spiel. Vorspr.: Abstand im Gesamtschnitt zum nächsten Platz. M.: Stammmannschaft (1 = Männer 1, 2 = Mixed 1, 3 = Mixed 2).');
+      absatz(doc, 'Platz ±: Plätze gewonnen (+) oder verloren (−) seit dem vorigen Spieltag. Vorspr.: Abstand im Gesamtschnitt zum nächsten Platz. M.: Stammmannschaft (1 = Männer 1, 2 = Mixed 1, 3 = Mixed 2).');
       speichern(doc, `Schnittliste_${sw.saison.replace('/', '-')}_${dateiDatum()}.pdf`);
     });
   } else {

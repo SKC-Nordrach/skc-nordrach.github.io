@@ -249,3 +249,5 @@ a.btn { text-decoration: none; text-align: center; }
 .zeile-karte .rechts { text-align: right; }
 .durchgang { border-top: 1px solid var(--linie); padding-top: 6px; margin-top: 6px; }
 .durchgang h4 { margin: 4px 0; display: flex; justify-content: space-between; align-items: center; }
+.trend { font-weight: 700; white-space: nowrap; }
+.trend.neu { color: var(--blau); font-size: 10px; font-weight: 600; }
