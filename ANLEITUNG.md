@@ -116,7 +116,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Trainingsergebnisse:** Unter Training trägt jeder nach dem Training sein Gesamtergebnis ein, Volle, Abräumen und Fehlwürfe freiwillig. Daraus entsteht eine eigene Trainings-Schnittliste je Saison, hochgerechnet auf 120 Wurf.
 
-**PDF-Export:** Schnittliste, Fehlwurf-Geld, Aufstellung (pro Spieltag) und Trainings-Schnittliste haben einen Knopf „📄 Als PDF“.
+**PDF-Export:** Schnittliste, Fehlwurf-Geld, Aufstellung (pro Spieltag) und Trainings-Schnittliste haben einen Knopf „📄 Als PDF“, ebenso das Fahrgeld (mit Übersicht je Fahrer und allen Fahrten).
 
 **Training:** Die Umfrage ist von Sonntag 12 Uhr bis Dienstag 20 Uhr offen. Es gibt die Zeiten 17, 18, 19 und 20 Uhr mit maximal 4 Spielern pro Uhrzeit. Die Datenbank lässt keinen fünften Eintrag zu.
 
