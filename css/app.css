@@ -75,13 +75,13 @@ label.check input { width: 20px; height: 20px; margin: 0; flex: none; }
 /* Aufstellung */
 .spieltagwahl { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
 .spieltagwahl select { margin: 0; font-weight: 700; }
-.spiel.heim { border-left: 6px solid var(--gruen); }
-.spiel.auswaerts { border-left: 6px solid var(--orange); }
+.spiel.heim, .spiel.auswaerts { border-left: 6px solid var(--blau2); }
+.badge.ort { background: #e8edf6; color: var(--blau); }
 .spiel.frei { border-left: 6px solid #c5cad3; background: #f7f8fa; }
 .spiel h3 { margin-top: 2px; }
 .fakten { display: grid; grid-template-columns: 82px 1fr; gap: 4px 8px; margin: 8px 0 10px; font-size: 15px; }
 .fakten dt { color: var(--grau); } .fakten dd { margin: 0; }
-.fakten dd.gross { font-weight: 700; color: var(--orange); font-size: 17px; }
+.fakten dd.gross { font-weight: 700; color: var(--blau); font-size: 17px; }
 .fakten a { color: var(--blau2); font-size: 14px; }
 .aufedit .zeile, form .zeile { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .aufedit .zeile select, form .zeile select, form .zeile input { margin: 0; }
@@ -97,7 +97,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-nu
 th, td { padding: 7px 6px; text-align: right; border-bottom: 1px solid var(--linie); white-space: nowrap; }
 th { background: #f0f3f8; color: var(--blau); font-weight: 700; }
 th.gruppe { text-align: center; border-left: 2px solid #fff; }
-th.heimf { background: var(--gruenbg); color: var(--gruen); } th.auswf { background: var(--orangebg); color: var(--orange); }
+th.heimf, th.auswf { background: #e8edf6; color: var(--blau); }
 .links { text-align: left; }
 td.name { position: sticky; left: 0; background: #fff; font-weight: 600; }
 th.links { position: sticky; left: 0; z-index: 1; }
@@ -117,7 +117,7 @@ code { font-size: 12px; background: #eef1f6; padding: 2px 4px; border-radius: 4p
 
 /* Fahrer pro Spiel */
 .fahrer { border-top: 1px dashed var(--linie); margin-top: 12px; padding-top: 10px; }
-.fahrer h4 { margin: 0 0 4px; font-size: 15px; color: var(--orange); }
+.fahrer h4 { margin: 0 0 4px; font-size: 15px; color: var(--blau2); }
 .fahrer p { margin: 2px 0 6px; }
 .fahrer .auswahl { max-height: 280px; overflow-y: auto; border: 1px solid var(--linie); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
 .fahrer .auswahl label.check { margin: 6px 0; }
@@ -163,11 +163,11 @@ svg.grafik { width: 100%; height: auto; margin-top: 6px; }
 svg.grafik .gitter { stroke: #e3e7ee; stroke-width: 1; }
 svg.grafik .achse { font-size: 10px; fill: #6b7280; }
 svg.grafik .schnittlinie { fill: none; stroke: #2e5596; stroke-width: 2.5; }
-svg.grafik .punkt.heim { fill: #2e7d32; }
-svg.grafik .punkt.ausw { fill: #c65a00; }
+svg.grafik .punkt.heim { fill: #1f3864; }
+svg.grafik .punkt.ausw { fill: #fff; stroke: #1f3864; stroke-width: 2; }
 .legende .l-punkt { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 3px 0 8px; }
 .legende .l-punkt:first-child { margin-left: 0; }
-.legende .l-punkt.heim { background: #2e7d32; } .legende .l-punkt.ausw { background: #c65a00; }
+.legende .l-punkt.heim { background: #1f3864; } .legende .l-punkt.ausw { background: #fff; border: 2px solid #1f3864; box-sizing: border-box; }
 .legende .l-linie { display: inline-block; width: 16px; height: 3px; background: #2e5596; vertical-align: middle; margin: 0 3px 0 10px; }
 
 /* Abstimmungen */
@@ -202,9 +202,4 @@ svg.grafik .punkt.ausw { fill: #c65a00; }
 tr.ich td { font-weight: 700; }
 
 /* Heim/Auswärts in Tabellen */
-.ha { display: inline-block; width: 18px; text-align: center; border-radius: 4px; font-size: 11px; font-weight: 700; color: #fff; margin-right: 4px; }
-.ha.h { background: var(--gruen); } .ha.a { background: var(--orange); }
-tr.zeile-heim td:first-child { box-shadow: inset 4px 0 0 var(--gruen); }
-tr.zeile-ausw td:first-child { box-shadow: inset 4px 0 0 var(--orange); }
-tbody tr.zeile-heim td { background: #f3faf0; }
-tbody tr.zeile-ausw td { background: #fdf5ef; }
+.ha { display: inline-block; width: 22px; font-size: 14px; }
