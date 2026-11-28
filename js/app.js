@@ -532,25 +532,79 @@ async function spiele() {
   bindePdf('pdfAufst', async () => {
     const tagSp = spListe.filter(x => x.spieltag === st);
     const datum = tagSp.map(x => x.anpfiff).filter(Boolean).sort()[0];
-    const doc = await neuesPdf(`Aufstellung Spieltag ${st}`, `${VEREIN} · Saison ${sw.saison}${datum ? ' · Wochenende ' + fDatum(datum) : ''}`, true);
-    const body = [1, 2, 3].map(m => {
-      const s = tagSp.find(x => x.mannschaft === m);
-      if (!s) return [MANNSCHAFTEN[m], { content: 'spielfrei', colSpan: 7, styles: { textColor: 120, fontStyle: 'italic' } }];
-      const o = ort(s.spielort_id);
-      const leute = auf.filter(a => a.spiel_id === s.id).sort((a, b) => a.position - b.position);
-      const spieler = leute.filter(a => a.position <= 6).map((a, i) => `${i + 1}. ${name(person(a.profile_id))}`).join('\n') || 'noch offen';
-      const ersatz = leute.filter(a => a.position === 7).map(a => name(person(a.profile_id))).join(', ');
-      const ab = !s.heim && o ? `${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))} Uhr\nHansjakob-Halle` : '–';
-      const fahrer = fahrten.filter(f => f.spiel_id === s.id).map(f => name(person(f.profile_id))).join('\n');
-      return [MANNSCHAFTEN[m], s.heim ? 'Heim' : 'Auswärts', s.gegner, `${fDatum(s.anpfiff)}\n${fZeit(s.anpfiff)} Uhr`,
-        `${o?.name ?? '–'}${o?.adresse ? '\n' + o.adresse : ''}`, ab, spieler, `${ersatz}${fahrer ? (ersatz ? '\n' : '') + 'Fahrer: ' + fahrer.replace(/\n/g, ', ') : ''}`];
-    });
-    tabelle(doc, {
-      head: [['Mannschaft', 'H/A', 'Gegner', 'Spielbeginn', 'Spielort', 'Abfahrt', 'Spieler', 'Ersatz / Fahrer']],
-      body, styles: { fontSize: 9, cellPadding: 2, valign: 'top' },
-      columnStyles: { 0: { fontStyle: 'bold', cellWidth: 24 }, 1: { cellWidth: 18 }, 2: { cellWidth: 38 }, 3: { cellWidth: 30 }, 4: { cellWidth: 48 }, 5: { cellWidth: 28 }, 6: { cellWidth: 50 } },
-    });
-    absatz(doc, 'Abfahrt: Spielbeginn minus 1 Stunde minus Fahrtzeit, auf 15 Minuten abgerundet. Treffpunkt Hansjakob-Halle Nordrach.');
+    const doc = await neuesPdf(`Aufstellung Spieltag ${st}`, `${VEREIN} · Saison ${sw.saison}${datum ? ' · Wochenende ' + fDatum(datum) : ''}`);
+    const ORANGE = [228, 84, 0], BLAU = [46, 85, 150], GRAU = [244, 244, 244], SCHWARZ = [0, 0, 0];
+    // Zelle mit Rahmen und Text
+    const zelle = (x, y, w, h, text = '', o = {}) => {
+      if (o.fill) { doc.setFillColor(...o.fill); doc.rect(x, y, w, h, 'F'); }
+      doc.setDrawColor(...SCHWARZ); doc.setLineWidth(0.25); doc.rect(x, y, w, h);
+      if (text === '' || text == null) return;
+      doc.setFont('helvetica', o.bold ? 'bold' : 'normal'); doc.setFontSize(o.size ?? 9);
+      doc.setTextColor(...(o.color ?? SCHWARZ));
+      const zeilen = doc.splitTextToSize(String(text), w - 2);
+      const lh = (o.size ?? 9) * 0.40;
+      const ty = y + h / 2 - (zeilen.length - 1) * lh / 2 + (o.size ?? 9) * 0.13;
+      const tx = o.align === 'left' ? x + 1.5 : o.align === 'right' ? x + w - 1.5 : x + w / 2;
+      doc.text(zeilen, tx, ty, { align: o.align ?? 'center', lineHeightFactor: 1.15 });
+      doc.setTextColor(0);
+    };
+    const nn = id => { const p = person(id); return p ? `${p.nachname} ${p.vorname}` : '?'; };
+    const block = (m, x, y, w) => {
+      const s = tagSp.find(t => t.mannschaft === m);
+      const c1 = 16, c3 = w * 0.41, c2 = w - c1 - c3;
+      let yy = y;
+      zelle(x, yy, w, 9, `Mannschaft ${m} (${MANNSCHAFTEN[m]})`, { bold: true, size: 14 }); yy += 9;
+      if (!s) { zelle(x, yy, w, 14, 'spielfrei', { size: 11, color: [120, 120, 120] }); return; }
+      const farbe = s.heim ? BLAU : ORANGE, o = ort(s.spielort_id);
+      zelle(x, yy, c1, 10, 'Spiel', { fill: farbe, color: [255, 255, 255], bold: true, size: 8 });
+      zelle(x + c1, yy, c2, 10, s.heim ? 'Heim' : 'Auswärts', { fill: farbe, color: [255, 255, 255], bold: true, size: 15 });
+      zelle(x + c1 + c2, yy, c3, 10, `Spieltag ${s.spieltag}`, { fill: farbe, color: [255, 255, 255], bold: true, size: 9 }); yy += 10;
+      zelle(x, yy, c1, 10, 'Gegner', { bold: true, size: 8 });
+      zelle(x + c1, yy, c2, 10, s.gegner, { bold: true, size: 9.5 });
+      zelle(x + c1 + c2, yy, c3, 10, s.anpfiff ? `${new Date(s.anpfiff).toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit', year: 'numeric' })} ${fZeit(s.anpfiff)}` : '', { size: 12 }); yy += 10;
+      zelle(x, yy, c1, 4.5, 'Nr.', { size: 6.5 }); zelle(x + c1, yy, c2, 4.5, 'Name', { size: 6.5 }); zelle(x + c1 + c2, yy, c3, 4.5, 'info', { size: 6.5 }); yy += 4.5;
+      const leute = auf.filter(a => a.spiel_id === s.id);
+      const fahrerIds = new Set(fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id));
+      const info = id => fahrerIds.has(id) ? 'Fahrer' : '';
+      const anzahl = m === 3 ? 4 : 6;   // Mixed 2 spielt mit 4 Spielern
+      for (let p = 1; p <= 6; p++) {
+        const a = leute.find(l => l.position === p), fill = p % 2 === 0 ? GRAU : null;
+        zelle(x, yy, c1, 6.3, p <= anzahl ? p : '', { bold: true, size: 13, fill });
+        zelle(x + c1, yy, c2, 6.3, a ? nn(a.profile_id) : '', { bold: true, size: 11, align: 'left', fill });
+        zelle(x + c1 + c2, yy, c3, 6.3, a ? info(a.profile_id) : '', { size: 8.5, fill }); yy += 6.3;
+      }
+      const ersatz = leute.filter(l => l.position >= 7).sort((a, b) => a.position - b.position);
+      for (let i = 0; i < 2; i++) {
+        const a = ersatz[i];
+        zelle(x, yy, c1, 8, 'Ersatz', { bold: true, size: 9.5 });
+        zelle(x + c1, yy, c2, 8, a ? nn(a.profile_id) : '', { bold: true, size: 11, align: 'left' });
+        zelle(x + c1 + c2, yy, c3, 8, a ? info(a.profile_id) : '', { size: 8.5 }); yy += 8;
+      }
+      if (s.heim) {
+        zelle(x, yy, c1 + c2, 6.5, 'Treffpunkt Kegelbahn:', { size: 12, align: 'right' });
+        zelle(x + c1 + c2, yy, c3, 6.5, s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '', { bold: true, size: 9 }); yy += 6.5;
+        zelle(x, yy, w, 6, `Heimspiel${o?.name ? ' · ' + o.name : ''}`, { size: 8 }); yy += 6;
+        if (o?.adresse) zelle(x, yy, w, 7, o.adresse, { size: 7.5 });
+        return;
+      }
+      zelle(x, yy, c1 + c2, 6.5, 'Treffpunkt / Abfahrt Halle:', { size: 12, align: 'right' });
+      zelle(x + c1 + c2, yy, c3, 6.5, o && s.anpfiff ? fZeit(abfahrt(s.anpfiff, o.minuten_einfach)) : '', { bold: true, size: 9 }); yy += 6.5;
+      // KM-Zeile ohne innere Linien wie im Vorbild
+      doc.setDrawColor(...SCHWARZ); doc.rect(x, yy, w, 9);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('KM', x + 1.5, yy + 6);
+      doc.setFontSize(16); doc.text(o ? `${(o.km_einfach * 2).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km` : '–', x + c1 + c2 / 2, yy + 6.5, { align: 'center' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5);
+      doc.text(doc.splitTextToSize(o?.name ?? '', c3 - 2), x + c1 + c2 + c3 / 2, yy + (o?.name && o.name.length > 28 ? 3.8 : 5.5), { align: 'center' }); yy += 9;
+      zelle(x, yy, c1 + c2, 5.5, 'Ankunft (1 Std. vor Spielbeginn):', { size: 7.5, align: 'left' });
+      zelle(x + c1 + c2, yy, c3, 5.5, s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '', { size: 7.5 }); yy += 5.5;
+      zelle(x, yy, c1 + c2, 5.5, 'Fahrtzeit einfach:', { size: 7.5, align: 'left' });
+      zelle(x + c1 + c2, yy, c3, 5.5, o ? `${o.minuten_einfach} Min` : '', { size: 7.5 }); yy += 5.5;
+      zelle(x, yy, w, 7, o?.adresse ?? '', { size: 7.5 });
+    };
+    const w = 92, links = 10, rechts = 210 - 10 - w;
+    block(1, links, 28, w);
+    block(3, rechts, 28, w);
+    block(2, links, 158, w);
     speichern(doc, `Aufstellung_Spieltag-${st}_${sw.saison.replace('/', '-')}.pdf`);
   });
   const melde = async (pid, status) => {
