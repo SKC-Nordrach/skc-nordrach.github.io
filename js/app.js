@@ -1040,12 +1040,12 @@ async function ergebnisAnsicht(kopf, saison, erg) {
     const z = { S: 0, U: 0, N: 0 }; l.forEach(b => { const a = ausgang(b); if (a) z[a]++; });
     const tp = l.reduce((a, b) => a + (b.tp_wir ?? 0), 0), tpg = l.reduce((a, b) => a + (b.tp_gegner ?? 0), 0);
     const schnitt = mitHolz.length ? mitHolz.reduce((a, b) => a + b.holz_wir, 0) / mitHolz.length : null;
-    const fehltGegner = l.some(b => b.holz_gegner == null);
+    const fehltGegner = l.some(b => b.holz_gegner == null && !b.hinweis);
     return `<div class="karte"><h3>${MANNSCHAFTEN[m]}</h3>
       <div class="kennzahlen"><div><span>Bilanz S-U-N</span><strong>${z.S}-${z.U}-${z.N}</strong></div><div><span>Punkte</span><strong>${tp}:${tpg}</strong></div>
         <div><span>Ø Holz</span><strong>${schnitt ? Math.round(schnitt) : '–'}</strong></div><div><span>Bestes</span><strong>${mitHolz.length ? Math.max(...mitHolz.map(b => b.holz_wir)) : '–'}</strong></div></div>
       <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Gegner</th><th>Holz</th><th>MP</th><th></th></tr></thead><tbody>
-      ${l.slice().reverse().map(b => { const a = ausgang(b); return `<tr class="${b.heim ? 'zeile-heim' : 'zeile-ausw'}"><td>${b.spieltag}</td><td class="links">${b.heim ? '<span class="ha h">H</span>' : '<span class="ha a">A</span>'}${esc(b.gegner)}</td>
+      ${l.slice().reverse().map(b => { const a = ausgang(b); return `<tr class="${b.heim ? 'zeile-heim' : 'zeile-ausw'}"><td>${b.spieltag}</td><td class="links">${b.heim ? '<span class="ha h">H</span>' : '<span class="ha a">A</span>'}${esc(b.gegner)}${b.hinweis ? `<br><span class="klein grau">${esc(b.hinweis)}</span>` : ''}</td>
         <td>${b.holz_wir ?? '–'}${b.holz_gegner != null ? ' : ' + b.holz_gegner : ''}</td><td>${b.mp_wir != null ? zahl1(b.mp_wir) + ':' + zahl1(b.mp_gegner) : '–'}</td>
         <td>${a ? `<span class="ergebnis ${a}">${a}</span>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
       ${fehltGegner && vorstand() ? '<p class="klein">Bei einigen älteren Spielen fehlt das Gegnerergebnis. Lade diese Spielberichte unter „Berichte“ einfach noch einmal hoch.</p>' : ''}
@@ -1216,12 +1216,23 @@ function ergebnisMeldung(berichte) {
 
 async function berichte() {
   const box = $('#berichte');
-  const liste = await pruef(sb.from('spielberichte').select('*').order('datum', { ascending: false }).order('mannschaft'));
+  const [liste, spAlle] = await Promise.all([
+    pruef(sb.from('spielberichte').select('*').order('datum', { ascending: false }).order('mannschaft')),
+    pruef(sb.from('spiele').select('*').lte('anpfiff', new Date().toISOString()).order('anpfiff', { ascending: false })),
+  ]);
+  // Gespielte Spiele ohne Bericht (für kampflose Spiele)
+  const ohneBericht = spAlle.filter(x => !liste.some(b => b.mannschaft === x.mannschaft && b.spieltag === x.spieltag && inSaison(b.datum, saisonVon(x.anpfiff))));
   const e = S.entwurf;
   box.innerHTML = `
     <div class="karte"><h2>Spielbericht hochladen</h2>
       <p class="klein">PDF von kegel-sport.info. Du kannst mehrere auf einmal auswählen.</p>
       <input type="file" id="pdfDatei" accept="application/pdf" multiple></div>
+    ${!e && ohneBericht.length ? `<details class="karte"><summary>Spiel ohne Spielbericht eintragen (nicht angetreten)</summary>
+      <form id="kampflosForm">
+        <label>Spiel<select name="spiel">${ohneBericht.map(x => `<option value="${x.id}">ST ${x.spieltag} · ${esc(MANNSCHAFTEN[x.mannschaft])} · ${x.heim ? 'gegen' : 'bei'} ${esc(x.gegner)} · ${fDatum(x.anpfiff)}</option>`).join('')}</select></label>
+        <label>Ausgang<select name="ausgang"><option value="wir">Nordrach nicht angetreten (verloren)</option><option value="gegner">Gegner nicht angetreten (gewonnen)</option></select></label>
+        <p class="klein">Gewertet wird mit allen Mannschaftspunkten (8:0 bzw. 6:0 bei Mixed 2) und 2:0 Tabellenpunkten. Holz und Schnittliste bleiben unberührt.</p>
+        <button class="btn">Eintragen</button></form></details>` : ''}
     ${e ? e.map((b, i) => `<div class="karte entwurf">
       <h3>${MANNSCHAFTEN[b.mannschaft] ?? b.unser_team} · Spieltag ${b.spieltag} · ${b.datum}</h3>
       <p class="klein">${b.seite === 'heim' ? '<span class="ha h">H</span>Heimspiel' : '<span class="ha a">A</span>Auswärts'} gegen ${esc(b.gegner)} (${esc(b.liga)}), Spiel-ID ${b.spiel_id}
@@ -1237,9 +1248,19 @@ async function berichte() {
       <button class="btn" id="speichern">Alle speichern</button> <button class="btn zweit" id="verwerfen">Verwerfen</button></div>` : ''}
     <h3 class="zwischen">Gespeicherte Berichte</h3>
     ${liste.length ? liste.map(b => `<div class="karte zeile-karte"><div><strong>ST ${b.spieltag}</strong> ${MANNSCHAFTEN[b.mannschaft] ?? ''} ${b.heim ? 'gegen' : 'bei'} ${esc(b.gegner)}<br>
-      <span class="klein">${new Date(b.datum).toLocaleDateString('de-DE')} · ${esc(b.liga)}</span></div>
+      <span class="klein">${new Date(b.datum).toLocaleDateString('de-DE')} · ${esc(b.liga)}${b.hinweis ? ` · <strong>${esc(b.hinweis)}</strong>` : ''}</span></div>
       <button class="link rot" data-delb="${b.id}">Löschen</button></div>`).join('') : '<p class="leer">Noch keine.</p>'}`;
 
+  $('#kampflosForm')?.addEventListener('submit', async ev => {
+    ev.preventDefault(); const d = formDaten(ev.target);
+    const x = spAlle.find(y => y.id === +d.spiel); if (!x) return;
+    const mp = x.mannschaft === 3 ? 6 : 8, wirWeg = d.ausgang === 'wir';
+    await pruef(sb.from('spielberichte').insert({ ks_spiel_id: `ohne-bericht-spiel-${x.id}`, datum: new Date(x.anpfiff).toISOString().slice(0, 10),
+      spieltag: x.spieltag, liga: LIGA_VON[x.mannschaft] ?? '', mannschaft: x.mannschaft, heim: x.heim, gegner: x.gegner,
+      mp_wir: wirWeg ? 0 : mp, mp_gegner: wirWeg ? mp : 0, tp_wir: wirWeg ? 0 : 2, tp_gegner: wirWeg ? 2 : 0,
+      hinweis: wirWeg ? 'Nordrach nicht angetreten' : 'Gegner nicht angetreten', hochgeladen_von: S.ich.id }), 'Eingetragen');
+    berichte();
+  });
   $('#pdfDatei').onchange = async ev => {
     const lib = await pdfjs(); const neu = [];
     for (const f of ev.target.files) {

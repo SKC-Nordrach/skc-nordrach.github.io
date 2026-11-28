@@ -459,3 +459,6 @@ grant select, insert, update, delete on public.kalender_token to authenticated, 
 
 -- Zeitpunkt, zu dem der Vorstand über eine neue Registrierung benachrichtigt wurde (gegen Mehrfach-Push)
 alter table public.profiles add column if not exists freigabe_gemeldet timestamptz;
+
+-- Hinweis zu einem Spiel ohne Spielbericht, z. B. "Nordrach nicht angetreten"
+alter table public.spielberichte add column if not exists hinweis text not null default '';
