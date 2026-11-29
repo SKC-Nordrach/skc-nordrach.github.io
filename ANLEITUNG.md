@@ -93,6 +93,8 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Fahrgeld:** 0,20 € pro km, hin und zurück, für jeden Fahrer, den der Vorstand unter „Aufstellung“ beim jeweiligen Auswärtsspiel mit „Fahrer eintragen“ erfasst. Das geht auch nach dem Spieltag. Es gilt nur für Auswärtsspiele, in der Saison 2026/2027 ab Spieltag 4, ab der Saison 2027/2028 ab Spieltag 1. Spiele bis 30.06.2027 zählen zur Saison 2026/2027. Die Übersicht steht unter Schnitt → Fahrgeld.
 
+**Spielorte:** Alle 107 Kegelbahnen aus der Kegelbahnen-Liste des Verbands sind hinterlegt, mit Adresse, Telefon und km bzw. Fahrtzeit ab Nordrach (TomTom, schnellste Route). Bei Spielen wird die Telefonnummer zum Antippen angezeigt. Unter 👤 → Verwaltung → Spielorte gibt es eine Suche; dort lassen sich Adresse, Telefon, km und Fahrtzeit korrigieren.
+
 **Abfahrt:** Spielbeginn minus 1 Stunde minus Fahrtzeit, auf 15 Minuten abgerundet. Treffpunkt ist die Hansjakob-Halle.
 
 **Zu- und Absagen:** Unter „Aufstellung“ sagt jeder pro Spieltag zu oder ab. Beim Aufstellen siehst du ✅, ❌ oder ❔ vor jedem Namen. Der Vorstand kann auch für andere eintragen.
