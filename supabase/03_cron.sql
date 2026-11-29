@@ -28,3 +28,6 @@ select cron.schedule('rueckmelde-erinnerung', '0 16,17 * * 1', $$
     body := jsonb_build_object('typ','rueckmeldung')
   );
 $$);
+
+-- Feste Trainingsplätze: Sonntag ab 12 Uhr einmal eintragen (10:01 und 11:01 UTC, die Funktion prüft die deutsche Uhrzeit)
+select cron.schedule('training-feste-plaetze', '1 10,11 * * 0', $$ select public.training_feste_eintragen(); $$);

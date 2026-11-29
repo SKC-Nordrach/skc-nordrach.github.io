@@ -1766,9 +1766,10 @@ async function profil() {
       ${wartend.length ? `<div class="karte markiert"><h3>Wartet auf Freigabe</h3>${wartend.map(m => `<div class="zeile-karte"><span>${esc(name(m))}</span>
         <span><button class="btn klein" data-frei="${m.id}">Freigeben</button> <button class="link rot" data-loesch="${m.id}">Ablehnen</button></span></div>`).join('')}</div>` : ''}
       <details class="karte"><summary>Spieler und Mitglieder (${waehlbar().length})</summary>
-        <p class="klein">„Passiv“ heißt: Das Mitglied sieht die App, taucht aber nicht bei Aufstellung, Zu- und Absagen, Fahrern, Taktik und den Spiel- und Trainings-Erinnerungen auf; beim Arbeitseinsatz kann es weiter eingeteilt werden. „ohne Konto“ heißt: Der Spieler hat sich noch nicht in der App registriert, kann aber schon aufgestellt und als Fahrer eingetragen werden. Registriert er sich mit genau diesem Vor- und Nachnamen, wird er automatisch verknüpft und erscheint oben zur Freigabe.</p>
+        <p class="klein">„Training: immer … Uhr“ trägt das Mitglied jeden Sonntag um 12 Uhr automatisch in die Trainingsumfrage ein (wenn die Uhrzeit noch frei ist); wer nicht kann, trägt sich aus. „Passiv“ heißt: Das Mitglied sieht die App, taucht aber nicht bei Aufstellung, Zu- und Absagen, Fahrern, Taktik und den Spiel- und Trainings-Erinnerungen auf; beim Arbeitseinsatz kann es weiter eingeteilt werden. „ohne Konto“ heißt: Der Spieler hat sich noch nicht in der App registriert, kann aber schon aufgestellt und als Fahrer eingetragen werden. Registriert er sich mit genau diesem Vor- und Nachnamen, wird er automatisch verknüpft und erscheint oben zur Freigabe.</p>
         ${waehlbar().map(m => `<div class="mitglied"><strong>${esc(m.nachname)} ${esc(m.vorname)}${m.konto ? '' : ' <span class="badge grau">ohne Konto</span>'}</strong>
           <select data-mann="${m.id}"><option value="">M. –</option>${[1, 2, 3].map(x => `<option value="${x}" ${m.mannschaft === x ? 'selected' : ''}>${MANNSCHAFTEN[x]}</option>`).join('')}</select>
+          <select data-trfest="${m.id}" title="Fester Trainingsplatz"><option value="">Training: kein fester Platz</option>${[17, 18, 19, 20].map(u => `<option value="${u}" ${m.training_fest === u ? 'selected' : ''}>Training: immer ${u} Uhr</option>`).join('')}</select>
           <select data-rolle="${m.id}" ${m.id === S.ich.id ? 'disabled' : ''}>${Object.entries(ROLLEN).filter(([r]) => m.konto || r !== 'vorstand').map(([r, t]) => `<option value="${r}" ${(m.rolle ?? 'spieler') === r ? 'selected' : ''}>${t}</option>`).join('')}</select>
           ${m.id === S.ich.id ? '' : m.konto ? `<button class="link rot" data-sperr="${m.id}">Sperren</button>` : `<button class="link rot" data-entf="${m.id}">Entfernen</button>`}</div>`).join('')}
         <p class="klein">Wichtig für die Schnittliste: Vor- und Nachname müssen genau so geschrieben sein wie im Spielbericht.</p>
@@ -1870,6 +1871,7 @@ async function profil() {
     await upd(b.dataset.sperr, { freigegeben: false }, 'Gesperrt'); profil();
   });
   document.querySelectorAll('[data-mann]').forEach(s => s.onchange = () => upd(s.dataset.mann, { mannschaft: s.value ? +s.value : null }, 'Gespeichert'));
+  document.querySelectorAll('[data-trfest]').forEach(s => s.onchange = () => upd(s.dataset.trfest, { training_fest: s.value ? +s.value : null }, s.value ? `Wird ab jetzt jeden Sonntag um 12 Uhr für ${s.value} Uhr eingetragen` : 'Fester Trainingsplatz entfernt'));
   document.querySelectorAll('[data-rolle]').forEach(s => s.onchange = async () => {
     // Passive spielen nicht: Stammmannschaft entfällt, damit sie nirgends mehr als Spieler auftauchen
     await upd(s.dataset.rolle, s.value === 'passiv' ? { rolle: 'passiv', mannschaft: null } : { rolle: s.value }, 'Rolle geändert');

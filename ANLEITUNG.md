@@ -141,7 +141,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **PDF-Export:** Schnittliste, Fehlwurf-Geld, Aufstellung (pro Spieltag) und Trainings-Schnittliste haben einen Knopf „📄 Als PDF“, ebenso das Fahrgeld (mit Übersicht je Fahrer und allen Fahrten).
 
-**Training:** Die Umfrage ist von Sonntag 12 Uhr bis Dienstag 20 Uhr offen. Es gibt die Zeiten 17, 18, 19 und 20 Uhr mit maximal 4 Spielern pro Uhrzeit. Die Datenbank lässt keinen fünften Eintrag zu.
+**Training:** Die Umfrage ist von Sonntag 12 Uhr bis Dienstag 20 Uhr offen. Es gibt die Zeiten 17, 18, 19 und 20 Uhr mit maximal 4 Spielern pro Uhrzeit. Die Datenbank lässt keinen fünften Eintrag zu. Wer immer zur selben Zeit kommt, bekommt unter 👤 → Verwaltung → „Spieler und Mitglieder“ einen festen Platz („Training: immer 17 Uhr“). Er wird dann jeden Sonntag um 12 Uhr automatisch eingetragen, sofern die Uhrzeit noch frei ist, und trägt sich aus, wenn er nicht kann. Spieler ohne Konto trägt der Vorstand über „entfernen“ aus.
 
 Die Beträge und Regeln stehen in `js/config.js` (`EINSTELLUNGEN`) und lassen sich dort ändern.
 

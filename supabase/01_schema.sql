@@ -500,3 +500,30 @@ grant select, insert, update, delete on public.vereins_historie to authenticated
 
 -- Mitfahrbörse: Kommentar der Mitfahrer (z. B. „warte am Sonnenparkplatz“)
 alter table public.mitfahrer add column if not exists kommentar text not null default '' check (length(kommentar) <= 120);
+
+-- ========== Fester Trainingsplatz ==========
+-- Der Vorstand legt pro Mitglied eine feste Uhrzeit fest; jeden Sonntag ab 12 Uhr wird es einmal automatisch eingetragen.
+alter table public.profiles add column if not exists training_fest smallint check (training_fest in (17,18,19,20));
+create table if not exists public.training_fest_lauf (datum date primary key, am timestamptz not null default now());
+alter table public.training_fest_lauf enable row level security;
+grant select on public.training_fest_lauf to authenticated;
+create policy "mitglieder lesen" on public.training_fest_lauf for select using (public.ist_mitglied());
+create or replace function public.training_feste_eintragen(erzwingen boolean default false) returns integer
+language plpgsql security definer set search_path = public as $$
+declare t timestamp := now() at time zone 'Europe/Berlin'; tag date := public.aktueller_trainingstag(); p record; n integer := 0;
+begin
+  if not erzwingen and not (extract(isodow from t) = 7 and extract(hour from t) >= 12) then return 0; end if;
+  if exists (select 1 from public.training_fest_lauf where datum = tag) then return 0; end if;
+  insert into public.training_fest_lauf(datum) values (tag);
+  for p in select pr.id, pr.training_fest from public.profiles pr
+           where pr.training_fest is not null and pr.rolle <> 'passiv' and (pr.freigegeben or not pr.konto)
+             and not exists (select 1 from public.training tr where tr.datum = tag and tr.profile_id = pr.id) loop
+    begin
+      insert into public.training(datum, uhrzeit, profile_id) values (tag, p.training_fest, p.id) on conflict do nothing;
+      if found then n := n + 1; end if;
+    exception when others then null;  -- Uhrzeit schon voll: überspringen
+    end;
+  end loop;
+  return n;
+end $$;
+revoke all on function public.training_feste_eintragen(boolean) from public, anon, authenticated;
