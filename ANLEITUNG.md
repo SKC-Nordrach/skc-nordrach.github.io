@@ -91,7 +91,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Saisons:** Schnittliste, Fehlwurf-Geld, Fahrgeld und Aufstellung zeigen immer eine Saison, von Juli bis Juni. Die Saison ergibt sich aus dem Datum des Spiels bzw. Spielberichts. Alte Saisons bleiben erhalten und lassen sich oben über „Saison“ auswählen, sobald es mehr als eine gibt.
 
-**Fahrgeld:** 0,20 € pro km, hin und zurück, für jeden Fahrer, den der Vorstand unter „Aufstellung“ beim jeweiligen Auswärtsspiel mit „Fahrer eintragen“ erfasst. Das geht auch nach dem Spieltag. Es gilt nur für Auswärtsspiele, in der Saison 2026/2027 ab Spieltag 4, ab der Saison 2027/2028 ab Spieltag 1. Spiele bis 30.06.2027 zählen zur Saison 2026/2027. Die Übersicht steht unter Schnitt → Fahrgeld.
+**Fahrgeld:** 0,20 € pro km, hin und zurück, für jeden Fahrer, den der Vorstand unter „Aufstellung“ beim jeweiligen Auswärtsspiel mit „Fahrer eintragen“ erfasst. Das geht auch nach dem Spieltag. Es gilt nur für Auswärtsspiele, in der Saison 2026/2027 ab Spieltag 4, ab der Saison 2027/2028 ab Spieltag 1. Spiele bis 30.06.2027 zählen zur Saison 2026/2027. Die Übersicht steht unter 💶 Kasse → Fahrgeld.
 
 **Spielorte:** Alle 107 Kegelbahnen aus der Kegelbahnen-Liste des Verbands sind hinterlegt, mit Adresse, Telefon und km bzw. Fahrtzeit ab Nordrach (TomTom, schnellste Route). Bei Spielen wird die Telefonnummer zum Antippen angezeigt. Unter 👤 → Verwaltung → Spielorte gibt es eine Suche; dort lassen sich Adresse, Telefon, km und Fahrtzeit korrigieren.
 
@@ -129,7 +129,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Taktik (auswärts):** Unter „Aufstellung → Taktik (auswärts)“ wählst du das Auswärtsspiel und trägst ein, was der Gegner auf den Zettel geschrieben hat (unbekannte Positionen bleiben „unbekannt“). Die App zeigt für jede Position die Siegchance unseres Spielers und schlägt die statistisch beste Aufstellung aus dem angehakten Kader vor, mit Chance auf Sieg, Unentschieden und Niederlage. Spieler lassen sich von Hand tauschen, die Prozente rechnen sich sofort neu. Der Vorstand kann die Aufstellung mit „In Aufstellung übernehmen“ eintragen. Grundlage sind die Einzelschnittlisten der Ligen von kegel-sport.info; der Vorstand lädt sie unten im Reiter als PDF hoch (mehrere auf einmal, die alte Liste derselben Liga wird ersetzt). Gerechnet wird mit Heimschnitt der Gegner und unserem Auswärtsschnitt, ein Duell zählt dabei nach Gesamtholz statt nach Satzpunkten, die Prozente sind also eine Näherung.
 
-**Mein Konto:** Unter 👤 sieht jeder sein Fehlwurf-Geld und Fahrgeld je Saison, ob es schon erledigt ist, und den Betrag nach Gegenrechnung.
+**Kasse:** Unten im Reiter 💶 Kasse steht alles rund ums Geld: „Mein Konto“, „Fehlwurf-Geld“ und „Fahrgeld“. Unter „Mein Konto“ sieht jeder sein Fehlwurf-Geld und Fahrgeld je Saison, ob es schon erledigt ist, und den Betrag nach Gegenrechnung.
 
 **Neue Registrierung:** Öffnet jemand nach der Registrierung die App, bekommen alle Vorstände eine Push-Nachricht zum Freischalten (höchstens einmal am Tag pro Person).
 

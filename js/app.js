@@ -160,7 +160,7 @@ function zeigeWarten() {
 // ---------- Rahmen ----------
 const TABS = [
   ['news', 'News', '📰'], ['training', 'Training', '🎳'], ['spiele', 'Aufstellung', '📋'],
-  ['schnitt', 'Schnitt', '📊'], ['einsatz', 'Einsatz', '🛠️'],
+  ['schnitt', 'Schnitt', '📊'], ['kasse', 'Kasse', '💶'], ['einsatz', 'Einsatz', '🛠️'],
 ];
 
 async function render() {
@@ -169,7 +169,7 @@ async function render() {
     <main id="inhalt"><p class="laden">Lädt …</p></main>
     <nav>${TABS.map(([id, t, i]) => `<button data-tab="${id}" class="${S.tab === id ? 'an' : ''}"><span>${i}</span>${t}</button>`).join('')}</nav>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
-  const views = { news, training, spiele, schnitt, einsatz, profil };
+  const views = { news, training, spiele, schnitt, kasse: schnitt, einsatz, profil };
   try { await (views[S.tab] ?? news)(); } catch (e) { console.error(e); $('#inhalt').innerHTML = `<p class="fehlertext">Fehler: ${esc(e.message)}</p>`; }
 }
 const inhalt = html => { $('#inhalt').innerHTML = html; };
@@ -950,10 +950,14 @@ async function taktik() {
 
 // ---------- Schnittliste, Fehlwurf-Geld, Fahrgeld, Spielberichte ----------
 async function schnitt() {
-  const sub = S.sub.schnitt ?? 'liste';
-  const reiter = [['liste', 'Schnittliste'], ['ergebnisse', 'Ergebnisse'], ['tabelle', 'Tabelle'], ['historie', 'Historie'], ['fwgeld', 'Fehlwurf-Geld'], ['fahrgeld', 'Fahrgeld'], ...(vorstand() ? [['berichte', 'Berichte']] : [])];
+  // Der Reiter „Kasse“ nutzt dieselbe Ansicht mit den Geld-Reitern
+  const kasse = S.tab === 'kasse';
+  const sub = kasse ? (S.sub.kasse ?? 'konto') : (S.sub.schnitt ?? 'liste');
+  const reiter = kasse ? [['konto', 'Mein Konto'], ['fwgeld', 'Fehlwurf-Geld'], ['fahrgeld', 'Fahrgeld']]
+    : [['liste', 'Schnittliste'], ['ergebnisse', 'Ergebnisse'], ['tabelle', 'Tabelle'], ['historie', 'Historie'], ...(vorstand() ? [['berichte', 'Berichte']] : [])];
   const kopf = `<div class="reiter">${reiter.map(([id, t]) => `<button data-sub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
-  const binde = () => document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.sub.schnitt = b.dataset.sub; S.sub.spieler = null; schnitt(); });
+  const binde = () => document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.sub[kasse ? 'kasse' : 'schnitt'] = b.dataset.sub; S.sub.spieler = null; schnitt(); });
+  if (sub === 'konto') { inhalt(kopf + await meinKontoHtml()); binde(); return; }
   if (sub === 'berichte') { inhalt(kopf + '<div id="berichte"></div>'); binde(); return berichte(); }
   if (sub === 'historie') { await historieAnsicht(kopf); binde(); return; }
   const [ber, sp0] = await Promise.all([
@@ -1805,7 +1809,6 @@ async function profil() {
       <label>Nachname<input name="nachname" value="${esc(S.ich.nachname)}"></label></div>
       <p class="klein">${esc(S.session.user.email)} · ${ROLLEN[S.ich.rolle] ?? 'Spieler'}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</p>
       <button class="btn zweit">Name speichern</button></form></div>
-    ${await meinKontoHtml()}
     ${await kalenderHtml()}
     <div class="karte"><h2>Push-Benachrichtigungen</h2>
       ${iosHinweis ? `<p class="warnung">Auf dem iPhone funktionieren Push-Nachrichten nur, wenn die App auf dem Home-Bildschirm liegt (ab iOS 16.4):
