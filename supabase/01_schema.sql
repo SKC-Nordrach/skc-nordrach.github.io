@@ -7,7 +7,7 @@ create table public.profiles (
   vorname text not null default '',
   nachname text not null default '',
   mannschaft smallint check (mannschaft in (1,2,3)),          -- Stammmannschaft für die Schnittliste (M.)
-  rolle text not null default 'spieler' check (rolle in ('spieler','vorstand')),
+  rolle text not null default 'spieler' check (rolle in ('spieler','passiv','vorstand')),
   freigegeben boolean not null default false,
   created_at timestamptz not null default now()
 );

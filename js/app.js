@@ -49,9 +49,12 @@ const aktiv = () => S.mitglieder.filter(m => m.freigegeben);
 // Für Aufstellung, Fahrer und Einsätze: freigeschaltete Mitglieder und Spieler ohne App-Konto
 const waehlbar = () => S.mitglieder.filter(m => m.freigegeben || !m.konto)
   .sort((a, b) => (a.nachname + a.vorname).localeCompare(b.nachname + b.vorname, 'de'));
+// Für Aufstellung, Zu-/Absagen, Fahrer und Taktik: ohne passive Mitglieder
+const spielend = () => waehlbar().filter(m => m.rolle !== 'passiv');
+const ROLLEN = { spieler: 'Spieler', passiv: 'Passiv', vorstand: 'Vorstand' };
 const ZEICHEN = { ja: '✅ ', nein: '❌ ' };
-const personOptionen = (sel, leer = '– frei –', rueck = null) =>
-  `<option value="">${leer}</option>` + waehlbar().map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${rueck ? (ZEICHEN[rueck.get(m.id)] ?? '❔ ') : ''}${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('');
+const personOptionen = (sel, leer = '– frei –', rueck = null, leute = spielend()) =>
+  `<option value="">${leer}</option>` + leute.map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${rueck ? (ZEICHEN[rueck.get(m.id)] ?? '❔ ') : ''}${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('');
 
 // PDF-Knopf: zeigt Ladezustand und fängt Fehler ab
 const pdfKnopf = id => `<button class="btn zweit klein pdfknopf" id="${id}">📄 Als PDF</button>`;
@@ -691,7 +694,7 @@ function verfuegbarkeitKarte(st, rueck, liste) {
     const an = (pid ? rueck.get(pid) : meins) === status;
     return `<button class="btn klein ${an ? (status === 'ja' ? 'gruen' : 'rot') : 'zweit'}" data-melde="${an ? '' : status}" data-pid="${pid}">${text}</button>`;
   };
-  const leute = waehlbar();
+  const leute = spielend();
   const ja = leute.filter(m => rueck.get(m.id) === 'ja'), nein = leute.filter(m => rueck.get(m.id) === 'nein');
   const offen = leute.filter(m => !rueck.has(m.id));
   const namen = l => l.map(m => esc(name(m))).join(', ') || '–';
@@ -738,7 +741,7 @@ function fahrerBlock(s, o, fahrerIds, vorschlag = []) {
   if (S.sub.fahrer === s.id) return `<form id="fahrerForm" class="fahrer">
     <h4>Wer ist gefahren?</h4>
     ${!fahrerIds.length && vorschlag.length ? '<p class="klein">Vorausgewählt sind die Fahrer aus der Mitfahrbörse. Bitte prüfen.</p>' : ''}
-    <div class="auswahl">${waehlbar().map(m => `<label class="check"><input type="checkbox" name="fahrer" value="${m.id}" ${(fahrerIds.length ? fahrerIds : vorschlag).includes(m.id) ? 'checked' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</label>`).join('')}</div>
+    <div class="auswahl">${spielend().map(m => `<label class="check"><input type="checkbox" name="fahrer" value="${m.id}" ${(fahrerIds.length ? fahrerIds : vorschlag).includes(m.id) ? 'checked' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</label>`).join('')}</div>
     <button class="btn">Speichern</button> <button type="button" class="btn zweit" id="fahrerAbbr">Abbrechen</button>
   </form>`;
   return `<div class="fahrer"><h4>💶 Gefahren (Fahrgeld)</h4>
@@ -819,7 +822,7 @@ async function taktik() {
   const erg = ergAlle.map(e => ({ ...e, heim: e.spielberichte?.heim, datum: e.spielberichte?.datum }));
   const unsere = liga.filter(z => z.club === VEREIN);
   const modelle = new Map();
-  for (const m of waehlbar()) {
+  for (const m of spielend()) {
     const nm = `${m.nachname} ${m.vorname}`;
     const hier = unsere.find(z => z.liga === ligaName && z.name === nm);
     const anders = unsere.filter(z => z.name === nm).sort((a, b) => b.sp - a.sp)[0];
@@ -871,7 +874,7 @@ async function taktik() {
       ${vorstand() ? '<button class="btn" id="tkUebernehmen">In Aufstellung übernehmen</button>' : ''}`;
   }
 
-  const ohneDaten = waehlbar().filter(m => !modelle.has(m.id));
+  const ohneDaten = spielend().filter(m => !modelle.has(m.id));
   inhalt(`${kopf}
     <div class="karte">
       <label>Auswärtsspiel<select id="tkSpiel">${ausw.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>ST ${x.spieltag} · ${esc(MANNSCHAFTEN[x.mannschaft])} · ${esc(x.gegner)} · ${x.anpfiff ? new Date(x.anpfiff).toLocaleDateString('de-DE', TZ) : ''}</option>`).join('')}</select></label>
@@ -1564,7 +1567,7 @@ async function einsatz() {
   const zeilenZahl = Math.max(S.sub.einsatzZeilen ?? 0, 6, zeilen.length + 1);
   const zeile = (p, i) => {
     const frei = p && (p.frei || (!p.profile_id && p.name_frei));
-    return `<div class="helfer"><select name="p${i}" data-helfer="${i}">${personOptionen(p?.profile_id, '–')}<option value="${FREI}" ${frei ? 'selected' : ''}>✏️ Name eingeben (Helfer)</option></select>
+    return `<div class="helfer"><select name="p${i}" data-helfer="${i}">${personOptionen(p?.profile_id, '–', null, waehlbar())}<option value="${FREI}" ${frei ? 'selected' : ''}>✏️ Name eingeben (Helfer)</option></select>
       <input name="f${i}" placeholder="Name des Helfers" value="${esc(p?.name_frei ?? '')}" class="${frei ? '' : 'versteckt'}">
       <input name="a${i}" placeholder="Aufgabe" value="${esc(p?.aufgabe ?? '')}"></div>`;
   };
@@ -1759,10 +1762,10 @@ async function profil() {
       ${wartend.length ? `<div class="karte markiert"><h3>Wartet auf Freigabe</h3>${wartend.map(m => `<div class="zeile-karte"><span>${esc(name(m))}</span>
         <span><button class="btn klein" data-frei="${m.id}">Freigeben</button> <button class="link rot" data-loesch="${m.id}">Ablehnen</button></span></div>`).join('')}</div>` : ''}
       <details class="karte"><summary>Spieler und Mitglieder (${waehlbar().length})</summary>
-        <p class="klein">„ohne Konto“ heißt: Der Spieler hat sich noch nicht in der App registriert, kann aber schon aufgestellt und als Fahrer eingetragen werden. Registriert er sich mit genau diesem Vor- und Nachnamen, wird er automatisch verknüpft und erscheint oben zur Freigabe.</p>
+        <p class="klein">„Passiv“ heißt: Das Mitglied sieht die App, taucht aber nicht bei Aufstellung, Zu- und Absagen, Fahrern, Taktik und den Spiel- und Trainings-Erinnerungen auf; beim Arbeitseinsatz kann es weiter eingeteilt werden. „ohne Konto“ heißt: Der Spieler hat sich noch nicht in der App registriert, kann aber schon aufgestellt und als Fahrer eingetragen werden. Registriert er sich mit genau diesem Vor- und Nachnamen, wird er automatisch verknüpft und erscheint oben zur Freigabe.</p>
         ${waehlbar().map(m => `<div class="mitglied"><strong>${esc(m.nachname)} ${esc(m.vorname)}${m.konto ? '' : ' <span class="badge grau">ohne Konto</span>'}</strong>
           <select data-mann="${m.id}"><option value="">M. –</option>${[1, 2, 3].map(x => `<option value="${x}" ${m.mannschaft === x ? 'selected' : ''}>${MANNSCHAFTEN[x]}</option>`).join('')}</select>
-          <select data-rolle="${m.id}" ${m.id === S.ich.id || !m.konto ? 'disabled' : ''}><option value="spieler">Spieler</option><option value="vorstand" ${m.rolle === 'vorstand' ? 'selected' : ''}>Vorstand</option></select>
+          <select data-rolle="${m.id}" ${m.id === S.ich.id ? 'disabled' : ''}>${Object.entries(ROLLEN).filter(([r]) => m.konto || r !== 'vorstand').map(([r, t]) => `<option value="${r}" ${(m.rolle ?? 'spieler') === r ? 'selected' : ''}>${t}</option>`).join('')}</select>
           ${m.id === S.ich.id ? '' : m.konto ? `<button class="link rot" data-sperr="${m.id}">Sperren</button>` : `<button class="link rot" data-entf="${m.id}">Entfernen</button>`}</div>`).join('')}
         <p class="klein">Wichtig für die Schnittliste: Vor- und Nachname müssen genau so geschrieben sein wie im Spielbericht.</p>
         <form id="neuSpieler"><strong>Spieler ohne Konto anlegen</strong>
@@ -1795,7 +1798,7 @@ async function profil() {
     <div class="karte"><h2>Mein Profil</h2>
       <form id="profilForm"><div class="zwei"><label>Vorname<input name="vorname" value="${esc(S.ich.vorname)}"></label>
       <label>Nachname<input name="nachname" value="${esc(S.ich.nachname)}"></label></div>
-      <p class="klein">${esc(S.session.user.email)} · ${S.ich.rolle === 'vorstand' ? 'Vorstand' : 'Spieler'}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</p>
+      <p class="klein">${esc(S.session.user.email)} · ${ROLLEN[S.ich.rolle] ?? 'Spieler'}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</p>
       <button class="btn zweit">Name speichern</button></form></div>
     ${await meinKontoHtml()}
     ${await kalenderHtml()}
@@ -1863,7 +1866,11 @@ async function profil() {
     await upd(b.dataset.sperr, { freigegeben: false }, 'Gesperrt'); profil();
   });
   document.querySelectorAll('[data-mann]').forEach(s => s.onchange = () => upd(s.dataset.mann, { mannschaft: s.value ? +s.value : null }, 'Gespeichert'));
-  document.querySelectorAll('[data-rolle]').forEach(s => s.onchange = () => upd(s.dataset.rolle, { rolle: s.value }, 'Rolle geändert'));
+  document.querySelectorAll('[data-rolle]').forEach(s => s.onchange = async () => {
+    // Passive spielen nicht: Stammmannschaft entfällt, damit sie nirgends mehr als Spieler auftauchen
+    await upd(s.dataset.rolle, s.value === 'passiv' ? { rolle: 'passiv', mannschaft: null } : { rolle: s.value }, 'Rolle geändert');
+    if (s.value === 'passiv') profil();
+  });
   document.querySelectorAll('.ortForm').forEach(f => f.onsubmit = async e => {
     e.preventDefault(); const d = formDaten(f);
     await pruef(sb.from('spielorte').update({ adresse: d.adresse, telefon: (d.telefon ?? '').trim(), km_einfach: +d.km || 0, minuten_einfach: +d.min || 0 }).eq('id', +f.dataset.ort), 'Gespeichert');

@@ -1,9 +1,9 @@
 // Supabase Edge Function "push": verschickt Web-Push-Nachrichten an die App.
 // Aufruf 1: aus der App durch den Vorstand  -> { titel, text, url, an?: [profile_id] }
 // Aufruf 2: per Cron                        -> { typ: "training" | "erinnerung" } mit Header x-cron-secret
-//   training:   Sonntag 12 Uhr, an alle
+//   training:   Sonntag 12 Uhr, an alle außer Passiven
 //   erinnerung: täglich 18 Uhr, an die Aufgestellten der Spiele von morgen
-//   rueckmeldung: Montag 18 Uhr, an alle, die für den kommenden Spieltag noch nicht zu- oder abgesagt haben
+//   rueckmeldung: Montag 18 Uhr, an alle außer Passiven, die für den kommenden Spieltag noch nicht zu- oder abgesagt haben
 //   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
 //   meldet dem Vorstand, wenn ein Aufgestellter absagt
@@ -75,8 +75,11 @@ Deno.serve(async (req) => {
         // Cron läuft um 10 und 11 Uhr UTC: nur senden, wenn es in Deutschland Sonntag 12 Uhr ist
         if (b.wd !== "Sun" || b.h !== 12) return antwort({ uebersprungen: true, berlin: b });
         const di = berlin(new Date(Date.now() + 2 * 864e5));
+        // Passive Mitglieder trainieren nicht und bekommen die Umfrage nicht
+        const { data: aktive, error } = await admin.from("profiles").select("id").eq("freigegeben", true).neq("rolle", "passiv");
+        if (error) throw error;
         return antwort(await sende("Trainingsumfrage ist offen",
-          `Dienstag, ${di.tag}.${di.monat}.: Trag dich für 17, 18, 19 oder 20 Uhr ein (max. 4 pro Uhrzeit).`, "./?tab=training", null));
+          `Dienstag, ${di.tag}.${di.monat}.: Trag dich für 17, 18, 19 oder 20 Uhr ein (max. 4 pro Uhrzeit).`, "./?tab=training", (aktive ?? []).map((p) => p.id)));
       }
 
       if (body.typ === "erinnerung") {
@@ -113,7 +116,7 @@ Deno.serve(async (req) => {
         const d = new Date(anpfiff), y = d.getUTCFullYear();
         const saison = d.getUTCMonth() >= 6 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
         const [{ data: leute }, { data: antworten }] = await Promise.all([
-          admin.from("profiles").select("id").eq("konto", true).eq("freigegeben", true),
+          admin.from("profiles").select("id").eq("konto", true).eq("freigegeben", true).neq("rolle", "passiv"),
           admin.from("verfuegbarkeit").select("profile_id").eq("saison", saison).eq("spieltag", spieltag),
         ]);
         const geantwortet = new Set((antworten ?? []).map((a) => a.profile_id));

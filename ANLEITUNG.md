@@ -75,7 +75,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 1. Die App-Adresse öffnen und auf **Neues Konto** tippen. **Das erste Konto wird automatisch Vorstand.** Deshalb musst du dich als Erster registrieren.
 2. Unter 👤 → **Push einschalten**. Auf dem iPhone geht das erst, wenn die App über Teilen → „Zum Home-Bildschirm“ installiert und von dort geöffnet wurde.
-3. Den Link an die Spieler schicken. Jeder registriert sich mit Vor- und Nachnamen **genau so, wie sie im Spielbericht stehen**. Unter 👤 → **Verwaltung** schaltest du die Spieler frei, legst die Stammmannschaft (M.) fest und machst andere Vorstände zu „Vorstand“.
+3. Den Link an die Spieler schicken. Jeder registriert sich mit Vor- und Nachnamen **genau so, wie sie im Spielbericht stehen**. Unter 👤 → **Verwaltung** schaltest du die Spieler frei, legst die Stammmannschaft (M.) fest und machst andere Vorstände zu „Vorstand“. Mitglieder, die nicht mehr spielen, stellst du auf „Passiv“: Sie sehen die App weiter, tauchen aber nicht mehr bei Aufstellung, Zu- und Absagen, Fahrern, Taktik und in der Trainings- und Rückmelde-Erinnerung auf. Beim Arbeitseinsatz kannst du sie weiter einteilen, ihre Stammmannschaft wird entfernt.
 4. **Spielplan**: Unter 👤 → Verwaltung → „Spielplan importieren“ die Spiele einfügen, eine Zeile pro Spiel:
    `Spieltag;Datum;Uhrzeit;Mannschaft;Heim/Auswärts;Gegner;Spielort`
    Das geht direkt aus dem Tab „Spielplan“ deiner Excel. Einzelne Spiele kannst du auch unter „Aufstellung → Spiel hinzufügen“ anlegen.
