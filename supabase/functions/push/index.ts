@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
           const ort = s.spielorte as unknown as { name: string; minuten_einfach: number } | null;
           const beginn = berlin(new Date(s.anpfiff)).zeit;
           const text = s.heim
-            ? `Heimspiel gegen ${s.gegner}, Spielbeginn ${beginn} Uhr im Kegelstüble.`
+            ? `Heimspiel gegen ${s.gegner}, Spielbeginn ${beginn} Uhr im Kegelstüble. Treffpunkt ${berlin(new Date(new Date(s.anpfiff).getTime() - 3600000)).zeit} Uhr an der Kegelbahn.`
             : `Auswärts gegen ${s.gegner}, Spielbeginn ${beginn} Uhr. Abfahrt ${berlin(abfahrt(s.anpfiff, ort?.minuten_einfach ?? 0)).zeit} Uhr an der Hansjakob-Halle${ort ? ` (${ort.name})` : ""}.`;
           if (body.test) { ergebnis.push({ spiel: s.id, an: an.length, text }); continue; }
           ergebnis.push({ spiel: s.id, ...(await sende(`Morgen: ${MANNSCHAFTEN[s.mannschaft]}`, text, "./?tab=spiele", an)) });
