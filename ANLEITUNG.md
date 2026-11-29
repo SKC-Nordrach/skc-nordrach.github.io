@@ -95,7 +95,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Spielorte:** Alle 107 Kegelbahnen aus der Kegelbahnen-Liste des Verbands sind hinterlegt, mit Adresse, Telefon und km bzw. Fahrtzeit ab Nordrach (TomTom, schnellste Route). Bei Spielen wird die Telefonnummer zum Antippen angezeigt. Unter 👤 → Verwaltung → Spielorte gibt es eine Suche; dort lassen sich Adresse, Telefon, km und Fahrtzeit korrigieren.
 
-**Abfahrt:** Spielbeginn minus 1 Stunde minus Fahrtzeit, auf 15 Minuten abgerundet. Treffpunkt ist die Hansjakob-Halle. Bei Heimspielen ist Treffpunkt 1 Stunde vor Spielbeginn an der Kegelbahn; das steht beim Spiel unter „Aufstellung“, in der Erinnerung am Vortag und in der Push-Nachricht zur Aufstellung.
+**Abfahrt:** Spielbeginn minus 1 Stunde minus Fahrtzeit, auf 15 Minuten abgerundet. Treffpunkt ist die Hansjakob-Halle. Bei Heimspielen ist Treffpunkt 1 Stunde vor Spielbeginn im Kegelstüble; das steht beim Spiel unter „Aufstellung“, in der Erinnerung am Vortag und in der Push-Nachricht zur Aufstellung.
 
 **Zu- und Absagen:** Unter „Aufstellung“ sagt jeder pro Spieltag zu oder ab. Beim Aufstellen siehst du ✅, ❌ oder ❔ vor jedem Namen. Der Vorstand kann auch für andere eintragen.
 

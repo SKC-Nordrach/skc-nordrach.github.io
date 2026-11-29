@@ -505,7 +505,7 @@ async function spiele() {
       <dl class="fakten">
         <dt>Spielbeginn</dt><dd>${fDatum(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr</dd>
         <dt>Spielort</dt><dd>${esc(o?.name ?? '–')}${o?.adresse ? `<br><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Im Dorf 29, 77787 Nordrach')}&destination=${encodeURIComponent(o.adresse)}" target="_blank" rel="noopener">${esc(o.adresse)}</a>` : ''}${o?.telefon ? `<br>📞 <a href="tel:${esc(o.telefon)}">${esc(o.telefon)}</a>` : ''}</dd>
-        ${s.heim && s.anpfiff ? `<dt>Treffpunkt</dt><dd class="gross">${fZeit(ankunft(s.anpfiff))} Uhr an der Kegelbahn<br><span class="klein grau" style="font-weight:400">1 Stunde vor Spielbeginn</span></dd>` : ''}
+        ${s.heim && s.anpfiff ? `<dt>Treffpunkt</dt><dd class="gross">${fZeit(ankunft(s.anpfiff))} Uhr im Kegelstüble<br><span class="klein grau" style="font-weight:400">1 Stunde vor Spielbeginn</span></dd>` : ''}
         ${!s.heim && o ? `<dt>Abfahrt</dt><dd class="gross">${fZeit(ab)} Uhr an der Hansjakob-Halle</dd>
           <dt>Ankunft</dt><dd>${fZeit(ankunft(s.anpfiff))} Uhr (1 Std. vor Spielbeginn)</dd>
           <dt>Strecke</dt><dd>${n2(o.km_einfach * 2)} km hin und zurück, ca. ${o.minuten_einfach} Min. einfach</dd>` : ''}
@@ -587,7 +587,7 @@ async function spiele() {
         zelle(x + c1 + c2, yy, c3, 8, a ? info(a.profile_id) : '', { size: 8.5 }); yy += 8;
       }
       if (s.heim) {
-        zelle(x, yy, c1 + c2, 6.5, 'Treffpunkt Kegelbahn:', { size: 12, align: 'right' });
+        zelle(x, yy, c1 + c2, 6.5, 'Treffpunkt Kegelstüble:', { size: 12, align: 'right' });
         zelle(x + c1 + c2, yy, c3, 6.5, s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '', { bold: true, size: 9 }); yy += 6.5;
         zelle(x, yy, w, 6, `Heimspiel${o?.name ? ' · ' + o.name : ''}`, { size: 8 }); yy += 6;
         if (o?.adresse) zelle(x, yy, w, 7, o.adresse, { size: 7.5 });
@@ -671,7 +671,7 @@ async function spiele() {
     toast('Aufstellung gespeichert');
     if (fd.get('push') === 'on' && zeilen.length) {
       const s = spListe.find(x => x.id === sid), o = ort(s.spielort_id);
-      const ab = !s.heim && o ? ` Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))} Uhr Hansjakob-Halle.` : s.heim ? ` Treffpunkt ${fZeit(ankunft(s.anpfiff))} Uhr an der Kegelbahn.` : '';
+      const ab = !s.heim && o ? ` Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))} Uhr Hansjakob-Halle.` : s.heim ? ` Treffpunkt ${fZeit(ankunft(s.anpfiff))} Uhr im Kegelstüble.` : '';
       await sendePush(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, `Du bist eingeteilt: ${s.heim ? 'Heimspiel' : 'Auswärts'} gegen ${s.gegner}, ${fDatum(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr.${ab}`, '?tab=spiele', zeilen.map(z => z.profile_id));
     }
     S.sub.bearbeite = null; spiele();
