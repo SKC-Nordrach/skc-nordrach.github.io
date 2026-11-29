@@ -144,7 +144,7 @@ Deno.serve(async (req) => {
           if (heute(l.geburtstag)) {
             if (body.test) ergebnis.push({ geburtstag: nm });
             else {
-              ergebnis.push({ geburtstag: nm, ...(await sende("🎂 Geburtstag", `Heute hat ${nm} Geburtstag. Herzlichen Glückwunsch!`, "./?tab=news", alle.filter((id) => id !== l.id))) });
+              ergebnis.push({ geburtstag: nm, ...(await sende("🎂 Geburtstag", `Heute wird ${nm} ${jahr - Number(l.geburtstag!.slice(0, 4))}. Herzlichen Glückwunsch!`, "./?tab=news", alle.filter((id) => id !== l.id))) });
               if (l.freigegeben) await sende("🎂 Alles Gute!", `Der SKC Nordrach wünscht dir alles Gute zum Geburtstag, ${l.vorname}!`, "./?tab=news", [l.id]);
             }
           }

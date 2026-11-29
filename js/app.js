@@ -227,9 +227,10 @@ function festeHtml() {
   const feste = anstehendeFeste(S.mitglieder.filter(m => m.freigegeben || !m.konto), 30);
   if (!feste.length) return '';
   const heute = feste.filter(f => f.inTagen === 0), bald = feste.filter(f => f.inTagen > 0);
-  const zeile = f => f.art === 'geburtstag' ? `🎂 <strong>${esc(name(f.p))}</strong> hat Geburtstag`
+  const alter = f => f.datum.getFullYear() - Number(f.p.geburtstag.slice(0, 4));
+  const zeile = f => f.art === 'geburtstag' ? `🎂 <strong>${esc(name(f.p))}</strong> ${f.inTagen === 0 ? 'wird heute' : 'wird'} ${alter(f)} <span class="klein grau">(Jg. ${f.p.geburtstag.slice(0, 4)})</span>`
     : `🎉 <strong>${esc(name(f.p))}</strong> ist ${f.jahre} Jahre im Verein`;
-  return `${heute.length ? `<div class="karte feste heute">${heute.map(f => `<p>${zeile(f)} – heute! Herzlichen Glückwunsch!</p>`).join('')}</div>` : ''}
+  return `${heute.length ? `<div class="karte feste heute">${heute.map(f => `<p>${zeile(f)}${f.art === 'jubilaeum' ? ' – heute!' : '!'} Herzlichen Glückwunsch!</p>`).join('')}</div>` : ''}
     ${bald.length ? `<details class="karte feste"><summary>🎂 Geburtstage und Jubiläen in den nächsten 30 Tagen (${bald.length})</summary>
       <ul class="festliste">${bald.map(f => `<li><span>${fTagMonat(f.datum)}</span><span>${zeile(f)}${f.inTagen === 1 ? ' (morgen)' : ''}</span></li>`).join('')}</ul></details>` : ''}`;
 }
@@ -1996,7 +1997,7 @@ async function profil() {
       <form id="profilForm"><div class="zwei"><label>Vorname<input name="vorname" value="${esc(S.ich.vorname)}"></label>
       <label>Nachname<input name="nachname" value="${esc(S.ich.nachname)}"></label></div>
       <label>Geburtstag (freiwillig)<input type="date" name="geburtstag" value="${S.ich.geburtstag ?? ''}"></label>
-      <p class="klein grau">Andere sehen nur Tag und Monat, an deinem Geburtstag gratuliert die App per Push.</p>
+      <p class="klein grau">Alle Mitglieder sehen deinen Geburtstag mit Jahrgang, an deinem Geburtstag gratuliert die App per Push.</p>
       ${S.ich.eintritt ? `<p class="mitgliedseit">🏅 Mitglied seit ${fDatum(S.ich.eintritt)} · <strong>${jahreImVerein(S.ich.eintritt)} Jahre</strong> im Verein</p>` : ''}
       <p class="klein">${esc(S.session.user.email)} · ${ROLLEN[S.ich.rolle] ?? 'Spieler'}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</p>
       <button class="btn zweit">Speichern</button></form></div>
