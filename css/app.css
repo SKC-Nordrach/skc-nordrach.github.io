@@ -455,3 +455,7 @@ table.tipprang td, table.tipprang th { font-size: 14px; }
 [data-thema="dunkel"] .profilknopf.an svg { stroke: #0b1730; }
 [data-thema="dunkel"] .updatebanner button { background: #3b5ea8; }
 [data-thema="dunkel"] th.gruppe { border-left-color: #1c2129; }
+.tippfelder { align-items: flex-start; }
+.tippfelder b { line-height: 42px; }
+label.tippfeld { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--grau); }
+label.tippfeld input[name^="w"] { border-color: var(--blau2); border-width: 2px; }

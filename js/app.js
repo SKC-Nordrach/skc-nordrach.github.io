@@ -1433,15 +1433,18 @@ async function tippAnsicht(kopf, saison) {
   const vergangen = sp.filter(s => new Date(s.anpfiff) <= jetzt).reverse();
   const letzterTag = vergangen[0] ? vergangen.filter(s => s.spieltag === vergangen[0].spieltag) : [];
   const sieger = [...S.sieger.entries()].flatMap(([id, l]) => l.map(sa => ({ id, sa }))).sort((a, b) => b.sa.localeCompare(a.sa));
-  const gegnerTxt = s => `${s.heim ? 'gegen' : 'bei'} ${esc(s.gegner)}`;
+  // Immer Heim links, Gast rechts – wie in Spielplan und Tabelle
+  const gegnerTxt = s => s.heim ? `<strong>SKC Nordrach</strong> – ${esc(s.gegner)}` : `${esc(s.gegner)} – <strong>SKC Nordrach</strong>`;
+  const hg = (s, wir, gegner) => s.heim ? `${mp(wir)}:${mp(gegner)}` : `${mp(gegner)}:${mp(wir)}`;
+  const feld = (s, seite, t, m) => { const wir = seite === 'w';
+    return `<label class="tippfeld"><input type="number" inputmode="decimal" step="0.5" min="0" max="${m}" name="${seite}${s.id}" data-max="${m}" data-paar="${wir ? 'g' : 'w'}${s.id}" value="${t ? +(wir ? t.wir : t.gegner) : ''}"><span>${wir ? 'Nordrach' : 'Gegner'}</span></label>`; };
   inhalt(kopf + `
     <div class="karte"><h2>🎯 Tippspiel ${saison}</h2>
-      <details class="hilfe"><summary>ℹ️ So funktioniert's</summary><p class="klein">Getippt werden die Mannschaftspunkte (MP) unserer Spiele: 8 MP bei Männer 1 und Mixed 1, 6 MP bei Mixed 2. Tippst du die eine Zahl, ergänzt sich die andere. Exaktes Ergebnis 3 Punkte, richtige Tendenz (Sieg, Unentschieden, Niederlage) 1 Punkt. Tippschluss ist Spielbeginn, die Tipps der anderen siehst du ab dann. Gewertet wird, sobald der Spielbericht hochgeladen ist. Wer am Saisonende vorne liegt, bekommt den 🏆 dauerhaft an seinen Namen.</p></details></div>
+      <details class="hilfe"><summary>ℹ️ So funktioniert's</summary><p class="klein">Getippt werden die Mannschaftspunkte (MP) unserer Spiele: 8 MP bei Männer 1 und Mixed 1, 6 MP bei Mixed 2. Links steht immer die Heimmannschaft, rechts die Gastmannschaft, wie im Spielplan; unter jedem Feld steht, ob es Nordrach oder der Gegner ist. Tippst du die eine Zahl, ergänzt sich die andere. Exaktes Ergebnis 3 Punkte, richtige Tendenz (Sieg, Unentschieden, Niederlage) 1 Punkt. Tippschluss ist Spielbeginn, die Tipps der anderen siehst du ab dann. Gewertet wird, sobald der Spielbericht hochgeladen ist. Wer am Saisonende vorne liegt, bekommt den 🏆 dauerhaft an seinen Namen.</p></details></div>
     ${zeigen.length ? `<form class="karte" id="tippForm"><h3>Deine Tipps</h3>
       ${zeigen.map(s => { const t = meine.get(s.id), m = maxMP(s.mannschaft); return `<div class="tippzeile">
         <div class="tippinfo">${teamBadge(s.mannschaft)} <span>${gegnerTxt(s)}</span><br><span class="klein grau">${kurzTag(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr · ${s.heim ? 'Heim' : 'Auswärts'}</span></div>
-        <div class="tippfelder"><input type="number" inputmode="decimal" step="0.5" min="0" max="${m}" name="w${s.id}" data-max="${m}" data-paar="g${s.id}" value="${t ? +t.wir : ''}" aria-label="Wir">
-        <b>:</b><input type="number" inputmode="decimal" step="0.5" min="0" max="${m}" name="g${s.id}" data-max="${m}" data-paar="w${s.id}" value="${t ? +t.gegner : ''}" aria-label="Gegner"></div></div>`; }).join('')}
+        <div class="tippfelder">${feld(s, s.heim ? 'w' : 'g', t, m)}<b>:</b>${feld(s, s.heim ? 'g' : 'w', t, m)}</div></div>`; }).join('')}
       <button class="btn voll">Tipps speichern</button></form>`
       : `<p class="leer">${sp.length ? 'Für diese Saison stehen keine Spiele mehr an.' : 'Noch kein Spielplan für diese Saison.'}</p>`}
     <div class="karte"><h3>Rangliste</h3>
@@ -1450,11 +1453,11 @@ async function tippAnsicht(kopf, saison) {
         : '<p class="klein grau">Noch keine gewerteten Tipps. Die Rangliste füllt sich, sobald die ersten Spielberichte nach Tippbeginn hochgeladen sind.</p>'}</div>
     ${letzterTag.length ? `<details class="karte"><summary>Alle Tipps vom ${letzterTag[0].spieltag}. Spieltag</summary>
       ${letzterTag.map(s => { const e = ergebnis(s), alle = tipps.filter(t => t.spiel_id === s.id);
-        return `<h4 class="tipph">${teamBadge(s.mannschaft)} ${gegnerTxt(s)} ${e ? `<strong>${mp(e.mp_wir)}:${mp(e.mp_gegner)}</strong>` : '<span class="klein grau">Ergebnis fehlt</span>'}</h4>
-        ${alle.length ? `<ul class="tippliste">${alle.map(t => { const p = punkte(t, e); return `<li><span>${nameP(t.profile_id)}</span><span>${mp(t.wir)}:${mp(t.gegner)}${p != null ? ` <span class="badge ${p === 3 ? 'gruen' : p ? 'orange' : 'grau'}">${p} P.</span>` : ''}</span></li>`; }).join('')}</ul>` : '<p class="klein grau">Keine Tipps.</p>'}`; }).join('')}</details>` : ''}
+        return `<h4 class="tipph">${teamBadge(s.mannschaft)} ${gegnerTxt(s)} ${e ? `<strong>${hg(s, e.mp_wir, e.mp_gegner)}</strong>` : '<span class="klein grau">Ergebnis fehlt</span>'}</h4>
+        ${alle.length ? `<ul class="tippliste">${alle.map(t => { const p = punkte(t, e); return `<li><span>${nameP(t.profile_id)}</span><span>${hg(s, t.wir, t.gegner)}${p != null ? ` <span class="badge ${p === 3 ? 'gruen' : p ? 'orange' : 'grau'}">${p} P.</span>` : ''}</span></li>`; }).join('')}</ul>` : '<p class="klein grau">Keine Tipps.</p>'}`; }).join('')}</details>` : ''}
     ${vergangen.some(s => meine.has(s.id)) ? `<details class="karte"><summary>Deine bisherigen Tipps</summary><ul class="tippliste">
       ${vergangen.filter(s => meine.has(s.id)).map(s => { const t = meine.get(s.id), e = ergebnis(s), p = punkte(t, e);
-        return `<li><span>${teamBadge(s.mannschaft)} ${gegnerTxt(s)}<br><span class="klein grau">ST ${s.spieltag} · Tipp ${mp(t.wir)}:${mp(t.gegner)}${e ? ` · Ergebnis ${mp(e.mp_wir)}:${mp(e.mp_gegner)}` : ''}</span></span>
+        return `<li><span>${teamBadge(s.mannschaft)} ${gegnerTxt(s)}<br><span class="klein grau">ST ${s.spieltag} · Tipp ${hg(s, t.wir, t.gegner)}${e ? ` · Ergebnis ${hg(s, e.mp_wir, e.mp_gegner)}` : ''}</span></span>
         <span>${p != null ? `<span class="badge ${p === 3 ? 'gruen' : p ? 'orange' : 'grau'}">${p} P.</span>` : '<span class="klein grau">offen</span>'}</span></li>`; }).join('')}</ul></details>` : ''}
     ${sieger.length ? `<div class="karte"><h3>🏆 Tippspiel-Sieger</h3><ul class="tippliste">${sieger.map(x => `<li><span>${x.sa}</span><strong>${esc(name(person(x.id)))}</strong></li>`).join('')}</ul></div>` : ''}`);
   // Die zweite Zahl ergänzt sich auf die Gesamtpunkte

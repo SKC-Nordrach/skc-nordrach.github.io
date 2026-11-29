@@ -143,7 +143,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Formkurve:** In der Tabelle steht bei jeder Mannschaft die Form der letzten fünf Spiele (grün Sieg, grau Unentschieden, rot Niederlage, neuestes rechts) und neben dem Platz ▲/▼, um wie viele Plätze sich die Mannschaft seit dem vorher hochgeladenen Stand verändert hat. Beides stammt aus den hochgeladenen Tabellen; fehlt eine Woche, fehlen deren Spiele in der Form.
 
-**Tippspiel:** Unter Schnitt → Tippspiel tippt jeder die Mannschaftspunkte unserer Spiele (8 MP, bei Mixed 2 6 MP; die zweite Zahl ergänzt sich). Exakt 3 Punkte, richtige Tendenz 1 Punkt. Tippschluss ist Spielbeginn, fremde Tipps sind erst ab dann sichtbar. Gewertet wird, sobald der Spielbericht hochgeladen ist. Ist das letzte Spiel der Saison 3 Tage vorbei, steht der Sieger fest und trägt dauerhaft einen 🏆 am Namen (bei mehreren Siegen 🏆×2 usw.).
+**Tippspiel:** Unter Schnitt → Tippspiel tippt jeder die Mannschaftspunkte unserer Spiele (8 MP, bei Mixed 2 6 MP; die zweite Zahl ergänzt sich). Wie im Spielplan steht links die Heim-, rechts die Gastmannschaft, unter jedem Feld „Nordrach“ bzw. „Gegner“. Exakt 3 Punkte, richtige Tendenz 1 Punkt. Tippschluss ist Spielbeginn, fremde Tipps sind erst ab dann sichtbar. Gewertet wird, sobald der Spielbericht hochgeladen ist. Ist das letzte Spiel der Saison 3 Tage vorbei, steht der Sieger fest und trägt dauerhaft einen 🏆 am Namen (bei mehreren Siegen 🏆×2 usw.).
 
 **Dunkelmodus:** Die App folgt automatisch der Hell-/Dunkel-Einstellung des Handys. Unter 👤 → Darstellung lässt sich Automatisch, Hell oder Dunkel fest wählen (gilt pro Gerät).
 
