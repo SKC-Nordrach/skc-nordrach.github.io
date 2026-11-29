@@ -1329,9 +1329,14 @@ async function deinJahr(kopf, saison, erg, sl) {
   const meisteAbr = gew.slice().sort((a, b) => b.abr - a.abr)[0];
   const fw = meine.reduce((a, e) => a + e.fw, 0);
   const ort = id => orte.find(o => o.id === id);
-  // Kilometer: alle Auswärtsspiele, in denen man aufgestellt war (hin und zurück)
-  const auswaerts = p ? sp.filter(s => !s.heim && (s.aufstellung ?? []).some(a => a.profile_id === p.id)) : [];
-  const km = auswaerts.reduce((a, s) => a + 2 * (ort(s.spielort_id)?.km_einfach ?? 0), 0);
+  // Kilometer: alle Auswärtsspiele laut Spielbericht (hin und zurück), Spielort über Mannschaft + Spieltag aus dem Spielplan
+  const auswaerts = meine.filter(e => !e.heim);
+  const kmVon = e => {
+    const s = sp.find(x => !x.heim && x.mannschaft === e.mannschaft && x.spieltag === e.spieltag);
+    return s ? ort(s.spielort_id)?.km_einfach ?? null : null;
+  };
+  const ohneKm = auswaerts.filter(e => kmVon(e) == null).length;
+  const km = auswaerts.reduce((a, e) => a + 2 * (kmVon(e) ?? 0), 0);
   const fg = p ? fahrgeld(sp, fahrten, orte).get(p.id) : null;
   const trSchnitt = trErg.length ? trErg.reduce((a, x) => a + x.ges, 0) / trErg.length : null;
   const einsaetze = einsatzP.filter(x => x.einsaetze && x.einsaetze.datum >= von && x.einsaetze.datum <= bis).length;
@@ -1347,7 +1352,7 @@ async function deinJahr(kopf, saison, erg, sl) {
     bestes ? `Bestes Spiel: ${bestes.ges} Holz` : '', training.length ? `${training.length}× beim Training` : '',
     km ? `${Math.round(km)} km zu Auswärtsspielen` : '', jahre ? `${jahre} Jahre im Verein` : ''].filter(Boolean).join('\n');
   inhalt(kopf + `
-    <div class="karte jahr-kopf"><div class="meta">🎉 Saisonrückblick ${saison}</div><h2>${esc(nm === ichName ? 'Dein' : vorname + 's')} Kegeljahr</h2>
+    <div class="karte jahr-kopf"><div class="meta">🎉 Saisonrückblick ${saison}</div><h2>${esc(nm === ichName ? 'Dein' : /[sßxz]$/i.test(vorname) ? vorname + '’' : vorname + 's')} Kegeljahr</h2>
       <label>Spieler<select id="jahrName">${namen.map(n => `<option ${n === nm ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
     ${!meine.length && !training.length ? '<p class="leer">In dieser Saison noch keine Spiele oder Trainings.</p>' : `
     <div class="kacheln">
@@ -1357,8 +1362,8 @@ async function deinJahr(kopf, saison, erg, sl) {
       ${kachel(bestes ? bestes.ges : '–', 'Bestes Spiel', spielInfo(bestes))}
       ${kachel(meisteVolle ? meisteVolle.volle : '–', 'Meiste Volle', spielInfo(meisteVolle))}
       ${kachel(meisteAbr ? meisteAbr.abr : '–', 'Bestes Abräumen', spielInfo(meisteAbr))}
-      ${kachel(training.length, 'Trainings', trSchnitt ? `Ø ${n2(trSchnitt)} pro Durchgang` : '')}
-      ${kachel(Math.round(km), 'km auswärts', `${auswaerts.length} Auswärtsspiele`)}
+      ${training.length || trErg.length ? kachel(training.length, 'Trainings', trSchnitt ? `Ø ${n2(trSchnitt)} pro Durchgang` : '') : ''}
+      ${auswaerts.length ? kachel(`${Math.round(km).toLocaleString('de-DE')}`, 'km zu Auswärtsspielen', `${auswaerts.length} Auswärtsspiele, hin und zurück${ohneKm ? ` · ${ohneKm} ohne Spielort` : ''}`) : ''}
       ${kachel(fw, 'Fehlwürfe', euro(fw * EINSTELLUNGEN.euroProFehlwurf))}
       ${fg ? kachel(euro(fg.euro), 'Fahrgeld', `${fg.fahrten} ${fg.fahrten === 1 ? "Fahrt" : "Fahrten"} als Fahrer`) : ''}
       ${einsaetze ? kachel(einsaetze, 'Arbeitseinsätze') : ''}
