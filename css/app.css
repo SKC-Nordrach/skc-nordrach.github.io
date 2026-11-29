@@ -329,3 +329,35 @@ details.hilfe > summary { font-size: 13px; color: var(--blau2); cursor: pointer;
 .mitglied .datumpaar input { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; font-size: 16px; font-weight: 400; color: var(--text, #1f2937); }
 .mitglied .datumpaar .klein { font-weight: 400; font-size: 12px; }
 .mitglied .datumpaar label { min-width: 0; } .mitglied .datumpaar input::-webkit-date-and-time-value { text-align: left; }
+
+/* ---- Eigener Bereich Mitglieder, Profil gruppiert ---- */
+.kopfknoepfe { display: flex; gap: 6px; }
+.kopfknoepfe .profilknopf { font-size: 14px; padding: 5px 11px 5px 8px; gap: 5px; }
+.kopfknoepfe .profilknopf svg { width: 18px; height: 18px; }
+@media (max-width: 380px) {
+  header { font-size: 16px; padding-left: 12px; padding-right: 10px; }
+  .kopfknoepfe { gap: 4px; } .kopfknoepfe .profilknopf { font-size: 13px; padding: 4px 8px 4px 6px; }
+}
+.liste-zeile { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linie); color: var(--text); text-decoration: none; }
+.mliste .liste-zeile:last-of-type { border-bottom: 0; }
+.liste-zeile.ohne-linie { border: 0; padding: 0; }
+.ava { width: 40px; height: 40px; border-radius: 50%; background: #e8edf6; color: var(--blau); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex: none; }
+.ava.gross { width: 54px; height: 54px; font-size: 18px; }
+.mitte2 { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.badgezeile { display: flex; gap: 4px; flex-wrap: wrap; }
+.badgezeile .badge { font-size: 12px; padding: 2px 8px; }
+.gebhinweis { color: var(--orange); font-weight: 600; }
+.pfeil { color: #a0a7b3; font-size: 22px; flex: none; }
+.chips { display: flex; gap: 6px; overflow-x: auto; margin: 8px 0 10px; padding-bottom: 2px; }
+.chips button { flex: none; border: 1px solid var(--linie); background: #fff; color: var(--blau); border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 14px; font-weight: 600; }
+.chips button.an { background: var(--blau); color: #fff; border-color: var(--blau); }
+#mSuche { margin-top: 0; }
+.gruppe-titel { font-size: 12px; font-weight: 700; color: var(--grau); text-transform: uppercase; letter-spacing: .04em; margin: 16px 4px 6px; }
+.menue { padding-top: 4px; padding-bottom: 4px; }
+.menue a { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--linie); color: var(--text); text-decoration: none; }
+.menue a:last-child { border-bottom: 0; }
+.menue .ic { font-size: 20px; width: 26px; text-align: center; flex: none; }
+.menue .t { flex: 1; }
+.zurueck { display: inline-block; color: var(--blau2); font-weight: 600; font-size: 15px; margin: 2px 0 8px; text-decoration: none; }
+.seitentitel { color: var(--blau); margin: 0 4px 10px; }
+.datumpaar label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
