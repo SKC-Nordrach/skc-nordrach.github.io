@@ -258,3 +258,6 @@ a.btn { text-decoration: none; text-align: center; }
 table.ligatab tr.ich td { background: #e6eefb !important; color: var(--blau); }
 table.ligatab td.name { white-space: nowrap; }
 .zeile-karte.wir { background: #e6eefb; border-radius: 8px; padding-left: 6px; padding-right: 6px; }
+svg.grafik .punkt.ohne { fill: #fff; stroke: #c9ced6; stroke-width: 2.5; }
+.legende .l-punkt.ohne { background: #fff; border: 2px solid #c9ced6; box-sizing: border-box; }
+.kennzahlen .klein { font-size: 10px; margin-top: 1px; }

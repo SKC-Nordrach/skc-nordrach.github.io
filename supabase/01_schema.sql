@@ -480,3 +480,16 @@ alter table public.liga_tabellen enable row level security;
 create policy "mitglieder lesen" on public.liga_tabellen for select using (public.ist_mitglied());
 create policy "vorstand schreibt" on public.liga_tabellen for all using (public.ist_vorstand()) with check (public.ist_vorstand());
 grant select, insert, update, delete on public.liga_tabellen to authenticated, service_role;
+
+-- ========== Vereins-Historie (Einzelschnittlisten früherer Saisons) ==========
+create table if not exists public.vereins_historie (
+  saison text not null, name text not null, platz integer,
+  sp integer not null default 0, schnitt numeric(6,2), min integer, max integer,
+  h_sp integer not null default 0, h_schnitt numeric(6,2), h_min integer, h_max integer,
+  a_sp integer not null default 0, a_schnitt numeric(6,2), a_min integer, a_max integer,
+  primary key (saison, name)
+);
+alter table public.vereins_historie enable row level security;
+create policy historie_lesen on public.vereins_historie for select using (public.ist_mitglied());
+create policy historie_schreiben on public.vereins_historie for all using (public.ist_vorstand()) with check (public.ist_vorstand());
+grant select, insert, update, delete on public.vereins_historie to authenticated, service_role;

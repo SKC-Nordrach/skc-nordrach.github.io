@@ -107,6 +107,8 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Tabelle:** Unter Schnitt → Tabelle steht für jede Mannschaft die aktuelle Ligatabelle (Gesamt, Heim, Auswärts), die Ergebnisse des Spieltags und der nächste Spieltag; unsere Mannschaft ist hervorgehoben, dazu der Platzverlauf. Der Vorstand lädt dort jeden Sonntag das PDF „Tabelle“ jeder Liga hoch (mehrere auf einmal möglich); die Mannschaft wird an der Liga erkannt, ältere Stände bleiben auswählbar.
 
+**Historie:** Unter Schnitt → Historie stehen alle früheren Saisons ab 2018/2019 (aus den Einzelschnittlisten des Vereins von kegel-sport.info) und die laufende Saison aus den Spielberichten. „Saisons“ zeigt die Liste einer Saison, „Spieler“ die Entwicklung eines Spielers mit Kurve und Veränderung zum Vorjahr, „Bestenliste“ die Rekorde über alle Jahre (bester Saisonschnitt, höchstes Einzelergebnis, Vereinsbester, bester Heim- und Auswärtsschnitt, meiste Spiele). In der Wertung ist, wer mindestens 9 Spiele hat. In der Schnittliste zeigt der Verlauf eines Spielers zusätzlich seine früheren Saisons. Weitere alte Saisons lädt der Vorstand unten im Reiter als PDF hoch.
+
 **Nicht angetreten:** Für Spiele ohne Spielbericht trägt der Vorstand unter Schnitt → Berichte → „Spiel ohne Spielbericht eintragen“ ein, wer nicht angetreten ist. Gewertet wird mit allen Mannschaftspunkten (8:0, bei Mixed 2 6:0) und 2:0 Tabellenpunkten; Holz und Schnittliste bleiben unberührt.
 
 **Abstimmungen:** Unter News startet der Vorstand Abstimmungen, auf Wunsch mit Enddatum und mehreren Antworten.

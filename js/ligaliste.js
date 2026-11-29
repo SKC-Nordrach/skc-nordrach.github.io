@@ -31,6 +31,7 @@ export async function parseLigaliste(pdfjs, data) {
     if (!kopf) continue;
     const xName = kopf.items.find(i => i.s === 'Spieler').x, xClub = kopf.items.find(i => i.s === 'Club').x;
     const xGeb = kopf.items.find(i => i.s === 'Geb.').x;
+    const platzKopf = kopf.items.find(i => i.s === 'Platz');
     // 21 Zahlenspalten: 3 Blöcke x (Sp., Schnitt, Min., Max., Schnitt, Min., Max.), zugeordnet über den rechten Rand
     const spalten = kopf.items.filter(i => ['Sp.', 'Schnitt', 'Min.', 'Max.'].includes(i.s)).map(i => i.r);
     if (spalten.length !== 21) continue;
@@ -46,8 +47,10 @@ export async function parseLigaliste(pdfjs, data) {
         if (Math.abs(spalten[best] - it.r) < 9) werte[best] = zahl(it.s);
       }
       const block = o => ({ sp: werte[o] ?? 0, schnitt: werte[o + 1], min: werte[o + 2], max: werte[o + 3], l3: werte[o + 4] });
+      const platzIt = platzKopf && z.items.find(i => /^\d+$/.test(i.s) && i.r < xName && i.r > platzKopf.x - 10);
       const g = block(0), h = block(7), a = block(14);
       spieler.push({
+        platz: platzIt ? +platzIt.s : null,
         name: nameIt.s.replace(/\s+/g, ' '), club: clubIt.s.replace(/\s+/g, ' '),
         sp: g.sp, schnitt: g.schnitt, min: g.min, max: g.max, l3: g.l3,
         h_sp: h.sp, h_schnitt: h.schnitt, h_min: h.min, h_max: h.max, h_l3: h.l3,

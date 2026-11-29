@@ -5,6 +5,7 @@ import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, trainingstag, umfrageOffen, a
 import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js';
 import { parseLigaTabelle } from './ligatabelle.js';
 import { parseLigaliste } from './ligaliste.js';
+import { MIN_SPIELE, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js';
 import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js';
 import { neuesPdf, tabelle, ueberschrift, absatz, speichern } from './pdf.js';
 
@@ -943,10 +944,11 @@ async function taktik() {
 // ---------- Schnittliste, Fehlwurf-Geld, Fahrgeld, Spielberichte ----------
 async function schnitt() {
   const sub = S.sub.schnitt ?? 'liste';
-  const reiter = [['liste', 'Schnittliste'], ['ergebnisse', 'Ergebnisse'], ['tabelle', 'Tabelle'], ['fwgeld', 'Fehlwurf-Geld'], ['fahrgeld', 'Fahrgeld'], ...(vorstand() ? [['berichte', 'Berichte']] : [])];
+  const reiter = [['liste', 'Schnittliste'], ['ergebnisse', 'Ergebnisse'], ['tabelle', 'Tabelle'], ['historie', 'Historie'], ['fwgeld', 'Fehlwurf-Geld'], ['fahrgeld', 'Fahrgeld'], ...(vorstand() ? [['berichte', 'Berichte']] : [])];
   const kopf = `<div class="reiter">${reiter.map(([id, t]) => `<button data-sub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
   const binde = () => document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.sub.schnitt = b.dataset.sub; S.sub.spieler = null; schnitt(); });
   if (sub === 'berichte') { inhalt(kopf + '<div id="berichte"></div>'); binde(); return berichte(); }
+  if (sub === 'historie') { await historieAnsicht(kopf); binde(); return; }
   const [ber, sp0] = await Promise.all([
     pruef(sb.from('spielberichte').select('datum')), pruef(sb.from('spiele').select('anpfiff')),
   ]);
@@ -963,7 +965,7 @@ async function schnitt() {
   const liste = schnittliste(erg, S.mitglieder);
   const letzter = Math.max(0, ...erg.map(e => e.spieltag));
 
-  if (sub === 'liste' && S.sub.spieler) { spielerAnsicht(kopfS, S.sub.spieler, erg, liste); fertig(); return; }
+  if (sub === 'liste' && S.sub.spieler) { spielerAnsicht(kopfS, S.sub.spieler, erg, liste, sw.saison, await ladeHistorie()); fertig(); return; }
   if (sub === 'ergebnisse') { await ergebnisAnsicht(kopfS, sw.saison, erg); fertig(); return; }
 
   if (sub === 'liste') {
@@ -1163,7 +1165,7 @@ function bindeKasse(saison) {
 }
 
 // ----- Verlauf eines Spielers -----
-function spielerAnsicht(kopf, nm, erg, liste) {
+function spielerAnsicht(kopf, nm, erg, liste, saison, hist = []) {
   const z = liste.zeilen.find(r => r.name === nm);
   const v = verlauf(nm, erg);
   const punkte = v.filter(x => x.gewertet);
@@ -1177,12 +1179,147 @@ function spielerAnsicht(kopf, nm, erg, liste) {
         <div><span>Bestes Spiel</span><strong>${punkte.length ? Math.max(...punkte.map(p => p.ges)) : '–'}</strong></div></div>` : ''}
       ${punkte.length >= 2 ? verlaufsGrafik(punkte) : '<p class="klein">Die Kurve erscheint ab zwei gewerteten Spielen.</p>'}
     </div>
+    ${fruehereSaisonsHtml(hist.filter(z => z.saison !== saison), nm)}
     <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Datum</th><th class="links">Gegner</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th>Schnitt</th></tr></thead>
       <tbody>${v.slice().reverse().map(x => `<tr class="${x.gewertet ? '' : 'grau'} ${x.heim ? 'zeile-heim' : 'zeile-ausw'}"><td>${x.spieltag}</td>
         <td class="links">${new Date(x.datum).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}</td>
         <td class="links">${x.heim ? '<span class="ha h">H</span>' : '<span class="ha a">A</span>'}${esc(x.gegner)}${x.gewertet ? '' : ' <span class="badge grau">Wechsel</span>'}</td>
         <td>${x.volle}</td><td>${x.abr}</td><td>${x.fw}</td><td class="fett">${x.ges}</td><td>${x.schnitt != null ? n2(x.schnitt) : ''}</td></tr>`).join('')}</tbody></table></div>`);
   $('#zurueck').onclick = () => { S.sub.spieler = null; schnitt(); };
+  bindeHistLinks();
+}
+
+// ----- Historie: frühere Saisons, Spielerentwicklung, ewige Bestenliste -----
+async function ladeHistorie() {
+  const [hist, erg] = await Promise.all([
+    pruef(sb.from('vereins_historie').select('*').limit(5000)),
+    pruef(sb.from('ergebnisse').select('name, gewertet, ges, spielberichte(heim, datum)').limit(10000)),
+  ]);
+  const zahlen = z => ({ ...z, schnitt: z.schnitt == null ? null : +z.schnitt, h_schnitt: z.h_schnitt == null ? null : +z.h_schnitt, a_schnitt: z.a_schnitt == null ? null : +z.a_schnitt });
+  const alle = hist.map(zahlen);
+  const vorhanden = new Set(alle.map(z => z.saison));
+  const proSaison = new Map();
+  for (const e of erg) {
+    const sa = saisonVon(e.spielberichte.datum);
+    if (vorhanden.has(sa)) continue;
+    if (!proSaison.has(sa)) proSaison.set(sa, []);
+    proSaison.get(sa).push({ name: e.name, gewertet: e.gewertet, ges: e.ges, heim: e.spielberichte.heim });
+  }
+  for (const [sa, l] of proSaison) alle.push(...saisonAusErgebnissen(sa, l));
+  return alle;
+}
+
+const kurzSaison = s => s.replace(/^20(\d\d)\/20(\d\d)$/, '$1/$2');
+const nz = x => x == null ? '–' : n2(x);
+
+function fruehereSaisonsHtml(hist, nm) {
+  const l = spielerSaisons(hist, nm);
+  if (!l.length) return '';
+  return `<div class="karte"><h3>Frühere Saisons</h3>
+    <div class="tabelle"><table><thead><tr><th class="links">Saison</th><th>Pl.</th><th>Sp.</th><th>Schnitt</th><th>Bestes</th></tr></thead>
+    <tbody>${l.slice().reverse().map(z => `<tr><td class="links">${z.saison}</td><td>${z.platz ?? '–'}</td><td>${z.sp}</td><td class="fett">${nz(z.schnitt)}</td><td>${z.max ?? '–'}</td></tr>`).join('')}</tbody></table></div>
+    <button class="link" data-histspieler="${esc(nm)}">Ganze Entwicklung ansehen ›</button></div>`;
+}
+
+function bindeHistLinks() {
+  document.querySelectorAll('[data-histspieler]').forEach(a => a.onclick = e => {
+    e.preventDefault(); S.sub.schnitt = 'historie'; S.sub.hist = 'spieler'; S.sub.histSpieler = a.dataset.histspieler; S.sub.spieler = null; schnitt(); scrollTo(0, 0);
+  });
+}
+
+// Saisonschnitt über die Jahre: Punkte = Saisonschnitt, gestrichelt = Saison ohne Wertung
+function saisonGrafik(l) {
+  const p = l.filter(z => z.schnitt != null);
+  if (p.length < 2) return '';
+  const W = 340, H = 170, L = 34, R = 18, T = 10, B = 24;
+  const werte = p.map(z => z.schnitt);
+  let min = Math.floor((Math.min(...werte) - 5) / 10) * 10, max = Math.ceil((Math.max(...werte) + 5) / 10) * 10;
+  if (max - min < 30) { min -= 10; max += 10; }
+  const x = i => L + i * (W - L - R) / (p.length - 1), y = v => T + (max - v) * (H - T - B) / (max - min);
+  const linien = Array.from({ length: 5 }, (_, i) => min + i * (max - min) / 4);
+  return `<svg class="grafik" viewBox="0 0 ${W} ${H}" role="img" aria-label="Saisonschnitt">
+    ${linien.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="gitter"/><text x="${L - 4}" y="${y(v) + 3}" class="achse" text-anchor="end">${Math.round(v)}</text>`).join('')}
+    <polyline class="schnittlinie" points="${p.map((z, i) => `${x(i)},${y(z.schnitt)}`).join(' ')}"/>
+    ${p.map((z, i) => `<circle cx="${x(i)}" cy="${y(z.schnitt)}" r="4.5" class="punkt ${z.platz == null ? 'ohne' : 'heim'}"><title>${z.saison}: ${n2(z.schnitt)} (${z.sp} Sp.)</title></circle>`).join('')}
+    ${p.map((z, i) => `<text x="${x(i)}" y="${H - 6}" class="achse" text-anchor="middle">${kurzSaison(z.saison)}</text>`).join('')}
+  </svg><p class="klein legende"><span class="l-punkt heim"></span> Saison in Wertung <span class="l-punkt ohne"></span> unter ${MIN_SPIELE} Spielen</p>`;
+}
+
+async function historieAnsicht(kopf) {
+  const alle = await ladeHistorie();
+  const ansicht = S.sub.hist ?? 'saison';
+  const liste = histSaisons(alle);
+  if (!S.sub.histSaison || !liste.includes(S.sub.histSaison)) S.sub.histSaison = liste[0];
+  const namen = spielerNamen(alle);
+  if (!S.sub.histSpieler || !namen.includes(S.sub.histSpieler)) S.sub.histSpieler = namen.includes(`${S.ich?.nachname} ${S.ich?.vorname}`) ? `${S.ich.nachname} ${S.ich.vorname}` : namen[0];
+  const umschalter = `<div class="umschalter">${[['saison', 'Saisons'], ['spieler', 'Spieler'], ['besten', 'Bestenliste']].map(([id, t]) => `<button data-hist="${id}" class="${ansicht === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
+  const nameLink = n => `<a href="#" data-histspieler="${esc(n)}">${esc(n)}</a>`;
+  const laufendHinweis = z => z.laufend ? ' <span class="badge grau">laufend</span>' : '';
+  let html = '';
+
+  if (!alle.length) html = '<p class="leer">Noch keine Daten.</p>';
+  else if (ansicht === 'saison') {
+    const sa = S.sub.histSaison, zeilen = saisonListe(alle, sa), laufend = zeilen.some(z => z.laufend);
+    html = `<div class="karte"><label>Saison<select id="histSaison">${liste.map(x => `<option ${x === sa ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <p class="klein">${laufend ? 'Laufende Saison aus den Spielberichten der App, ohne ausgewechselte Spiele. ' : 'Quelle: Einzelschnittliste von kegel-sport.info. '}In der Wertung ist, wer mindestens ${MIN_SPIELE} Spiele hat.${zeilen.some(z => z.platz) || laufend ? '' : ' <strong>In dieser Saison kam niemand auf die Mindestanzahl.</strong>'}</p></div>
+      <div class="tabelle"><table><thead><tr><th>Pl.</th><th class="links">Name</th><th>Sp.</th><th>Schnitt</th><th>Heim</th><th>Ausw.</th><th>Bestes</th></tr></thead>
+      <tbody>${zeilen.map(z => `<tr class="${z.platz ? '' : 'grau'}"><td>${z.platz ?? '–'}</td><td class="links name">${nameLink(z.name)}</td><td>${z.sp}</td><td class="fett">${nz(z.schnitt)}</td>
+        <td>${nz(z.h_schnitt)}<span class="klein"> (${z.h_sp})</span></td><td>${nz(z.a_schnitt)}<span class="klein"> (${z.a_sp})</span></td><td>${z.max ?? '–'}</td></tr>`).join('')}</tbody></table></div>`;
+  } else if (ansicht === 'spieler') {
+    const nm = S.sub.histSpieler, l = spielerSaisons(alle, nm), gew = l.filter(z => z.platz != null);
+    const besteS = gew.length ? gew.reduce((a, b) => b.schnitt > a.schnitt ? b : a) : null;
+    const bestesSp = l.filter(z => z.max != null).reduce((a, b) => !a || b.max > a.max ? b : a, null);
+    html = `<div class="karte"><label>Spieler<select id="histSpieler">${namen.map(n => `<option ${n === nm ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <div class="kennzahlen"><div><span>Saisons</span><strong>${l.length}</strong></div>
+        <div><span>Spiele</span><strong>${l.reduce((a, z) => a + z.sp, 0)}</strong></div>
+        <div><span>Bester Schnitt</span><strong>${besteS ? n2(besteS.schnitt) : '–'}</strong>${besteS ? `<span class="klein">${besteS.saison}</span>` : ''}</div>
+        <div><span>Bestes Spiel</span><strong>${bestesSp?.max ?? '–'}</strong>${bestesSp ? `<span class="klein">${bestesSp.saison}</span>` : ''}</div></div>
+      ${saisonGrafik(l)}</div>
+      <div class="tabelle"><table><thead><tr><th class="links">Saison</th><th>Pl.</th><th>Sp.</th><th>Schnitt</th><th>±</th><th>Heim</th><th>Ausw.</th><th>Bestes</th></tr></thead>
+      <tbody>${l.slice().reverse().map((z, i, arr) => {
+        const vor = arr[i + 1], d = vor && z.schnitt != null && vor.schnitt != null ? z.schnitt - vor.schnitt : null;
+        return `<tr class="${z.platz ? '' : 'grau'}"><td class="links">${z.saison}${laufendHinweis(z)}</td><td>${z.platz ?? '–'}</td><td>${z.sp}</td><td class="fett">${nz(z.schnitt)}</td>
+        <td>${d == null ? '' : `<span class="trend ${d >= 0 ? 'hoch' : 'runter'}">${d >= 0 ? '+' : '−'}${n2(Math.abs(d))}</span>`}</td>
+        <td>${nz(z.h_schnitt)}</td><td>${nz(z.a_schnitt)}</td><td>${z.max ?? '–'}</td></tr>`; }).join('')}</tbody></table></div>
+      <p class="klein">Grau: weniger als ${MIN_SPIELE} Spiele in der Saison. ± ist die Veränderung zur vorigen Saison.</p>`;
+  } else {
+    const b = bestenliste(alle);
+    const tab = (titel, kopfz, zeilen) => `<div class="karte"><h3>${titel}</h3><div class="tabelle"><table><thead><tr><th>#</th>${kopfz}</tr></thead><tbody>${zeilen.join('')}</tbody></table></div></div>`;
+    const nrz = (i, rest) => `<tr><td>${i + 1}</td>${rest}</tr>`;
+    html = `<p class="klein">Alle Saisons ab ${liste[liste.length - 1]}. Saisonschnitte zählen nur mit mindestens ${MIN_SPIELE} Spielen, Heim und Auswärts mit mindestens 4 Spielen.</p>
+      ${tab('🏆 Bester Saisonschnitt', '<th class="links">Name</th><th class="links">Saison</th><th>Sp.</th><th>Schnitt</th>', b.saisonschnitt.map((z, i) => nrz(i, `<td class="links">${nameLink(z.name)}</td><td class="links">${z.saison}${laufendHinweis(z)}</td><td>${z.sp}</td><td class="fett">${n2(z.schnitt)}</td>`)))}
+      ${tab('🎯 Höchstes Einzelergebnis', '<th class="links">Name</th><th class="links">Saison</th><th>Holz</th>', b.einzel.map((z, i) => nrz(i, `<td class="links">${nameLink(z.name)}</td><td class="links">${z.saison}${laufendHinweis(z)}</td><td class="fett">${z.max}</td>`)))}
+      ${b.titel.length ? tab('🥇 Vereinsbester der Saison', '<th class="links">Name</th><th>Mal</th>', b.titel.map((p, i) => nrz(i, `<td class="links">${nameLink(p.name)}</td><td class="fett">${p.titel}</td>`))) : ''}
+      ${tab('🏠 Bester Heimschnitt', '<th class="links">Name</th><th class="links">Saison</th><th>Sp.</th><th>Schnitt</th>', b.heim.map((z, i) => nrz(i, `<td class="links">${nameLink(z.name)}</td><td class="links">${z.saison}</td><td>${z.h_sp}</td><td class="fett">${n2(z.h_schnitt)}</td>`)))}
+      ${tab('🚗 Bester Auswärtsschnitt', '<th class="links">Name</th><th class="links">Saison</th><th>Sp.</th><th>Schnitt</th>', b.auswaerts.map((z, i) => nrz(i, `<td class="links">${nameLink(z.name)}</td><td class="links">${z.saison}</td><td>${z.a_sp}</td><td class="fett">${n2(z.a_schnitt)}</td>`)))}
+      ${tab('📅 Meiste Spiele', '<th class="links">Name</th><th>Saisons</th><th>Spiele</th>', b.spiele.map((p, i) => nrz(i, `<td class="links">${nameLink(p.name)}</td><td>${p.saisons}</td><td class="fett">${p.spiele}</td>`)))}`;
+  }
+  const upload = vorstand() ? `<details class="karte"><summary>Frühere Saison hochladen</summary>
+    <p class="klein">Die Einzelschnittliste des Vereins von kegel-sport.info als PDF (mehrere auf einmal möglich). Eine schon vorhandene Saison wird ersetzt. Die laufende Saison rechnet die App selbst aus den Spielberichten.</p>
+    <input type="file" id="histUpload" accept="application/pdf" multiple></details>` : '';
+  inhalt(kopf + umschalter + html + upload);
+  document.querySelectorAll('[data-hist]').forEach(b => b.onclick = () => { S.sub.hist = b.dataset.hist; schnitt(); });
+  $('#histSaison')?.addEventListener('change', e => { S.sub.histSaison = e.target.value; schnitt(); });
+  $('#histSpieler')?.addEventListener('change', e => { S.sub.histSpieler = e.target.value; schnitt(); });
+  bindeHistLinks();
+  $('#histUpload')?.addEventListener('change', async e => {
+    const lib = await pdfjs();
+    for (const f of e.target.files) {
+      try {
+        const r = await parseLigaliste(lib, new Uint8Array(await f.arrayBuffer()));
+        if (!r.saison) throw new Error('keine Saison erkannt');
+        if (r.liga) throw new Error(`das ist die Liga-Liste „${r.liga}“, bitte die Liste des Vereins nehmen`);
+        const eigene = r.spieler.filter(p => istWir(p.club));
+        if (!eigene.length) throw new Error('keine Spieler unseres Vereins gefunden');
+        await pruef(sb.from('vereins_historie').delete().eq('saison', r.saison));
+        await pruef(sb.from('vereins_historie').insert(eigene.map(p => ({ saison: r.saison, name: p.name, platz: p.platz,
+          sp: p.sp, schnitt: p.schnitt, min: p.min, max: p.max, h_sp: p.h_sp, h_schnitt: p.h_schnitt, h_min: p.h_min, h_max: p.h_max,
+          a_sp: p.a_sp, a_schnitt: p.a_schnitt, a_min: p.a_min, a_max: p.a_max }))));
+        toast(`${r.saison}: ${eigene.length} Spieler übernommen`); S.sub.histSaison = r.saison; S.sub.hist = 'saison';
+      } catch (err) { console.error(err); toast(`${f.name}: ${err.message}`, true); }
+    }
+    schnitt();
+  });
 }
 
 // Einfache Linien-Grafik: Ergebnis pro Spiel (Punkte) und laufender Schnitt (Linie)
