@@ -275,6 +275,11 @@ async function news() {
 const berlinIso = d => new Intl.DateTimeFormat('sv-SE', TZ).format(new Date(d));
 const tageBisDatum = d => Math.round((Date.parse(berlinIso(d)) - Date.parse(heuteIso())) / 864e5);
 const kurzTag = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit' });
+// „Spieltag 9 · Sa 12.12.“ – bei Spielen an mehreren Tagen „Sa 12.12. – So 13.12.“
+function spieltagText(t, liste) {
+  const tage = [...new Set(liste.filter(x => x.spieltag === t && x.anpfiff).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff)).map(x => kurzTag(x.anpfiff).replace(".,", "")))];
+  return `Spieltag ${t}${tage.length ? ' · ' + (tage.length > 1 ? `${tage[0]} – ${tage[tage.length - 1]}` : tage[0]) : ''}`;
+}
 
 async function startHtml() {
   const jetzt = Date.now();
@@ -747,7 +752,7 @@ async function spiele() {
     <div class="werkzeugzeile">${sw.html || '<span></span>'}${spListe.some(x => x.spieltag === st) ? pdfKnopf('pdfAufst') : ''}</div>
     <div class="spieltagwahl">
       <button class="icon" data-st="-1" ${tage.indexOf(st) <= 0 ? 'disabled' : ''}>‹</button>
-      <select id="stSel">${(tage.length ? tage : [st]).map(t => `<option value="${t}" ${t === st ? 'selected' : ''}>Spieltag ${t}</option>`).join('')}</select>
+      <select id="stSel">${(tage.length ? tage : [st]).map(t => `<option value="${t}" ${t === st ? 'selected' : ''}>${spieltagText(t, spListe)}</option>`).join('')}</select>
       <button class="icon" data-st="1" ${tage.indexOf(st) >= tage.length - 1 ? 'disabled' : ''}>›</button>
     </div>
     ${spListe.length ? verfuegbarkeitKarte(st, rueck, rueckListe) : ''}
