@@ -129,7 +129,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Taktik (auswärts):** Unter „Aufstellung → Taktik (auswärts)“ wählst du das Auswärtsspiel und trägst ein, was der Gegner auf den Zettel geschrieben hat (unbekannte Positionen bleiben „unbekannt“). Die App zeigt für jede Position die Siegchance unseres Spielers und schlägt die statistisch beste Aufstellung aus dem angehakten Kader vor, mit Chance auf Sieg, Unentschieden und Niederlage. Spieler lassen sich von Hand tauschen, die Prozente rechnen sich sofort neu. Der Vorstand kann die Aufstellung mit „In Aufstellung übernehmen“ eintragen. Grundlage sind die Einzelschnittlisten der Ligen von kegel-sport.info; der Vorstand lädt sie unten im Reiter als PDF hoch (mehrere auf einmal, die alte Liste derselben Liga wird ersetzt). Gerechnet wird mit Heimschnitt der Gegner und unserem Auswärtsschnitt, ein Duell zählt dabei nach Gesamtholz statt nach Satzpunkten, die Prozente sind also eine Näherung.
 
-**Oben rechts:** Der Kegel-Knopf öffnet kegel-sport.info, daneben liegt der Knopf „Profil“. Im Profil springt die Leiste oben direkt zu Name, Push, Kalender, Teilen und Verwaltung.
+**Profil oben rechts:** Im Profil springt die Leiste oben direkt zu Name, Push, Kalender, Teilen und Verwaltung.
 
 **Kasse:** Unten im Reiter 💶 Kasse steht alles rund ums Geld: „Mein Konto“, „Fehlwurf-Geld“ und „Fahrgeld“. Unter „Mein Konto“ sieht jeder sein Fehlwurf-Geld und Fahrgeld je Saison, ob es schon erledigt ist, und den Betrag nach Gegenrechnung.
 

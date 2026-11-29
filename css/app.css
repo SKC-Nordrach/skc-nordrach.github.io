@@ -297,8 +297,3 @@ details.hilfe > summary { font-size: 13px; color: var(--blau2); cursor: pointer;
 .werkzeugzeile .saisonwahl { margin: 0; }
 .werkzeugzeile .pdfknopf { margin: 0; }
 .slot p.klein { margin: 2px 0 0; } .slot { padding: 12px 14px; }
-.kopfrechts { display: flex; align-items: center; gap: 8px; }
-.kslink { width: 42px; height: 42px; border-radius: 50%; border: 2px solid #fff; display: grid; place-items: center; background: rgba(255,255,255,.12); }
-.kslink svg { width: 28px; height: 28px; }
-.kslink svg .koerper { fill: #fff; } .kslink svg .streifen { fill: none; stroke: #c62828; stroke-width: 1.6; }
-.kslink:active { background: #fff; } .kslink:active svg .koerper { fill: var(--blau); }
