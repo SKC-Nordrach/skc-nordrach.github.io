@@ -122,13 +122,24 @@ export function schnittliste(ergebnisse, profile = []) {
 
 // Fahrgeld: jeder eingetragene Fahrer bekommt km hin und zurück x 0,20 € bei Auswärtsspielen (ab Spieltag laut config.js)
 // fahrten: [{spiel_id, profile_id}]
-export function fahrgeld(spiele, fahrten, spielorte) {
+// Hinrunde/Rückrunde: je Mannschaft die erste Hälfte der Spieltage der Saison (bei 18 Spieltagen 1–9) ist die Hinrunde
+export function rundeVon(spiele) {
+  const max = new Map();
+  for (const s of spiele) max.set(s.mannschaft, Math.max(max.get(s.mannschaft) ?? 0, s.spieltag));
+  return s => s.spieltag <= Math.ceil((max.get(s.mannschaft) || 18) / 2) ? 'hin' : 'rueck';
+}
+export const RUNDEN = { hin: 'Hinrunde', rueck: 'Rückrunde' };
+
+// runde = 'hin' | 'rueck' | null (ganze Saison); spiele sollte die ganze Saison enthalten
+export function fahrgeld(spiele, fahrten, spielorte, runde = null) {
+  const inRunde = rundeVon(spiele);
   const ort = new Map(spielorte.map(o => [o.id, o]));
   const spiel = new Map(spiele.map(s => [s.id, s]));
   const proPerson = new Map();
   for (const f of fahrten) {
     const s = spiel.get(f.spiel_id);
     if (!s || s.heim || s.spieltag < EINSTELLUNGEN.fahrgeldAbSpieltag(s.anpfiff)) continue;
+    if (runde && inRunde(s) !== runde) continue;
     const o = ort.get(s.spielort_id);
     if (!o) continue;
     const km = o.km_einfach * 2;

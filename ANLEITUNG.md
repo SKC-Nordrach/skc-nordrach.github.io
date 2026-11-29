@@ -91,7 +91,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Saisons:** Schnittliste, Fehlwurf-Geld, Fahrgeld und Aufstellung zeigen immer eine Saison, von Juli bis Juni. Die Saison ergibt sich aus dem Datum des Spiels bzw. Spielberichts. Alte Saisons bleiben erhalten und lassen sich oben über „Saison“ auswählen, sobald es mehr als eine gibt.
 
-**Fahrgeld:** 0,20 € pro km, hin und zurück, für jeden Fahrer, den der Vorstand unter „Aufstellung“ beim jeweiligen Auswärtsspiel mit „Fahrer eintragen“ erfasst. Das geht auch nach dem Spieltag. Es gilt nur für Auswärtsspiele, in der Saison 2026/2027 ab Spieltag 4, ab der Saison 2027/2028 ab Spieltag 1. Spiele bis 30.06.2027 zählen zur Saison 2026/2027. Die Übersicht steht unter 💶 Kasse → Fahrgeld.
+**Fahrgeld:** 0,20 € pro km, hin und zurück, für jeden Fahrer, den der Vorstand unter „Aufstellung“ beim jeweiligen Auswärtsspiel mit „Fahrer eintragen“ erfasst. Das geht auch nach dem Spieltag. Es gilt nur für Auswärtsspiele, in der Saison 2026/2027 ab Spieltag 4, ab der Saison 2027/2028 ab Spieltag 1. Spiele bis 30.06.2027 zählen zur Saison 2026/2027. Ausgezahlt wird nach der Hinrunde und nach der Rückrunde. Die Hinrunde ist je Mannschaft die erste Hälfte der Spieltage laut Spielplan (bei 18 Spieltagen 1–9). Die Übersicht steht unter 💶 Kasse → Fahrgeld, mit Umschalter Hinrunde/Rückrunde und eigenem Ausgezahlt-Haken und PDF je Runde.
 
 **Spielorte:** Alle 107 Kegelbahnen aus der Kegelbahnen-Liste des Verbands sind hinterlegt, mit Adresse, Telefon und km bzw. Fahrtzeit ab Nordrach (TomTom, schnellste Route). Bei Spielen wird die Telefonnummer zum Antippen angezeigt. Unter 👤 → Verwaltung → Spielorte gibt es eine Suche; dort lassen sich Adresse, Telefon, km und Fahrtzeit korrigieren.
 

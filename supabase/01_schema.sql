@@ -527,3 +527,7 @@ begin
   return n;
 end $$;
 revoke all on function public.training_feste_eintragen(boolean) from public, anon, authenticated;
+
+-- Fahrgeld wird nach Hin- und Rückrunde getrennt ausgezahlt
+alter table public.kasse_status drop constraint if exists kasse_status_art_check;
+alter table public.kasse_status add constraint kasse_status_art_check check (art in ('fehlwurf','fahrgeld','fahrgeld_hin','fahrgeld_rueck'));

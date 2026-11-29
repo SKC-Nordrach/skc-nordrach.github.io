@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, EINSTELLUNGEN } from './config.js';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, parseSpielplanCsv, saisonVon, verlauf } from './logic.js';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf } from './logic.js';
 import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js';
 import { parseLigaTabelle } from './ligatabelle.js';
 import { parseLigaliste } from './ligaliste.js';
@@ -1357,27 +1357,36 @@ async function fahrgeldAnsicht(kopf, saison) {
   const daten = await ladeSpiele();
   const { orte, fahrten } = daten;
   const sp = daten.spiele.filter(s => inSaison(s.anpfiff, saison));
-  const fg = fahrgeld(sp, fahrten, orte);
+  const inRunde = rundeVon(sp);
+  // Standard: Rückrunde, sobald ihr erstes Spiel begonnen hat, sonst Hinrunde
+  const rueckBegonnen = sp.some(s => inRunde(s) === 'rueck' && s.anpfiff && new Date(s.anpfiff) < Date.now());
+  const runde = S.sub.fgRunde ?? (rueckBegonnen ? 'rueck' : 'hin');
+  const art = `fahrgeld_${runde}`;
+  const fg = fahrgeld(sp, fahrten, orte, runde);
+  const fgSaison = [...fahrgeld(sp, fahrten, orte).values()].reduce((a, v) => a + v.euro, 0);
   const kname = id => { const p = person(id); return p ? `${p.nachname} ${p.vorname}`.trim() : '?'; };
   const zeilen = [...fg.entries()].map(([id, v]) => ({ name: kname(id), ...v, summe: v.euro })).sort((a, b) => b.euro - a.euro);
-  const status = await ladeKasse(saison, 'fahrgeld');
+  const status = await ladeKasse(saison, art);
   const ort = id => orte.find(o => o.id === id);
   const fahrtenListe = fahrten.map(f => ({ ...f, s: sp.find(x => x.id === f.spiel_id) }))
-    .filter(f => f.s && !f.s.heim && f.s.spieltag >= EINSTELLUNGEN.fahrgeldAbSpieltag(f.s.anpfiff))
+    .filter(f => f.s && !f.s.heim && f.s.spieltag >= EINSTELLUNGEN.fahrgeldAbSpieltag(f.s.anpfiff) && inRunde(f.s) === runde)
     .sort((a, b) => a.s.spieltag - b.s.spieltag || a.s.mannschaft - b.s.mannschaft);
+  const titel = `Fahrgeld ${RUNDEN[runde]} ${saison}`;
   inhalt(kopf + `
-    <div class="karte"><h2>Fahrgeld ${saison}</h2><p class="klein">${euro(EINSTELLUNGEN.euroProKm)} pro km (hin und zurück) für jeden eingetragenen Fahrer bei Auswärtsspielen. In der Saison 2026/2027 zählt es ab Spieltag 4, ab der nächsten Saison ab Spieltag 1. Fahrer trägt der Vorstand unter „Aufstellung“ beim jeweiligen Spiel ein. Auszahlung nach Saisonende.</p>
-      ${kasseSumme(zeilen, status)}${zeilen.length ? pdfKnopf('pdfFahrgeld') : ''}</div>
+    <div class="umschalter">${Object.entries(RUNDEN).map(([r, t]) => `<button data-fgrunde="${r}" class="${runde === r ? 'an' : ''}">${t}</button>`).join('')}</div>
+    <div class="karte"><h2>${titel}</h2><p class="klein">${euro(EINSTELLUNGEN.euroProKm)} pro km (hin und zurück) für jeden eingetragenen Fahrer bei Auswärtsspielen. Ausgezahlt wird nach der Hinrunde (Spieltag 1–9) und nach der Rückrunde (ab Spieltag 10). In der Saison 2026/2027 zählt es ab Spieltag 4, ab der nächsten Saison ab Spieltag 1. Fahrer trägt der Vorstand unter „Aufstellung“ beim jeweiligen Spiel ein.</p>
+      ${kasseSumme(zeilen, status)}<p class="klein grau">Ganze Saison bisher: ${euro(fgSaison)}</p>${zeilen.length ? pdfKnopf('pdfFahrgeld') : ''}</div>
     ${zeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Fahrer</th><th>Fahrten</th><th>km</th><th>€</th><th>Ausgezahlt</th></tr></thead>
-      <tbody>${zeilen.map(r => `<tr class="${status.has(r.name) ? 'erledigt' : ''}"><td class="links name">${esc(r.name)}</td><td>${r.fahrten}</td><td>${n2(r.km)}</td><td class="fett">${euro(r.euro)}</td><td>${kasseHaken('fahrgeld', r.name, status)}</td></tr>`).join('')}</tbody></table></div>
+      <tbody>${zeilen.map(r => `<tr class="${status.has(r.name) ? 'erledigt' : ''}"><td class="links name">${esc(r.name)}</td><td>${r.fahrten}</td><td>${n2(r.km)}</td><td class="fett">${euro(r.euro)}</td><td>${kasseHaken(art, r.name, status)}</td></tr>`).join('')}</tbody></table></div>
       <details class="karte"><summary>Alle Fahrten (${fahrtenListe.length})</summary>
         <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Mannschaft</th><th class="links">Spielort</th><th class="links">Fahrer</th><th>€</th></tr></thead>
         <tbody>${fahrtenListe.map(f => { const o = ort(f.s.spielort_id); return `<tr><td>${f.s.spieltag}</td><td class="links">${MANNSCHAFTEN[f.s.mannschaft]}</td>
           <td class="links">${esc(o?.name ?? '–')}</td><td class="links">${esc(kname(f.profile_id))}</td><td>${o ? euro(o.km_einfach * 2 * EINSTELLUNGEN.euroProKm) : '–'}</td></tr>`; }).join('')}</tbody></table></div></details>`
-      : '<p class="leer">Noch keine Fahrten eingetragen.</p>'}`);
+      : `<p class="leer">In der ${RUNDEN[runde]} noch keine Fahrten eingetragen.</p>`}`);
+  document.querySelectorAll('[data-fgrunde]').forEach(b => b.onclick = () => { S.sub.fgRunde = b.dataset.fgrunde; schnitt(); });
   bindePdf('pdfFahrgeld', async () => {
     const ges = zeilen.reduce((a, r) => a + r.euro, 0), bez = zeilen.filter(r => status.has(r.name)).reduce((a, r) => a + r.euro, 0);
-    const doc = await neuesPdf(`Fahrgeld ${saison}`, `${euro(EINSTELLUNGEN.euroProKm)} pro km hin und zurück · Auszahlung nach Saisonende`);
+    const doc = await neuesPdf(titel, `${euro(EINSTELLUNGEN.euroProKm)} pro km hin und zurück · Auszahlung nach der ${RUNDEN[runde]}`);
     ueberschrift(doc, 'Übersicht je Fahrer');
     tabelle(doc, {
       head: [['Fahrer', 'Fahrten', 'km', 'Betrag €', 'Ausgezahlt']],
@@ -1394,7 +1403,7 @@ async function fahrgeldAnsicht(kopf, saison) {
       columnStyles: { 0: { halign: 'center' }, 5: { halign: 'right' }, 6: { halign: 'right' } },
     });
     absatz(doc, `In der Saison 2026/2027 zählt das Fahrgeld ab Spieltag 4, ab der Saison 2027/2028 ab Spieltag 1. km = einfache Strecke ab Hansjakob-Halle mal 2.`);
-    speichern(doc, `Fahrgeld_${saison.replace('/', '-')}_${dateiDatum()}.pdf`);
+    speichern(doc, `Fahrgeld_${RUNDEN[runde]}_${saison.replace('/', '-')}_${dateiDatum()}.pdf`);
   });
 }
 
@@ -1694,19 +1703,21 @@ async function meinKontoHtml() {
     const z = schnittliste(erg, S.mitglieder).zeilen[0];
     const fw = z ? z.fw_euro + z.fw_wechsel_euro : 0;
     const fwAnzahl = erg.reduce((a, e) => a + e.fw, 0);
-    const fg = fahrgeld(daten.spiele.filter(x => inSaison(x.anpfiff, saison)), meineFahrten, daten.orte).get(S.ich.id);
-    return { saison, fw, fwAnzahl, fg, fwOk: erledigt(saison, 'fehlwurf'), fgOk: erledigt(saison, 'fahrgeld') };
-  }).filter(z => z.fw > 0 || z.fg);
+    const spS = daten.spiele.filter(x => inSaison(x.anpfiff, saison));
+    const fgR = Object.keys(RUNDEN).map(r => ({ r, fg: fahrgeld(spS, meineFahrten, daten.orte, r).get(S.ich.id), ok: erledigt(saison, `fahrgeld_${r}`) })).filter(x => x.fg);
+    return { saison, fw, fwAnzahl, fgR, fwOk: erledigt(saison, 'fehlwurf') };
+  }).filter(z => z.fw > 0 || z.fgR.length);
   const status = (ok, offenText) => ok ? `<span class="gruentext">✅ erledigt ${new Date(ok.erledigt_am).toLocaleDateString('de-DE')}</span>` : `<span class="orangetext">${offenText}</span>`;
   return `<div class="karte"><h2>Mein Konto</h2>
     ${zeilen.length ? zeilen.map(z => `<h4>Saison ${z.saison}</h4>
       ${z.fw > 0 ? `<div class="zeile-karte"><span>Fehlwurf-Geld<br><span class="klein grau">${z.fwAnzahl} Fehlwürfe × ${euro(EINSTELLUNGEN.euroProFehlwurf)}</span></span>
         <span class="rechts"><strong>${euro(z.fw)}</strong><br><span class="klein">${status(z.fwOk, 'offen, zahlst du')}</span></span></div>` : ''}
-      ${z.fg ? `<div class="zeile-karte"><span>Fahrgeld<br><span class="klein grau">${z.fg.fahrten} Fahrt${z.fg.fahrten === 1 ? '' : 'en'}, ${n2(z.fg.km)} km</span></span>
-        <span class="rechts"><strong>${euro(z.fg.euro)}</strong><br><span class="klein">${status(z.fgOk, 'offen, bekommst du')}</span></span></div>` : ''}
-      ${z.fg && z.fw > 0 && !z.fwOk && !z.fgOk ? `<p class="klein">Gegengerechnet: ${z.fg.euro >= z.fw ? `du bekommst ${euro(z.fg.euro - z.fw)}` : `du zahlst ${euro(z.fw - z.fg.euro)}`}</p>` : ''}`).join('')
+      ${z.fgR.map(({ r, fg, ok }) => `<div class="zeile-karte"><span>Fahrgeld ${RUNDEN[r]}<br><span class="klein grau">${fg.fahrten} Fahrt${fg.fahrten === 1 ? '' : 'en'}, ${n2(fg.km)} km</span></span>
+        <span class="rechts"><strong>${euro(fg.euro)}</strong><br><span class="klein">${status(ok, 'offen, bekommst du')}</span></span></div>`).join('')}
+      ${(() => { const rr = z.fgR.find(x => x.r === 'rueck'); return rr && z.fw > 0 && !z.fwOk && !rr.ok
+        ? `<p class="klein">Mit dem Fahrgeld der Rückrunde gegengerechnet: ${rr.fg.euro >= z.fw ? `du bekommst ${euro(rr.fg.euro - z.fw)}` : `du zahlst ${euro(z.fw - rr.fg.euro)}`}</p>` : ''; })()}`).join('')
       : '<p class="klein">Noch kein Fehlwurf-Geld und kein Fahrgeld.</p>'}
-    <p class="klein grau">Fällig bzw. ausgezahlt nach Saisonende. Den Haken setzt der Vorstand.</p></div>`;
+    <p class="klein grau">Fahrgeld wird nach der Hinrunde und nach der Rückrunde ausgezahlt, Fehlwurf-Geld ist nach Saisonende fällig. Den Haken setzt der Vorstand.</p></div>`;
 }
 
 // ----- Kalender-Abo -----
