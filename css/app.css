@@ -361,3 +361,97 @@ details.hilfe > summary { font-size: 13px; color: var(--blau2); cursor: pointer;
 .zurueck { display: inline-block; color: var(--blau2); font-weight: 600; font-size: 15px; margin: 2px 0 8px; text-decoration: none; }
 .seitentitel { color: var(--blau); margin: 0 4px 10px; }
 .datumpaar label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+/* ---- Mannschaftsfarben ---- */
+:root { --t1: #2e5596; --t1bg: #e6edf8; --t2: #00838f; --t2bg: #dff3f4; --t3: #7b4bb3; --t3bg: #efe7f8; }
+.team { display: inline-block; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 99px; white-space: nowrap; }
+.team.t1 { background: var(--t1bg); color: var(--t1); } .team.t2 { background: var(--t2bg); color: var(--t2); } .team.t3 { background: var(--t3bg); color: var(--t3); }
+.spiel.t1 { border-left: 6px solid var(--t1); } .spiel.t2 { border-left: 6px solid var(--t2); } .spiel.t3 { border-left: 6px solid var(--t3); }
+i.punkt { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+i.punkt.t1 { background: var(--t1); } i.punkt.t2 { background: var(--t2); } i.punkt.t3 { background: var(--t3); }
+.reiter button.an i.punkt { box-shadow: 0 0 0 2px #fff; }
+
+/* ---- Startseite ---- */
+.hallo { color: var(--blau); margin: 4px 4px 10px; }
+.klickbar { cursor: pointer; }
+.zaehler { display: flex; gap: 8px; margin-top: 10px; }
+.zaehler div { flex: 1; background: #f0f3f8; border-radius: 10px; text-align: center; padding: 6px 2px; }
+.zaehler b { display: block; font-size: 21px; color: var(--blau); line-height: 1.2; }
+.zaehler small { font-size: 11px; color: var(--grau); }
+.karte.offen { background: #fff6e0; border-left: 5px solid var(--orange); }
+.karte.offen h3 { color: var(--orange); }
+.offenzeile { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px solid #f0d9a8; font-size: 15px; }
+.offenzeile:first-of-type { border-top: 0; }
+.offenzeile .knoepfe { display: flex; gap: 6px; } .offenzeile .btn { margin: 0; }
+.kacheln.start .kachel strong { font-size: 19px; margin: 2px 0; }
+.kacheln.start .kachel > .klein:first-child { color: var(--grau); font-weight: 600; font-size: 12px; margin: 0; }
+
+/* ---- Formkurve und Platzpfeil ---- */
+.form { white-space: nowrap; }
+.form i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 3px; vertical-align: -1px; }
+.form i.S { background: var(--gruen); } .form i.U { background: #9aa3b2; } .form i.N { background: var(--rot); }
+.pf { font-size: 10px; font-weight: 700; margin-left: 3px; }
+.pf.hoch { color: var(--gruen); } .pf.runter { color: var(--rot); } .pf.gleich { color: #9aa3b2; }
+.legende-form { margin: -4px 4px 12px; } .legende-form .form i { margin-left: 6px; }
+
+/* ---- Hinweis neue Version ---- */
+.updatebanner { position: sticky; top: 52px; z-index: 4; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  background: #fff6e0; color: #5c3b00; padding: 9px 14px; font-size: 14px; border-bottom: 1px solid #f0d9a8; }
+.updatebanner button { border: 0; background: var(--blau); color: #fff; font: inherit; font-weight: 700; padding: 6px 12px; border-radius: 8px; }
+
+/* ---- Tippspiel ---- */
+.pokal { font-size: .9em; cursor: help; }
+.tippzeile { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--linie); }
+.tippinfo { font-size: 15px; min-width: 0; }
+.tippfelder { display: flex; align-items: center; gap: 4px; flex: none; }
+.tippfelder input { width: 54px; margin: 0; padding: 8px 4px; text-align: center; font-weight: 700; font-size: 18px; }
+table.tipprang td, table.tipprang th { font-size: 14px; }
+.tippliste { list-style: none; padding: 0; margin: 4px 0 8px; }
+.tippliste li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--linie); font-size: 14px; }
+.tipph { margin: 12px 0 2px; font-size: 15px; }
+
+/* ---- Dunkelmodus ---- */
+[data-thema="dunkel"] {
+  color-scheme: dark;
+  --blau: #8fb3ff; --blau2: #8fb3ff; --bg: #12151b; --karte: #1c2129; --text: #e6e9ef; --grau: #9aa3b2; --linie: #2b313c;
+  --gruen: #5cc26a; --gruenbg: #1e3524; --orange: #f0a04b; --orangebg: #3a2a18; --rot: #ff6b6b;
+  --heim: #6f97e8; --heimbg: #22304a; --ausw: #8a919c; --auswbg: #262b33;
+  --t1: #8fb3ff; --t1bg: #22304a; --t2: #4fd1d9; --t2bg: #143538; --t3: #c39af0; --t3bg: #2e2340;
+}
+[data-thema="dunkel"] header { background: #0b1730; }
+[data-thema="dunkel"] nav { background: #1c2129; border-color: #2b313c; }
+[data-thema="dunkel"] nav button { color: #9aa3b2; } [data-thema="dunkel"] nav button.an { color: var(--blau); }
+[data-thema="dunkel"] nav button.an span { background: #2b3a55; }
+[data-thema="dunkel"] input, [data-thema="dunkel"] select, [data-thema="dunkel"] textarea { background: #12151b; border-color: #3a4250; color: var(--text); }
+[data-thema="dunkel"] .btn { background: #3b5ea8; }
+[data-thema="dunkel"] .btn.zweit, [data-thema="dunkel"] .reiter button, [data-thema="dunkel"] .umschalter button { background: #232a35; color: var(--blau); border-color: #2b313c; }
+[data-thema="dunkel"] .reiter button.an, [data-thema="dunkel"] .umschalter button.an { background: #3b5ea8; color: #fff; }
+[data-thema="dunkel"] .btn.gruen { background: #2e7d32; color: #fff; } [data-thema="dunkel"] .btn.rot { background: #c62828; }
+[data-thema="dunkel"] .tabelle, [data-thema="dunkel"] td.name, [data-thema="dunkel"] table.matrix td:first-child,
+[data-thema="dunkel"] table.schnitt td:first-child { background: #1c2129; }
+[data-thema="dunkel"] th, [data-thema="dunkel"] table.schnitt thead th.links, [data-thema="dunkel"] table.schnitt thead tr:first-child th:first-child { background: #232a35; }
+[data-thema="dunkel"] tbody tr:nth-child(even) td, [data-thema="dunkel"] table.schnitt tbody tr:nth-child(even) td:first-child,
+[data-thema="dunkel"] table.schnitt tbody tr:nth-child(even) td.name { background: #20252e; }
+[data-thema="dunkel"] tbody tr.zeile-heim td { background: #1d2535; } [data-thema="dunkel"] tbody tr.zeile-ausw td { background: #22262d; }
+[data-thema="dunkel"] table.ligatab tr.ich td, [data-thema="dunkel"] .zeile-karte.wir { background: #22304a !important; }
+[data-thema="dunkel"] .kennzahlen div, [data-thema="dunkel"] .taktik-summe div, [data-thema="dunkel"] .zaehler div { background: #232a35; }
+[data-thema="dunkel"] .badge.grau { background: #2b313c; } [data-thema="dunkel"] .badge.rot { background: #3a1e1e; }
+[data-thema="dunkel"] .warnung, [data-thema="dunkel"] .spieler-des-tages, [data-thema="dunkel"] .karte.offen,
+[data-thema="dunkel"] .feste.heute, [data-thema="dunkel"] .updatebanner { background: #2e2616; color: var(--text); border-color: #4a3c1f; }
+[data-thema="dunkel"] .offenzeile { border-color: #4a3c1f; }
+[data-thema="dunkel"] .mitgliedseit { background: #22304a; }
+[data-thema="dunkel"] .option { background: #1c2129; border-color: #3a4250; color: var(--text); }
+[data-thema="dunkel"] .option .balken { background: #263349; } [data-thema="dunkel"] .option.gewaehlt .balken { background: #2f4266; }
+[data-thema="dunkel"] .sprungleiste a { background: #1c2129; }
+[data-thema="dunkel"] details.aktion { border-color: #3a4250; }
+[data-thema="dunkel"] .spiel.frei { background: #191d24; border-left-color: #3a4250; }
+[data-thema="dunkel"] code { background: #232a35; }
+[data-thema="dunkel"] td.schlecht { background: #3a1e1e !important; }
+[data-thema="dunkel"] svg.grafik .gitter { stroke: #2b313c; } [data-thema="dunkel"] svg.grafik .achse { fill: #9aa3b2; }
+[data-thema="dunkel"] svg.grafik .schnittlinie, [data-thema="dunkel"] .legende .l-linie { stroke: #e6e9ef; background: #e6e9ef !important; }
+[data-thema="dunkel"] svg.grafik .punkt.ausw, [data-thema="dunkel"] svg.grafik .punkt.ohne { fill: #1c2129; }
+[data-thema="dunkel"] .toast { background: #e6e9ef; color: #12151b; }
+[data-thema="dunkel"] .profilknopf.an { background: #e6e9ef; color: #0b1730; }
+[data-thema="dunkel"] .login .karte { background: var(--karte); }
+[data-thema="dunkel"] .profilknopf.an svg { stroke: #0b1730; }
+[data-thema="dunkel"] .updatebanner button { background: #3b5ea8; }
+[data-thema="dunkel"] th.gruppe { border-left-color: #1c2129; }

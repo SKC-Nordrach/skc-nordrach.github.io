@@ -606,3 +606,50 @@ begin
 end $$;
 revoke all on function public.sicherung_jetzt() from public, anon;
 grant execute on function public.sicherung_jetzt() to authenticated;
+
+-- ---------- Tippspiel ----------
+create or replace function public.saison_von(d date) returns text language sql immutable as $$
+  select case when extract(month from d) >= 7 then extract(year from d)::int || '/' || (extract(year from d)::int + 1)
+              else (extract(year from d)::int - 1) || '/' || extract(year from d)::int end $$;
+create table if not exists public.tipps (
+  spiel_id bigint not null references public.spiele(id) on delete cascade,
+  profile_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  wir numeric(3,1) not null check (wir between 0 and 8),
+  gegner numeric(3,1) not null check (gegner between 0 and 8),
+  geaendert timestamptz not null default now(),
+  primary key (spiel_id, profile_id)
+);
+alter table public.tipps enable row level security;
+-- Eigene Tipps immer, fremde erst ab Spielbeginn sichtbar
+create policy "tipps lesen" on public.tipps for select using (public.ist_mitglied() and (profile_id = auth.uid()
+  or exists (select 1 from public.spiele s where s.id = spiel_id and s.anpfiff <= now())));
+create policy "tipp abgeben" on public.tipps for insert with check (public.ist_mitglied() and profile_id = auth.uid()
+  and exists (select 1 from public.spiele s where s.id = spiel_id and s.anpfiff > now()));
+create policy "tipp aendern" on public.tipps for update using (profile_id = auth.uid()
+  and exists (select 1 from public.spiele s where s.id = spiel_id and s.anpfiff > now()))
+  with check (profile_id = auth.uid() and exists (select 1 from public.spiele s where s.id = spiel_id and s.anpfiff > now()));
+create policy "tipp loeschen" on public.tipps for delete using (profile_id = auth.uid()
+  and exists (select 1 from public.spiele s where s.id = spiel_id and s.anpfiff > now()));
+grant select, insert, update, delete on public.tipps to authenticated;
+grant all on public.tipps to service_role;
+
+-- Sieger abgeschlossener Saisons (letztes Spiel mindestens 3 Tage vorbei): 3 Punkte exakt, 1 Punkt Tendenz
+create or replace function public.tipp_sieger() returns table (saison text, profile_id uuid, punkte int)
+language sql stable security definer set search_path = public as $$
+  with erg as (
+    select s.id, public.saison_von((s.anpfiff at time zone 'Europe/Berlin')::date) sa, b.mp_wir, b.mp_gegner
+    from spiele s join spielberichte b on b.mannschaft = s.mannschaft and b.spieltag = s.spieltag
+      and public.saison_von(b.datum) = public.saison_von((s.anpfiff at time zone 'Europe/Berlin')::date)
+    where b.mp_wir is not null and b.mp_gegner is not null),
+  pkt as (
+    select e.sa, t.profile_id, sum(case when t.wir = e.mp_wir and t.gegner = e.mp_gegner then 3
+      when sign(t.wir - t.gegner) = sign(e.mp_wir - e.mp_gegner) then 1 else 0 end)::int p
+    from tipps t join erg e on e.id = t.spiel_id group by 1, 2),
+  fertig as (
+    select public.saison_von((anpfiff at time zone 'Europe/Berlin')::date) sa from spiele where anpfiff is not null
+    group by 1 having max(anpfiff) < now() - interval '3 days')
+  select p.sa, p.profile_id, p.p from pkt p join fertig f on f.sa = p.sa
+  where public.ist_mitglied() and p.p > 0 and p.p = (select max(p2.p) from pkt p2 where p2.sa = p.sa)
+  order by 1 $$;
+revoke all on function public.tipp_sieger() from public, anon;
+grant execute on function public.tipp_sieger() to authenticated;

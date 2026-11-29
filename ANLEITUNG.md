@@ -135,7 +135,19 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Taktik (auswärts):** Unter „Aufstellung → Taktik (auswärts)“ wählst du das Auswärtsspiel und trägst ein, was der Gegner auf den Zettel geschrieben hat (unbekannte Positionen bleiben „unbekannt“). Die App zeigt für jede Position die Siegchance unseres Spielers und schlägt die statistisch beste Aufstellung aus dem angehakten Kader vor, mit Chance auf Sieg, Unentschieden und Niederlage. Spieler lassen sich von Hand tauschen, die Prozente rechnen sich sofort neu. Der Vorstand kann die Aufstellung mit „In Aufstellung übernehmen“ eintragen. Grundlage sind die Einzelschnittlisten der Ligen von kegel-sport.info; der Vorstand lädt sie unten im Reiter als PDF hoch (mehrere auf einmal, die alte Liste derselben Liga wird ersetzt). Gerechnet wird mit Heimschnitt der Gegner und unserem Auswärtsschnitt, ein Duell zählt dabei nach Gesamtholz statt nach Satzpunkten, die Prozente sind also eine Näherung.
 
-**Profil oben rechts:** Im Profil springt die Leiste oben direkt zu Name, Push, Kalender, Teilen und Verwaltung.
+**Profil oben rechts:** Das Profil ist gruppiert in Meine Daten (Name und Geburtstag, Mein Konto), Einstellungen (Push, Kalender-Abo, Darstellung) und Verein (App teilen, Verwaltung für den Vorstand).
+
+**Startseite:** Der erste Reiter „Start“ zeigt oben das nächste eigene Spiel mit Countdown, Treffpunkt bzw. Abfahrt und dem eigenen Status (spielt, Ersatz, zugesagt, abgesagt, nicht gemeldet). Darunter steht „Offen für dich“ mit fehlenden Rückmeldungen der nächsten Spieltage (direkt zu- oder absagen) und offenen Tipps, dann Kacheln zu Training, nächstem Geburtstag oder Jubiläum, Tabellenplatz der Stammmannschaft und Tippspiel. Ein Tipp auf das Spiel oder eine Kachel öffnet den passenden Bereich. Darunter folgen wie bisher Geburtstage, Termine, Abstimmungen und News.
+
+**Mannschaftsfarben:** Männer 1 ist blau, Mixed 1 türkis, Mixed 2 lila; Randfarbe und Etikett zeigen das überall gleich (Aufstellung, Start, Ergebnisse, Tabelle, Tippspiel). Heim oder Auswärts steht rechts als Etikett.
+
+**Formkurve:** In der Tabelle steht bei jeder Mannschaft die Form der letzten fünf Spiele (grün Sieg, grau Unentschieden, rot Niederlage, neuestes rechts) und neben dem Platz ▲/▼, um wie viele Plätze sich die Mannschaft seit dem vorher hochgeladenen Stand verändert hat. Beides stammt aus den hochgeladenen Tabellen; fehlt eine Woche, fehlen deren Spiele in der Form.
+
+**Tippspiel:** Unter Schnitt → Tippspiel tippt jeder die Mannschaftspunkte unserer Spiele (8 MP, bei Mixed 2 6 MP; die zweite Zahl ergänzt sich). Exakt 3 Punkte, richtige Tendenz 1 Punkt. Tippschluss ist Spielbeginn, fremde Tipps sind erst ab dann sichtbar. Gewertet wird, sobald der Spielbericht hochgeladen ist. Ist das letzte Spiel der Saison 3 Tage vorbei, steht der Sieger fest und trägt dauerhaft einen 🏆 am Namen (bei mehreren Siegen 🏆×2 usw.).
+
+**Dunkelmodus:** Die App folgt automatisch der Hell-/Dunkel-Einstellung des Handys. Unter 👤 → Darstellung lässt sich Automatisch, Hell oder Dunkel fest wählen (gilt pro Gerät).
+
+**Neue Version:** Kommt ein Update, erscheint oben „Neue Version verfügbar – Jetzt aktualisieren“; ein Tipp lädt die App neu.
 
 **Kasse:** Unten im Reiter 💶 Kasse steht alles rund ums Geld: „Mein Konto“, „Fehlwurf-Geld“ und „Fahrgeld“. Unter „Mein Konto“ sieht jeder sein Fehlwurf-Geld und Fahrgeld je Saison, ob es schon erledigt ist, und den Betrag nach Gegenrechnung.
 

@@ -12,7 +12,39 @@ import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebniss
 import { neuesPdf, tabelle, ueberschrift, absatz, speichern } from './pdf.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-const S = { session: null, ich: null, mitglieder: [], tab: 'news', sub: {}, cache: {}, entwurf: null };
+const S = { session: null, ich: null, mitglieder: [], tab: 'news', sub: {}, cache: {}, entwurf: null, sieger: new Map(), update: false };
+
+// ---------- Darstellung (hell/dunkel) ----------
+const THEMA_KEY = 'skc-thema';
+const themaWahl = () => { try { return localStorage.getItem(THEMA_KEY) || 'auto'; } catch { return 'auto'; } };
+function wendeThemaAn() {
+  const w = themaWahl();
+  const dunkel = w === 'dunkel' || (w === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.thema = dunkel ? 'dunkel' : 'hell';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dunkel ? '#0b1730' : '#1f3864');
+}
+wendeThemaAn();
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', wendeThemaAn);
+
+// ---------- Hinweis auf neue Version ----------
+const VERSION = new URL(import.meta.url).searchParams.get('v');
+const updateHtml = () => S.update ? '<div class="updatebanner" id="updateBanner">🔄 Neue Version verfügbar <button id="updateKnopf">Jetzt aktualisieren</button></div>' : '';
+function bindeUpdate() { const k = document.getElementById('updateKnopf'); if (k) k.onclick = () => location.reload(); }
+async function pruefeUpdate() {
+  if (!VERSION || S.update) return;
+  try {
+    navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {});
+    const t = await (await fetch('./index.html?pruef=' + Date.now(), { cache: 'no-store' })).text();
+    const m = t.match(/app\.js\?v=(\d+)/);
+    if (m && m[1] !== VERSION) {
+      S.update = true;
+      const h = document.querySelector('#app header');
+      if (h && !document.getElementById('updateBanner')) { h.insertAdjacentHTML('afterend', updateHtml()); bindeUpdate(); }
+    }
+  } catch { /* offline */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pruefeUpdate(); });
+setInterval(pruefeUpdate, 30 * 60e3);
 
 // ---------- Helfer ----------
 const $ = s => document.querySelector(s);
@@ -20,6 +52,10 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const vorstand = () => S.ich?.rolle === 'vorstand';
 const name = p => p ? `${p.vorname} ${p.nachname}`.trim() : '?';
 const person = id => S.mitglieder.find(m => m.id === id);
+// Pokal für Tippspiel-Sieger früherer Saisons
+const pokal = id => { const l = S.sieger.get(id); return l?.length ? ` <span class="pokal" title="Tippspiel-Sieger ${l.join(', ')}">🏆${l.length > 1 ? '×' + l.length : ''}</span>` : ''; };
+const nameP = id => esc(name(person(id))) + pokal(id);
+const teamBadge = m => `<span class="team t${m}">${MANNSCHAFTEN[m]}</span>`;
 const TZ = { timeZone: 'Europe/Berlin' };
 const fDatum = d => d ? new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }) : '–';
 const fZeit = d => d ? new Date(d).toLocaleTimeString('de-DE', { ...TZ, hour: '2-digit', minute: '2-digit' }) : '–';
@@ -97,8 +133,14 @@ async function starteApp() {
     sb.functions.invoke('push', { body: { typ: 'registrierung' } }).catch(() => {});
     return zeigeWarten();
   }
-  await ladeMitglieder();
+  await Promise.all([ladeMitglieder(), ladeSieger()]);
   render();
+  pruefeUpdate();
+}
+async function ladeSieger() {
+  const { data } = await sb.rpc('tipp_sieger');
+  S.sieger = new Map();
+  for (const r of data ?? []) { if (!S.sieger.has(r.profile_id)) S.sieger.set(r.profile_id, []); S.sieger.get(r.profile_id).push(r.saison); }
 }
 
 function zeigeLogin(modus = 'login') {
@@ -161,7 +203,7 @@ function zeigeWarten() {
 
 // ---------- Rahmen ----------
 const TABS = [
-  ['news', 'News', '📰'], ['training', 'Training', '🎳'], ['spiele', 'Aufstellung', '📋'],
+  ['news', 'Start', '🏠'], ['training', 'Training', '🎳'], ['spiele', 'Aufstellung', '📋'],
   ['schnitt', 'Schnitt', '📊'], ['kasse', 'Kasse', '💶'], ['einsatz', 'Einsatz', '🛠️'],
 ];
 
@@ -170,9 +212,10 @@ async function render() {
     <header><span>${esc(VEREIN)}</span><span class="kopfknoepfe">
       <button class="profilknopf ${S.tab === 'mitglieder' ? 'an' : ''}" data-tab="mitglieder" aria-label="Mitglieder"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.7 2.9-6 6.5-6s6.5 2.3 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2c3 .2 5 2.2 5 5.3"/></svg>Mitglieder</button>
       <button class="profilknopf ${S.tab === 'profil' ? 'an' : ''}" data-tab="profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Profil</button></span></header>
-    <main id="inhalt"><p class="laden">Lädt …</p></main>
+    ${updateHtml()}<main id="inhalt"><p class="laden">Lädt …</p></main>
     <nav>${TABS.map(([id, t, i]) => `<button data-tab="${id}" class="${S.tab === id ? 'an' : ''}"><span>${i}</span>${t}</button>`).join('')}</nav>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub.profil = null; S.sub.mitglied = null; scrollTo(0, 0); render(); });
+  bindeUpdate();
   const views = { news, training, spiele, schnitt, kasse: schnitt, einsatz, profil, mitglieder };
   try { await (views[S.tab] ?? news)(); } catch (e) { console.error(e); $('#inhalt').innerHTML = `<p class="fehlertext">Fehler: ${esc(e.message)}</p>`; }
 }
@@ -188,7 +231,10 @@ async function news() {
     pruef(sb.from('termine').select('*').gte('beginn', new Date(Date.now() - 180 * 864e5).toISOString()).order('beginn')),
     pruef(sb.from('termin_antworten').select('*')),
   ]);
+  const start = await startHtml();
   inhalt(`
+    ${start.html}
+    <h3 class="zwischen">Neuigkeiten und Termine</h3>
     ${festeHtml()}
     ${vorstand() ? `<details class="karte aktion"><summary>＋ Neuer Termin</summary>
       <form id="terminForm"><label>Was<input name="titel" required maxlength="120" placeholder="z. B. Weihnachtsfeier"></label>
@@ -206,7 +252,7 @@ async function news() {
     ${termineHtml(termine, antworten)}
     ${umfragenHtml(umfragen, stimmen)}
     ${liste.length ? liste.map(n => `<article class="karte">
-      <div class="meta">${fDatum(n.created_at)} · ${esc(name(person(n.erstellt_von)))}</div>
+      <div class="meta">${fDatum(n.created_at)} · ${nameP(n.erstellt_von)}</div>
       <h3>${esc(n.titel)}</h3><p class="text">${esc(n.text).replace(/\n/g, '<br>')}</p>
       ${vorstand() ? `<button class="link rot" data-del="${n.id}">Löschen</button>` : ''}</article>`).join('')
       : '<p class="leer">Noch keine Neuigkeiten.</p>'}`);
@@ -216,12 +262,87 @@ async function news() {
     if (f.push) await sendePush(f.titel, f.text.slice(0, 120), '?tab=news');
     news();
   });
+  start.binde();
   bindeUmfragen(umfragen, stimmen);
   bindeTermine(termine, antworten);
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('Nachricht löschen?')) return;
     await pruef(sb.from('news').delete().eq('id', b.dataset.del), 'Gelöscht'); news();
   });
+}
+
+// ---------- Startseite: alles Wichtige auf einen Blick ----------
+const berlinIso = d => new Intl.DateTimeFormat('sv-SE', TZ).format(new Date(d));
+const tageBisDatum = d => Math.round((Date.parse(berlinIso(d)) - Date.parse(heuteIso())) / 864e5);
+const kurzTag = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit' });
+
+async function startHtml() {
+  const jetzt = Date.now();
+  const [{ spiele: sp, orte, auf }, verf, train, tabs, tipps] = await Promise.all([
+    ladeSpiele(),
+    pruef(sb.from('verfuegbarkeit').select('*').eq('profile_id', S.ich.id)),
+    pruef(sb.from('training').select('uhrzeit').eq('datum', trainingstag()).eq('profile_id', S.ich.id)),
+    pruef(sb.from('liga_tabellen').select('mannschaft, spieltag, daten').eq('saison', saisonVon()).order('spieltag', { ascending: false })),
+    pruef(sb.from('tipps').select('spiel_id').eq('profile_id', S.ich.id)),
+  ]);
+  const kommend = sp.filter(s => s.anpfiff && new Date(s.anpfiff) > jetzt - 3 * 3600e3).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff));
+  const meineAuf = auf.filter(a => a.profile_id === S.ich.id);
+  const imAufgebot = kommend.find(s => meineAuf.some(a => a.spiel_id === s.id));
+  const meinTeam = kommend.find(s => s.mannschaft === S.ich.mannschaft);
+  const sp1 = imAufgebot && !(meinTeam && new Date(imAufgebot.anpfiff) - new Date(meinTeam.anpfiff) > 2 * 864e5) ? imAufgebot : meinTeam ?? kommend[0];
+  const verfVon = s => verf.find(v => v.saison === saisonVon(s.anpfiff) && v.spieltag === s.spieltag)?.status;
+  let spielKarte = '';
+  if (sp1) {
+    const o = orte.find(x => x.id === sp1.spielort_id), t = tageBisDatum(sp1.anpfiff);
+    const a = meineAuf.find(x => x.spiel_id === sp1.id), v = verfVon(sp1);
+    const status = a ? (a.position >= 7 ? ['🔁', 'Ersatz'] : ['✔', 'du spielst']) : v === 'ja' ? ['✅', 'zugesagt'] : v === 'nein' ? ['❌', 'abgesagt'] : ['❔', 'nicht gemeldet'];
+    const treff = sp1.heim ? [fZeit(ankunft(sp1.anpfiff)), 'Treffpunkt Stüble'] : o ? [fZeit(abfahrt(sp1.anpfiff, o.minuten_einfach)), 'Abfahrt Halle'] : ['–', 'Abfahrt'];
+    spielKarte = `<div class="karte spiel t${sp1.mannschaft} klickbar" data-geh="spiele" data-st="${sp1.spieltag}">
+      <div class="spielkopf">${teamBadge(sp1.mannschaft)}<span class="badge ort ${sp1.heim ? 'heim' : 'ausw'}">${sp1.heim ? 'Heim' : 'Auswärts'}</span></div>
+      <h3>${sp1.heim ? 'gegen' : 'bei'} ${esc(sp1.gegner)}</h3>
+      <div class="meta">${kurzTag(sp1.anpfiff)} · ${fZeit(sp1.anpfiff)} Uhr · ${esc(o?.name ?? '')}</div>
+      <div class="zaehler"><div><b>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : t}</b><small>${t > 1 ? 'Tage' : '&nbsp;'}</small></div>
+        <div><b>${treff[0]}</b><small>${treff[1]}</small></div><div><b>${status[0]}</b><small>${status[1]}</small></div></div></div>`;
+  }
+  // Offen: fehlende Rückmeldungen für die nächsten zwei Spieltage und Tipps der nächsten 14 Tage
+  const tage = [...new Map(kommend.filter(s => new Date(s.anpfiff) < jetzt + 21 * 864e5).map(s => [saisonVon(s.anpfiff) + '|' + s.spieltag, s])).values()].slice(0, 2);
+  const fehlt = S.ich.rolle === 'passiv' ? [] : tage.filter(s => !verfVon(s));
+  const getippt = new Set(tipps.map(x => x.spiel_id));
+  const tippOffen = kommend.filter(s => new Date(s.anpfiff) > jetzt && new Date(s.anpfiff) < jetzt + 14 * 864e5 && !getippt.has(s.id));
+  const offen = fehlt.length || tippOffen.length ? `<div class="karte offen"><h3>Offen für dich</h3>
+    ${fehlt.map(s => `<div class="offenzeile"><span>Spieltag ${s.spieltag} am ${kurzTag(s.anpfiff)}: Kannst du spielen?</span>
+      <span class="knoepfe"><button class="btn klein gruen" data-smelde="ja" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Ich kann</button>
+      <button class="btn klein zweit" data-smelde="nein" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Ich kann nicht</button></span></div>`).join('')}
+    ${tippOffen.length ? `<div class="offenzeile"><span>${tippOffen.length === 1 ? '1 Tipp' : tippOffen.length + ' Tipps'} offen, Tippschluss ${kurzTag(tippOffen[0].anpfiff)} ${fZeit(tippOffen[0].anpfiff)} Uhr</span>
+      <span class="knoepfe"><button class="btn klein" data-geh="schnitt" data-sub2="tipp">Jetzt tippen</button></span></div>` : ''}</div>` : '';
+  // Kacheln
+  const fest = anstehendeFeste(S.mitglieder.filter(m => m.freigegeben || !m.konto), 366)[0];
+  const tm = S.ich.mannschaft && tabs.some(x => x.mannschaft === S.ich.mannschaft) ? S.ich.mannschaft : tabs[0]?.mannschaft;
+  const tab = tabs.find(x => x.mannschaft === tm), wir = tab?.daten.tabelle.find(r => istWir(r.team));
+  const kachel = (titel, wert, unten, geh = '', extra = '') => `<div class="kachel ${geh ? 'klickbar' : ''}" ${geh ? `data-geh="${geh}" ${extra}` : ''}><span class="klein">${titel}</span><strong>${wert}</strong><span class="klein">${unten}</span></div>`;
+  const kacheln = `<div class="kacheln start">
+    ${kachel(`🎳 Training ${kurzTag(trainingstag() + 'T12:00:00Z')}`, train.length ? train.map(x => x.uhrzeit + ':00').join(' + ') + ' Uhr' : 'nicht eingetragen', train.length ? 'du bist dabei' : umfrageOffen() ? 'Umfrage läuft' : 'Umfrage geschlossen', 'training')}
+    ${fest ? kachel(fest.art === 'geburtstag' ? '🎂 Nächster Geburtstag' : '🎉 Nächstes Jubiläum', esc(fest.p.vorname + ' ' + fest.p.nachname.slice(0, 1) + '.'), fest.inTagen === 0 ? 'heute' : fest.inTagen === 1 ? 'morgen' : `in ${fest.inTagen} Tagen`) : ''}
+    ${wir ? kachel(`📊 Tabelle ${MANNSCHAFTEN[tm]}`, `Platz ${wir.pl}`, `${esc(wir.gesamt?.tp ?? '')} Punkte nach ${tab.spieltag}. ST`, 'schnitt', `data-sub2="tabelle" data-tabm="${tm}"`) : ''}
+    ${kachel('🎯 Tippspiel', tippOffen.length ? `${tippOffen.length} offen` : 'alles getippt', 'Mannschaftspunkte tippen', 'schnitt', 'data-sub2="tipp"')}
+  </div>`;
+  const binde = () => {
+    document.querySelectorAll('#inhalt [data-geh]').forEach(el => el.onclick = e => {
+      e.stopPropagation();
+      if (el.dataset.st) S.sub.spieltag = +el.dataset.st;
+      if (el.dataset.sub2) { S.sub.schnitt = el.dataset.sub2; S.sub.spieler = null; }
+      if (el.dataset.tabm) S.sub.tabM = +el.dataset.tabm;
+      S.tab = el.dataset.geh; render(); scrollTo(0, 0);
+    });
+    document.querySelectorAll('[data-smelde]').forEach(b => b.onclick = async () => {
+      const saison = b.dataset.ssa, spieltag = +b.dataset.sst, status = b.dataset.smelde;
+      await pruef(sb.from('verfuegbarkeit').upsert({ saison, spieltag, profile_id: S.ich.id, status, geaendert: new Date().toISOString() }), status === 'ja' ? 'Zugesagt' : 'Abgesagt');
+      if (status === 'nein' && meineAuf.some(a => kommend.some(s => s.id === a.spiel_id && s.spieltag === spieltag && saisonVon(s.anpfiff) === saison)))
+        sb.functions.invoke('push', { body: { typ: 'absage', saison, spieltag, profile_id: S.ich.id } }).catch(() => {});
+      news();
+    });
+  };
+  return { html: `<h2 class="hallo">Hallo ${esc(S.ich.vorname)}${pokal(S.ich.id)}</h2>${spielKarte}${offen}${kacheln}`, binde };
 }
 
 // ---------- Geburtstage und Jubiläen ----------
@@ -396,7 +517,7 @@ async function training() {
         <div class="slotkopf"><span><strong>${h}:00 Uhr</strong> <span class="badge ${voll ? 'rot' : 'gruen'}">${voll ? 'voll' : `${frei} frei`}</span></span>
         ${offen ? (ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>`
           : voll ? '' : `<button class="btn klein" data-ein="${h}">Eintragen</button>`) : ''}</div>
-        ${da.length ? `<ul class="namen kompakt">${da.map(e => `<li>${esc(name(person(e.profile_id)))}
+        ${da.length ? `<ul class="namen kompakt">${da.map(e => `<li>${nameP(e.profile_id)}
           ${vorstand() && e.profile_id !== S.ich.id ? `<button class="link rot" data-raus="${e.id}">entfernen</button>` : ''}</li>`).join('')}</ul>`
           : '<p class="klein grau">Noch niemand eingetragen.</p>'}
       </div>`;
@@ -595,13 +716,13 @@ async function spiele() {
   const rueck = new Map(rueckListe.map(r => [r.profile_id, r.status]));
   const karten = [1, 2, 3].map(m => {
     const s = spListe.find(x => x.spieltag === st && x.mannschaft === m);
-    if (!s) return `<div class="karte spiel frei"><div class="spielkopf"><strong>${MANNSCHAFTEN[m]}</strong><span class="badge grau">Spielfrei</span></div></div>`;
+    if (!s) return `<div class="karte spiel frei"><div class="spielkopf">${teamBadge(m)}<span class="badge grau">Spielfrei</span></div></div>`;
     const o = ort(s.spielort_id);
     const leute = auf.filter(a => a.spiel_id === s.id).sort((a, b) => a.position - b.position);
     const ab = !s.heim && o ? abfahrt(s.anpfiff, o.minuten_einfach) : null;
     const bearbeiten = S.sub.bearbeite === s.id;
-    return `<div class="karte spiel ${s.heim ? 'heim' : 'auswaerts'}">
-      <div class="spielkopf"><strong>${MANNSCHAFTEN[m]}</strong><span class="badge ort ${s.heim ? 'heim' : 'ausw'}">${s.heim ? '<span class="ha h">H</span>Heimspiel' : '<span class="ha a">A</span>Auswärts'}</span></div>
+    return `<div class="karte spiel t${m}">
+      <div class="spielkopf">${teamBadge(m)}<span class="badge ort ${s.heim ? 'heim' : 'ausw'}">${s.heim ? '<span class="ha h">H</span>Heimspiel' : '<span class="ha a">A</span>Auswärts'}</span></div>
       <h3>gegen ${esc(s.gegner)}</h3>
       <dl class="fakten">
         <dt>Spielbeginn</dt><dd>${fDatum(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr</dd>
@@ -613,7 +734,7 @@ async function spiele() {
         ${s.hinweis ? `<dt>Hinweis</dt><dd>${esc(s.hinweis)}</dd>` : ''}
       </dl>
       ${bearbeiten ? aufstellungEditor(s, leute, rueck) : `
-        <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${esc(name(person(a.profile_id)))}</li>`).join('')
+        <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}</li>`).join('')
           : '<li class="frei">Aufstellung noch offen</li>'}</ol>
         ${vorstand() ? `<button class="btn zweit" data-bearb="${s.id}">Aufstellung bearbeiten</button>
           <button class="link" data-spieledit="${s.id}">Spieldaten ändern</button>` : ''}`}
@@ -1055,7 +1176,7 @@ async function schnitt() {
   const kasse = S.tab === 'kasse';
   const sub = kasse ? (S.sub.kasse ?? 'konto') : (S.sub.schnitt ?? 'liste');
   const reiter = kasse ? [['konto', 'Mein Konto'], ['fwgeld', 'Fehlwurf-Geld'], ['fahrgeld', 'Fahrgeld']]
-    : [['liste', 'Schnittliste'], ['ergebnisse', 'Ergebnisse'], ['tabelle', 'Tabelle'], ['historie', 'Historie'], ['jahr', 'Dein Jahr'], ...(vorstand() ? [['berichte', 'Berichte']] : [])];
+    : [['liste', 'Schnittliste'], ['ergebnisse', 'Ergebnisse'], ['tabelle', 'Tabelle'], ['tipp', 'Tippspiel'], ['historie', 'Historie'], ['jahr', 'Dein Jahr'], ...(vorstand() ? [['berichte', 'Berichte']] : [])];
   const kopf = `<div class="reiter">${reiter.map(([id, t]) => `<button data-sub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
   const binde = () => document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.sub[kasse ? 'kasse' : 'schnitt'] = b.dataset.sub; S.sub.spieler = null; schnitt(); });
   if (sub === 'konto') { inhalt(kopf + await meinKontoHtml()); binde(); return; }
@@ -1069,6 +1190,7 @@ async function schnitt() {
   const fertig = () => { binde(); bindeSaison(schnitt); bindeKasse(sw.saison); };
   if (sub === 'fahrgeld') { await fahrgeldAnsicht(kopfS, sw.saison); fertig(); return; }
   if (sub === 'tabelle') { await tabellenAnsicht(kopfS, sw.saison); fertig(); return; }
+  if (sub === 'tipp') { await tippAnsicht(kopfS, sw.saison); fertig(); return; }
 
   const erg = (await pruef(sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag, datum, gegner)').limit(5000)))
     .filter(e => inSaison(e.spielberichte.datum, sw.saison))
@@ -1159,7 +1281,7 @@ async function ergebnisAnsicht(kopf, saison, erg) {
     const tp = l.reduce((a, b) => a + (b.tp_wir ?? 0), 0), tpg = l.reduce((a, b) => a + (b.tp_gegner ?? 0), 0);
     const schnitt = mitHolz.length ? mitHolz.reduce((a, b) => a + b.holz_wir, 0) / mitHolz.length : null;
     const fehltGegner = l.some(b => b.holz_gegner == null && !b.hinweis);
-    return `<div class="karte"><h3>${MANNSCHAFTEN[m]}</h3>
+    return `<div class="karte"><h3>${teamBadge(m)}</h3>
       <div class="kennzahlen"><div><span>Bilanz S-U-N</span><strong>${z.S}-${z.U}-${z.N}</strong></div><div><span>Punkte</span><strong>${tp}:${tpg}</strong></div>
         <div><span>Ø Holz</span><strong>${schnitt ? Math.round(schnitt) : '–'}</strong></div><div><span>Bestes</span><strong>${mitHolz.length ? Math.max(...mitHolz.map(b => b.holz_wir)) : '–'}</strong></div></div>
       <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Gegner</th><th>Holz</th><th>MP</th><th></th></tr></thead><tbody>
@@ -1205,14 +1327,36 @@ async function tabellenAnsicht(kopf, saison) {
   const vz = x => x == null ? '' : (x > 0 ? '+' : '') + zahl1(x);
   // Platzverlauf unserer Mannschaft aus allen hochgeladenen Ständen
   const verlauf = stande.slice().reverse().map(x => ({ st: x.spieltag, pl: x.daten.tabelle.find(r => istWir(r.team))?.pl })).filter(x => x.pl);
+  // Formkurve (letzte 5 Spiele) aus allen hochgeladenen Ständen bis zum angezeigten Spieltag
+  const bisher = t ? stande.filter(x => x.spieltag <= t.spieltag).slice().reverse() : [];
+  const form = team => {
+    const gesehen = new Set(), l = [];
+    for (const x of bisher) for (const b of x.daten.begegnungen ?? []) {
+      if (!b.mp || (b.heim !== team && b.gast !== team)) continue;
+      const k = b.heim + '|' + b.gast; if (gesehen.has(k)) continue; gesehen.add(k);
+      const [h, g] = b.mp.split(':').map(v => parseFloat(v.replace(',', '.')));
+      const w = b.heim === team ? h - g : g - h;
+      l.push({ a: w > 0 ? 'S' : w < 0 ? 'N' : 'U', txt: `${b.heim} – ${b.gast} ${b.mp}` });
+    }
+    return l.slice(-5);
+  };
+  const vorher = t ? stande.find(x => x.spieltag < t.spieltag) : null;
+  const platzPfeil = r => {
+    const alt = vorher?.daten.tabelle.find(x => x.team === r.team)?.pl;
+    if (!alt || alt === r.pl) return '';
+    return alt > r.pl ? `<span class="pf hoch" title="vorher ${alt}.">▲${alt - r.pl}</span>` : `<span class="pf runter" title="vorher ${alt}.">▼${r.pl - alt}</span>`;
+  };
+  const mitForm = d?.tabelle.some(r => form(r.team).length);
+  const formHtml = team => `<span class="form">${form(team).map(f => `<i class="${f.a}" title="${esc(f.txt)}"></i>`).join('')}</span>`;
   const tabelleHtml = d ? `<div class="tabelle"><table class="ligatab">
-      <thead><tr><th>Pl.</th><th class="links">Mannschaft</th><th>Sp.</th><th>Pkt.</th><th>MP</th><th>±</th><th>Ø Kegel</th></tr></thead>
-      <tbody>${d.tabelle.map(r => { const w = r[ansicht] ?? {}; return `<tr class="${istWir(r.team) ? 'ich' : ''}"><td>${r.pl}</td><td class="links name">${esc(r.team)}</td>
-        <td>${w.sp ?? ''}</td><td class="fett">${esc(w.tp ?? '')}</td><td>${w.mp == null ? '' : zahl1(w.mp)}</td><td class="${w.diff > 0 ? 'gruentext' : w.diff < 0 ? 'rot' : ''}">${vz(w.diff)}</td><td>${w.kegel ?? ''}</td></tr>`; }).join('')}</tbody></table></div>` : '';
+      <thead><tr><th>Pl.</th><th class="links">Mannschaft</th><th>Sp.</th><th>Pkt.</th>${mitForm ? '<th class="links">Form</th>' : ''}<th>MP</th><th>±</th><th>Ø Kegel</th></tr></thead>
+      <tbody>${d.tabelle.map(r => { const w = r[ansicht] ?? {}; return `<tr class="${istWir(r.team) ? 'ich' : ''}"><td>${r.pl}${platzPfeil(r)}</td><td class="links name">${esc(r.team)}</td>
+        <td>${w.sp ?? ''}</td><td class="fett">${esc(w.tp ?? '')}</td>${mitForm ? `<td class="links">${formHtml(r.team)}</td>` : ''}<td>${w.mp == null ? '' : zahl1(w.mp)}</td><td class="${w.diff > 0 ? 'gruentext' : w.diff < 0 ? 'rot' : ''}">${vz(w.diff)}</td><td>${w.kegel ?? ''}</td></tr>`; }).join('')}</tbody></table></div>
+      ${mitForm ? `<p class="klein legende-form"><span class="form"><i class="S"></i></span> Sieg <span class="form"><i class="U"></i></span> Unentschieden <span class="form"><i class="N"></i></span> Niederlage · neuestes rechts. ${vorher ? `▲▼ Plätze seit Spieltag ${vorher.spieltag}.` : ''} Die Form stammt aus den hochgeladenen Tabellen.</p>` : ''}` : '';
   const spiel = (b, mitErg) => `<div class="zeile-karte ${istWir(b.heim) || istWir(b.gast) ? 'wir' : ''}"><span>${esc(b.heim)}<br>${esc(b.gast)}${b.ort ? `<br><span class="klein grau">${esc(b.ort)}${b.hinweis ? ' · ' + esc(b.hinweis) : ''}</span>` : ''}</span>
     <span class="rechts">${mitErg ? (b.mp ? `<strong>${esc(b.mp)}</strong><br><span class="klein grau">${esc(b.kegel)}</span>` : `<span class="klein">${esc(b.status || 'offen')}</span>`) : `<span class="klein">${esc(b.datum)}</span>`}</span></div>`;
   inhalt(kopf + `
-    ${mannschaften.length ? `<div class="reiter klein-reiter">${mannschaften.map(x => `<button data-tabm="${x}" class="${x === m ? 'an' : ''}">${MANNSCHAFTEN[x]}</button>`).join('')}</div>` : ''}
+    ${mannschaften.length ? `<div class="reiter klein-reiter">${mannschaften.map(x => `<button data-tabm="${x}" class="${x === m ? 'an' : ''}"><i class="punkt t${x}"></i>${MANNSCHAFTEN[x]}</button>`).join('')}</div>` : ''}
     ${d ? `<div class="karte"><h2>${esc(d.liga)}</h2>
       <p class="klein">Stand nach dem ${d.spieltag}. Spieltag · ${esc(t.stand)}</p>
       ${stande.length > 1 ? `<label>Stand<select id="tabST">${stande.map(x => `<option value="${x.spieltag}" ${x === t ? 'selected' : ''}>nach Spieltag ${x.spieltag}</option>`).join('')}</select></label>` : ''}
@@ -1249,6 +1393,82 @@ async function tabellenAnsicht(kopf, saison) {
         S.sub.tabM = mann; S.sub.tabST = null;
       } catch (err) { console.error(err); toast(`${f.name}: ${err.message}`, true); }
     }
+    schnitt();
+  });
+}
+
+// ----- Tippspiel: Mannschaftspunkte unserer Spiele tippen -----
+const maxMP = m => m === 3 ? 6 : 8;   // Mixed 2 spielt 4er (6 MP), sonst 6er (8 MP)
+const mp = x => zahl1(+x);
+async function tippAnsicht(kopf, saison) {
+  const [spAlle, tipps, berichte] = await Promise.all([
+    pruef(sb.from('spiele').select('*').order('anpfiff')),
+    pruef(sb.from('tipps').select('*')),
+    pruef(sb.from('spielberichte').select('mannschaft, spieltag, datum, mp_wir, mp_gegner')),
+  ]);
+  const jetzt = Date.now();
+  const sp = spAlle.filter(s => s.anpfiff && inSaison(s.anpfiff, saison));
+  const ergebnis = s => berichte.find(b => b.mannschaft === s.mannschaft && b.spieltag === s.spieltag && inSaison(b.datum, saison) && b.mp_wir != null && b.mp_gegner != null);
+  const punkte = (t, e) => !e ? null : (+t.wir === +e.mp_wir && +t.gegner === +e.mp_gegner) ? 3
+    : Math.sign(t.wir - t.gegner) === Math.sign(e.mp_wir - e.mp_gegner) ? 1 : 0;
+  // Rangliste
+  const stand = new Map();
+  for (const s of sp) {
+    const e = ergebnis(s); if (!e) continue;
+    for (const t of tipps.filter(x => x.spiel_id === s.id)) {
+      const z = stand.get(t.profile_id) ?? { id: t.profile_id, p: 0, exakt: 0, n: 0 };
+      const p = punkte(t, e); z.p += p; z.n++; if (p === 3) z.exakt++; stand.set(t.profile_id, z);
+    }
+  }
+  const rang = [...stand.values()].sort((a, b) => b.p - a.p || b.exakt - a.exakt);
+  rang.forEach((z, i) => { z.pl = i && rang[i - 1].p === z.p && rang[i - 1].exakt === z.exakt ? rang[i - 1].pl : i + 1; });
+  const meine = new Map(tipps.filter(t => t.profile_id === S.ich.id).map(t => [t.spiel_id, t]));
+  const offen = sp.filter(s => new Date(s.anpfiff) > jetzt);
+  const zeigen = offen.filter((s, i) => i < 3 || new Date(s.anpfiff) < jetzt + 21 * 864e5).slice(0, 9);
+  const vergangen = sp.filter(s => new Date(s.anpfiff) <= jetzt).reverse();
+  const letzterTag = vergangen[0] ? vergangen.filter(s => s.spieltag === vergangen[0].spieltag) : [];
+  const sieger = [...S.sieger.entries()].flatMap(([id, l]) => l.map(sa => ({ id, sa }))).sort((a, b) => b.sa.localeCompare(a.sa));
+  const gegnerTxt = s => `${s.heim ? 'gegen' : 'bei'} ${esc(s.gegner)}`;
+  inhalt(kopf + `
+    <div class="karte"><h2>🎯 Tippspiel ${saison}</h2>
+      <details class="hilfe"><summary>ℹ️ So funktioniert's</summary><p class="klein">Getippt werden die Mannschaftspunkte (MP) unserer Spiele: 8 MP bei Männer 1 und Mixed 1, 6 MP bei Mixed 2. Tippst du die eine Zahl, ergänzt sich die andere. Exaktes Ergebnis 3 Punkte, richtige Tendenz (Sieg, Unentschieden, Niederlage) 1 Punkt. Tippschluss ist Spielbeginn, die Tipps der anderen siehst du ab dann. Gewertet wird, sobald der Spielbericht hochgeladen ist. Wer am Saisonende vorne liegt, bekommt den 🏆 dauerhaft an seinen Namen.</p></details></div>
+    ${zeigen.length ? `<form class="karte" id="tippForm"><h3>Deine Tipps</h3>
+      ${zeigen.map(s => { const t = meine.get(s.id), m = maxMP(s.mannschaft); return `<div class="tippzeile">
+        <div class="tippinfo">${teamBadge(s.mannschaft)} <span>${gegnerTxt(s)}</span><br><span class="klein grau">${kurzTag(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr · ${s.heim ? 'Heim' : 'Auswärts'}</span></div>
+        <div class="tippfelder"><input type="number" inputmode="decimal" step="0.5" min="0" max="${m}" name="w${s.id}" data-max="${m}" data-paar="g${s.id}" value="${t ? +t.wir : ''}" aria-label="Wir">
+        <b>:</b><input type="number" inputmode="decimal" step="0.5" min="0" max="${m}" name="g${s.id}" data-max="${m}" data-paar="w${s.id}" value="${t ? +t.gegner : ''}" aria-label="Gegner"></div></div>`; }).join('')}
+      <button class="btn voll">Tipps speichern</button></form>`
+      : `<p class="leer">${sp.length ? 'Für diese Saison stehen keine Spiele mehr an.' : 'Noch kein Spielplan für diese Saison.'}</p>`}
+    <div class="karte"><h3>Rangliste</h3>
+      ${rang.length ? `<table class="tipprang"><thead><tr><th>Pl.</th><th class="links">Name</th><th>Pkt.</th><th>Exakt</th><th>Tipps</th></tr></thead>
+        <tbody>${rang.map(z => `<tr class="${z.id === S.ich.id ? 'ich' : ''}"><td>${z.pl}.</td><td class="links">${nameP(z.id)}</td><td class="fett">${z.p}</td><td>${z.exakt}</td><td>${z.n}</td></tr>`).join('')}</tbody></table>`
+        : '<p class="klein grau">Noch keine gewerteten Tipps. Die Rangliste füllt sich, sobald die ersten Spielberichte nach Tippbeginn hochgeladen sind.</p>'}</div>
+    ${letzterTag.length ? `<details class="karte"><summary>Alle Tipps vom ${letzterTag[0].spieltag}. Spieltag</summary>
+      ${letzterTag.map(s => { const e = ergebnis(s), alle = tipps.filter(t => t.spiel_id === s.id);
+        return `<h4 class="tipph">${teamBadge(s.mannschaft)} ${gegnerTxt(s)} ${e ? `<strong>${mp(e.mp_wir)}:${mp(e.mp_gegner)}</strong>` : '<span class="klein grau">Ergebnis fehlt</span>'}</h4>
+        ${alle.length ? `<ul class="tippliste">${alle.map(t => { const p = punkte(t, e); return `<li><span>${nameP(t.profile_id)}</span><span>${mp(t.wir)}:${mp(t.gegner)}${p != null ? ` <span class="badge ${p === 3 ? 'gruen' : p ? 'orange' : 'grau'}">${p} P.</span>` : ''}</span></li>`; }).join('')}</ul>` : '<p class="klein grau">Keine Tipps.</p>'}`; }).join('')}</details>` : ''}
+    ${vergangen.some(s => meine.has(s.id)) ? `<details class="karte"><summary>Deine bisherigen Tipps</summary><ul class="tippliste">
+      ${vergangen.filter(s => meine.has(s.id)).map(s => { const t = meine.get(s.id), e = ergebnis(s), p = punkte(t, e);
+        return `<li><span>${teamBadge(s.mannschaft)} ${gegnerTxt(s)}<br><span class="klein grau">ST ${s.spieltag} · Tipp ${mp(t.wir)}:${mp(t.gegner)}${e ? ` · Ergebnis ${mp(e.mp_wir)}:${mp(e.mp_gegner)}` : ''}</span></span>
+        <span>${p != null ? `<span class="badge ${p === 3 ? 'gruen' : p ? 'orange' : 'grau'}">${p} P.</span>` : '<span class="klein grau">offen</span>'}</span></li>`; }).join('')}</ul></details>` : ''}
+    ${sieger.length ? `<div class="karte"><h3>🏆 Tippspiel-Sieger</h3><ul class="tippliste">${sieger.map(x => `<li><span>${x.sa}</span><strong>${esc(name(person(x.id)))}</strong></li>`).join('')}</ul></div>` : ''}`);
+  // Die zweite Zahl ergänzt sich auf die Gesamtpunkte
+  document.querySelectorAll('.tippfelder input').forEach(i => i.oninput = () => {
+    const anderes = document.querySelector(`[name="${i.dataset.paar}"]`), m = +i.dataset.max, v = parseFloat(i.value.replace(',', '.'));
+    if (i.value !== '' && v >= 0 && v <= m) anderes.value = m - v; else if (i.value === '') anderes.value = '';
+  });
+  $('#tippForm')?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = formDaten(e.target), zeilen = [];
+    for (const s of zeigen) {
+      if (f['w' + s.id] === '' || f['g' + s.id] === '') continue;
+      const wir = +f['w' + s.id], gegner = +f['g' + s.id], m = maxMP(s.mannschaft);
+      if (wir + gegner !== m || wir * 2 % 1 || gegner * 2 % 1) return toast(`${MANNSCHAFTEN[s.mannschaft]} ${s.gegner}: Zusammen müssen es ${m} MP sein (halbe Punkte erlaubt).`, true);
+      if (new Date(s.anpfiff) <= Date.now()) continue;
+      zeilen.push({ spiel_id: s.id, profile_id: S.ich.id, wir, gegner, geaendert: new Date().toISOString() });
+    }
+    if (!zeilen.length) return toast('Kein Tipp eingetragen.', true);
+    await pruef(sb.from('tipps').upsert(zeilen, { onConflict: 'spiel_id,profile_id' }), zeilen.length === 1 ? 'Tipp gespeichert' : `${zeilen.length} Tipps gespeichert`);
     schnitt();
   });
 }
@@ -1983,7 +2203,7 @@ async function mitglieder() {
     <div class="karte mliste">${alle.map(m => `<a href="#" class="liste-zeile" data-mitglied="${m.id}" data-such="${esc((m.nachname + ' ' + m.vorname).toLowerCase())}"
         data-m="${m.mannschaft ?? ''}" data-rolle="${m.rolle ?? 'spieler'}" data-konto="${m.konto ? 1 : 0}">
       <span class="ava">${esc(initialen(m))}</span>
-      <span class="mitte2"><strong>${esc(m.nachname)} ${esc(m.vorname)}${m.id === S.ich.id ? ' <span class="klein">(du)</span>' : ''}</strong>
+      <span class="mitte2"><strong>${esc(m.nachname)} ${esc(m.vorname)}${pokal(m.id)}${m.id === S.ich.id ? ' <span class="klein">(du)</span>' : ''}</strong>
         <span class="badgezeile">${mitgliedBadges(m)}</span>
         <span class="klein">${[m.geburtstag ? `🎂 ${tTMJ(m.geburtstag)}` : '', m.eintritt ? `🏅 seit ${m.eintritt.slice(0, 4)}` : ''].filter(Boolean).join(' · ')}</span>
         ${geburtstagHinweis(m) ? `<span class="klein gebhinweis">${geburtstagHinweis(m)}</span>` : ''}</span>
@@ -2121,7 +2341,7 @@ async function mitgliedDetail(id) {
 }
 
 // ---------- Profil: Übersicht mit Unterseiten ----------
-const PSEITEN = { daten: 'Name und Geburtstag', push: 'Push-Benachrichtigungen', kalender: 'Kalender-Abo', teilen: 'App teilen', verwaltung: '⚙️ Verwaltung' };
+const PSEITEN = { daten: 'Name und Geburtstag', push: 'Push-Benachrichtigungen', kalender: 'Kalender-Abo', darstellung: 'Darstellung', teilen: 'App teilen', verwaltung: '⚙️ Verwaltung' };
 const zeigeProfilSeite = s => { S.sub.profil = s; scrollTo(0, 0); profil(); };
 
 async function profil() {
@@ -2139,7 +2359,8 @@ async function profil() {
       <a href="#" id="zumKonto"><span class="ic">💶</span><span class="t">Mein Konto<br><span class="klein">Fehlwurf-Geld und Fahrgeld</span></span><span class="pfeil">›</span></a></div>
     <div class="gruppe-titel">Einstellungen</div>
     <div class="karte menue">${punkt('push', '🔔', 'Push-Benachrichtigungen', '', '<span id="pushBadge"></span>')}
-      ${punkt('kalender', '📅', 'Kalender-Abo', 'Spiele und Training im Handy-Kalender')}</div>
+      ${punkt('kalender', '📅', 'Kalender-Abo', 'Spiele und Training im Handy-Kalender')}
+      ${punkt('darstellung', '🌓', 'Darstellung', { auto: 'Automatisch wie das Handy', hell: 'Immer hell', dunkel: 'Immer dunkel' }[themaWahl()])}</div>
     <div class="gruppe-titel">Verein</div>
     <div class="karte menue">${punkt('teilen', '🔗', 'App teilen')}
       ${vorstand() ? punkt('verwaltung', '⚙️', 'Verwaltung', 'Spielorte, Spielplan, Datensicherung') : ''}</div>
@@ -2183,6 +2404,14 @@ async function profilSeite(seite) {
   } else if (seite === 'kalender') {
     inhalt(zurueck + await kalenderHtml());
     bindeKalender();
+  } else if (seite === 'darstellung') {
+    inhalt(`${zurueck}<div class="karte">
+      <div class="umschalter">${[['auto', 'Automatisch'], ['hell', 'Hell'], ['dunkel', 'Dunkel']].map(([id, t]) => `<button data-themawahl="${id}" class="${themaWahl() === id ? 'an' : ''}">${t}</button>`).join('')}</div>
+      <p class="klein grau">Automatisch folgt der Hell-/Dunkel-Einstellung deines Handys. Die Wahl gilt für dieses Gerät.</p></div>`);
+    document.querySelectorAll('[data-themawahl]').forEach(b => b.onclick = () => {
+      try { localStorage.setItem(THEMA_KEY, b.dataset.themawahl); } catch { /* privat */ }
+      wendeThemaAn(); document.querySelectorAll('[data-themawahl]').forEach(x => x.classList.toggle('an', x === b));
+    });
   } else if (seite === 'teilen') {
     inhalt(`${zurueck}<div class="karte">
       <p class="klein">Schick den Link an Spieler und Mitglieder. Sie registrieren sich mit Vor- und Nachnamen und werden vom Vorstand freigeschaltet.</p>
