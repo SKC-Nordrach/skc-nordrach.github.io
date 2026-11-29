@@ -5,7 +5,7 @@ import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, trainingstag, umfrageOffen, a
 import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js';
 import { parseLigaTabelle } from './ligatabelle.js';
 import { parseLigaliste } from './ligaliste.js';
-import { MIN_SPIELE, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js';
+import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js';
 import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js';
 import { neuesPdf, tabelle, ueberschrift, absatz, speichern } from './pdf.js';
 
@@ -1206,6 +1206,8 @@ async function ladeHistorie() {
     proSaison.get(sa).push({ name: e.name, gewertet: e.gewertet, ges: e.ges, heim: e.spielberichte.heim });
   }
   for (const [sa, l] of proSaison) alle.push(...saisonAusErgebnissen(sa, l));
+  // Plätze nach der Vereinsregel neu vergeben (kegel-sport.info wertet schon ab 9 Spielen)
+  for (const sa of new Set(alle.map(z => z.saison))) platziere(alle.filter(z => z.saison === sa));
   return alle;
 }
 
@@ -1261,7 +1263,7 @@ async function historieAnsicht(kopf) {
   else if (ansicht === 'saison') {
     const sa = S.sub.histSaison, zeilen = saisonListe(alle, sa), laufend = zeilen.some(z => z.laufend);
     html = `<div class="karte"><label>Saison<select id="histSaison">${liste.map(x => `<option ${x === sa ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-      <p class="klein">${laufend ? 'Laufende Saison aus den Spielberichten der App, ohne ausgewechselte Spiele. ' : 'Quelle: Einzelschnittliste von kegel-sport.info. '}In der Wertung ist, wer mindestens ${MIN_SPIELE} Spiele hat.${zeilen.some(z => z.platz) || laufend ? '' : ' <strong>In dieser Saison kam niemand auf die Mindestanzahl.</strong>'}</p></div>
+      <p class="klein">${laufend ? 'Laufende Saison aus den Spielberichten der App, ohne ausgewechselte Spiele. ' : 'Quelle: Einzelschnittliste von kegel-sport.info, Plätze nach Vereinsregel. '}In der Wertung ist, wer mindestens ${MIN_SPIELE} Spiele hat.${zeilen.some(z => z.platz) || laufend ? '' : ' <strong>In dieser Saison kam niemand auf die Mindestanzahl.</strong>'}</p></div>
       <div class="tabelle"><table><thead><tr><th>Pl.</th><th class="links">Name</th><th>Sp.</th><th>Schnitt</th><th>Heim</th><th>Ausw.</th><th>Bestes</th></tr></thead>
       <tbody>${zeilen.map(z => `<tr class="${z.platz ? '' : 'grau'}"><td>${z.platz ?? '–'}</td><td class="links name">${nameLink(z.name)}</td><td>${z.sp}</td><td class="fett">${nz(z.schnitt)}</td>
         <td>${nz(z.h_schnitt)}<span class="klein"> (${z.h_sp})</span></td><td>${nz(z.a_schnitt)}<span class="klein"> (${z.a_sp})</span></td><td>${z.max ?? '–'}</td></tr>`).join('')}</tbody></table></div>`;

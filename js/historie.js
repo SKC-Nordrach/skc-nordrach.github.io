@@ -1,5 +1,5 @@
 // Vereins-Historie: Saisonwerte aus den Einzelschnittlisten (kegel-sport.info) plus Saisons aus den Spielberichten der App.
-export const MIN_SPIELE = 9; // Mindestanzahl Spiele für die Wertung, wie bei kegel-sport.info
+export const MIN_SPIELE = 10; // Mindestanzahl Spiele für die Wertung (kegel-sport.info nimmt 9, der Verein 10)
 
 const rund = x => Math.round(x * 100) / 100;
 
@@ -24,7 +24,7 @@ export function saisonAusErgebnissen(saison, erg) {
   return platziere(zeilen);
 }
 
-function platziere(zeilen) {
+export function platziere(zeilen) {
   zeilen.sort((a, b) => (b.sp >= MIN_SPIELE) - (a.sp >= MIN_SPIELE) || (b.schnitt ?? 0) - (a.schnitt ?? 0));
   let p = 0;
   for (const z of zeilen) z.platz = z.sp >= MIN_SPIELE ? ++p : null;
