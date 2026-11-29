@@ -165,7 +165,7 @@ const TABS = [
 
 async function render() {
   $('#app').innerHTML = `
-    <header><span>${esc(VEREIN)}</span><button class="profilknopf ${S.tab === 'profil' ? 'an' : ''}" data-tab="profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Profil</button></header>
+    <header><span>${esc(VEREIN)}</span><span class="kopfrechts"><a class="kslink" href="https://www.kegel-sport.info/" target="_blank" rel="noopener" aria-label="kegel-sport.info öffnen" title="kegel-sport.info öffnen"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="koerper" d="M12 1.5c1.7 0 2.7 1.3 2.7 3 0 1.1-.4 1.9-.9 2.6-.3.5-.3 1.1 0 1.6 1 1.5 2.6 3.6 2.6 7 0 3.6-1.7 6-2.5 7H10.1c-.8-1-2.5-3.4-2.5-7 0-3.4 1.6-5.5 2.6-7 .3-.5.3-1.1 0-1.6-.5-.7-.9-1.5-.9-2.6 0-1.7 1-3 2.7-3z"/><path class="streifen" d="M10.1 8.4h3.8M9.7 10.1h4.6"/></svg></a><button class="profilknopf ${S.tab === 'profil' ? 'an' : ''}" data-tab="profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Profil</button></span></header>
     <main id="inhalt"><p class="laden">Lädt …</p></main>
     <nav>${TABS.map(([id, t, i]) => `<button data-tab="${id}" class="${S.tab === id ? 'an' : ''}"><span>${i}</span>${t}</button>`).join('')}</nav>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
