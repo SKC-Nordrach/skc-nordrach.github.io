@@ -1982,6 +1982,10 @@ async function profil() {
         <div id="sicherungsliste" class="klein grau">Sicherungen werden geladen …</div>
         <div class="knopfreihe"><button class="btn zweit klein" id="sicherungJetzt">Jetzt sichern</button>
         <button class="btn zweit klein" id="backup">Aktuellen Stand als Excel</button></div></div>
+      <details class="karte"><summary>Geburtstage und Eintrittsdaten importieren</summary>
+        <p class="klein">Eine Zeile pro Mitglied: <code>Nachname, Vorname; Geburtstag; Eintritt</code>. Datum als 24.12.1960 oder 12/24/1960 (wie aus Google Sheets kopiert). Leere Felder bleiben unverändert, Namen ohne Treffer werden angezeigt.</p>
+        <textarea id="mitgliedImport" rows="6" placeholder="Roth, Marcel; 06.02.1990; 01.08.2004"></textarea>
+        <button class="btn zweit klein" id="mitgliedImportKnopf">Übernehmen</button></details>
       <details class="karte"><summary>Spielplan importieren</summary>
         <p class="klein">Eine Zeile pro Spiel, getrennt mit Semikolon oder Tab (direkt aus Excel kopierbar):<br>
         <code>Spieltag;Datum;Uhrzeit;Mannschaft;Heim/Auswärts;Gegner;Spielort</code><br>
@@ -2136,6 +2140,31 @@ async function profil() {
     } catch (e) { toast('Sicherung fehlgeschlagen: ' + e.message, true); }
     knopf.disabled = false; knopf.textContent = 'Aktuellen Stand als Excel';
   };
+  $('#mitgliedImportKnopf')?.addEventListener('click', async () => {
+    const datum = t => {
+      t = (t ?? '').trim(); if (!t) return null;
+      let m = t.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (m) return `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+      m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/); if (m) return t;
+      throw new Error(`Datum nicht erkannt: ${t}`);
+    };
+    const norm = x => x.toLowerCase().replace(/ü/g, 'ue').replace(/ö/g, 'oe').replace(/ä/g, 'ae').replace(/ß/g, 'ss').replace(/[^a-z]/g, '');
+    const ok = [], fehlt = [];
+    try {
+      for (const zeile of $('#mitgliedImport').value.split('\n').map(z => z.trim()).filter(Boolean)) {
+        const [nm, geb, ein] = zeile.split(/[;\t]/).map(x => x.trim());
+        const [nach, vor = ''] = nm.includes(',') ? nm.split(',').map(x => x.trim()) : [nm.split(' ')[0], nm.split(' ').slice(1).join(' ')];
+        const p = S.mitglieder.find(m => norm(m.nachname) === norm(nach) && norm(m.vorname) === norm(vor));
+        if (!p) { fehlt.push(nm); continue; }
+        const werte = {}; const g = datum(geb), e = datum(ein);
+        if (g) werte.geburtstag = g; if (e) werte.eintritt = e;
+        if (Object.keys(werte).length) { await pruef(sb.from('profiles').update(werte).eq('id', p.id)); ok.push(nm); }
+      }
+    } catch (err) { return toast(err.message, true); }
+    await ladeMitglieder();
+    alert(`${ok.length} Mitglieder aktualisiert.${fehlt.length ? `\n\nNicht gefunden (bitte zuerst anlegen oder Namen prüfen):\n${fehlt.join('\n')}` : ''}`);
+    profil();
+  });
   $('#csvImport').onclick = async () => {
     const orte = await pruef(sb.from('spielorte').select('*'));
     const { zeilen, fehler } = parseSpielplanCsv($('#csv').value, orte);
