@@ -500,7 +500,7 @@ async function spiele() {
       <h3>gegen ${esc(s.gegner)}</h3>
       <dl class="fakten">
         <dt>Spielbeginn</dt><dd>${fDatum(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr</dd>
-        <dt>Spielort</dt><dd>${esc(o?.name ?? '–')}${o?.adresse ? `<br><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Im Dorf 29, 77787 Nordrach')}&destination=${encodeURIComponent(o.adresse)}" target="_blank" rel="noopener">${esc(o.adresse)}</a>` : ''}</dd>
+        <dt>Spielort</dt><dd>${esc(o?.name ?? '–')}${o?.adresse ? `<br><a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Im Dorf 29, 77787 Nordrach')}&destination=${encodeURIComponent(o.adresse)}" target="_blank" rel="noopener">${esc(o.adresse)}</a>` : ''}${o?.telefon ? `<br>📞 <a href="tel:${esc(o.telefon)}">${esc(o.telefon)}</a>` : ''}</dd>
         ${!s.heim && o ? `<dt>Abfahrt</dt><dd class="gross">${fZeit(ab)} Uhr an der Hansjakob-Halle</dd>
           <dt>Ankunft</dt><dd>${fZeit(ankunft(s.anpfiff))} Uhr (1 Std. vor Spielbeginn)</dd>
           <dt>Strecke</dt><dd>${n2(o.km_einfach * 2)} km hin und zurück, ca. ${o.minuten_einfach} Min. einfach</dd>` : ''}
@@ -1631,12 +1631,14 @@ async function profil() {
           <select name="mannschaft"><option value="">Stammmannschaft –</option>${[1, 2, 3].map(x => `<option value="${x}">${MANNSCHAFTEN[x]}</option>`).join('')}</select>
           <button class="btn klein">Anlegen</button></form></details>
       <details class="karte"><summary>Spielorte (${orte.length})</summary>
-        ${orte.map(o => `<form class="ortForm" data-ort="${o.id}"><strong>${esc(o.name)}</strong>
+        <input type="search" id="ortSuche" placeholder="Spielort suchen (Name oder Ort) …">
+        ${orte.map(o => `<form class="ortForm" data-ort="${o.id}" data-such="${esc((o.name + ' ' + o.adresse).toLowerCase())}"><strong>${esc(o.name)}</strong>
           <input name="adresse" value="${esc(o.adresse)}">
+          <input name="telefon" type="tel" placeholder="Telefon" value="${esc(o.telefon ?? '')}">
           <div class="zwei"><label>km einfach<input name="km" type="number" step="0.1" value="${o.km_einfach}"></label>
           <label>Min. einfach<input name="min" type="number" value="${o.minuten_einfach}"></label></div>
           <button class="btn klein zweit">Speichern</button></form>`).join('')}
-        <form id="neuOrt"><strong>Neuer Spielort</strong><input name="name" placeholder="Name" required><input name="adresse" placeholder="Adresse">
+        <form id="neuOrt"><strong>Neuer Spielort</strong><input name="name" placeholder="Name" required><input name="adresse" placeholder="Adresse"><input name="telefon" type="tel" placeholder="Telefon">
           <div class="zwei"><input name="km" type="number" step="0.1" placeholder="km einfach"><input name="min" type="number" placeholder="Min. einfach"></div>
           <button class="btn klein">Anlegen</button></form></details>
       <div class="karte"><h3>Datensicherung</h3>
@@ -1725,11 +1727,16 @@ async function profil() {
   document.querySelectorAll('[data-rolle]').forEach(s => s.onchange = () => upd(s.dataset.rolle, { rolle: s.value }, 'Rolle geändert'));
   document.querySelectorAll('.ortForm').forEach(f => f.onsubmit = async e => {
     e.preventDefault(); const d = formDaten(f);
-    await pruef(sb.from('spielorte').update({ adresse: d.adresse, km_einfach: +d.km || 0, minuten_einfach: +d.min || 0 }).eq('id', +f.dataset.ort), 'Gespeichert');
+    await pruef(sb.from('spielorte').update({ adresse: d.adresse, telefon: (d.telefon ?? '').trim(), km_einfach: +d.km || 0, minuten_einfach: +d.min || 0 }).eq('id', +f.dataset.ort), 'Gespeichert');
   });
+  const ortSuche = $('#ortSuche');
+  if (ortSuche) ortSuche.oninput = () => {
+    const q = ortSuche.value.trim().toLowerCase();
+    document.querySelectorAll('.ortForm').forEach(f => f.classList.toggle('versteckt', !!q && !f.dataset.such.includes(q)));
+  };
   $('#neuOrt').onsubmit = async e => {
     e.preventDefault(); const d = formDaten(e.target);
-    await pruef(sb.from('spielorte').insert({ name: d.name.trim(), adresse: d.adresse, km_einfach: +d.km || 0, minuten_einfach: +d.min || 0 }), 'Angelegt'); profil();
+    await pruef(sb.from('spielorte').insert({ name: d.name.trim(), adresse: d.adresse, telefon: (d.telefon ?? '').trim(), km_einfach: +d.km || 0, minuten_einfach: +d.min || 0 }), 'Angelegt'); profil();
   };
   $('#backup').onclick = async () => {
     const knopf = $('#backup'); knopf.disabled = true; knopf.textContent = 'Wird erstellt …';

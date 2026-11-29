@@ -11,7 +11,7 @@ Was im Ordner liegt:
 | `index.html`, `css/`, `js/`, `icons/`, `sw.js`, `manifest.webmanifest` | die App selbst, kommt auf GitHub |
 | `js/config.js` | hier trägst du die Supabase-Adresse und den Schlüssel ein |
 | `supabase/01_schema.sql` | legt alle Tabellen und Rechte an |
-| `supabase/02_spielorte.sql` | die 17 Spielorte mit km und Fahrtzeit |
+| `supabase/02_spielorte.sql` | alle 107 Kegelbahnen des Verbands mit km, Fahrtzeit und Telefon |
 | `supabase/03_cron.sql` | die Push-Nachricht am Sonntag um 12 Uhr |
 | `supabase/functions/push/index.ts` | verschickt die Push-Nachrichten |
 | `supabase/functions/kalender/index.ts` | liefert das persönliche Kalender-Abo (wie `push` anlegen, „Verify JWT“ aus) |

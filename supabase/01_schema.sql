@@ -87,7 +87,8 @@ create table public.spielorte (
   adresse text not null default '',
   km_einfach numeric(6,1) not null default 0,
   minuten_einfach integer not null default 0,
-  heim boolean not null default false
+  heim boolean not null default false,
+  telefon text not null default ''
 );
 
 create table public.spiele (
