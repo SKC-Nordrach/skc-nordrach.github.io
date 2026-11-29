@@ -260,6 +260,9 @@ begin
       r.tab, r.conname, r.col, case r.confdeltype when 'n' then 'set null' else 'cascade' end);
   end loop;
 end $$;
+create or replace function public.name_norm(t text) returns text
+language sql immutable set search_path = public as $$
+  select replace(replace(replace(replace(lower(trim(coalesce(t,''))), 'ü','ue'), 'ö','oe'), 'ä','ae'), 'ß','ss') $$;
 create or replace function public.neues_profil() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare erster boolean; v text; n text; platzhalter uuid;
@@ -267,9 +270,10 @@ begin
   v := trim(coalesce(new.raw_user_meta_data->>'vorname',''));
   n := trim(coalesce(new.raw_user_meta_data->>'nachname',''));
   select not exists(select 1 from public.profiles where konto) into erster;
+  -- Umlaute egal: "Spitzmueller" findet "Spitzmüller"; der Name aus dem Spielbericht bleibt erhalten
   select id into platzhalter from public.profiles
-    where not konto and lower(vorname) = lower(v) and lower(nachname) = lower(n);
-  if platzhalter is not null and (select count(*) from public.profiles where not konto and lower(vorname) = lower(v) and lower(nachname) = lower(n)) = 1 then
+    where not konto and name_norm(vorname) = name_norm(v) and name_norm(nachname) = name_norm(n);
+  if platzhalter is not null and (select count(*) from public.profiles where not konto and name_norm(vorname) = name_norm(v) and name_norm(nachname) = name_norm(n)) = 1 then
     update public.profiles set id = new.id, konto = true, freigegeben = erster,
       rolle = case when erster then 'vorstand' else rolle end
     where id = platzhalter;
