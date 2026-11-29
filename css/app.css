@@ -322,3 +322,10 @@ details.hilfe > summary { font-size: 13px; color: var(--blau2); cursor: pointer;
 .kachel strong { font-size: 26px; color: var(--blau); line-height: 1.1; }
 .kachel span { font-weight: 600; font-size: 14px; }
 .kachel .klein { font-weight: 400; color: var(--grau); margin-top: 2px; font-size: 12px; }
+.mitglied .ganz, .mitglied .datumpaar, .mitglied > button.link { grid-column: 1 / -1; }
+.mitglied > button.link { justify-self: start; }
+.mitglied .datumpaar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 0; }
+.mitglied .datumpaar label { margin: 0; font-size: 13px; font-weight: 600; color: var(--grau); display: flex; flex-direction: column; gap: 3px; }
+.mitglied .datumpaar input { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 10px; font-size: 16px; font-weight: 400; color: var(--text, #1f2937); }
+.mitglied .datumpaar .klein { font-weight: 400; font-size: 12px; }
+.mitglied .datumpaar label { min-width: 0; } .mitglied .datumpaar input::-webkit-date-and-time-value { text-align: left; }

@@ -6,6 +6,7 @@ import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js';
 import { parseLigaTabelle } from './ligatabelle.js';
 import { parseLigaliste } from './ligaliste.js';
 import { anstehendeFeste, jahreImVerein } from './feste.js';
+const alterVon = geb => jahreImVerein(geb);
 import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js';
 import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js';
 import { neuesPdf, tabelle, ueberschrift, absatz, speichern } from './pdf.js';
@@ -1956,10 +1957,12 @@ async function profil() {
         <p class="klein">„Training: immer … Uhr“ trägt das Mitglied jeden Sonntag um 12 Uhr automatisch in die Trainingsumfrage ein (wenn die Uhrzeit noch frei ist); wer nicht kann, trägt sich aus. „Passiv“ heißt: Das Mitglied sieht die App, taucht aber nicht bei Aufstellung, Zu- und Absagen, Fahrern, Taktik und den Spiel- und Trainings-Erinnerungen auf; beim Arbeitseinsatz kann es weiter eingeteilt werden. „ohne Konto“ heißt: Der Spieler hat sich noch nicht in der App registriert, kann aber schon aufgestellt und als Fahrer eingetragen werden. Registriert er sich mit genau diesem Vor- und Nachnamen, wird er automatisch verknüpft und erscheint oben zur Freigabe.</p>
         ${waehlbar().map(m => `<div class="mitglied"><strong>${esc(m.nachname)} ${esc(m.vorname)}${m.konto ? '' : ' <span class="badge grau">ohne Konto</span>'}</strong>
           <select data-mann="${m.id}"><option value="">M. –</option>${[1, 2, 3].map(x => `<option value="${x}" ${m.mannschaft === x ? 'selected' : ''}>${MANNSCHAFTEN[x]}</option>`).join('')}</select>
-          <select data-trfest="${m.id}" title="Fester Trainingsplatz"><option value="">Training: kein fester Platz</option>${[17, 18, 19, 20].map(u => `<option value="${u}" ${m.training_fest === u ? 'selected' : ''}>Training: immer ${u} Uhr</option>`).join('')}</select>
-          <div class="zwei datumpaar"><label>Geburtstag<input type="date" data-geb="${m.id}" value="${m.geburtstag ?? ''}"></label>
-            <label>Mitglied seit${m.eintritt ? ` <span class="klein">(${jahreImVerein(m.eintritt)} J.)</span>` : ''}<input type="date" data-eintritt="${m.id}" value="${m.eintritt ?? ''}"></label></div>
           <select data-rolle="${m.id}" ${m.id === S.ich.id ? 'disabled' : ''}>${Object.entries(ROLLEN).filter(([r]) => m.konto || r !== 'vorstand').map(([r, t]) => `<option value="${r}" ${(m.rolle ?? 'spieler') === r ? 'selected' : ''}>${t}</option>`).join('')}</select>
+          <select class="ganz" data-trfest="${m.id}" title="Fester Trainingsplatz"><option value="">Training: kein fester Platz</option>${[17, 18, 19, 20].map(u => `<option value="${u}" ${m.training_fest === u ? 'selected' : ''}>Training: immer ${u} Uhr</option>`).join('')}</select>
+          <div class="datumpaar"><label>🎂 Geburtstag<input type="date" data-geb="${m.id}" value="${m.geburtstag ?? ''}">
+              <span class="klein grau">${m.geburtstag ? `${alterVon(m.geburtstag)} Jahre` : 'nicht eingetragen'}</span></label>
+            <label>🏅 Mitglied seit<input type="date" data-eintritt="${m.id}" value="${m.eintritt ?? ''}">
+              <span class="klein grau">${m.eintritt ? `${jahreImVerein(m.eintritt)} Jahre im Verein` : 'nicht eingetragen'}</span></label></div>
           ${m.id === S.ich.id ? '' : m.konto ? `<button class="link rot" data-sperr="${m.id}">Sperren</button>` : `<button class="link rot" data-entf="${m.id}">Entfernen</button>`}</div>`).join('')}
         <p class="klein">Wichtig für die Schnittliste: Vor- und Nachname müssen genau so geschrieben sein wie im Spielbericht.</p>
         <form id="neuSpieler"><strong>Spieler ohne Konto anlegen</strong>
