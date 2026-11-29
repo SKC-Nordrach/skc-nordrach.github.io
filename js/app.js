@@ -183,12 +183,12 @@ async function news() {
     pruef(sb.from('umfrage_stimmen').select('*')),
   ]);
   inhalt(`
-    ${umfragenHtml(umfragen, stimmen)}
-    ${vorstand() ? `<details class="karte"><summary>Neue Nachricht</summary>
+    ${vorstand() ? `<details class="karte aktion"><summary>＋ Neue Nachricht</summary>
       <form id="newsForm"><label>Titel<input name="titel" required></label>
       <label>Text<textarea name="text" rows="4"></textarea></label>
       <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
       <button class="btn">Veröffentlichen</button></form></details>` : ''}
+    ${umfragenHtml(umfragen, stimmen)}
     ${liste.length ? liste.map(n => `<article class="karte">
       <div class="meta">${fDatum(n.created_at)} · ${esc(name(person(n.erstellt_von)))}</div>
       <h3>${esc(n.titel)}</h3><p class="text">${esc(n.text).replace(/\n/g, '<br>')}</p>
@@ -231,7 +231,7 @@ function umfragenHtml(umfragen, stimmen) {
     </div>`;
   };
   const offene = umfragen.filter(u => !u.ende || new Date(u.ende) > jetzt), alte = umfragen.filter(u => u.ende && new Date(u.ende) <= jetzt);
-  return `${vorstand() ? `<details class="karte"><summary>Neue Abstimmung</summary>
+  return `${vorstand() ? `<details class="karte aktion"><summary>＋ Neue Abstimmung</summary>
       <form id="umfrageForm"><label>Frage<input name="frage" required placeholder="z. B. Wann machen wir die Weihnachtsfeier?"></label>
       <label>Antworten (eine pro Zeile)<textarea name="optionen" rows="4" required placeholder="Fr. 18.12.&#10;Sa. 19.12."></textarea></label>
       <label class="check"><input type="checkbox" name="mehrfach"> Mehrere Antworten erlauben</label>
@@ -291,13 +291,14 @@ async function training() {
       const da = eintraege.filter(e => e.uhrzeit === h);
       const ich = da.some(e => e.profile_id === S.ich.id);
       const voll = da.length >= MAX_PRO_UHRZEIT;
-      return `<div class="karte slot ${voll ? 'voll' : ''}">
-        <div class="slotkopf"><strong>${h}:00 Uhr</strong><span class="badge ${voll ? 'rot' : 'gruen'}">${da.length}/${MAX_PRO_UHRZEIT}</span></div>
-        <ol class="namen">${da.map(e => `<li>${esc(name(person(e.profile_id)))}
-          ${vorstand() && e.profile_id !== S.ich.id ? `<button class="link rot" data-raus="${e.id}">entfernen</button>` : ''}</li>`).join('')}
-          ${Array.from({ length: MAX_PRO_UHRZEIT - da.length }, () => '<li class="frei">frei</li>').join('')}</ol>
-        ${offen ? (ich ? `<button class="btn zweit" data-aus="${h}">Austragen</button>`
-          : `<button class="btn" data-ein="${h}" ${voll ? 'disabled' : ''}>${voll ? 'Voll' : 'Eintragen'}</button>`) : ''}
+      const frei = MAX_PRO_UHRZEIT - da.length;
+      return `<div class="karte slot ${voll ? 'voll' : ''} ${ich ? 'meins' : ''}">
+        <div class="slotkopf"><span><strong>${h}:00 Uhr</strong> <span class="badge ${voll ? 'rot' : 'gruen'}">${voll ? 'voll' : `${frei} frei`}</span></span>
+        ${offen ? (ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>`
+          : voll ? '' : `<button class="btn klein" data-ein="${h}">Eintragen</button>`) : ''}</div>
+        ${da.length ? `<ul class="namen kompakt">${da.map(e => `<li>${esc(name(person(e.profile_id)))}
+          ${vorstand() && e.profile_id !== S.ich.id ? `<button class="link rot" data-raus="${e.id}">entfernen</button>` : ''}</li>`).join('')}</ul>`
+          : '<p class="klein grau">Noch niemand eingetragen.</p>'}
       </div>`;
     }).join('')}
     ${meine.length ? `<p class="klein mitte">Du bist eingetragen um ${meine.map(m => m.uhrzeit + ':00').join(' und ')} Uhr.</p>` : ''}
@@ -522,8 +523,7 @@ async function spiele() {
   }).join('');
   inhalt(`
     ${aufstReiter()}
-    ${sw.html}
-    ${spListe.some(x => x.spieltag === st) ? `<div class="pdfzeile">${pdfKnopf('pdfAufst')}</div>` : ''}
+    <div class="werkzeugzeile">${sw.html || '<span></span>'}${spListe.some(x => x.spieltag === st) ? pdfKnopf('pdfAufst') : ''}</div>
     <div class="spieltagwahl">
       <button class="icon" data-st="-1" ${tage.indexOf(st) <= 0 ? 'disabled' : ''}>‹</button>
       <select id="stSel">${(tage.length ? tage : [st]).map(t => `<option value="${t}" ${t === st ? 'selected' : ''}>Spieltag ${t}</option>`).join('')}</select>
@@ -987,9 +987,10 @@ async function schnitt() {
       : !r.platzDelta ? '' : r.platzDelta > 0
       ? `<span class="trend hoch" title="${r.platzDelta} Platz/Plätze gestiegen (vorher ${r.platzVorher}.)">▲${r.platzDelta}</span>`
       : `<span class="trend runter" title="${-r.platzDelta} Platz/Plätze gefallen (vorher ${r.platzVorher}.)">▼${-r.platzDelta}</span>`;
-    inhalt(kopfS + `<div class="karte"><h2>${esc(VEREIN)} ${sw.saison}</h2><p class="klein">Stand nach Spieltag ${letzter || '–'}. Ausgewechselte Spiele zählen nicht zum Schnitt.
-      <span class="trend hoch">▲</span>/<span class="trend runter">▼</span> zeigt, um wie viele Plätze sich jemand seit dem vorigen Spieltag verbessert oder verschlechtert hat. „Vorspr.“ ist der Abstand zum nächsten Platz. Tippe auf einen Namen für den Verlauf.</p>
+    inhalt(kopfS + `<div class="karte"><div class="kopfzeile"><div><h2>${esc(VEREIN)} ${sw.saison}</h2><p class="klein">Stand nach Spieltag ${letzter || '–'} · Tippe auf einen Namen für den Verlauf</p></div>
       ${liste.zeilen.length ? pdfKnopf('pdfSchnitt') : ''}</div>
+      <details class="hilfe"><summary>ℹ️ So liest du die Liste</summary><p class="klein">Ausgewechselte Spiele zählen nicht zum Schnitt.
+      <span class="trend hoch">▲</span>/<span class="trend runter">▼</span> zeigt, um wie viele Plätze sich jemand seit dem vorigen Spieltag verbessert oder verschlechtert hat. „Vorspr.“ ist der Abstand zum nächsten Platz.</p></details></div>
     ${liste.zeilen.length ? `<div class="tabelle"><table class="schnitt">
       <thead><tr><th rowspan="2">Pl.</th><th rowspan="2" class="links">Name</th><th rowspan="2">M.</th>
         <th colspan="5" class="gruppe heimf"><span class="ha h">H</span>Heim</th><th colspan="5" class="gruppe auswf"><span class="ha a">A</span>Auswärts</th><th colspan="6" class="gruppe">Gesamt</th></tr>
@@ -1815,29 +1816,32 @@ async function profil() {
         <label class="check"><input type="checkbox" id="csvErsetzen"> Vorhandenen Spielplan vorher löschen (Aufstellungen gehen verloren)</label>
         <button class="btn" id="csvImport">Importieren</button></details>`;
   }
+  const sprung = [['p-profil', 'Name'], ['p-push', 'Push'], ['p-kalender', 'Kalender'], ['p-teilen', 'Teilen'], ...(vorstand() ? [['p-verwaltung', 'Verwaltung']] : [])];
   inhalt(`
-    <div class="karte"><h2>Mein Profil</h2>
+    <div class="sprungleiste">${sprung.map(([id, t]) => `<a href="#${id}" data-sprung="${id}">${t}</a>`).join('')}</div>
+    <div class="karte" id="p-profil"><h2>Mein Profil</h2>
       <form id="profilForm"><div class="zwei"><label>Vorname<input name="vorname" value="${esc(S.ich.vorname)}"></label>
       <label>Nachname<input name="nachname" value="${esc(S.ich.nachname)}"></label></div>
       <p class="klein">${esc(S.session.user.email)} · ${ROLLEN[S.ich.rolle] ?? 'Spieler'}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</p>
       <button class="btn zweit">Name speichern</button></form></div>
-    ${await kalenderHtml()}
-    <div class="karte"><h2>Push-Benachrichtigungen</h2>
+    <div class="karte" id="p-push"><h2>Push-Benachrichtigungen</h2>
       ${iosHinweis ? `<p class="warnung">Auf dem iPhone funktionieren Push-Nachrichten nur, wenn die App auf dem Home-Bildschirm liegt (ab iOS 16.4):
         In Safari unten auf <strong>Teilen</strong> tippen, dann <strong>„Zum Home-Bildschirm“</strong>. Danach die App über das neue Symbol öffnen und hier Push einschalten.</p>`
       : ps === 'nicht' ? '<p class="warnung">Dieser Browser unterstützt keine Push-Nachrichten.</p>'
       : ps === 'an' ? '<p>Push ist auf diesem Gerät eingeschaltet.</p><button class="btn zweit" id="pushAus">Ausschalten</button> <button class="link" id="pushTest">Test senden</button>'
       : '<p>Du bekommst Nachrichten zu News, Aufstellung, Arbeitseinsatz, Schnittliste und am Sonntag zur Trainingsumfrage.</p><button class="btn" id="pushAn">Push einschalten</button>'}
     </div>
+    <div id="p-kalender">${await kalenderHtml()}</div>
     ${!installiert() && !istIOS() ? '<div class="karte"><p class="klein">Tipp: Über das Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ liegt die App wie eine normale App auf dem Handy.</p></div>' : ''}
-    <div class="karte"><h3>App teilen</h3>
+    <div class="karte" id="p-teilen"><h3>App teilen</h3>
       <p class="klein">Schick den Link an Spieler und Mitglieder. Sie registrieren sich mit Vor- und Nachnamen und werden vom Vorstand freigeschaltet.</p>
       <p><a href="${APP_LINK}" target="_blank" rel="noopener">${APP_LINK.replace('https://', '')}</a></p>
       <button class="btn" id="teilen">🔗 Link teilen</button> <button class="btn zweit" id="kopieren">Kopieren</button>
       <a class="btn zweit" href="https://wa.me/?text=${encodeURIComponent(TEILEN_TEXT + ' ' + APP_LINK)}" target="_blank" rel="noopener">WhatsApp</a>
     </div>
-    <button class="btn zweit voll" id="logout">Abmelden</button>
-    ${admin}`);
+    <div id="p-verwaltung">${admin}</div>
+    <button class="btn zweit voll abmelden" id="logout">Abmelden</button>`);
+  document.querySelectorAll('[data-sprung]').forEach(a => a.onclick = e => { e.preventDefault(); document.getElementById(a.dataset.sprung)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   const kopiere = async () => {
     try { await navigator.clipboard.writeText(APP_LINK); toast('Link kopiert'); }
     catch { prompt('Link zum Kopieren:', APP_LINK); }

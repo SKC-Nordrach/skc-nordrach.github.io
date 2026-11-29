@@ -270,3 +270,30 @@ svg.grafik .punkt.ohne { fill: #fff; stroke: #c9ced6; stroke-width: 2.5; }
 .mitliste .kommentar { color: var(--grau); font-style: italic; }
 .mitForm { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; width: 100%; }
 .mitForm input { width: 100%; }
+
+/* ---- Überarbeitung Optik/Auffindbarkeit ---- */
+nav { box-shadow: 0 -2px 10px rgba(0,0,0,.06); }
+nav button { font-size: 12px; color: #4b5563; padding-top: 6px; }
+nav button span { filter: none; opacity: .9; width: 44px; height: 30px; display: grid; place-items: center; border-radius: 15px; }
+nav button.an span { background: #e3eaf6; }
+.reiter { flex-wrap: wrap; overflow: visible; }
+.reiter button { flex: 1 1 auto; }
+details.aktion { background: transparent; box-shadow: none; border: 2px dashed #c9d3e4; padding: 10px 14px; }
+details.aktion[open] { background: var(--karte); border-style: solid; }
+.slot .slotkopf { margin-bottom: 4px; }
+.slot .slotkopf strong { font-size: 18px; }
+.slot .btn.klein { margin: 0; }
+.slot.meins { border-left: 5px solid var(--gruen); }
+.namen.kompakt { margin: 2px 0 0; padding-left: 18px; }
+.kopfzeile { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.kopfzeile .pdfknopf { flex: none; }
+details.hilfe { margin-top: 6px; }
+details.hilfe > summary { font-size: 13px; color: var(--blau2); cursor: pointer; }
+.sprungleiste { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 12px; padding-bottom: 2px; position: sticky; top: 54px; z-index: 4; background: var(--bg); padding-top: 4px; }
+.sprungleiste a { flex: none; padding: 7px 14px; border-radius: 99px; background: #fff; border: 1px solid var(--linie); color: var(--blau); font-weight: 600; font-size: 14px; text-decoration: none; }
+[id^="p-"] { scroll-margin-top: 110px; }
+.abmelden { margin-top: 18px; color: var(--rot); }
+.werkzeugzeile { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.werkzeugzeile .saisonwahl { margin: 0; }
+.werkzeugzeile .pdfknopf { margin: 0; }
+.slot p.klein { margin: 2px 0 0; } .slot { padding: 12px 14px; }
