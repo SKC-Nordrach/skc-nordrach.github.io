@@ -497,3 +497,6 @@ alter table public.vereins_historie enable row level security;
 create policy historie_lesen on public.vereins_historie for select using (public.ist_mitglied());
 create policy historie_schreiben on public.vereins_historie for all using (public.ist_vorstand()) with check (public.ist_vorstand());
 grant select, insert, update, delete on public.vereins_historie to authenticated, service_role;
+
+-- Mitfahrbörse: Kommentar der Mitfahrer (z. B. „warte am Sonnenparkplatz“)
+alter table public.mitfahrer add column if not exists kommentar text not null default '' check (length(kommentar) <= 120);

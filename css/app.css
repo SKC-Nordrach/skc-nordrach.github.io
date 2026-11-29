@@ -261,3 +261,12 @@ table.ligatab td.name { white-space: nowrap; }
 svg.grafik .punkt.ohne { fill: #fff; stroke: #c9ced6; stroke-width: 2.5; }
 .legende .l-punkt.ohne { background: #fff; border: 2px solid #c9ced6; box-sizing: border-box; }
 .kennzahlen .klein { font-size: 10px; margin-top: 1px; }
+.profilknopf { display: flex; align-items: center; gap: 6px; border: 2px solid #fff; background: rgba(255,255,255,.12); color: #fff;
+  font-size: 15px; font-weight: 700; padding: 6px 14px 6px 10px; border-radius: 99px; cursor: pointer; }
+.profilknopf svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; }
+.profilknopf.an { background: #fff; color: var(--blau); }
+.profilknopf.an svg { stroke: var(--blau); }
+.mitliste { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }
+.mitliste .kommentar { color: var(--grau); font-style: italic; }
+.mitForm { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; width: 100%; }
+.mitForm input { width: 100%; }

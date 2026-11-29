@@ -165,7 +165,7 @@ const TABS = [
 
 async function render() {
   $('#app').innerHTML = `
-    <header><span>${esc(VEREIN)}</span><button class="icon" data-tab="profil" aria-label="Profil">👤</button></header>
+    <header><span>${esc(VEREIN)}</span><button class="profilknopf ${S.tab === 'profil' ? 'an' : ''}" data-tab="profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Profil</button></header>
     <main id="inhalt"><p class="laden">Lädt …</p></main>
     <nav>${TABS.map(([id, t, i]) => `<button data-tab="${id}" class="${S.tab === id ? 'an' : ''}"><span>${i}</span>${t}</button>`).join('')}</nav>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
@@ -626,8 +626,10 @@ async function spiele() {
     await pruef(sb.from('mitfahrt_angebote').insert({ spiel_id: +f.dataset.spiel, fahrer_id: S.ich.id, plaetze: +d.plaetze, hinweis: d.hinweis.trim() }), 'Fahrt angeboten');
     spiele();
   });
-  document.querySelectorAll('[data-mitrein]').forEach(b => b.onclick = async () => {
-    await pruef(sb.from('mitfahrer').insert({ spiel_id: +b.dataset.mitrein, fahrer_id: b.dataset.fahrer, profile_id: S.ich.id }), 'Du fährst mit').catch(() => {});
+  document.querySelectorAll('.mitForm').forEach(f => f.onsubmit = async e => {
+    e.preventDefault(); const kommentar = formDaten(f).kommentar.trim();
+    if (f.dataset.aendern) await pruef(sb.from('mitfahrer').update({ kommentar }).eq('spiel_id', +f.dataset.spiel).eq('profile_id', S.ich.id), 'Kommentar gespeichert').catch(() => {});
+    else await pruef(sb.from('mitfahrer').insert({ spiel_id: +f.dataset.spiel, fahrer_id: f.dataset.zu, profile_id: S.ich.id, kommentar }), 'Du fährst mit').catch(() => {});
     spiele();
   });
   document.querySelectorAll('[data-mitraus]').forEach(b => b.onclick = async () => {
@@ -635,7 +637,7 @@ async function spiele() {
   });
   document.querySelectorAll('[data-angebotweg]').forEach(b => b.onclick = async () => {
     if (!confirm('Angebot löschen? Eingetragene Mitfahrer werden mit entfernt.')) return;
-    await pruef(sb.from('mitfahrt_angebote').delete().eq('spiel_id', +b.dataset.angebotweg).eq('fahrer_id', b.dataset.fahrer), 'Gelöscht'); spiele();
+    await pruef(sb.from('mitfahrt_angebote').delete().eq('spiel_id', +b.dataset.angebotweg).eq('fahrer_id', b.dataset.zu), 'Gelöscht'); spiele();
   });
   $('#stSel').onchange = e => { S.sub.spieltag = +e.target.value; S.sub.bearbeite = null; spiele(); };
   document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
@@ -722,10 +724,12 @@ function mitfahrBlock(s, angebote, mitfahrer) {
       const ichHier = fahreMit?.fahrer_id === a.fahrer_id;
       return `<div class="angebot"><div><strong>${esc(name(person(a.fahrer_id)))}</strong> fährt · <span class="${frei ? 'gruentext' : 'rot'}">${frei ? `${frei} von ${a.plaetze} Plätzen frei` : 'voll'}</span>
         ${a.hinweis ? `<br><span class="klein">${esc(a.hinweis)}</span>` : ''}
-        ${mit.length ? `<br><span class="klein">Mit: ${mit.map(m => esc(name(person(m.profile_id)))).join(', ')}</span>` : ''}</div>
-        ${vorbei ? '' : ichHier ? `<button class="btn klein zweit" data-mitraus="${s.id}">Aussteigen</button>`
-          : (!fahreMit && !binFahrer && frei) ? `<button class="btn klein" data-mitrein="${s.id}" data-fahrer="${a.fahrer_id}">Mitfahren</button>` : ''}
-        ${!vorbei && (a.fahrer_id === S.ich.id || vorstand()) ? `<button class="link rot" data-angebotweg="${s.id}" data-fahrer="${a.fahrer_id}">Angebot löschen</button>` : ''}
+        ${mit.length ? `<ul class="mitliste">${mit.map(m => `<li>${esc(name(person(m.profile_id)))}${m.kommentar ? ` <span class="kommentar">„${esc(m.kommentar)}“</span>` : ''}</li>`).join('')}</ul>` : ''}</div>
+        ${vorbei ? '' : ichHier ? `<form class="mitForm" data-spiel="${s.id}" data-aendern="1"><input name="kommentar" maxlength="120" value="${esc(fahreMit.kommentar ?? '')}" placeholder="Kommentar, z. B. warte am Sonnenparkplatz">
+            <span><button class="btn klein">Kommentar speichern</button> <button type="button" class="btn klein zweit" data-mitraus="${s.id}">Aussteigen</button></span></form>`
+          : (!fahreMit && !binFahrer && frei) ? `<form class="mitForm" data-spiel="${s.id}" data-zu="${a.fahrer_id}"><input name="kommentar" maxlength="120" placeholder="Kommentar (freiwillig), z. B. warte am Sonnenparkplatz">
+            <button class="btn klein">Mitfahren</button></form>` : ''}
+        ${!vorbei && (a.fahrer_id === S.ich.id || vorstand()) ? `<button class="link rot" data-angebotweg="${s.id}" data-zu="${a.fahrer_id}">Angebot löschen</button>` : ''}
       </div>`;
     }).join('') : '<p class="klein grau">Noch keine Fahrt angeboten.</p>'}
     ${vorbei || binFahrer || fahreMit ? '' : `<form class="angebotForm" data-spiel="${s.id}"><span>Ich fahre, freie Plätze:</span>

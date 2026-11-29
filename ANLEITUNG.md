@@ -101,7 +101,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Rückmelde-Erinnerung:** Montag um 18 Uhr bekommt jeder, der für das kommende Wochenende noch nicht zu- oder abgesagt hat, eine Push-Nachricht.
 
-**Mitfahrbörse:** Bei jedem Auswärtsspiel kann jeder eine Fahrt mit freien Plätzen anbieten, andere tragen sich als Mitfahrer ein. Beim „Fahrer eintragen“ sind die Anbieter vorausgewählt, der Vorstand bestätigt.
+**Mitfahrbörse:** Bei jedem Auswärtsspiel kann jeder eine Fahrt mit freien Plätzen anbieten, andere tragen sich als Mitfahrer ein und können einen Kommentar dazuschreiben, z. B. „warte am Sonnenparkplatz“ (später änderbar). Beim „Fahrer eintragen“ sind die Anbieter vorausgewählt, der Vorstand bestätigt.
 
 **Ergebnisse:** Unter Schnitt → Ergebnisse stehen pro Mannschaft Bilanz, Punkte, Holzschnitt und alle Spiele, dazu Rekorde und der Spieler des Spieltags.
 
