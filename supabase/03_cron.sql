@@ -31,3 +31,15 @@ $$);
 
 -- Feste Trainingsplätze: Sonntag ab 12 Uhr einmal eintragen (10:01 und 11:01 UTC, die Funktion prüft die deutsche Uhrzeit)
 select cron.schedule('training-feste-plaetze', '1 10,11 * * 0', $$ select public.training_feste_eintragen(); $$);
+
+-- Datensicherung: jeden Sonntag 02:17 UTC
+select cron.schedule('sicherung-woechentlich', '17 2 * * 0', $$ select public.sicherung_anlegen(); $$);
+
+-- Geburtstage und Vereinsjubiläen: 6 und 7 Uhr UTC, die Funktion sendet nur um 8 Uhr deutscher Zeit
+select cron.schedule('geburtstag-jubilaeum', '0 6,7 * * *', $$
+  select net.http_post(
+    url := 'https://DEIN-PROJEKT.supabase.co/functions/v1/push',
+    headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','DEIN-CRON-GEHEIMNIS'),
+    body := jsonb_build_object('typ','geburtstag')
+  );
+$$);

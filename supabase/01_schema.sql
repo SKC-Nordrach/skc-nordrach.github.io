@@ -43,6 +43,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if not public.ist_vorstand() then
     new.rolle := old.rolle; new.freigegeben := old.freigegeben; new.mannschaft := old.mannschaft;
+    new.eintritt := old.eintritt; new.training_fest := old.training_fest;
   end if;
   return new;
 end $$;
@@ -531,3 +532,77 @@ revoke all on function public.training_feste_eintragen(boolean) from public, ano
 -- Fahrgeld wird nach Hin- und Rückrunde getrennt ausgezahlt
 alter table public.kasse_status drop constraint if exists kasse_status_art_check;
 alter table public.kasse_status add constraint kasse_status_art_check check (art in ('fehlwurf','fahrgeld','fahrgeld_hin','fahrgeld_rueck'));
+
+-- ========== Geburtstag (pflegt jeder selbst) und Eintrittsdatum (nur Vorstand, siehe profil_schutz) ==========
+alter table public.profiles add column if not exists geburtstag date;
+alter table public.profiles add column if not exists eintritt date;
+
+-- ========== Vereinstermine mit Zusage ==========
+create table if not exists public.termine (
+  id bigint generated always as identity primary key,
+  titel text not null check (length(titel) between 1 and 120),
+  beginn timestamptz not null,
+  ort text not null default '',
+  beschreibung text not null default '',
+  zusage_bis date,
+  erstellt_von uuid references public.profiles(id) on delete set null,
+  erstellt_am timestamptz not null default now()
+);
+create table if not exists public.termin_antworten (
+  termin_id bigint not null references public.termine(id) on delete cascade,
+  profile_id uuid not null references public.profiles(id) on update cascade on delete cascade,
+  status text not null check (status in ('ja','nein','vielleicht')),
+  personen smallint not null default 1 check (personen between 1 and 10),
+  kommentar text not null default '' check (length(kommentar) <= 120),
+  geaendert timestamptz not null default now(),
+  primary key (termin_id, profile_id)
+);
+alter table public.termine enable row level security;
+alter table public.termin_antworten enable row level security;
+create policy "mitglieder lesen" on public.termine for select using (public.ist_mitglied());
+create policy "vorstand schreibt" on public.termine for all using (public.ist_vorstand()) with check (public.ist_vorstand());
+create policy "mitglieder lesen" on public.termin_antworten for select using (public.ist_mitglied());
+create policy "selbst oder vorstand" on public.termin_antworten for all
+  using (public.ist_mitglied() and (profile_id = auth.uid() or public.ist_vorstand()))
+  with check (public.ist_mitglied() and (profile_id = auth.uid() or public.ist_vorstand()));
+grant select, insert, update, delete on public.termine, public.termin_antworten to authenticated, service_role;
+
+-- ========== Automatische Datensicherung ==========
+-- Jeden Sonntag eine Kopie aller Tabellen als JSON (siehe 03_cron.sql), die letzten 12 bleiben erhalten.
+create table if not exists public.sicherungen (
+  id bigint generated always as identity primary key,
+  am timestamptz not null default now(),
+  daten jsonb not null,
+  groesse integer not null
+);
+alter table public.sicherungen enable row level security;
+create policy "vorstand liest" on public.sicherungen for select using (public.ist_vorstand());
+grant select on public.sicherungen to authenticated;
+grant all on public.sicherungen to service_role;
+create or replace function public.sicherung_anlegen() returns bigint
+language plpgsql security definer set search_path = public as $$
+declare t text; d jsonb := '{}'::jsonb; teil jsonb; neu bigint;
+begin
+  for t in select table_name from information_schema.tables
+           where table_schema = 'public' and table_type = 'BASE TABLE'
+             and table_name not in ('sicherungen','push_abos','kalender_token','training_fest_lauf')
+           order by table_name loop
+    execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x', t) into teil;
+    d := d || jsonb_build_object(t, teil);
+  end loop;
+  insert into public.sicherungen(daten, groesse) values (d, length(d::text)) returning id into neu;
+  delete from public.sicherungen where id not in (select id from public.sicherungen order by am desc limit 12);
+  return neu;
+end $$;
+revoke all on function public.sicherung_anlegen() from public, anon, authenticated;
+create or replace function public.sicherung_jetzt() returns bigint
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.ist_vorstand() then raise exception 'Nur der Vorstand darf sichern'; end if;
+  if exists (select 1 from public.sicherungen where am > now() - interval '5 minutes') then
+    return (select max(id) from public.sicherungen);
+  end if;
+  return public.sicherung_anlegen();
+end $$;
+revoke all on function public.sicherung_jetzt() from public, anon;
+grant execute on function public.sicherung_jetzt() to authenticated;

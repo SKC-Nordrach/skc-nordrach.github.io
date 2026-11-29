@@ -5,6 +5,7 @@ import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, trainingstag, umfrageOffen, a
 import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js';
 import { parseLigaTabelle } from './ligatabelle.js';
 import { parseLigaliste } from './ligaliste.js';
+import { anstehendeFeste, jahreImVerein } from './feste.js';
 import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js';
 import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js';
 import { neuesPdf, tabelle, ueberschrift, absatz, speichern } from './pdf.js';
@@ -177,17 +178,29 @@ const formDaten = f => Object.fromEntries(new FormData(f));
 
 // ---------- News ----------
 async function news() {
-  const [liste, umfragen, stimmen] = await Promise.all([
+  const [liste, umfragen, stimmen, termine, antworten] = await Promise.all([
     pruef(sb.from('news').select('*').order('created_at', { ascending: false }).limit(50)),
     pruef(sb.from('umfragen').select('*').order('created_at', { ascending: false }).limit(20)),
     pruef(sb.from('umfrage_stimmen').select('*')),
+    pruef(sb.from('termine').select('*').gte('beginn', new Date(Date.now() - 180 * 864e5).toISOString()).order('beginn')),
+    pruef(sb.from('termin_antworten').select('*')),
   ]);
   inhalt(`
+    ${festeHtml()}
+    ${vorstand() ? `<details class="karte aktion"><summary>＋ Neuer Termin</summary>
+      <form id="terminForm"><label>Was<input name="titel" required maxlength="120" placeholder="z. B. Weihnachtsfeier"></label>
+      <div class="zwei"><label>Datum<input type="date" name="datum" required></label><label>Uhrzeit<input type="time" name="zeit" required value="19:00"></label></div>
+      <label>Ort<input name="ort" placeholder="z. B. Kegelstüble"></label>
+      <label>Beschreibung (optional)<textarea name="beschreibung" rows="3"></textarea></label>
+      <label>Zusagen bis (optional)<input type="date" name="zusage_bis"></label>
+      <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
+      <button class="btn">Termin anlegen</button></form></details>` : ''}
     ${vorstand() ? `<details class="karte aktion"><summary>＋ Neue Nachricht</summary>
       <form id="newsForm"><label>Titel<input name="titel" required></label>
       <label>Text<textarea name="text" rows="4"></textarea></label>
       <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
       <button class="btn">Veröffentlichen</button></form></details>` : ''}
+    ${termineHtml(termine, antworten)}
     ${umfragenHtml(umfragen, stimmen)}
     ${liste.length ? liste.map(n => `<article class="karte">
       <div class="meta">${fDatum(n.created_at)} · ${esc(name(person(n.erstellt_von)))}</div>
@@ -201,9 +214,92 @@ async function news() {
     news();
   });
   bindeUmfragen(umfragen, stimmen);
+  bindeTermine(termine, antworten);
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('Nachricht löschen?')) return;
     await pruef(sb.from('news').delete().eq('id', b.dataset.del), 'Gelöscht'); news();
+  });
+}
+
+// ---------- Geburtstage und Jubiläen ----------
+const fTagMonat = d => d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+function festeHtml() {
+  const feste = anstehendeFeste(S.mitglieder.filter(m => m.freigegeben || !m.konto), 30);
+  if (!feste.length) return '';
+  const heute = feste.filter(f => f.inTagen === 0), bald = feste.filter(f => f.inTagen > 0);
+  const zeile = f => f.art === 'geburtstag' ? `🎂 <strong>${esc(name(f.p))}</strong> hat Geburtstag`
+    : `🎉 <strong>${esc(name(f.p))}</strong> ist ${f.jahre} Jahre im Verein`;
+  return `${heute.length ? `<div class="karte feste heute">${heute.map(f => `<p>${zeile(f)} – heute! Herzlichen Glückwunsch!</p>`).join('')}</div>` : ''}
+    ${bald.length ? `<details class="karte feste"><summary>🎂 Geburtstage und Jubiläen in den nächsten 30 Tagen (${bald.length})</summary>
+      <ul class="festliste">${bald.map(f => `<li><span>${fTagMonat(f.datum)}</span><span>${zeile(f)}${f.inTagen === 1 ? ' (morgen)' : ''}</span></li>`).join('')}</ul></details>` : ''}`;
+}
+
+// ---------- Vereinstermine ----------
+const STATUS_TERMIN = { ja: ['✅', 'Ich komme'], vielleicht: ['🤔', 'Vielleicht'], nein: ['❌', 'Ich kann nicht'] };
+function termineHtml(termine, antworten) {
+  const jetzt = Date.now();
+  const kommend = termine.filter(t => new Date(t.beginn).getTime() > jetzt - 6 * 3600000);
+  const vorbei = termine.filter(t => new Date(t.beginn).getTime() <= jetzt - 6 * 3600000).reverse();
+  const mitglieder = S.mitglieder.filter(m => m.freigegeben && m.konto);
+  const karte = (t, aktiv) => {
+    const an = antworten.filter(a => a.termin_id === t.id);
+    const meine = an.find(a => a.profile_id === S.ich.id);
+    const ja = an.filter(a => a.status === 'ja'), vl = an.filter(a => a.status === 'vielleicht'), nein = an.filter(a => a.status === 'nein');
+    const personen = ja.reduce((x, a) => x + a.personen, 0);
+    const offen = mitglieder.filter(m => !an.some(a => a.profile_id === m.id));
+    const fristVorbei = t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt;
+    const darf = aktiv && !fristVorbei;
+    const nameMit = a => `${esc(name(person(a.profile_id)))}${a.personen > 1 ? ` <span class="klein">(+${a.personen - 1})</span>` : ''}${a.kommentar ? ` <span class="kommentar">„${esc(a.kommentar)}“</span>` : ''}`;
+    return `<div class="karte termin ${aktiv ? '' : 'beendet'}">
+      <div class="meta">📅 Termin${t.zusage_bis ? ` · Zusagen bis ${fDatum(t.zusage_bis)}` : ''}</div>
+      <h3>${esc(t.titel)}</h3>
+      <p class="termininfo"><strong>${fDatum(t.beginn)}, ${fZeit(t.beginn)} Uhr</strong>${t.ort ? `<br>📍 ${esc(t.ort)}` : ''}</p>
+      ${t.beschreibung ? `<p class="text">${esc(t.beschreibung).replace(/\n/g, '<br>')}</p>` : ''}
+      ${darf ? `<div class="terminwahl">${Object.entries(STATUS_TERMIN).map(([st, [z, txt]]) =>
+        `<button class="btn ${meine?.status === st ? '' : 'zweit'} klein" data-tantwort="${t.id}" data-status="${st}">${z} ${txt}</button>`).join('')}</div>
+        ${meine && meine.status !== 'nein' ? `<form class="terminExtra" data-termin="${t.id}"><label>Personen inkl. dir<input type="number" name="personen" min="1" max="10" value="${meine.personen}"></label>
+          <label>Kommentar<input name="kommentar" maxlength="120" value="${esc(meine.kommentar)}" placeholder="z. B. komme später"></label><button class="btn zweit klein">Speichern</button></form>` : ''}`
+        : meine ? `<p class="klein">Deine Antwort: ${STATUS_TERMIN[meine.status][0]} ${STATUS_TERMIN[meine.status][1]}</p>` : ''}
+      <p class="terminsumme"><strong>${personen}</strong> ${personen === 1 ? 'Person kommt' : 'Personen kommen'} · ${vl.length} vielleicht · ${nein.length} abgesagt · ${offen.length} offen</p>
+      <details class="hilfe"><summary>Wer kommt?</summary>
+        ${ja.length ? `<p class="klein"><strong>✅ Zusagen:</strong> ${ja.map(nameMit).join(', ')}</p>` : ''}
+        ${vl.length ? `<p class="klein"><strong>🤔 Vielleicht:</strong> ${vl.map(nameMit).join(', ')}</p>` : ''}
+        ${nein.length ? `<p class="klein"><strong>❌ Absagen:</strong> ${nein.map(nameMit).join(', ')}</p>` : ''}
+        ${offen.length ? `<p class="klein grau"><strong>Noch keine Antwort:</strong> ${offen.map(m => esc(name(m))).join(', ')}</p>` : ''}
+      </details>
+      ${vorstand() ? `<button class="link rot" data-tdel="${t.id}">Termin löschen</button>` : ''}
+    </div>`;
+  };
+  return `${kommend.map(t => karte(t, true)).join('')}
+    ${vorbei.length ? `<details class="karte"><summary>Vergangene Termine (${vorbei.length})</summary>${vorbei.map(t => karte(t, false)).join('')}</details>` : ''}`;
+}
+
+function bindeTermine(termine, antworten) {
+  $('#terminForm')?.addEventListener('submit', async e => {
+    e.preventDefault(); const f = formDaten(e.target);
+    const beginn = new Date(`${f.datum}T${f.zeit}`);
+    await pruef(sb.from('termine').insert({ titel: f.titel.trim(), beginn: beginn.toISOString(), ort: f.ort.trim(), beschreibung: f.beschreibung.trim(),
+      zusage_bis: f.zusage_bis || null, erstellt_von: S.ich.id }), 'Termin angelegt');
+    if (f.push) await sendePush(`📅 ${f.titel.trim()}`, `${fDatum(beginn)}, ${fZeit(beginn)} Uhr${f.ort ? ', ' + f.ort.trim() : ''}. Bitte in der App zu- oder absagen.`, '?tab=news');
+    news();
+  });
+  document.querySelectorAll('[data-tantwort]').forEach(b => b.onclick = async () => {
+    const tid = +b.dataset.tantwort, st = b.dataset.status;
+    const alt = antworten.find(a => a.termin_id === tid && a.profile_id === S.ich.id);
+    if (alt?.status === st) await pruef(sb.from('termin_antworten').delete().eq('termin_id', tid).eq('profile_id', S.ich.id));
+    else await pruef(sb.from('termin_antworten').upsert({ termin_id: tid, profile_id: S.ich.id, status: st, personen: alt?.personen ?? 1,
+      kommentar: alt?.kommentar ?? '', geaendert: new Date().toISOString() }, { onConflict: 'termin_id,profile_id' }));
+    news();
+  });
+  document.querySelectorAll('.terminExtra').forEach(f => f.onsubmit = async e => {
+    e.preventDefault(); const d = formDaten(f);
+    await pruef(sb.from('termin_antworten').update({ personen: Math.min(10, Math.max(1, +d.personen || 1)), kommentar: d.kommentar.trim(), geaendert: new Date().toISOString() })
+      .eq('termin_id', +f.dataset.termin).eq('profile_id', S.ich.id), 'Gespeichert');
+    news();
+  });
+  document.querySelectorAll('[data-tdel]').forEach(b => b.onclick = async () => {
+    if (!confirm('Termin mit allen Antworten löschen?')) return;
+    await pruef(sb.from('termine').delete().eq('id', b.dataset.tdel), 'Gelöscht'); news();
   });
 }
 
@@ -955,7 +1051,7 @@ async function schnitt() {
   const kasse = S.tab === 'kasse';
   const sub = kasse ? (S.sub.kasse ?? 'konto') : (S.sub.schnitt ?? 'liste');
   const reiter = kasse ? [['konto', 'Mein Konto'], ['fwgeld', 'Fehlwurf-Geld'], ['fahrgeld', 'Fahrgeld']]
-    : [['liste', 'Schnittliste'], ['ergebnisse', 'Ergebnisse'], ['tabelle', 'Tabelle'], ['historie', 'Historie'], ...(vorstand() ? [['berichte', 'Berichte']] : [])];
+    : [['liste', 'Schnittliste'], ['ergebnisse', 'Ergebnisse'], ['tabelle', 'Tabelle'], ['historie', 'Historie'], ['jahr', 'Dein Jahr'], ...(vorstand() ? [['berichte', 'Berichte']] : [])];
   const kopf = `<div class="reiter">${reiter.map(([id, t]) => `<button data-sub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
   const binde = () => document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.sub[kasse ? 'kasse' : 'schnitt'] = b.dataset.sub; S.sub.spieler = null; schnitt(); });
   if (sub === 'konto') { inhalt(kopf + await meinKontoHtml()); binde(); return; }
@@ -975,6 +1071,7 @@ async function schnitt() {
     .map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum,
       spieltag: e.spielberichte.spieltag, gegner: e.spielberichte.gegner }));
   const liste = schnittliste(erg, S.mitglieder);
+  if (sub === 'jahr') { await deinJahr(kopfS, sw.saison, erg, liste); fertig(); return; }
   const letzter = Math.max(0, ...erg.map(e => e.spieltag));
 
   if (sub === 'liste' && S.sub.spieler) { spielerAnsicht(kopfS, S.sub.spieler, erg, liste, sw.saison, await ladeHistorie()); fertig(); return; }
@@ -1200,6 +1297,78 @@ function spielerAnsicht(kopf, nm, erg, liste, saison, hist = []) {
         <td>${x.volle}</td><td>${x.abr}</td><td>${x.fw}</td><td class="fett">${x.ges}</td><td>${x.schnitt != null ? n2(x.schnitt) : ''}</td></tr>`).join('')}</tbody></table></div>`);
   $('#zurueck').onclick = () => { S.sub.spieler = null; schnitt(); };
   bindeHistLinks();
+}
+
+// ----- Dein Jahr: persönlicher Saisonrückblick -----
+async function deinJahr(kopf, saison, erg, sl) {
+  const liste = sl.zeilen;
+  const ichName = `${S.ich.nachname} ${S.ich.vorname}`.trim();
+  const namen = [...new Set([ichName, ...liste.map(z => z.name)])].sort((a, b) => a.localeCompare(b, 'de'));
+  const nm = S.sub.jahrName && namen.includes(S.sub.jahrName) ? S.sub.jahrName : ichName;
+  const p = S.mitglieder.find(m => `${m.nachname} ${m.vorname}`.trim() === nm);
+  const [y1] = saison.split('/').map(Number);
+  const von = `${y1}-07-01`, bis = `${y1 + 1}-06-30`;
+  const [spiele, fahrten, orte, training, trErg, einsatzP, antworten, hist] = await Promise.all([
+    pruef(sb.from('spiele').select('id, spieltag, mannschaft, heim, anpfiff, spielort_id, aufstellung(profile_id, position)').limit(5000)),
+    pruef(sb.from('fahrten').select('*').limit(5000)),
+    pruef(sb.from('spielorte').select('id, km_einfach, minuten_einfach')),
+    p ? pruef(sb.from('training').select('datum').eq('profile_id', p.id).gte('datum', von).lte('datum', bis)) : [],
+    p ? pruef(sb.from('training_ergebnisse').select('ges').eq('profile_id', p.id).gte('datum', von).lte('datum', bis)) : [],
+    p ? pruef(sb.from('einsatz_personen').select('einsaetze(datum)').eq('profile_id', p.id)) : [],
+    p ? pruef(sb.from('termin_antworten').select('status, termine(beginn)').eq('profile_id', p.id).eq('status', 'ja')) : [],
+    pruef(sb.from('vereins_historie').select('saison, schnitt, platz, sp').eq('name', nm)),
+  ]);
+  const sp = spiele.filter(s => inSaison(s.anpfiff, saison));
+  const meine = erg.filter(e => e.name === nm);
+  const gew = meine.filter(e => e.gewertet);
+  const zeile = liste.find(z => z.name === nm);
+  const bestes = gew.slice().sort((a, b) => b.ges - a.ges)[0];
+  const meisteVolle = gew.slice().sort((a, b) => b.volle - a.volle)[0];
+  const meisteAbr = gew.slice().sort((a, b) => b.abr - a.abr)[0];
+  const fw = meine.reduce((a, e) => a + e.fw, 0);
+  const ort = id => orte.find(o => o.id === id);
+  // Kilometer: alle Auswärtsspiele, in denen man aufgestellt war (hin und zurück)
+  const auswaerts = p ? sp.filter(s => !s.heim && (s.aufstellung ?? []).some(a => a.profile_id === p.id)) : [];
+  const km = auswaerts.reduce((a, s) => a + 2 * (ort(s.spielort_id)?.km_einfach ?? 0), 0);
+  const fg = p ? fahrgeld(sp, fahrten, orte).get(p.id) : null;
+  const trSchnitt = trErg.length ? trErg.reduce((a, x) => a + x.ges, 0) / trErg.length : null;
+  const einsaetze = einsatzP.filter(x => x.einsaetze && x.einsaetze.datum >= von && x.einsaetze.datum <= bis).length;
+  const termine = antworten.filter(a => a.termine && inSaison(a.termine.beginn, saison)).length;
+  const vorjahr = hist.find(h => h.saison === `${y1 - 1}/${y1}`);
+  const diff = vorjahr && zeile?.gesamt.spiele ? zeile.gesamt.ges - vorjahr.schnitt : null;
+  const jahre = p?.eintritt ? jahreImVerein(p.eintritt) : null;
+  const kachel = (zahl, text, klein = '') => `<div class="kachel"><strong>${zahl}</strong><span>${text}</span>${klein ? `<span class="klein">${klein}</span>` : ''}</div>`;
+  const spielInfo = e => e ? `${fDatum(e.datum)} gegen ${esc(e.gegner ?? '')}` : '';
+  const vorname = p?.vorname ?? nm.split(' ').slice(-1)[0];
+  const teilText = [`🎳 Mein Kegeljahr ${saison} beim SKC Nordrach`,
+    gew.length ? `${gew.length} Spiele, Schnitt ${n2(zeile.gesamt.ges)}, Platz ${zeile.platz} in der Vereinsliste` : '',
+    bestes ? `Bestes Spiel: ${bestes.ges} Holz` : '', training.length ? `${training.length}× beim Training` : '',
+    km ? `${Math.round(km)} km zu Auswärtsspielen` : '', jahre ? `${jahre} Jahre im Verein` : ''].filter(Boolean).join('\n');
+  inhalt(kopf + `
+    <div class="karte jahr-kopf"><div class="meta">🎉 Saisonrückblick ${saison}</div><h2>${esc(nm === ichName ? 'Dein' : vorname + 's')} Kegeljahr</h2>
+      <label>Spieler<select id="jahrName">${namen.map(n => `<option ${n === nm ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
+    ${!meine.length && !training.length ? '<p class="leer">In dieser Saison noch keine Spiele oder Trainings.</p>' : `
+    <div class="kacheln">
+      ${kachel(gew.length, 'Spiele', meine.length > gew.length ? `+${meine.length - gew.length} mit Wechsel` : `${gew.filter(e => e.heim).length} heim · ${gew.filter(e => !e.heim).length} ausw.`)}
+      ${kachel(zeile?.gesamt.spiele ? n2(zeile.gesamt.ges) : '–', 'Schnitt', diff != null ? `${diff >= 0 ? '+' : '−'}${n2(Math.abs(diff))} zum Vorjahr` : '')}
+      ${kachel(zeile?.gesamt.spiele ? `${zeile.platz}.` : '–', 'Platz Schnittliste', `von ${liste.filter(z => z.gesamt.spiele).length}`)}
+      ${kachel(bestes ? bestes.ges : '–', 'Bestes Spiel', spielInfo(bestes))}
+      ${kachel(meisteVolle ? meisteVolle.volle : '–', 'Meiste Volle', spielInfo(meisteVolle))}
+      ${kachel(meisteAbr ? meisteAbr.abr : '–', 'Bestes Abräumen', spielInfo(meisteAbr))}
+      ${kachel(training.length, 'Trainings', trSchnitt ? `Ø ${n2(trSchnitt)} pro Durchgang` : '')}
+      ${kachel(Math.round(km), 'km auswärts', `${auswaerts.length} Auswärtsspiele`)}
+      ${kachel(fw, 'Fehlwürfe', euro(fw * EINSTELLUNGEN.euroProFehlwurf))}
+      ${fg ? kachel(euro(fg.euro), 'Fahrgeld', `${fg.fahrten} ${fg.fahrten === 1 ? "Fahrt" : "Fahrten"} als Fahrer`) : ''}
+      ${einsaetze ? kachel(einsaetze, 'Arbeitseinsätze') : ''}
+      ${termine ? kachel(termine, 'Vereinstermine', 'zugesagt') : ''}
+      ${jahre != null ? kachel(jahre, 'Jahre im Verein', `seit ${fDatum(p.eintritt)}`) : ''}
+    </div>
+    ${nm === ichName ? '<button class="btn voll" id="jahrTeilen">📤 Mein Jahr teilen</button>' : ''}`}`);
+  $('#jahrName')?.addEventListener('change', e => { S.sub.jahrName = e.target.value; schnitt(); });
+  $('#jahrTeilen')?.addEventListener('click', async () => {
+    if (navigator.share) { try { await navigator.share({ text: teilText }); } catch { /* abgebrochen */ } }
+    else { await navigator.clipboard?.writeText(teilText); toast('Text kopiert, jetzt z. B. in WhatsApp einfügen'); }
+  });
 }
 
 // ----- Historie: frühere Saisons, Spielerentwicklung, ewige Bestenliste -----
@@ -1787,6 +1956,8 @@ async function profil() {
         ${waehlbar().map(m => `<div class="mitglied"><strong>${esc(m.nachname)} ${esc(m.vorname)}${m.konto ? '' : ' <span class="badge grau">ohne Konto</span>'}</strong>
           <select data-mann="${m.id}"><option value="">M. –</option>${[1, 2, 3].map(x => `<option value="${x}" ${m.mannschaft === x ? 'selected' : ''}>${MANNSCHAFTEN[x]}</option>`).join('')}</select>
           <select data-trfest="${m.id}" title="Fester Trainingsplatz"><option value="">Training: kein fester Platz</option>${[17, 18, 19, 20].map(u => `<option value="${u}" ${m.training_fest === u ? 'selected' : ''}>Training: immer ${u} Uhr</option>`).join('')}</select>
+          <div class="zwei datumpaar"><label>Geburtstag<input type="date" data-geb="${m.id}" value="${m.geburtstag ?? ''}"></label>
+            <label>Mitglied seit${m.eintritt ? ` <span class="klein">(${jahreImVerein(m.eintritt)} J.)</span>` : ''}<input type="date" data-eintritt="${m.id}" value="${m.eintritt ?? ''}"></label></div>
           <select data-rolle="${m.id}" ${m.id === S.ich.id ? 'disabled' : ''}>${Object.entries(ROLLEN).filter(([r]) => m.konto || r !== 'vorstand').map(([r, t]) => `<option value="${r}" ${(m.rolle ?? 'spieler') === r ? 'selected' : ''}>${t}</option>`).join('')}</select>
           ${m.id === S.ich.id ? '' : m.konto ? `<button class="link rot" data-sperr="${m.id}">Sperren</button>` : `<button class="link rot" data-entf="${m.id}">Entfernen</button>`}</div>`).join('')}
         <p class="klein">Wichtig für die Schnittliste: Vor- und Nachname müssen genau so geschrieben sein wie im Spielbericht.</p>
@@ -1806,8 +1977,10 @@ async function profil() {
           <div class="zwei"><input name="km" type="number" step="0.1" placeholder="km einfach"><input name="min" type="number" placeholder="Min. einfach"></div>
           <button class="btn klein">Anlegen</button></form></details>
       <div class="karte"><h3>Datensicherung</h3>
-        <p class="klein">Lädt alle Daten der App als Excel-Datei herunter, ein Tabellenblatt pro Bereich. Im kostenlosen Supabase-Tarif gibt es keine Sicherung zum Herunterladen, deshalb am besten einmal im Monat und am Saisonende sichern.</p>
-        <button class="btn zweit" id="backup">Alles als Excel sichern</button></div>
+        <p class="klein">Die App legt jeden Sonntag nachts automatisch eine Sicherung aller Daten an, die letzten 12 bleiben erhalten. Jede lässt sich als Excel-Datei herunterladen. Die Sicherungen liegen in derselben Datenbank; sie schützen vor versehentlichem Löschen, aber nicht vor dem Verlust des ganzen Projekts. Deshalb zusätzlich am Saisonende eine Excel-Datei herunterladen und aufheben.</p>
+        <div id="sicherungsliste" class="klein grau">Sicherungen werden geladen …</div>
+        <div class="knopfreihe"><button class="btn zweit klein" id="sicherungJetzt">Jetzt sichern</button>
+        <button class="btn zweit klein" id="backup">Aktuellen Stand als Excel</button></div></div>
       <details class="karte"><summary>Spielplan importieren</summary>
         <p class="klein">Eine Zeile pro Spiel, getrennt mit Semikolon oder Tab (direkt aus Excel kopierbar):<br>
         <code>Spieltag;Datum;Uhrzeit;Mannschaft;Heim/Auswärts;Gegner;Spielort</code><br>
@@ -1822,8 +1995,11 @@ async function profil() {
     <div class="karte" id="p-profil"><h2>Mein Profil</h2>
       <form id="profilForm"><div class="zwei"><label>Vorname<input name="vorname" value="${esc(S.ich.vorname)}"></label>
       <label>Nachname<input name="nachname" value="${esc(S.ich.nachname)}"></label></div>
+      <label>Geburtstag (freiwillig)<input type="date" name="geburtstag" value="${S.ich.geburtstag ?? ''}"></label>
+      <p class="klein grau">Andere sehen nur Tag und Monat, an deinem Geburtstag gratuliert die App per Push.</p>
+      ${S.ich.eintritt ? `<p class="mitgliedseit">🏅 Mitglied seit ${fDatum(S.ich.eintritt)} · <strong>${jahreImVerein(S.ich.eintritt)} Jahre</strong> im Verein</p>` : ''}
       <p class="klein">${esc(S.session.user.email)} · ${ROLLEN[S.ich.rolle] ?? 'Spieler'}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</p>
-      <button class="btn zweit">Name speichern</button></form></div>
+      <button class="btn zweit">Speichern</button></form></div>
     <div class="karte" id="p-push"><h2>Push-Benachrichtigungen</h2>
       ${iosHinweis ? `<p class="warnung">Auf dem iPhone funktionieren Push-Nachrichten nur, wenn die App auf dem Home-Bildschirm liegt (ab iOS 16.4):
         In Safari unten auf <strong>Teilen</strong> tippen, dann <strong>„Zum Home-Bildschirm“</strong>. Danach die App über das neue Symbol öffnen und hier Push einschalten.</p>`
@@ -1856,8 +2032,9 @@ async function profil() {
   bindeKalender();
   $('#profilForm').onsubmit = async e => {
     e.preventDefault(); const f = formDaten(e.target);
-    await pruef(sb.from('profiles').update({ vorname: f.vorname.trim(), nachname: f.nachname.trim() }).eq('id', S.ich.id), 'Gespeichert');
-    S.ich = { ...S.ich, vorname: f.vorname.trim(), nachname: f.nachname.trim() };
+    await pruef(sb.from('profiles').update({ vorname: f.vorname.trim(), nachname: f.nachname.trim(), geburtstag: f.geburtstag || null }).eq('id', S.ich.id), 'Gespeichert');
+    S.ich = { ...S.ich, vorname: f.vorname.trim(), nachname: f.nachname.trim(), geburtstag: f.geburtstag || null };
+    const m = S.mitglieder.find(x => x.id === S.ich.id); if (m) Object.assign(m, { geburtstag: S.ich.geburtstag });
   };
   $('#logout').onclick = () => sb.auth.signOut();
   $('#pushAn')?.addEventListener('click', async () => { await pushAn().catch(e => toast(e.message, true)); profil(); });
@@ -1890,6 +2067,8 @@ async function profil() {
     await upd(b.dataset.sperr, { freigegeben: false }, 'Gesperrt'); profil();
   });
   document.querySelectorAll('[data-mann]').forEach(s => s.onchange = () => upd(s.dataset.mann, { mannschaft: s.value ? +s.value : null }, 'Gespeichert'));
+  document.querySelectorAll('[data-geb]').forEach(i => i.onchange = () => upd(i.dataset.geb, { geburtstag: i.value || null }, 'Geburtstag gespeichert'));
+  document.querySelectorAll('[data-eintritt]').forEach(i => i.onchange = () => upd(i.dataset.eintritt, { eintritt: i.value || null }, 'Eintrittsdatum gespeichert'));
   document.querySelectorAll('[data-trfest]').forEach(s => s.onchange = () => upd(s.dataset.trfest, { training_fest: s.value ? +s.value : null }, s.value ? `Wird ab jetzt jeden Sonntag um 12 Uhr für ${s.value} Uhr eingetragen` : 'Fester Trainingsplatz entfernt'));
   document.querySelectorAll('[data-rolle]').forEach(s => s.onchange = async () => {
     // Passive spielen nicht: Stammmannschaft entfällt, damit sie nirgends mehr als Spieler auftauchen
@@ -1909,13 +2088,42 @@ async function profil() {
     e.preventDefault(); const d = formDaten(e.target);
     await pruef(sb.from('spielorte').insert({ name: d.name.trim(), adresse: d.adresse, telefon: (d.telefon ?? '').trim(), km_einfach: +d.km || 0, minuten_einfach: +d.min || 0 }), 'Angelegt'); profil();
   };
+  const ladeSicherungen = async () => {
+    const el = $('#sicherungsliste'); if (!el) return;
+    const l = await pruef(sb.from('sicherungen').select('id, am, groesse').order('am', { ascending: false })).catch(() => []);
+    el.innerHTML = l.length ? `<ul class="sicherungen">${l.map(x => `<li><span>${fDatum(x.am)}, ${fZeit(x.am)} Uhr <span class="grau">· ${Math.max(1, Math.round(x.groesse / 1024))} KB</span></span>
+      <button class="link" data-sicherung="${x.id}">📥 Excel</button></li>`).join('')}</ul>` : 'Noch keine automatische Sicherung vorhanden.';
+    el.classList.remove('grau');
+    el.querySelectorAll('[data-sicherung]').forEach(b => b.onclick = async () => {
+      b.disabled = true; b.textContent = 'Lädt …';
+      try {
+        const [x] = await pruef(sb.from('sicherungen').select('am, daten').eq('id', b.dataset.sicherung));
+        const XLSX = await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+        const wb = XLSX.utils.book_new();
+        for (const [t, zeilen] of Object.entries(x.daten)) {
+          const flach = zeilen.map(z => Object.fromEntries(Object.entries(z).map(([k, v]) => [k, v !== null && typeof v === 'object' ? JSON.stringify(v) : v])));
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(flach.length ? flach : [{ leer: '' }]), t.slice(0, 31));
+        }
+        XLSX.writeFile(wb, `SKC-Nordrach-Sicherung-${x.am.slice(0, 10)}.xlsx`);
+      } catch (e) { toast('Download fehlgeschlagen: ' + e.message, true); }
+      b.disabled = false; b.textContent = '📥 Excel';
+    });
+  };
+  ladeSicherungen();
+  $('#sicherungJetzt')?.addEventListener('click', async e => {
+    e.target.disabled = true;
+    const { error } = await sb.rpc('sicherung_jetzt');
+    if (error) toast('Sicherung fehlgeschlagen: ' + error.message, true); else toast('Sicherung angelegt');
+    e.target.disabled = false; ladeSicherungen();
+  });
   $('#backup').onclick = async () => {
     const knopf = $('#backup'); knopf.disabled = true; knopf.textContent = 'Wird erstellt …';
     try {
       const XLSX = await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
       const tabellen = [['Spieler', 'profiles'], ['Spielplan', 'spiele'], ['Spielorte', 'spielorte'], ['Aufstellung', 'aufstellung'],
         ['Fahrten', 'fahrten'], ['Spielberichte', 'spielberichte'], ['Ergebnisse', 'ergebnisse'], ['Rueckmeldungen', 'verfuegbarkeit'],
-        ['Kasse', 'kasse_status'], ['Training', 'training'], ['News', 'news'], ['Einsaetze', 'einsaetze'], ['Einsatz_Personen', 'einsatz_personen']];
+        ['Kasse', 'kasse_status'], ['Training', 'training'], ['News', 'news'], ['Einsaetze', 'einsaetze'], ['Einsatz_Personen', 'einsatz_personen'],
+        ['Termine', 'termine'], ['Termin_Antworten', 'termin_antworten'], ['Trainingsergebnisse', 'training_ergebnisse'], ['Historie', 'vereins_historie']];
       const wb = XLSX.utils.book_new();
       for (const [blatt, t] of tabellen) {
         const daten = await pruef(sb.from(t).select('*').limit(20000));
@@ -1925,7 +2133,7 @@ async function profil() {
       XLSX.writeFile(wb, `SKC-Nordrach-Sicherung-${heute}.xlsx`);
       toast('Sicherung heruntergeladen');
     } catch (e) { toast('Sicherung fehlgeschlagen: ' + e.message, true); }
-    knopf.disabled = false; knopf.textContent = 'Alles als Excel sichern';
+    knopf.disabled = false; knopf.textContent = 'Aktuellen Stand als Excel';
   };
   $('#csvImport').onclick = async () => {
     const orte = await pruef(sb.from('spielorte').select('*'));

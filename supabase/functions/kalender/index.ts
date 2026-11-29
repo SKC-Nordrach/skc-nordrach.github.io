@@ -1,7 +1,7 @@
 // Supabase Edge Function "kalender": persönliches Kalender-Abo (iCal) für ein Mitglied.
 // Aufruf: GET .../functions/v1/kalender?t=<token>   (Token aus Tabelle kalender_token, JWT-Prüfung aus)
 // Enthält: Spiele der Stammmannschaft und alle Spiele, in denen man aufgestellt ist,
-//          eigene Trainingszeiten und eigene Arbeitseinsätze.
+//          eigene Trainingszeiten, eigene Arbeitseinsätze und Vereinstermine (außer abgesagte).
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
 const MANNSCHAFTEN: Record<number, string> = { 1: "Männer 1", 2: "Mixed 1", 3: "Mixed 2" };
@@ -46,11 +46,12 @@ Deno.serve(async (req) => {
     if (!ich?.freigegeben) return new Response("Nicht freigeschaltet", { status: 403 });
 
     const ab = new Date(Date.now() - 90 * 864e5);
-    const [{ data: spiele }, { data: training }, { data: einsatzP }] = await Promise.all([
+    const [{ data: spiele }, { data: training }, { data: einsatzP }, { data: termine }] = await Promise.all([
       db.from("spiele").select("id, spieltag, mannschaft, heim, gegner, anpfiff, hinweis, spielorte(name, adresse, minuten_einfach), aufstellung(profile_id, position)")
         .gte("anpfiff", ab.toISOString()).order("anpfiff"),
       db.from("training").select("id, datum, uhrzeit").eq("profile_id", pid).gte("datum", ab.toISOString().slice(0, 10)),
       db.from("einsatz_personen").select("aufgabe, einsaetze(id, titel, datum, von, bis, ort, beschreibung)").eq("profile_id", pid),
+      db.from("termine").select("id, titel, beginn, ort, beschreibung, termin_antworten(profile_id, status)").gte("beginn", ab.toISOString()),
     ]);
 
     const stamp = utc(new Date());
@@ -68,7 +69,7 @@ Deno.serve(async (req) => {
       const rolle = auf ? (auf.position === 7 ? "Du bist Ersatz." : `Du bist aufgestellt (Pos. ${auf.position}).`) : "Du bist (noch) nicht aufgestellt.";
       const text = [
         `Spieltag ${s.spieltag}, Spielbeginn ${zeitBerlin(beginn)} Uhr.`,
-        !s.heim && ort ? `Abfahrt ${zeitBerlin(start)} Uhr an der ${TREFFPUNKT}, Fahrtzeit ca. ${ort.minuten_einfach} Min.` : "Treffen 1 Stunde vor Spielbeginn.",
+        !s.heim && ort ? `Abfahrt ${zeitBerlin(start)} Uhr an der ${TREFFPUNKT}, Fahrtzeit ca. ${ort.minuten_einfach} Min.` : "Treffpunkt 1 Stunde vor Spielbeginn im Kegelstüble.",
         rolle, s.hinweis ?? "",
       ].filter(Boolean).join("\n");
       event(`spiel-${s.id}`, [
@@ -94,6 +95,16 @@ Deno.serve(async (req) => {
         : [`DTSTART;VALUE=DATE:${e.datum.replace(/-/g, "")}`];
       event(`einsatz-${e.id}`, [...zeit, `SUMMARY:${esc(`Arbeitseinsatz: ${e.titel}`)}`, `LOCATION:${esc(e.ort ?? "")}`,
         `DESCRIPTION:${esc([p.aufgabe ? `Deine Aufgabe: ${p.aufgabe}` : "", e.beschreibung].filter(Boolean).join("\n"))}`]);
+    }
+
+    for (const t of termine ?? []) {
+      const meine = (t.termin_antworten ?? []).find((a: { profile_id: string }) => a.profile_id === pid) as { status: string } | undefined;
+      if (meine?.status === "nein") continue;
+      const beginn = new Date(t.beginn);
+      const zusage = meine ? (meine.status === "ja" ? "Du hast zugesagt." : "Du hast „vielleicht“ geantwortet.") : "Bitte in der App zu- oder absagen.";
+      event(`termin-${t.id}`, [`DTSTART:${utc(beginn)}`, `DTEND:${utc(new Date(beginn.getTime() + 3 * 3600000))}`,
+        `SUMMARY:${esc(`📅 ${t.titel}`)}`, `LOCATION:${esc(t.ort ?? "")}`,
+        `DESCRIPTION:${esc([t.beschreibung, zusage].filter(Boolean).join("\n"))}`]);
     }
 
     const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SKC Nordrach//Vereins-App//DE", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",

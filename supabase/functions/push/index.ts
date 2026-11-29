@@ -4,6 +4,7 @@
 //   training:   Sonntag 12 Uhr, an alle außer Passiven
 //   erinnerung: täglich 18 Uhr, an die Aufgestellten der Spiele von morgen
 //   rueckmeldung: Montag 18 Uhr, an alle außer Passiven, die für den kommenden Spieltag noch nicht zu- oder abgesagt haben
+//   geburtstag: täglich 8 Uhr, Geburtstage und runde Vereinsjubiläen an alle
 //   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
 //   meldet dem Vorstand, wenn ein Aufgestellter absagt
@@ -125,6 +126,35 @@ Deno.serve(async (req) => {
         if (!an.length) return antwort({ saison, spieltag, offen: 0 });
         return antwort({ saison, spieltag, ...(await sende(`Spieltag ${spieltag}: Kannst du spielen?`,
           "Du hast für das kommende Wochenende noch nicht zu- oder abgesagt. Bitte kurz in der App unter „Aufstellung“ Bescheid geben.", "./?tab=spiele", an)) });
+      }
+      if (body.typ === "geburtstag") {
+        // 8 Uhr deutscher Zeit: Geburtstage und runde Vereinsjubiläen (Cron 6 und 7 Uhr UTC)
+        if (b.h !== 8 && !body.test) return antwort({ uebersprungen: true, berlin: b });
+        const { data: leute, error } = await admin.from("profiles").select("id, vorname, nachname, geburtstag, eintritt, freigegeben");
+        if (error) throw error;
+        const jahr = Number(b.jahr), md = `${b.monat}-${b.tag}`;
+        const schalt = (jahr % 4 === 0 && jahr % 100 !== 0) || jahr % 400 === 0;
+        // Wer am 29.2. Geburtstag hat, wird in Nicht-Schaltjahren am 28.2. erwähnt
+        const heute = (d: string | null) => !!d && (d.slice(5) === md || (!schalt && md === "02-28" && d.slice(5) === "02-29"));
+        const alle = (leute ?? []).filter((l) => l.freigegeben).map((l) => l.id);
+        const JUBILAEEN = [10, 20, 25, 30, 40, 50, 60, 70];
+        const ergebnis: Record<string, unknown>[] = [];
+        for (const l of leute ?? []) {
+          const nm = `${l.vorname} ${l.nachname}`.trim();
+          if (heute(l.geburtstag)) {
+            if (body.test) ergebnis.push({ geburtstag: nm });
+            else {
+              ergebnis.push({ geburtstag: nm, ...(await sende("🎂 Geburtstag", `Heute hat ${nm} Geburtstag. Herzlichen Glückwunsch!`, "./?tab=news", alle.filter((id) => id !== l.id))) });
+              if (l.freigegeben) await sende("🎂 Alles Gute!", `Der SKC Nordrach wünscht dir alles Gute zum Geburtstag, ${l.vorname}!`, "./?tab=news", [l.id]);
+            }
+          }
+          const jahre = l.eintritt ? jahr - Number(l.eintritt.slice(0, 4)) : 0;
+          if (heute(l.eintritt) && JUBILAEEN.includes(jahre)) {
+            if (body.test) ergebnis.push({ jubilaeum: nm, jahre });
+            else ergebnis.push({ jubilaeum: nm, jahre, ...(await sende("🎉 Vereinsjubiläum", `${nm} ist heute seit ${jahre} Jahren im SKC Nordrach. Herzlichen Glückwunsch!`, "./?tab=news", alle)) });
+          }
+        }
+        return antwort({ tag: md, ergebnis });
       }
       if (body.typ === "tabellen") {
         // Sonntag 19 Uhr: Vorstand erinnern, wenn für eine Mannschaft vom Wochenende noch keine Tabelle hochgeladen ist

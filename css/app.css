@@ -297,3 +297,28 @@ details.hilfe > summary { font-size: 13px; color: var(--blau2); cursor: pointer;
 .werkzeugzeile .saisonwahl { margin: 0; }
 .werkzeugzeile .pdfknopf { margin: 0; }
 .slot p.klein { margin: 2px 0 0; } .slot { padding: 12px 14px; }
+.feste.heute { background: #fff7e0; border-left: 5px solid #e0a800; }
+.feste.heute p { margin: 4px 0; font-size: 16px; }
+.festliste { list-style: none; padding: 0; margin: 8px 0 0; }
+.festliste li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--linie); font-size: 15px; }
+.festliste li span:first-child { flex: none; width: 72px; color: var(--grau); }
+.termin { border-left: 5px solid var(--blau2); }
+.termin.beendet { opacity: .75; border-left-color: #c9ced6; }
+.termininfo { margin: 4px 0 8px; font-size: 16px; }
+.terminwahl { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.terminwahl .btn { margin: 0; flex: 1 1 auto; }
+.terminExtra { display: grid; grid-template-columns: 110px 1fr auto; gap: 8px; align-items: end; margin: 4px 0 8px; }
+.terminExtra label { margin: 0; } .terminExtra .btn { margin: 0; }
+.terminsumme { margin: 6px 0 0; font-size: 14px; }
+.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.datumpaar { margin: 6px 0; } .datumpaar label { font-size: 13px; margin: 0; } .datumpaar input { padding: 8px; }
+.mitgliedseit { margin: 8px 0; padding: 8px 12px; background: #eef3fb; border-radius: 10px; }
+.sicherungen { list-style: none; padding: 0; margin: 6px 0; }
+.sicherungen li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-top: 1px solid var(--linie); font-size: 14px; }
+.knopfreihe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .knopfreihe .btn { margin: 0; }
+.jahr-kopf h2 { margin: 4px 0 10px; }
+.kacheln { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.kachel { background: var(--karte); border-radius: 14px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.06); display: flex; flex-direction: column; }
+.kachel strong { font-size: 26px; color: var(--blau); line-height: 1.1; }
+.kachel span { font-weight: 600; font-size: 14px; }
+.kachel .klein { font-weight: 400; color: var(--grau); margin-top: 2px; font-size: 12px; }

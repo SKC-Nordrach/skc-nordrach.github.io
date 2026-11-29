@@ -121,7 +121,13 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Bezahlt-Haken:** Bei Fehlwurf-Geld und Fahrgeld hakt der Vorstand ab, wer bezahlt hat bzw. wem ausgezahlt wurde. Oben stehen Erledigt und Offen.
 
-**Datensicherung:** Unter 👤 → Verwaltung → „Alles als Excel sichern“. Einmal im Monat und am Saisonende empfohlen.
+**Datensicherung:** Die App legt jeden Sonntag nachts automatisch eine Sicherung aller Tabellen in der Datenbank an, die letzten 12 bleiben erhalten. Unter 👤 → Verwaltung → Datensicherung lässt sich jede als Excel herunterladen, mit „Jetzt sichern“ legst du sofort eine an, mit „Aktuellen Stand als Excel“ lädst du den Stand direkt herunter. Die Sicherungen liegen im selben Supabase-Projekt und schützen vor versehentlichem Löschen, nicht vor dem Verlust des Projekts; deshalb am Saisonende zusätzlich eine Excel-Datei herunterladen und aufheben.
+
+**Vereinstermine:** Unter News legt der Vorstand mit „＋ Neuer Termin“ Termine wie Weihnachtsfeier oder Jahreshauptversammlung an (Datum, Uhrzeit, Ort, Beschreibung, optional „Zusagen bis“, auf Wunsch mit Push). Jeder antwortet mit „Ich komme“, „Vielleicht“ oder „Ich kann nicht“ und kann bei einer Zusage die Personenzahl (inkl. Begleitung) und einen Kommentar angeben. Die Karte zeigt, wie viele Personen kommen; unter „Wer kommt?“ stehen alle Antworten und wer noch nicht geantwortet hat. Termine erscheinen im Kalender-Abo, außer man hat abgesagt.
+
+**Geburtstage und Vereinszugehörigkeit:** Den Geburtstag trägt jeder unter 👤 → Mein Profil ein (freiwillig), der Vorstand kann ihn in der Verwaltung bei jedem Mitglied pflegen. Das Eintrittsdatum („Mitglied seit“) pflegt nur der Vorstand in der Verwaltung. Unter News stehen Geburtstage und runde Vereinsjubiläen (10, 20, 25, 30, 40, 50, 60, 70 Jahre) der nächsten 30 Tage, am Tag selbst oben hervorgehoben. Um 8 Uhr gibt es eine Push-Nachricht an alle, das Geburtstagskind bekommt einen eigenen Glückwunsch. Im Profil steht „Mitglied seit … · X Jahre im Verein“.
+
+**Dein Jahr:** Unter Schnitt → „Dein Jahr“ steht der persönliche Saisonrückblick: Spiele, Schnitt mit Vergleich zum Vorjahr, Platz in der Schnittliste, bestes Spiel, meiste Volle, bestes Abräumen, Trainings, Kilometer zu Auswärtsspielen, Fehlwürfe, Fahrgeld, Arbeitseinsätze, Vereinstermine und Jahre im Verein. Andere Spieler lassen sich oben auswählen; mit „Mein Jahr teilen“ geht eine Kurzfassung z. B. in die WhatsApp-Gruppe.
 
 **Trainingsergebnisse:** Unter Training → Reiter „Schnittliste“ trägt jeder nach dem Training sein Gesamtergebnis pro Durchgang (120 Wurf) ein, bei mehreren Durchgängen mit „+ weiterer Durchgang“; Volle, Abräumen und Fehlwürfe sind freiwillig. Daraus entsteht eine eigene Trainings-Schnittliste je Saison mit Schnitt pro Durchgang.
 
