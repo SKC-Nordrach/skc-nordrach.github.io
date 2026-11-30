@@ -522,3 +522,42 @@ details.wer > summary { font-size: 14px; color: var(--grau); font-weight: 400; }
 .chip { padding: 5px 11px; font-size: 13px; }
 .badge.amt { background: #e3e9f5; color: var(--blau); }
 [data-thema="dunkel"] .badge.amt { background: #24324d; color: #a9c1ec; }
+
+/* Trainingsumfrage in einer Karte */
+.zeitzeile { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--linie); }
+.umfragekarte h2 + p + .zeitzeile { border-top: 0; }
+.zeitzeile > b { font-size: 16px; width: 54px; flex: none; }
+.zeitzeile .wer { flex: 1; font-size: 14px; min-width: 0; }
+.zeitzeile.meins > b { color: var(--gruen); }
+.zeitzeile .btn { flex: none; min-width: 96px; }
+.zeitzeile .platzhalter { min-width: 96px; }
+.zeitzeile .x { border: 0; background: none; color: var(--rot); font-size: 16px; padding: 0 2px; cursor: pointer; }
+
+/* Spielkarte unter Aufstellung */
+.spiel2 .ortzeile { font-size: 14px; color: var(--grau); margin-top: 2px; }
+.spiel2 .ortzeile a { color: var(--blau2); }
+.spiel2 .hinweiszeile { margin: 6px 0 0; }
+.spiel2 .fakten { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+.spiel2 ol.namen.aufst { margin: 12px 0 6px; }
+details.klapp { margin: 8px 0 0; }
+.spiel2 details.statistik { margin: 8px 0 0; }
+details.klapp .mitfahrt, details.klapp .fahrer { border-top: 0; margin-top: 6px; padding-top: 0; }
+.knopfzeile { display: flex; gap: 8px; margin-top: 12px; }
+.knopfzeile .btn { flex: 1; }
+
+/* Ligatabelle passt aufs Handy */
+table.ligatab { font-size: 13px; }
+table.ligatab th, table.ligatab td { padding-left: 4px; padding-right: 4px; }
+table.ligatab td.name { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.karte.spieler-des-tages { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; }
+.mehrmenue button { display: block; margin: 4px 0; text-align: left; }
+.einsatzfuss { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+
+/* Unterreiter als wischbare Zeile */
+.chipreiter { display: flex; gap: 6px; overflow-x: auto; margin: 0 -12px 12px; padding: 0 12px 2px; scrollbar-width: none; }
+.chipreiter::-webkit-scrollbar { display: none; }
+.chipreiter button { flex: none; border: 0; background: #e6ebf3; color: var(--blau); border-radius: 99px; padding: 8px 14px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.chipreiter button.an { background: var(--blau); color: #fff; }
+[data-thema="dunkel"] .chipreiter button { background: #253047; color: #c9d6ee; }
+[data-thema="dunkel"] .chipreiter button.an { background: #3d5a99; color: #fff; }
+details.hilfe + h3, .karte details.hilfe { margin-bottom: 8px; }

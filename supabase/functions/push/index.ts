@@ -168,8 +168,8 @@ Deno.serve(async (req) => {
         const { data: vsAlle } = await admin.from("profiles").select("id, rolle, amt, admin, freigegeben").eq("freigegeben", true);
         const vs = (vsAlle ?? []).filter((l) => istAmt(l));
         return antwort(await sende("📥 Neue Spielberichte",
-          `${String(body.text ?? "").slice(0, 120)} von kegel-sport.info geholt. Unter Schnitt → Berichte prüfen und speichern.`,
-          "./?tab=schnitt", (vs ?? []).map((v) => v.id)));
+          `${String(body.text ?? "").slice(0, 120)} von kegel-sport.info geholt. Unter Verwaltung → Spielberichte prüfen und speichern.`,
+          "./?tab=schnitt&sub=berichte", (vs ?? []).map((v) => v.id)));
       }
       if (body.typ === "abruf_fehler") {
         // Der automatische Tabellenabruf von kegel-sport.info ist fehlgeschlagen: Vorstand informieren

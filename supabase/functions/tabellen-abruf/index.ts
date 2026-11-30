@@ -1,6 +1,6 @@
 // Holt die Ligatabellen unserer Mannschaften automatisch von kegel-sport.info und speichert sie in liga_tabellen.
 // Außerdem lädt sie die Spielbericht-PDFs unserer neuen Spiele herunter (Tabelle bericht_pdfs); der Vorstand
-// prüft sie in der App unter Schnitt → Berichte und speichert sie dort (Einzelergebnisse für die Schnittliste).
+// prüft sie in der App unter Verwaltung → Spielberichte und speichert sie dort (Einzelergebnisse für die Schnittliste).
 // Aufruf 1: per Cron (Sa/So abends, Mo früh) mit Header x-cron-secret
 // Aufruf 2: aus der App durch den Vorstand („Jetzt abrufen“) mit dessen Anmeldung
 // kegel-sport.info ist eine Oracle-APEX-Anwendung ohne Schnittstelle: Wir bauen eine Browser-Sitzung nach
