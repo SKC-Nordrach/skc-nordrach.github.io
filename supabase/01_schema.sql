@@ -758,3 +758,9 @@ drop policy "selbst oder vorstand" on public.mitfahrer;
 create policy "selbst oder sportleitung" on public.mitfahrer for all
   using ((public.ist_mitglied() and profile_id = auth.uid()) or public.ist_sportleitung())
   with check ((public.ist_mitglied() and profile_id = auth.uid()) or public.ist_sportleitung());
+
+-- Mehrtägige Vereinstermine: optionales Ende
+alter table public.termine add column if not exists ende timestamptz;
+do $$ begin
+  alter table public.termine add constraint termine_ende_nach_beginn check (ende is null or ende >= beginn);
+exception when duplicate_object then null; end $$;

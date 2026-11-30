@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
         .gte("anpfiff", ab.toISOString()).order("anpfiff"),
       db.from("training").select("id, datum, uhrzeit").eq("profile_id", pid).gte("datum", ab.toISOString().slice(0, 10)),
       db.from("einsatz_personen").select("aufgabe, einsaetze(id, titel, datum, von, bis, ort, beschreibung)").eq("profile_id", pid),
-      db.from("termine").select("id, titel, beginn, ort, beschreibung, termin_antworten(profile_id, status)").gte("beginn", ab.toISOString()),
+      db.from("termine").select("id, titel, beginn, ende, ort, beschreibung, termin_antworten(profile_id, status)").gte("beginn", ab.toISOString()),
     ]);
 
     const stamp = utc(new Date());
@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
       if (meine?.status === "nein") continue;
       const beginn = new Date(t.beginn);
       const zusage = meine ? (meine.status === "ja" ? "Du hast zugesagt." : "Du hast „vielleicht“ geantwortet.") : "Bitte in der App zu- oder absagen.";
-      event(`termin-${t.id}`, [`DTSTART:${utc(beginn)}`, `DTEND:${utc(new Date(beginn.getTime() + 3 * 3600000))}`,
+      event(`termin-${t.id}`, [`DTSTART:${utc(beginn)}`, `DTEND:${utc(t.ende ? new Date(t.ende) : new Date(beginn.getTime() + 3 * 3600000))}`,
         `SUMMARY:${esc(`📅 ${t.titel}`)}`, `LOCATION:${esc(t.ort ?? "")}`,
         `DESCRIPTION:${esc([t.beschreibung, zusage].filter(Boolean).join("\n"))}`]);
     }

@@ -294,6 +294,14 @@ async function news() {
 // ---------- Startseite: alles Wichtige auf einen Blick ----------
 const berlinIso = d => new Intl.DateTimeFormat('sv-SE', TZ).format(new Date(d));
 const tageBisDatum = d => Math.round((Date.parse(berlinIso(d)) - Date.parse(heuteIso())) / 864e5);
+// Termin-Zeitraum: „Fr., 05.12.2026, 19:00 Uhr“, gleicher Tag „… 19:00–23:00 Uhr“, mehrtägig „… bis So., 07.12.2026, 14:00 Uhr“
+const tagGleich = (a, b) => fDatum(a) === fDatum(b);
+function terminZeit(t) {
+  if (!t.ende) return `${fDatum(t.beginn)}, ${fZeit(t.beginn)} Uhr`;
+  if (tagGleich(t.beginn, t.ende)) return `${fDatum(t.beginn)}, ${fZeit(t.beginn)}–${fZeit(t.ende)} Uhr`;
+  return `${fDatum(t.beginn)}, ${fZeit(t.beginn)} Uhr bis ${fDatum(t.ende)}, ${fZeit(t.ende)} Uhr`;
+}
+const terminEnde = t => new Date(t.ende ?? t.beginn).getTime();
 const kurzTag = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit' });
 // „Spieltag 9 · Sa 12.12.“ – bei Spielen an mehreren Tagen „Sa 12.12. – So 13.12.“
 function spieltagText(t, liste) {
@@ -400,8 +408,8 @@ function festeHtml(nurHeute = false) {
 const STATUS_TERMIN = { ja: ['✅', 'Ich komme'], vielleicht: ['🤔', 'Vielleicht'], nein: ['❌', 'Ich kann nicht'] };
 function termineHtml(termine, antworten) {
   const jetzt = Date.now();
-  const kommend = termine.filter(t => new Date(t.beginn).getTime() > jetzt - 6 * 3600000);
-  const vorbei = termine.filter(t => new Date(t.beginn).getTime() <= jetzt - 6 * 3600000).reverse();
+  const kommend = termine.filter(t => terminEnde(t) > jetzt - 6 * 3600000);
+  const vorbei = termine.filter(t => terminEnde(t) <= jetzt - 6 * 3600000).reverse();
   const mitglieder = S.mitglieder.filter(m => m.freigegeben && m.konto);
   const karte = (t, aktiv) => {
     const an = antworten.filter(a => a.termin_id === t.id);
@@ -416,7 +424,7 @@ function termineHtml(termine, antworten) {
       ${vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue"><button class="link rot" data-tdel="${t.id}">Termin löschen</button></div></details>` : ''}
       <div class="meta">📅 Termin${t.zusage_bis ? ` · Zusagen bis ${fDatum(t.zusage_bis).replace(/\d{4}$/, '')}` : ''}</div>
       <h3>${esc(t.titel)}</h3>
-      <p class="termininfo">${fDatum(t.beginn)}, ${fZeit(t.beginn)} Uhr${t.ort ? ` · ${esc(t.ort)}` : ''}</p>
+      <p class="termininfo">${terminZeit(t)}${t.ort ? ` · ${esc(t.ort)}` : ''}</p>
       ${t.beschreibung ? `<p class="text">${esc(t.beschreibung).replace(/\n/g, '<br>')}</p>` : ''}
       ${darf ? `<div class="drei">${Object.entries(STATUS_TERMIN).map(([st, [z]]) =>
         `<button class="${meine?.status === st ? 'an ' + st : ''}" data-tantwort="${t.id}" data-status="${st}">${z} ${{ ja: 'Komme', vielleicht: 'Vielleicht', nein: 'Nein' }[st]}</button>`).join('')}</div>
@@ -439,9 +447,12 @@ function bindeTermine(termine, antworten, neu = termineTab) {
   $('#terminForm')?.addEventListener('submit', async e => {
     e.preventDefault(); const f = formDaten(e.target);
     const beginn = new Date(`${f.datum}T${f.zeit}`);
-    await pruef(sb.from('termine').insert({ titel: f.titel.trim(), beginn: beginn.toISOString(), ort: f.ort.trim(), beschreibung: f.beschreibung.trim(),
+    const ende = f.ende_datum ? new Date(`${f.ende_datum}T${f.ende_zeit || '23:59'}`) : f.ende_zeit ? new Date(`${f.datum}T${f.ende_zeit}`) : null;
+    if (ende && ende < beginn) return toast('Das Ende liegt vor dem Beginn.', true);
+    const t = { beginn: beginn.toISOString(), ende: ende?.toISOString() ?? null };
+    await pruef(sb.from('termine').insert({ titel: f.titel.trim(), ...t, ort: f.ort.trim(), beschreibung: f.beschreibung.trim(),
       zusage_bis: f.zusage_bis || null, erstellt_von: S.ich.id }), 'Termin angelegt');
-    if (f.push) await sendePush(`📅 ${f.titel.trim()}`, `${fDatum(beginn)}, ${fZeit(beginn)} Uhr${f.ort ? ', ' + f.ort.trim() : ''}. Bitte in der App zu- oder absagen.`, '?tab=einsatz&sub=termine');
+    if (f.push) await sendePush(`📅 ${f.titel.trim()}`, `${terminZeit(t)}${f.ort ? ', ' + f.ort.trim() : ''}. Bitte in der App zu- oder absagen.`, '?tab=einsatz&sub=termine');
     neu();
   });
   document.querySelectorAll('[data-tantwort]').forEach(b => b.onclick = async () => {
@@ -2142,6 +2153,8 @@ function terminKopf() {
     ${vorstand() ? `<div class="karte vpanel" id="terminNeuBox" ${sub === 'termine' && S.sub.terminNeu ? '' : 'hidden'}><h3>Neuer Termin</h3>
       <form id="terminForm"><label>Was<input name="titel" required maxlength="120" placeholder="z. B. Weihnachtsfeier"></label>
       <div class="zwei"><label>Datum<input type="date" name="datum" required></label><label>Uhrzeit<input type="time" name="zeit" required value="19:00"></label></div>
+      <div class="zwei"><label>Endet am (optional)<input type="date" name="ende_datum"></label><label>um<input type="time" name="ende_zeit"></label></div>
+      <p class="klein grau">Für mehrtägige Termine (z. B. Vereinsausflug) das Enddatum eintragen. Ohne Uhrzeit gilt der Termin bis zum Ende des Tages.</p>
       <label>Ort<input name="ort" placeholder="z. B. Kegelstüble"></label>
       <label>Beschreibung (optional)<textarea name="beschreibung" rows="3"></textarea></label>
       <label>Zusagen bis (optional)<input type="date" name="zusage_bis"></label>
@@ -2216,7 +2229,9 @@ async function termineTab() {
     const an = antworten.filter(x => x.termin_id === t.id), m = an.find(x => x.profile_id === S.ich.id);
     const kommen = an.filter(x => x.status === 'ja').reduce((n, x) => n + x.personen, 0);
     const offen = new Date(t.beginn) > jetzt && !(t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt);
-    e.push({ datum: new Date(t.beginn), art: 'termin', titel: `📅 ${esc(t.titel)}`, info: `${fZeit(t.beginn)}${t.ort ? ' · ' + esc(t.ort) : ''}${kommen ? ` · ${kommen} ${kommen === 1 ? 'kommt' : 'kommen'}` : ''}`,
+    const mehrtag = t.ende && !tagGleich(t.beginn, t.ende);
+    e.push({ datum: new Date(t.beginn), bis: t.ende ? new Date(t.ende) : null, art: 'termin', titel: `📅 ${esc(t.titel)}`,
+      info: `${fZeit(t.beginn)}${mehrtag ? ` bis ${kurzTag(t.ende).replace('.,', '')}` : t.ende ? `–${fZeit(t.ende)}` : ''}${t.ort ? ' · ' + esc(t.ort) : ''}${kommen ? ` · ${kommen} ${kommen === 1 ? 'kommt' : 'kommen'}` : ''}`,
       status: m ? { ja: ['ok', 'komme'], vielleicht: ['grau', 'vielleicht'], nein: ['grau', 'nein'] }[m.status] : offen ? ['off', 'antworten'] : null,
       ziel: `data-zuziel="termine" data-sel='[data-termin-karte="${t.id}"]'` });
   }
@@ -2232,7 +2247,8 @@ async function termineTab() {
       info: f.art === 'geburtstag' ? 'Geburtstag' : 'Vereinsjubiläum', ziel: 'data-zuziel="geburtstage"' });
   }
   const grenze = jetzt - 6 * 3600000;
-  const kommend = e.filter(x => x.datum.getTime() >= grenze || x.art === 'geb'), vorbei = e.filter(x => x.datum.getTime() < grenze && x.art !== 'geb').reverse();
+  const endeVon = x => (x.bis ?? x.datum).getTime();
+  const kommend = e.filter(x => endeVon(x) >= grenze || x.art === 'geb'), vorbei = e.filter(x => endeVon(x) < grenze && x.art !== 'geb').reverse();
   inhalt(terminKopf() + (kommend.length ? agendaHtml(kommend) : '<p class="leer">Nichts geplant.</p>')
     + (vorbei.length ? `<details class="karte"><summary>Vergangene (${vorbei.length})</summary>${agendaHtml(vorbei, false)}</details>` : ''));
   bindeTerminKopf();
