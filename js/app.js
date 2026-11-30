@@ -347,7 +347,9 @@ async function startHtml() {
       news();
     });
   };
-  const upload = vorstand() ? `<div class="karte upload-start"><div><strong>📥 PDF hochladen</strong><br><span class="klein grau">Spielbericht, Tabelle oder Schnittliste – wird automatisch erkannt</span></div>${pdfFeld('pdfStart', 'Auswählen')}</div>` : '';
+  const wartend = vorstand() ? (await sb.from('bericht_pdfs').select('ks_spiel_id', { count: 'exact', head: true }).eq('verworfen', false)).count ?? 0 : 0;
+  const upload = vorstand() ? `${wartend ? `<div class="karte offen klickbar" data-geh="schnitt" data-sub2="berichte"><strong>📥 ${wartend === 1 ? 'Ein neuer Spielbericht' : wartend + ' neue Spielberichte'} von kegel-sport.info</strong><br><span class="klein">Tippen zum Prüfen und Speichern</span></div>` : ''}
+    <div class="karte upload-start"><div><strong>📥 PDF hochladen</strong><br><span class="klein grau">Spielbericht, Tabelle oder Schnittliste – wird automatisch erkannt</span></div>${pdfFeld('pdfStart', 'Auswählen')}</div>` : '';
   return { html: `<h2 class="hallo">Hallo ${esc(S.ich.vorname)}${pokal(S.ich.id)}</h2>${spielKarte}${offen}${kacheln}${upload}`, binde: () => { binde(); bindePdfFeld('pdfStart'); } };
 }
 
@@ -1957,14 +1959,21 @@ function bestleistungen(entwurf, vorher, hist) {
 
 async function berichte() {
   const box = $('#berichte');
-  const [liste, spAlle] = await Promise.all([
+  const [liste, spAlle, wartend] = await Promise.all([
     pruef(sb.from('spielberichte').select('*').order('datum', { ascending: false }).order('mannschaft')),
     pruef(sb.from('spiele').select('*').lte('anpfiff', new Date().toISOString()).order('anpfiff', { ascending: false })),
+    pruef(sb.from('bericht_pdfs').select('ks_spiel_id, mannschaft, spieltag, spiel, geholt_am').eq('verworfen', false).order('geholt_am')).catch(() => []),
   ]);
+  // Automatisch von kegel-sport.info geholte Spielberichte, die noch nicht im Entwurf sind
+  const imEntwurf = new Set((S.entwurf ?? []).map(b => String(b.spiel_id)));
+  const bereit = wartend.filter(w => !imEntwurf.has(w.ks_spiel_id));
   // Gespielte Spiele ohne Bericht (für kampflose Spiele)
   const ohneBericht = spAlle.filter(x => !liste.some(b => b.mannschaft === x.mannschaft && b.spieltag === x.spieltag && inSaison(b.datum, saisonVon(x.anpfiff))));
   const e = S.entwurf;
   box.innerHTML = `
+    ${bereit.length ? `<div class="karte offen"><h3>📥 ${bereit.length === 1 ? 'Neuer Spielbericht' : bereit.length + ' neue Spielberichte'} von kegel-sport.info</h3>
+      <ul class="tippliste">${bereit.map(w => `<li><span>${teamBadge(w.mannschaft)} ST ${w.spieltag} · ${esc(w.spiel)}</span><button class="link rot" data-pdfweg="${esc(w.ks_spiel_id)}">verwerfen</button></li>`).join('')}</ul>
+      <button class="btn" id="pdfsLaden">Laden und prüfen</button></div>` : ''}
     <div class="karte"><h2>PDF hochladen</h2>
       <p class="klein">Beliebige PDFs von kegel-sport.info, auch mehrere auf einmal: Die App erkennt selbst, ob es ein Spielbericht (Einzelergebnisse), eine Tabelle oder eine Einzelschnittliste (Liga für die Taktik, Verein für die Historie) ist. Spielberichte erscheinen hier zum Prüfen.</p>
       <input type="file" id="pdfDatei" accept="application/pdf" multiple></div>
@@ -2004,6 +2013,15 @@ async function berichte() {
     berichte();
   });
   bindePdfFeld('pdfDatei');
+  $('#pdfsLaden')?.addEventListener('click', async () => {
+    const roh = await pruef(sb.from('bericht_pdfs').select('ks_spiel_id, dateiname, pdf_base64').in('ks_spiel_id', bereit.map(w => w.ks_spiel_id)));
+    const dateien = roh.map(r => new File([Uint8Array.from(atob(r.pdf_base64), c => c.charCodeAt(0))], r.dateiname || `spielbericht_${r.ks_spiel_id}.pdf`, { type: 'application/pdf' }));
+    await pdfsVerarbeiten(dateien);
+  });
+  document.querySelectorAll('[data-pdfweg]').forEach(b => b.onclick = async () => {
+    if (!confirm('Diesen abgeholten Spielbericht verwerfen? Er wird dann nicht erneut geholt; hochladen kannst du ihn weiterhin von Hand.')) return;
+    await pruef(sb.from('bericht_pdfs').update({ verworfen: true, pdf_base64: '' }).eq('ks_spiel_id', b.dataset.pdfweg), 'Verworfen'); berichte();
+  });
   $('#verwerfen')?.addEventListener('click', () => { S.entwurf = null; berichte(); });
   $('#speichern')?.addEventListener('click', async () => {
     document.querySelectorAll('[data-fw]').forEach(inp => { const [i, j] = inp.dataset.fw.split('-'); S.entwurf[i].ergebnisse[j].fw = +inp.value; });
@@ -2026,6 +2044,8 @@ async function berichte() {
       }))));
     }
     toast(`${S.entwurf.length} Bericht(e) gespeichert`);
+    // Abgeholte PDFs dieser Berichte sind erledigt
+    await sb.from('bericht_pdfs').delete().in('ks_spiel_id', S.entwurf.map(b => String(b.spiel_id)));
     const meldung = ergebnisMeldung(S.entwurf);
     if ($('#newsErgebnis').checked) await pruef(sb.from('news').insert({ titel: meldung.titel, text: meldung.text, erstellt_von: S.ich.id }));
     if ($('#pushSchnitt').checked) await sendePush(meldung.titel, meldung.kurz, $('#newsErgebnis').checked ? '?tab=news' : '?tab=schnitt');

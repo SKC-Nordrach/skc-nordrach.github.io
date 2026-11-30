@@ -1,4 +1,6 @@
 // Holt die Ligatabellen unserer Mannschaften automatisch von kegel-sport.info und speichert sie in liga_tabellen.
+// Außerdem lädt sie die Spielbericht-PDFs unserer neuen Spiele herunter (Tabelle bericht_pdfs); der Vorstand
+// prüft sie in der App unter Schnitt → Berichte und speichert sie dort (Einzelergebnisse für die Schnittliste).
 // Aufruf 1: per Cron (Sa/So abends, Mo früh) mit Header x-cron-secret
 // Aufruf 2: aus der App durch den Vorstand („Jetzt abrufen“) mit dessen Anmeldung
 // kegel-sport.info ist eine Oracle-APEX-Anwendung ohne Schnittstelle: Wir bauen eine Browser-Sitzung nach
@@ -15,6 +17,7 @@ const LIGEN = [
   { oeh: "6674", lga: "395", liga: "Bezirksklasse 4er", mannschaft: 3 },
   { oeh: "1", lga: "384", liga: "Landesliga Männer", mannschaft: 1 },
 ];
+const MANNSCHAFT_NAME: Record<number, string> = { 1: "Männer 1", 2: "Mixed 1", 3: "Mixed 2" };
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret" };
 const antwort = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
@@ -34,6 +37,11 @@ class Sitzung {
       return await r.text();
     }
     throw new Error("zu viele Weiterleitungen");
+  }
+  async holBytes(url: string) {
+    const r = await fetch(url, { headers: { "User-Agent": UA, cookie: [...this.jar].map(([k, v]) => `${k}=${v}`).join("; ") } });
+    if (!r.ok) throw new Error(`Spielbericht: ${r.status}`);
+    return { bytes: new Uint8Array(await r.arrayBuffer()), datei: (r.headers.get("content-disposition") ?? "").match(/filename="([^"]+)"/)?.[1] ?? "" };
   }
   // Ligaseite laden und alle Karten-Bereiche abrufen
   async seite(lga: string, extra: Record<string, string> = {}) {
@@ -103,7 +111,10 @@ async function holeLiga(s: Sitzung, l: typeof LIGEN[number]) {
     naechster = n.zeilen.filter(istKommend).map((z) => ({ heim: text(z[1]), gast: text(z[2]), ort: text(z[4]), datum: datumKurz(text(z[3])) }));
   }
   const tabelle = gesamt.map((r) => ({ pl: r.pl, team: r.team, gesamt: r.werte, heim: heim.find((x) => x.team === r.team)?.werte ?? null, ausw: ausw.find((x) => x.team === r.team)?.werte ?? null }));
-  return { saison: g.saison, liga: l.liga, spieltag: g.spieltag, tabelle, begegnungen, naechster };
+  // Unsere fertigen Spiele mit Download-Link zum Spielbericht (Spalte 0 = Spiel-ID wie im Bericht)
+  const berichte = g.zeilen.filter((z) => istErgebnis(z) && zahl(z[4]) != null && /nordrach/i.test(text(z[1]) + text(z[2])) && /PDFDOWNLOAD/.test(text(z[11])))
+    .map((z) => ({ id: text(z[0]), link: text(z[11]), spiel: `${text(z[1])} – ${text(z[2])}` }));
+  return { saison: g.saison, liga: l.liga, spieltag: g.spieltag, tabelle, begegnungen, naechster, berichte };
 }
 
 Deno.serve(async (req) => {
@@ -124,7 +135,7 @@ Deno.serve(async (req) => {
     von = u.user.id;
   }
   const stand = "automatisch " + new Date().toLocaleString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(/,/g, "");
-  const ergebnis: unknown[] = [], fehler: string[] = [];
+  const ergebnis: unknown[] = [], fehler: string[] = [], neueBerichte: string[] = [];
   const s = new Sitzung();
   try {
     // Startseite, dann je Verband den Verbandslink mit frischer Prüfsumme aus der Startseite nehmen
@@ -140,6 +151,22 @@ Deno.serve(async (req) => {
         }
         const r = await holeLiga(s, l);
         if (test) { ergebnis.push(r); continue; }
+        // Spielberichte unserer Spiele holen, die weder gespeichert noch schon abgeholt sind
+        for (const b of r.berichte) {
+          try {
+            const [{ data: da }, { data: liegt }] = await Promise.all([
+              admin.from("spielberichte").select("id").eq("ks_spiel_id", b.id).maybeSingle(),
+              admin.from("bericht_pdfs").select("ks_spiel_id").eq("ks_spiel_id", b.id).maybeSingle(),
+            ]);
+            if (da || liegt) continue;
+            const { bytes, datei } = await s.holBytes(BASIS + b.link);
+            if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") throw new Error("kein PDF erhalten");
+            let bin = ""; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+            const { error } = await admin.from("bericht_pdfs").insert({ ks_spiel_id: b.id, mannschaft: l.mannschaft, spieltag: r.spieltag, spiel: b.spiel, dateiname: datei, pdf_base64: btoa(bin) });
+            if (error) throw error;
+            neueBerichte.push(`${MANNSCHAFT_NAME[l.mannschaft]} ST ${r.spieltag}`);
+          } catch (e) { fehler.push(`${l.liga} Spielbericht ${b.id}: ${(e as Error).message}`); }
+        }
         const mitErgebnis = r.begegnungen.filter((b) => b.mp).length;
         if (!mitErgebnis) { ergebnis.push({ liga: l.liga, spieltag: r.spieltag, uebersprungen: "noch keine Ergebnisse" }); continue; }
         const { data: alt } = await admin.from("liga_tabellen").select("daten").eq("saison", r.saison).eq("liga", r.liga).eq("spieltag", r.spieltag).maybeSingle();
@@ -155,11 +182,17 @@ Deno.serve(async (req) => {
     }
   } catch (e) { fehler.push((e as Error).message); }
 
+  // Neue Spielberichte: Vorstand zum Prüfen auffordern
+  if (neueBerichte.length && !test) {
+    await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/push", { method: "POST",
+      headers: { "Content-Type": "application/json", "x-cron-secret": Deno.env.get("CRON_SECRET")! },
+      body: JSON.stringify({ typ: "berichte_neu", text: neueBerichte.join(", ") }) }).catch(() => {});
+  }
   // Fehler beim Cron-Abruf: Vorstand per Push informieren
   if (fehler.length && cron && !test) {
     await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/push", { method: "POST",
       headers: { "Content-Type": "application/json", "x-cron-secret": Deno.env.get("CRON_SECRET")! },
       body: JSON.stringify({ typ: "abruf_fehler", text: fehler.join("; ") }) }).catch(() => {});
   }
-  return antwort({ ergebnis, fehler });
+  return antwort({ ergebnis, neueBerichte, fehler });
 });

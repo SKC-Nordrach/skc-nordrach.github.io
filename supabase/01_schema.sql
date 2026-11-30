@@ -653,3 +653,22 @@ language sql stable security definer set search_path = public as $$
   order by 1 $$;
 revoke all on function public.tipp_sieger() from public, anon;
 grant execute on function public.tipp_sieger() to authenticated;
+
+-- ---------- Automatisch geholte Spielbericht-PDFs (Edge Function tabellen-abruf) ----------
+create table if not exists public.bericht_pdfs (
+  ks_spiel_id text primary key,
+  mannschaft smallint,
+  spieltag smallint,
+  spiel text not null default '',
+  dateiname text not null default '',
+  pdf_base64 text not null,
+  geholt_am timestamptz not null default now(),
+  verworfen boolean not null default false
+);
+alter table public.bericht_pdfs enable row level security;
+create policy "vorstand liest" on public.bericht_pdfs for select using (public.ist_vorstand());
+create policy "vorstand loescht" on public.bericht_pdfs for delete using (public.ist_vorstand());
+create policy "vorstand verwirft" on public.bericht_pdfs for update using (public.ist_vorstand()) with check (public.ist_vorstand());
+grant select, delete on public.bericht_pdfs to authenticated;
+grant update (verworfen, pdf_base64) on public.bericht_pdfs to authenticated;
+grant all on public.bericht_pdfs to service_role;

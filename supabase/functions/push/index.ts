@@ -5,6 +5,7 @@
 //   erinnerung: täglich 18 Uhr, an die Aufgestellten der Spiele von morgen
 //   rueckmeldung: Montag 18 Uhr, an alle außer Passiven, die für den kommenden Spieltag noch nicht zu- oder abgesagt haben
 //   geburtstag: täglich 8 Uhr, Geburtstage und runde Vereinsjubiläen an alle
+//   berichte_neu: an den Vorstand, wenn neue Spielberichte zum Prüfen bereitliegen
 //   abruf_fehler: an den Vorstand, wenn der automatische Tabellenabruf fehlschlägt
 //   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
@@ -156,6 +157,13 @@ Deno.serve(async (req) => {
           }
         }
         return antwort({ tag: md, ergebnis });
+      }
+      if (body.typ === "berichte_neu") {
+        // Neue Spielberichte von kegel-sport.info liegen zum Prüfen bereit
+        const { data: vs } = await admin.from("profiles").select("id").eq("rolle", "vorstand").eq("freigegeben", true);
+        return antwort(await sende("📥 Neue Spielberichte",
+          `${String(body.text ?? "").slice(0, 120)} von kegel-sport.info geholt. Unter Schnitt → Berichte prüfen und speichern.`,
+          "./?tab=schnitt", (vs ?? []).map((v) => v.id)));
       }
       if (body.typ === "abruf_fehler") {
         // Der automatische Tabellenabruf von kegel-sport.info ist fehlgeschlagen: Vorstand informieren
