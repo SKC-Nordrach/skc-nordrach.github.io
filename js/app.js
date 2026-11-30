@@ -549,7 +549,7 @@ async function training() {
       const voll = da.length >= MAX_PRO_UHRZEIT;
       const frei = MAX_PRO_UHRZEIT - da.length;
       return `<div class="zeitzeile ${ich ? 'meins' : ''}"><b>${h} Uhr</b>
-        <span class="wer">${da.length ? da.map(e => `<span class="nm">${esc(person(e.profile_id)?.nachname ?? nameP(e.profile_id))}${vorstand() && e.profile_id !== S.ich.id && offen ? `<button class="x" data-raus="${e.id}" aria-label="entfernen">×</button>` : ''}</span>`).join(', ') : '<span class="grau">noch niemand</span>'}</span>
+        <span class="wer">${da.length ? da.map(e => `<span class="nm">${nameP(e.profile_id)}${vorstand() && e.profile_id !== S.ich.id && offen ? `<button class="x" data-raus="${e.id}" aria-label="entfernen">×</button>` : ''}</span>`).join(', ') : '<span class="grau">noch niemand</span>'}</span>
         <span class="badge ${voll ? 'rot' : 'gruen'}">${voll ? 'voll' : `${frei} frei`}</span>
         ${offen ? (ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>` : voll ? '<span class="platzhalter"></span>' : `<button class="btn klein" data-ein="${h}">Eintragen</button>`) : ''}</div>`;
     }).join('')}</div>
@@ -822,7 +822,7 @@ async function spiele() {
     </div>
     ${spListe.length ? verfuegbarkeitKarte(st, rueck, rueckListe) : ''}
     ${spListe.length ? karten : '<p class="leer">Noch kein Spielplan eingetragen.' + (sportleitung() ? ' Unter 👤 → Verwaltung kannst du ihn importieren.' : '') + '</p>'}
-    ${sportleitung() ? `<details class="karte" ${S.sub.spielForm ? 'open' : ''}><summary>${S.sub.spielForm?.id ? 'Spiel ändern' : 'Spiel hinzufügen'}</summary>${spielFormular(S.sub.spielForm, orte, st)}</details>` : ''}`);
+    ${sportleitung() ? `<details class="karte" id="spielFormBox" ${S.sub.spielForm ? 'open' : ''}><summary>${S.sub.spielForm?.id ? 'Spiel ändern' : 'Spiel hinzufügen'}</summary>${spielFormular(S.sub.spielForm, orte, st)}</details>` : ''}`);
 
   bindeSaison(spiele);
   bindeAufstReiter();
@@ -939,7 +939,10 @@ async function spiele() {
     S.sub.spieltag = tage[tage.indexOf(st) + +b.dataset.st]; S.sub.bearbeite = null; spiele();
   });
   document.querySelectorAll('[data-bearb]').forEach(b => b.onclick = () => { S.sub.bearbeite = +b.dataset.bearb; spiele(); });
-  document.querySelectorAll('[data-spieledit]').forEach(b => b.onclick = () => { S.sub.spielForm = spListe.find(s => s.id === +b.dataset.spieledit); spiele(); });
+  document.querySelectorAll('[data-spieledit]').forEach(b => b.onclick = async () => {
+    S.sub.spielForm = spListe.find(s => s.id === +b.dataset.spieledit); await spiele();
+    $('#spielFormBox')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   $('#abbrechen')?.addEventListener('click', () => { S.sub.bearbeite = null; spiele(); });
   document.querySelectorAll('[data-fahrer]').forEach(b => b.onclick = () => { S.sub.fahrer = +b.dataset.fahrer; spiele(); });
   $('#fahrerAbbr')?.addEventListener('click', () => { S.sub.fahrer = null; spiele(); });

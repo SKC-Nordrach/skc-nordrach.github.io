@@ -561,3 +561,4 @@ table.ligatab td.name { max-width: 9.5em; overflow: hidden; text-overflow: ellip
 [data-thema="dunkel"] .chipreiter button { background: #253047; color: #c9d6ee; }
 [data-thema="dunkel"] .chipreiter button.an { background: #3d5a99; color: #fff; }
 details.hilfe + h3, .karte details.hilfe { margin-bottom: 8px; }
+#spielFormBox { scroll-margin-top: 72px; }
