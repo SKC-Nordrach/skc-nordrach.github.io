@@ -1408,8 +1408,10 @@ async function tabellenAnsicht(kopf, saison) {
       <div class="karte"><h3>Ergebnisse ${d.spieltag}. Spieltag</h3>${d.begegnungen.map(b => spiel(b, true)).join('') || '<p class="leer">–</p>'}</div>
       ${d.naechster.length ? `<div class="karte"><h3>Nächster Spieltag</h3>${d.naechster.map(b => spiel(b, false)).join('')}</div>` : ''}`
     : '<p class="leer">Für diese Saison ist noch keine Tabelle hochgeladen.</p>'}
-    ${vorstand() ? `<div class="karte"><h3>Tabelle hochladen</h3>
-      <p class="klein">PDF „Tabelle“ von kegel-sport.info bzw. skvs.de, mehrere Ligen auf einmal möglich. Die Mannschaft wird an der Liga erkannt. Ein Stand vom gleichen Spieltag wird ersetzt.</p>
+    ${vorstand() ? `<div class="karte"><h3>Tabellen aktualisieren</h3>
+      <p class="klein">Die App holt die Tabellen aller drei Ligen automatisch von kegel-sport.info (Samstag- und Sonntagabend sowie Montagfrüh). Schlägt das fehl, bekommt der Vorstand eine Push-Nachricht.</p>
+      <button class="btn zweit" id="tabAbruf">🔄 Jetzt von kegel-sport.info abrufen</button>
+      <p class="klein" style="margin-top:12px">Ersatzweise das PDF „Tabelle“ von kegel-sport.info hochladen, mehrere Ligen auf einmal möglich. Ein Stand vom gleichen Spieltag wird ersetzt.</p>
       <input type="file" id="tabUpload" accept="application/pdf" multiple>
       ${t ? `<p><button class="link rot" id="tabWeg">Angezeigten Stand löschen</button></p>` : ''}</div>` : ''}`);
   document.querySelectorAll('[data-tabm]').forEach(b => b.onclick = () => { S.sub.tabM = +b.dataset.tabm; S.sub.tabST = null; schnitt(); });
@@ -1418,6 +1420,16 @@ async function tabellenAnsicht(kopf, saison) {
   $('#tabWeg')?.addEventListener('click', async () => {
     if (!confirm(`Stand nach Spieltag ${t.spieltag} löschen?`)) return;
     await pruef(sb.from('liga_tabellen').delete().eq('saison', t.saison).eq('liga', t.liga).eq('spieltag', t.spieltag), 'Gelöscht');
+    S.sub.tabST = null; schnitt();
+  });
+  $('#tabAbruf')?.addEventListener('click', async e => {
+    const k = e.target; k.disabled = true; k.textContent = 'Wird abgerufen … (ca. 30 Sekunden)';
+    try {
+      const { data, error } = await sb.functions.invoke('tabellen-abruf', { body: {} });
+      if (error) throw error;
+      const teile = (data.ergebnis ?? []).map(r => r.gespeichert ? `${r.liga}: ST ${r.spieltag} gespeichert${r.platz ? `, Platz ${r.platz}` : ''}` : r.unveraendert ? `${r.liga}: unverändert` : `${r.liga}: ${r.uebersprungen}`);
+      toast([...teile, ...(data.fehler ?? [])].join(' · ') || 'Nichts abgerufen', !!data.fehler?.length);
+    } catch (err) { toast('Abruf fehlgeschlagen: ' + err.message, true); }
     S.sub.tabST = null; schnitt();
   });
   $('#tabUpload')?.addEventListener('change', async e => {

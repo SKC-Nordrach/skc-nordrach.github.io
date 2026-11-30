@@ -15,6 +15,7 @@ Was im Ordner liegt:
 | `supabase/03_cron.sql` | die Push-Nachricht am Sonntag um 12 Uhr |
 | `supabase/functions/push/index.ts` | verschickt die Push-Nachrichten |
 | `supabase/functions/kalender/index.ts` | liefert das persönliche Kalender-Abo (wie `push` anlegen, „Verify JWT“ aus) |
+| `supabase/functions/tabellen-abruf/index.ts` | holt die Ligatabellen automatisch von kegel-sport.info (wie `push` anlegen, „Verify JWT“ aus) |
 | `GEHEIM_Schluessel.txt` (liegt separat) | geheime Schlüssel, **nicht** auf GitHub hochladen |
 
 ---
@@ -105,7 +106,9 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Ergebnisse:** Unter Schnitt → Ergebnisse stehen pro Mannschaft Bilanz, Punkte, Holzschnitt und alle Spiele, dazu Rekorde und der Spieler des Spieltags.
 
-**Tabelle:** Unter Schnitt → Tabelle steht für jede Mannschaft die aktuelle Ligatabelle (Gesamt, Heim, Auswärts), die Ergebnisse des Spieltags und der nächste Spieltag; unsere Mannschaft ist hervorgehoben, dazu der Platzverlauf. Der Vorstand lädt dort jeden Sonntag das PDF „Tabelle“ jeder Liga hoch (mehrere auf einmal möglich); die Mannschaft wird an der Liga erkannt, ältere Stände bleiben auswählbar.
+**Tabelle:** Unter Schnitt → Tabelle steht für jede Mannschaft die aktuelle Ligatabelle (Gesamt, Heim, Auswärts), die Ergebnisse des Spieltags und der nächste Spieltag; unsere Mannschaft ist hervorgehoben, dazu der Platzverlauf. Ältere Stände bleiben auswählbar.
+
+**Automatischer Tabellenabruf:** Die Edge Function `tabellen-abruf` holt die Tabellen der drei Ligen (Landesliga Männer, Bezirksklasse B, Bezirksklasse 4er) selbst von kegel-sport.info: Samstag 22:30, Sonntag 22:00 und Montag 6:00 Uhr (Cron-Jobs in `03_cron.sql`). Gespeichert wird nur, wenn der Spieltag schon Ergebnisse hat und sich etwas geändert hat; der Stand zeigt dann „automatisch …“. kegel-sport.info hat keine offizielle Schnittstelle, die Funktion ruft die Seiten wie ein Browser ab. Ändert der Verband seine Seite oder kommen neue Ligen (Auf-/Abstieg, neue Saison), schlägt der Abruf fehl und der Vorstand bekommt die Push-Nachricht „Tabellenabruf fehlgeschlagen“. Dann wie bisher unter Schnitt → Tabelle das PDF hochladen; die Liga-Nummern stehen oben in der Funktion (`LIGEN`) und müssen zur neuen Saison geprüft werden. Unter Schnitt → Tabelle kann der Vorstand mit „Jetzt von kegel-sport.info abrufen“ sofort abrufen.
 
 **Historie:** Unter Schnitt → Historie stehen alle früheren Saisons ab 2018/2019 (aus den Einzelschnittlisten des Vereins von kegel-sport.info) und die laufende Saison aus den Spielberichten. „Saisons“ zeigt die Liste einer Saison, „Spieler“ die Entwicklung eines Spielers mit Kurve und Veränderung zum Vorjahr, „Bestenliste“ die Rekorde über alle Jahre (bester Saisonschnitt, höchstes Einzelergebnis, Vereinsbester, bester Heim- und Auswärtsschnitt, meiste Spiele). In der Wertung ist, wer mindestens 10 Spiele hat (kegel-sport.info wertet schon ab 9, die Plätze werden deshalb neu vergeben); die Zahl steht in `js/historie.js` (`MIN_SPIELE`). In der Schnittliste zeigt der Verlauf eines Spielers zusätzlich seine früheren Saisons. Weitere alte Saisons lädt der Vorstand unten im Reiter als PDF hoch.
 
