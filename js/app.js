@@ -2468,7 +2468,6 @@ async function pushAus() {
 }
 
 // ---------- Mitglieder (eigener Bereich, für alle sichtbar; Bearbeiten nur Vorstand) ----------
-const initialen = m => ((m.vorname?.[0] ?? '') + (m.nachname?.[0] ?? '')).toUpperCase() || '?';
 const tTMJ = iso => iso ? iso.split('-').reverse().join('.') : '';
 function geburtstagHinweis(m) {
   if (!m.geburtstag) return '';
@@ -2498,7 +2497,6 @@ async function mitglieder() {
     <div class="chips">${MFILTER.map(([id, t]) => `<button data-mfilter="${id}" class="${f === id ? 'an' : ''}">${t} (${alle.filter(m => passtFilter(m, id)).length})</button>`).join('')}</div>
     <div class="karte mliste">${alle.map(m => `<a href="#" class="liste-zeile" data-mitglied="${m.id}" data-such="${esc((m.nachname + ' ' + m.vorname).toLowerCase())}"
         data-m="${m.mannschaft ?? ''}" data-rolle="${m.rolle ?? 'spieler'}" data-konto="${m.konto ? 1 : 0}">
-      <span class="ava">${esc(initialen(m))}</span>
       <span class="mitte2"><strong>${esc(m.nachname)} ${esc(m.vorname)}${pokal(m.id)}${m.id === S.ich.id ? ' <span class="klein">(du)</span>' : ''}</strong>
         <span class="badgezeile">${mitgliedBadges(m)}</span>
         <span class="klein">${[m.geburtstag ? `🎂 ${tTMJ(m.geburtstag)}` : '', m.eintritt ? `🏅 seit ${m.eintritt.slice(0, 4)}` : ''].filter(Boolean).join(' · ')}</span>
@@ -2585,7 +2583,7 @@ async function mitgliedDetail(id) {
   const zurueck = '<a href="#" class="zurueck" id="mZurueck">‹ Mitglieder</a>';
   if (!m) { inhalt(zurueck + '<p class="leer">Mitglied nicht gefunden.</p>'); }
   else {
-    const kopf = `<div class="karte"><div class="liste-zeile ohne-linie"><span class="ava gross">${esc(initialen(m))}</span>
+    const kopf = `<div class="karte"><div class="liste-zeile ohne-linie">
       <span class="mitte2"><h2 style="margin:0">${esc(m.nachname)} ${esc(m.vorname)}</h2><span class="badgezeile">${mitgliedBadges(m)}</span>
       ${geburtstagHinweis(m) ? `<span class="klein gebhinweis">${geburtstagHinweis(m)}</span>` : ''}</span></div></div>`;
     if (!vorstand()) {
@@ -2660,7 +2658,7 @@ async function profil() {
   if (seite && PSEITEN[seite]) return profilSeite(seite);
   const punkt = (id, ic, t, unter = '', rechts = '') => `<a href="#" data-pseite="${id}"><span class="ic">${ic}</span><span class="t">${t}${unter ? `<br><span class="klein">${unter}</span>` : ''}</span>${rechts}<span class="pfeil">›</span></a>`;
   inhalt(`
-    <div class="karte"><div class="liste-zeile ohne-linie"><span class="ava gross">${esc(initialen(S.ich))}</span>
+    <div class="karte"><div class="liste-zeile ohne-linie">
       <span class="mitte2"><h2 style="margin:0">${esc(S.ich.vorname)} ${esc(S.ich.nachname)}</h2>
       <span class="klein">${[ROLLEN[S.ich.rolle] ?? 'Aktiv', amtText(S.ich), S.ich.mannschaft ? MANNSCHAFTEN[S.ich.mannschaft] : ''].filter(Boolean).join(' · ')}</span>
       ${S.ich.eintritt ? `<span class="klein">🏅 ${jahreImVerein(S.ich.eintritt)} Jahre im Verein</span>` : ''}</span></div></div>
