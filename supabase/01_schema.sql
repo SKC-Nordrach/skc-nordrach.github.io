@@ -783,3 +783,5 @@ create policy "selbst oder sportleitung" on public.abwesenheiten for all
   with check ((public.ist_mitglied() and profile_id = auth.uid()) or public.ist_sportleitung());
 -- Automatische Absagen gehören zur Abwesenheit und verschwinden mit ihr
 alter table public.verfuegbarkeit add column if not exists abwesenheit_id bigint references public.abwesenheiten(id) on delete cascade;
+grant select, insert, update, delete on public.abwesenheiten to authenticated;
+grant usage, select on sequence public.abwesenheiten_id_seq to authenticated;

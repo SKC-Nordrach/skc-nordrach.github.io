@@ -759,12 +759,13 @@ function spielStatistik(alleSpiele, berichte, ergebnisse) {
 
 const aufstReiter = () => {
   const sub = S.sub.aufst ?? 'spieltag';
-  return `<div class="reiter">${[['spieltag', 'Spieltag'], ['taktik', 'Taktik (auswärts)']].map(([id, t]) => `<button data-aufst="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
+  return `<div class="reiter">${[['spieltag', 'Spieltag'], ['abwesenheit', 'Abwesenheit'], ['taktik', 'Taktik']].map(([id, t]) => `<button data-aufst="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
 };
 const bindeAufstReiter = () => document.querySelectorAll('[data-aufst]').forEach(b => b.onclick = () => { S.sub.aufst = b.dataset.aufst; spiele(); });
 
 async function spiele() {
   if (S.sub.aufst === 'taktik') return taktik();
+  if (S.sub.aufst === 'abwesenheit') { await abwesenheitAnsicht(aufstReiter(), spiele); bindeAufstReiter(); return; }
   const { spiele: alleSpiele, orte, auf, fahrten } = await ladeSpiele();
   const sw = saisonAuswahl(alleSpiele.map(s => s.anpfiff));
   const spListe = alleSpiele.filter(s => inSaison(s.anpfiff, sw.saison));
@@ -776,13 +777,12 @@ async function spiele() {
   const st = S.sub.spieltag;
   const ort = id => orte.find(o => o.id === id);
   const tagesSpiele = spListe.filter(x => x.spieltag === st).map(x => x.id);
-  const [rueckListe, angebote, mitfahrer, berAlle, ergAlle, abw] = await Promise.all([
+  const [rueckListe, angebote, mitfahrer, berAlle, ergAlle] = await Promise.all([
     pruef(sb.from('verfuegbarkeit').select('*').eq('saison', sw.saison).eq('spieltag', st)),
     tagesSpiele.length ? pruef(sb.from('mitfahrt_angebote').select('*').in('spiel_id', tagesSpiele)) : [],
     tagesSpiele.length ? pruef(sb.from('mitfahrer').select('*').in('spiel_id', tagesSpiele)) : [],
     pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner')),
     pruef(sb.from('ergebnisse').select('bericht_id, name, gewertet, ges').eq('gewertet', true).limit(10000)),
-    pruef(sb.from('abwesenheiten').select('*').gte('bis', heuteIso()).order('von')),
   ]);
   const rueck = new Map(rueckListe.map(r => [r.profile_id, r.status]));
   const statistik = spielStatistik(alleSpiele, berAlle, ergAlle);
@@ -825,7 +825,6 @@ async function spiele() {
       <button class="icon" data-st="1" ${tage.indexOf(st) >= tage.length - 1 ? 'disabled' : ''}>›</button>
     </div>
     ${spListe.length ? verfuegbarkeitKarte(st, rueck, rueckListe) : ''}
-    ${abwesenheitenKarte(abw)}
     ${spListe.length ? karten : '<p class="leer">Noch kein Spielplan eingetragen.' + (sportleitung() ? ' Unter 👤 → Verwaltung kannst du ihn importieren.' : '') + '</p>'}
     ${sportleitung() ? `<details class="karte" id="spielFormBox" ${S.sub.spielForm ? 'open' : ''}><summary>${S.sub.spielForm?.id ? 'Spiel ändern' : 'Spiel hinzufügen'}</summary>${spielFormular(S.sub.spielForm, orte, st)}</details>` : ''}`);
 
@@ -921,7 +920,6 @@ async function spiele() {
     spiele();
   };
   document.querySelectorAll('[data-melde]').forEach(b => b.onclick = () => melde(b.dataset.pid || S.ich.id, b.dataset.melde));
-  bindeAbwesenheiten(alleSpiele, auf, spiele);
   document.querySelectorAll('.angebotForm').forEach(f => f.onsubmit = async e => {
     e.preventDefault(); const d = formDaten(f);
     await pruef(sb.from('mitfahrt_angebote').insert({ spiel_id: +f.dataset.spiel, fahrer_id: S.ich.id, plaetze: +d.plaetze, hinweis: d.hinweis.trim() }), 'Fahrt angeboten');
@@ -1000,17 +998,25 @@ function abwesenheitenKarte(abw) {
   const zeitraum = a => a.von === a.bis ? fDatum(a.von + 'T12:00:00Z') : `${fDatum(a.von + 'T12:00:00Z').replace(/\d{4}$/, '')} – ${fDatum(a.bis + 'T12:00:00Z')}`;
   const zeile = a => `<div class="abwzeile"><span><strong>${a.profile_id === S.ich.id ? 'Du' : nameP(a.profile_id)}</strong> · ${zeitraum(a)}${a.grund ? ` <span class="grau">(${esc(a.grund)})</span>` : ''}</span>
     ${a.profile_id === S.ich.id || sportleitung() ? `<button class="link rot" data-abwweg="${a.id}">löschen</button>` : ''}</div>`;
-  return `<details class="karte abw" ${S.sub.abwOffen ? 'open' : ''}><summary>🏖️ Abwesenheiten${abw.length ? ` (${abw.length})` : ''}${meine.length ? ' · du bist eingetragen' : ''}</summary>
+  return `<div class="karte abw"><h3>🏖️ Abwesenheiten${meine.length ? ' <span class="badge gruen">du bist eingetragen</span>' : ''}</h3>
     <p class="klein">Urlaub, Krankheit o. Ä. einmal als Zeitraum eintragen: Für alle Spieltage darin bist du automatisch abgesagt. Löschen nimmt die Absagen wieder zurück.</p>
     ${abw.length ? abw.map(zeile).join('') : '<p class="klein grau">Niemand ist eingetragen.</p>'}
     <form id="abwForm" class="abwform">
       ${sportleitung() ? `<label>Wer<select name="pid">${personOptionen(S.ich.id, "– ich selbst –", null, spielend())}</select></label>` : ''}
       <div class="zwei"><label>Von<input type="date" name="von" required min="${heuteIso()}"></label><label>Bis<input type="date" name="bis" required min="${heuteIso()}"></label></div>
       <label>Grund (optional)<input name="grund" maxlength="40" placeholder="z. B. Urlaub"></label>
-      <button class="btn klein">Abwesenheit eintragen</button></form></details>`;
+      <button class="btn klein">Abwesenheit eintragen</button></form></div>`;
+}
+async function abwesenheitAnsicht(kopf, neu) {
+  const [alleSpiele, auf, abw] = await Promise.all([
+    pruef(sb.from('spiele').select('id, anpfiff, spieltag').gte('anpfiff', new Date().toISOString())),
+    pruef(sb.from('aufstellung').select('spiel_id, profile_id')),
+    pruef(sb.from('abwesenheiten').select('*').gte('bis', heuteIso()).order('von')),
+  ]);
+  inhalt(kopf + abwesenheitenKarte(abw));
+  bindeAbwesenheiten(alleSpiele, auf, neu);
 }
 function bindeAbwesenheiten(alleSpiele, auf, neu) {
-  $('details.abw')?.addEventListener('toggle', e => { S.sub.abwOffen = e.target.open; });
   $('#abwForm')?.addEventListener('submit', async e => {
     e.preventDefault(); const d = formDaten(e.target);
     if (d.bis < d.von) return toast('„Bis“ liegt vor „Von“.', true);
@@ -2771,7 +2777,7 @@ async function mitgliedDetail(id) {
 }
 
 // ---------- Profil: Übersicht mit Unterseiten ----------
-const PSEITEN = { daten: 'Name und Geburtstag', push: 'Push-Benachrichtigungen', kalender: 'Kalender-Abo', darstellung: 'Darstellung', teilen: 'App teilen', verwaltung: '⚙️ Verwaltung' };
+const PSEITEN = { daten: 'Name und Geburtstag', abwesenheit: 'Abwesenheiten', push: 'Push-Benachrichtigungen', kalender: 'Kalender-Abo', darstellung: 'Darstellung', teilen: 'App teilen', verwaltung: '⚙️ Verwaltung' };
 const zeigeProfilSeite = s => { S.sub.profil = s; scrollTo(0, 0); profil(); };
 
 async function profil() {
@@ -2786,6 +2792,7 @@ async function profil() {
       ${S.ich.eintritt ? `<span class="klein">🏅 ${jahreImVerein(S.ich.eintritt)} Jahre im Verein</span>` : ''}</span></div></div>
     <div class="gruppe-titel">Meine Daten</div>
     <div class="karte menue">${punkt('daten', '✏️', 'Name und Geburtstag')}
+      ${punkt('abwesenheit', '🏖️', 'Abwesenheiten', 'Urlaub o. Ä., sagt Spieltage automatisch ab')}
       <a href="#" id="zumKonto"><span class="ic">💶</span><span class="t">Mein Konto<br><span class="klein">Fehlwurf-Geld und Fahrgeld</span></span><span class="pfeil">›</span></a></div>
     <div class="gruppe-titel">Einstellungen</div>
     <div class="karte menue">${punkt('push', '🔔', 'Push-Benachrichtigungen', '', '<span id="pushBadge"></span>')}
@@ -2806,6 +2813,11 @@ async function profil() {
 
 async function profilSeite(seite) {
   const zurueck = `<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">${PSEITEN[seite]}</h2>`;
+  if (seite === 'abwesenheit') {
+    await abwesenheitAnsicht(zurueck.replace(/<h2[^]*<\/h2>/, ''), () => profilSeite('abwesenheit'));
+    $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
+    return;
+  }
   if (seite === 'daten') {
     inhalt(`${zurueck}<div class="karte"><form id="profilForm"><div class="zwei"><label>Vorname<input name="vorname" value="${esc(S.ich.vorname)}"></label>
       <label>Nachname<input name="nachname" value="${esc(S.ich.nachname)}"></label></div>
