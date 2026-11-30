@@ -352,7 +352,7 @@ async function startHtml(termine = [], antworten = []) {
   const kachel = (ic, wert, unten, geh = '', extra = '') => `<div class="${geh ? 'klickbar' : ''}" ${geh ? `data-geh="${geh}" ${extra}` : ''}><span class="ic">${ic}</span><b>${wert}</b><small>${unten}</small></div>`;
   const trTag = new Date(trainingstag() + 'T12:00:00Z').toLocaleDateString('de-DE', { ...TZ, weekday: 'short' });
   const kacheln = `<div class="reihe">
-    ${kachel('🎳', train.length ? train.map(x => x.uhrzeit).join('+') + ' Uhr' : trTag, train.length ? `${trTag} dabei` : 'nicht<br>eingetragen', 'training')}
+    ${kachel('🎳', 'Training', train.length ? `${trTag} ${train.map(x => x.uhrzeit).join('+')} Uhr` : `${trTag} offen`, 'training')}
     ${wir ? kachel('📊', `Platz ${wir.pl}`, MANNSCHAFTEN[tm], 'schnitt', `data-sub2="tabelle" data-tabm="${tm}"`) : kachel('📊', '–', 'Tabelle', 'schnitt', 'data-sub2="tabelle"')}
     ${kachel('🎯', tippOffen.length ? `${tippOffen.length} offen` : 'getippt', 'Tippspiel', 'schnitt', 'data-sub2="tipp"')}
     ${fest ? kachel(fest.art === 'geburtstag' ? '🎂' : '🎉', fest.inTagen === 0 ? 'heute' : fest.inTagen === 1 ? 'morgen' : `in ${fest.inTagen} Tg.`, esc(fest.p.vorname + ' ' + fest.p.nachname.slice(0, 1) + '.')) : ''}
