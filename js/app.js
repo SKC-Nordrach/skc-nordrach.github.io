@@ -791,7 +791,7 @@ async function spiele() {
     return `<div class="karte spiel spiel2 t${m}">
       <div class="z1">${teamBadge(m)}<span>${s.anpfiff ? `${kurzTag(s.anpfiff)} · ${fZeit(s.anpfiff)} Uhr` : ''}</span></div>
       <h3>${s.heim ? 'gegen' : 'bei'} ${esc(s.gegner)}</h3>
-      <div class="ortzeile">${s.heim ? 'Heimspiel' : 'Auswärts'}${o ? ` · ${esc(o.name)}` : ''}${o?.adresse ? ` · <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Im Dorf 29, 77787 Nordrach')}&destination=${encodeURIComponent(o.adresse)}" target="_blank" rel="noopener">${esc(o.adresse)}</a>` : ''}${o?.telefon ? ` · <a href="tel:${esc(o.telefon)}" aria-label="Anrufen">📞</a>` : ''}</div>
+      <div class="ortzeile">${s.heim ? 'Heimspiel' : 'Auswärts'}${o ? ` · ${esc(o.name)}` : ''}${o?.adresse ? ` · <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Im Dorf 29, 77787 Nordrach')}&destination=${encodeURIComponent(o.adresse)}" target="_blank" rel="noopener">${esc(o.adresse)}</a>` : ''}${o?.telefon ? ` · <a href="tel:${esc(o.telefon.replace(/[^\d+]/g, ''))}" class="telnr">📞 ${esc(o.telefon)}</a>` : ''}</div>
       ${s.hinweis ? `<p class="klein hinweiszeile">ℹ️ ${esc(s.hinweis)}</p>` : ''}
       <div class="fakten">${fakten.map(([w, t]) => `<div><b>${w}</b><small>${t}</small></div>`).join('')}</div>
       ${bearbeiten ? aufstellungEditor(s, leute, rueck) : `
