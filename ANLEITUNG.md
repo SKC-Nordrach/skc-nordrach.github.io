@@ -145,6 +145,12 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Tippspiel:** Unter Schnitt → Tippspiel tippt jeder die Mannschaftspunkte unserer Spiele (8 MP, bei Mixed 2 6 MP; die zweite Zahl ergänzt sich). Wie im Spielplan steht links die Heim-, rechts die Gastmannschaft, unter jedem Feld „Nordrach“ bzw. „Gegner“. Exakt 3 Punkte, richtige Tendenz 1 Punkt. Tippschluss ist Spielbeginn, fremde Tipps sind erst ab dann sichtbar. Gewertet wird, sobald der Spielbericht hochgeladen ist. Ist das letzte Spiel der Saison 3 Tage vorbei, steht der Sieger fest und trägt dauerhaft einen 🏆 am Namen (bei mehreren Siegen 🏆×2 usw.).
 
+**Letzte Duelle und Hallenschnitt:** Unter „Aufstellung“ hat jedes Spiel eine aufklappbare Zeile „📈“. Darin stehen die letzten Ergebnisse gegen diesen Gegner (Sieg/Unentschieden/Niederlage, MP, Holz) und bei Auswärtsspielen der Schnitt, das Bestergebnis und die Zahl der Spiele unserer Spieler in genau dieser Halle; Aufgestellte stehen oben mit ★. Grundlage sind die hochgeladenen Spielberichte, die Halle kommt aus dem Spielplan.
+
+**Bestleistungen:** Beim Speichern von Spielberichten prüft die App jedes gewertete Ergebnis: neuer Vereinsrekord (über alle Jahre inkl. Historie), persönliche Bestleistung (ab 5 bisherigen Spielen, inkl. Historie) oder beste Leistung der Saison (ab 3 bisherigen Saisonspielen). Gibt es eine, entsteht automatisch eine Glückwunsch-News mit Push an alle. Abschaltbar mit dem Haken „Bestleistungen automatisch als News mit Push“.
+
+**Saisonbericht für die Jahreshauptversammlung:** Unter 👤 → Verwaltung → Verein „Bericht für die Jahreshauptversammlung“ Saison wählen und „Als PDF“ tippen. Das PDF enthält Bilanz, Mannschaftspunkte, Holzschnitt und Tabellenplatz jeder Mannschaft, höchstes Mannschaftsergebnis, Schnittliste, die fünf besten Einzelergebnisse, Trainingsbeteiligung, Arbeitseinsätze mit Helfern, Fehlwurf-Geld und Fahrgeld, die Tippspiel-Rangliste, runde Vereinsjubiläen der Saison und die Vereinstermine.
+
 **Dunkelmodus:** Die App folgt automatisch der Hell-/Dunkel-Einstellung des Handys. Unter 👤 → Darstellung lässt sich Automatisch, Hell oder Dunkel fest wählen (gilt pro Gerät).
 
 **Neue Version:** Kommt ein Update, erscheint oben „Neue Version verfügbar – Jetzt aktualisieren“; ein Tipp lädt die App neu.

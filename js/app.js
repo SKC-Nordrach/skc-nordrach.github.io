@@ -5,7 +5,7 @@ import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, trainingstag, umfrageOffen, a
 import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js';
 import { parseLigaTabelle } from './ligatabelle.js';
 import { parseLigaliste } from './ligaliste.js';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis } from './feste.js';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js';
 const alterVon = geb => jahreImVerein(geb);
 import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js';
 import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js';
@@ -694,6 +694,39 @@ async function ladeSpiele() {
   return { spiele, orte, auf, fahrten };
 }
 
+// ----- Letzte Duelle gegen den Gegner und Schnitt unserer Spieler in der Halle -----
+function spielStatistik(alleSpiele, berichte, ergebnisse) {
+  // Spielort jedes Berichts über das passende Spiel (Mannschaft, Spieltag, Saison)
+  const ortVon = new Map();
+  for (const b of berichte) {
+    const sp = alleSpiele.find(x => x.mannschaft === b.mannschaft && x.spieltag === b.spieltag && x.anpfiff && saisonVon(x.anpfiff) === saisonVon(b.datum));
+    if (sp?.spielort_id) ortVon.set(b.id, sp.spielort_id);
+  }
+  const kurzDatum = d => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  return (s, leute) => {
+    const vor = s.anpfiff ? berlinIso(s.anpfiff) : '9999';
+    const duelle = berichte.filter(b => b.gegner === s.gegner && b.datum < vor && b.mp_wir != null).sort((a, b) => b.datum.localeCompare(a.datum)).slice(0, 4);
+    const halle = !s.heim && s.spielort_id ? ergebnisse.filter(e => ortVon.get(e.bericht_id) === s.spielort_id) : [];
+    if (!duelle.length && !halle.length) return '';
+    const ausgang = b => +b.mp_wir > +b.mp_gegner ? ['S', 'gruen', 'Sieg'] : +b.mp_wir < +b.mp_gegner ? ['N', 'rot', 'Niederlage'] : ['U', 'grau', 'Unentschieden'];
+    const zeile = b => { const [k, f, t] = ausgang(b); return `<li><span><span class="badge ${f}" title="${t}">${k}</span> ${kurzDatum(b.datum)} · ${b.heim ? 'Heim' : 'Auswärts'}</span><span><strong>${zahl1(b.mp_wir)}:${zahl1(b.mp_gegner)}</strong> MP${b.holz_wir ? ` · ${b.holz_wir}:${b.holz_gegner}` : ''}</span></li>`; };
+    const aufgestellt = new Set(leute.map(a => { const p = person(a.profile_id); return p ? `${p.nachname} ${p.vorname}`.trim() : ''; }));
+    const proName = new Map();
+    for (const e of halle) { const z = proName.get(e.name) ?? { name: e.name, n: 0, summe: 0, best: 0 }; z.n++; z.summe += e.ges; z.best = Math.max(z.best, e.ges); proName.set(e.name, z); }
+    const hallenListe = [...proName.values()].map(z => ({ ...z, schnitt: z.summe / z.n }))
+      .sort((a, b) => aufgestellt.has(b.name) - aufgestellt.has(a.name) || b.schnitt - a.schnitt);
+    const letztes = duelle[0];
+    const kurz = [letztes ? `letztes Duell ${zahl1(letztes.mp_wir)}:${zahl1(letztes.mp_gegner)}` : '', hallenListe.length ? 'Schnitt in dieser Halle' : ''].filter(Boolean).join(' · ');
+    return `<details class="statistik"><summary>📈 ${kurz}</summary>
+      ${duelle.length ? `<h4>Letzte Duelle gegen ${esc(s.gegner)}</h4><ul class="duelle">${duelle.map(zeile).join('')}</ul>` : ''}
+      ${hallenListe.length ? `<h4>Unsere Spieler in dieser Halle</h4>
+        <div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Sp.</th><th>Ø</th><th>Bestes</th></tr></thead>
+        <tbody>${hallenListe.map(z => `<tr class="${aufgestellt.has(z.name) ? 'ich' : ''}"><td class="links">${esc(z.name)}${aufgestellt.has(z.name) ? ' ★' : ''}</td><td>${z.n}</td><td class="fett">${zahl1(Math.round(z.schnitt * 10) / 10)}</td><td>${z.best}</td></tr>`).join('')}</tbody></table></div>
+        <p class="klein grau">★ = aufgestellt. Nur Spiele seit es Spielberichte in der App gibt.</p>` : ''}
+    </details>`;
+  };
+}
+
 const aufstReiter = () => {
   const sub = S.sub.aufst ?? 'spieltag';
   return `<div class="reiter">${[['spieltag', 'Spieltag'], ['taktik', 'Taktik (auswärts)']].map(([id, t]) => `<button data-aufst="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
@@ -713,12 +746,15 @@ async function spiele() {
   const st = S.sub.spieltag;
   const ort = id => orte.find(o => o.id === id);
   const tagesSpiele = spListe.filter(x => x.spieltag === st).map(x => x.id);
-  const [rueckListe, angebote, mitfahrer] = await Promise.all([
+  const [rueckListe, angebote, mitfahrer, berAlle, ergAlle] = await Promise.all([
     pruef(sb.from('verfuegbarkeit').select('*').eq('saison', sw.saison).eq('spieltag', st)),
     tagesSpiele.length ? pruef(sb.from('mitfahrt_angebote').select('*').in('spiel_id', tagesSpiele)) : [],
     tagesSpiele.length ? pruef(sb.from('mitfahrer').select('*').in('spiel_id', tagesSpiele)) : [],
+    pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner')),
+    pruef(sb.from('ergebnisse').select('bericht_id, name, gewertet, ges').eq('gewertet', true).limit(10000)),
   ]);
   const rueck = new Map(rueckListe.map(r => [r.profile_id, r.status]));
+  const statistik = spielStatistik(alleSpiele, berAlle, ergAlle);
   const karten = [1, 2, 3].map(m => {
     const s = spListe.find(x => x.spieltag === st && x.mannschaft === m);
     if (!s) return `<div class="karte spiel frei"><div class="spielkopf">${teamBadge(m)}<span class="badge grau">Spielfrei</span></div></div>`;
@@ -738,6 +774,7 @@ async function spiele() {
           <dt>Strecke</dt><dd>${n2(o.km_einfach * 2)} km hin und zurück, ca. ${o.minuten_einfach} Min. einfach</dd>` : ''}
         ${s.hinweis ? `<dt>Hinweis</dt><dd>${esc(s.hinweis)}</dd>` : ''}
       </dl>
+      ${statistik(s, leute)}
       ${bearbeiten ? aufstellungEditor(s, leute, rueck) : `
         <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}</li>`).join('')
           : '<li class="frei">Aufstellung noch offen</li>'}</ol>
@@ -1846,6 +1883,39 @@ function ergebnisMeldung(berichte) {
   return { titel, text, kurz: kurz.join(' · ') + (top ? ` · Bester: ${top.name} ${top.ges}` : '') };
 }
 
+// Neue Bestleistungen: Vereinsrekord, persönliche Bestleistung (alle Jahre inkl. Historie), Saisonbestleistung
+// „Nachname Vorname“ aus dem Spielbericht als „Vorname Nachname“ (über das Profil, sonst unverändert)
+const schoenerName = n => { const p = S.mitglieder.find(m => `${m.nachname} ${m.vorname}`.trim() === n); return p ? `${p.vorname} ${p.nachname}` : n; };
+function bestleistungen(entwurf, vorher, hist) {
+  const neueIds = new Set(entwurf.map(b => String(b.spiel_id)));
+  const alt = vorher.filter(e => !neueIds.has(String(e.spielberichte?.ks_spiel_id)))
+    .map(e => ({ name: e.name, ges: e.ges, saison: saisonVon(e.spielberichte.datum) }));
+  const histSaisons = new Set(hist.map(h => h.saison));
+  // Saisons aus der Historie nicht doppelt zählen (die laufende kommt aus den Spielberichten)
+  const altApp = alt.filter(e => !histSaisons.has(e.saison));
+  let vereinsBest = Math.max(0, ...alt.map(e => e.ges), ...hist.map(h => h.max ?? 0));
+  const funde = [];
+  const neu = entwurf.flatMap(b => { const [d, m, y] = b.datum.split('.'); return b.ergebnisse.filter(r => r.gewertet).map(r => ({ ...r, datum: `${y}-${m}-${d}`, team: MANNSCHAFTEN[b.mannschaft] ?? '' })); })
+    .sort((a, b) => a.datum.localeCompare(b.datum) || b.ges - a.ges);
+  for (const r of neu) {
+    const sa = saisonVon(r.datum);
+    const eigene = altApp.filter(e => e.name === r.name), eigeneHist = hist.filter(h => h.name === r.name);
+    const persBest = Math.max(0, ...eigene.map(e => e.ges), ...eigeneHist.map(h => h.max ?? 0));
+    const spieleBisher = eigene.length + eigeneHist.reduce((a, h) => a + (h.sp ?? 0), 0);
+    const saisonAlt = eigene.filter(e => e.saison === sa);
+    const saisonBest = Math.max(0, ...saisonAlt.map(e => e.ges));
+    const nameSchoen = schoenerName(r.name);
+    if (r.ges > vereinsBest && vereinsBest > 0) { funde.push({ r, art: 'Vereinsrekord', text: `${nameSchoen}: ${r.ges} Holz – neuer Vereinsrekord! (bisher ${vereinsBest})` }); vereinsBest = r.ges; }
+    else if (spieleBisher >= 5 && r.ges > persBest) funde.push({ r, art: 'persönliche Bestleistung', text: `${nameSchoen}: ${r.ges} Holz – persönliche Bestleistung (bisher ${persBest})` });
+    else if (saisonAlt.length >= 3 && r.ges > saisonBest) funde.push({ r, art: 'Saisonbestleistung', text: `${nameSchoen}: ${r.ges} Holz – beste Leistung der Saison (bisher ${saisonBest})` });
+    altApp.push({ name: r.name, ges: r.ges, saison: sa });
+  }
+  if (!funde.length) return null;
+  const titel = funde.some(f => f.art === 'Vereinsrekord') ? '🏆 Neuer Vereinsrekord!' : funde.length === 1 ? '🎉 Glückwunsch zur Bestleistung!' : '🎉 Glückwunsch zu den Bestleistungen!';
+  return { titel, text: funde.map(f => (f.r.team ? `${f.r.team} · ` : '') + f.text).join('\n') + '\n\nHerzlichen Glückwunsch!',
+    kurz: funde.map(f => `${schoenerName(f.r.name)} ${f.r.ges} (${f.art})`).join(' · ') };
+}
+
 async function berichte() {
   const box = $('#berichte');
   const [liste, spAlle] = await Promise.all([
@@ -1877,6 +1947,7 @@ async function berichte() {
         <td>${r.volle}</td><td>${r.abr}</td><td>${r.pruefen ? `<input type="number" min="0" class="mini" data-fw="${i}-${j}" value="${r.fw}">` : r.fw}</td><td>${r.ges}</td></tr>`).join('')}</tbody></table></div>
     </div>`).join('') + `<div class="karte"><label class="check"><input type="checkbox" id="newsErgebnis" checked> Ergebnisse als News veröffentlichen</label>
       <label class="check"><input type="checkbox" id="pushSchnitt" checked> Push an alle</label>
+      <label class="check"><input type="checkbox" id="newsBest" checked> Bestleistungen automatisch als News mit Push</label>
       <button class="btn" id="speichern">Alle speichern</button> <button class="btn zweit" id="verwerfen">Verwerfen</button></div>` : ''}
     <h3 class="zwischen">Gespeicherte Berichte</h3>
     ${liste.length ? liste.map(b => `<div class="karte zeile-karte"><div><strong>ST ${b.spieltag}</strong> ${MANNSCHAFTEN[b.mannschaft] ?? ''} ${b.heim ? 'gegen' : 'bei'} ${esc(b.gegner)}<br>
@@ -1908,6 +1979,11 @@ async function berichte() {
   $('#speichern')?.addEventListener('click', async () => {
     document.querySelectorAll('[data-fw]').forEach(inp => { const [i, j] = inp.dataset.fw.split('-'); S.entwurf[i].ergebnisse[j].fw = +inp.value; });
     document.querySelectorAll('[data-mann]').forEach(sel => { S.entwurf[sel.dataset.mann].mannschaft = +sel.value; });
+    // Bisherige Ergebnisse für die Bestleistungs-Prüfung (vor dem Speichern laden)
+    const [vorherErg, histMax] = $('#newsBest')?.checked ? await Promise.all([
+      pruef(sb.from('ergebnisse').select('name, ges, gewertet, spielberichte(datum, ks_spiel_id)').eq('gewertet', true).limit(10000)),
+      pruef(sb.from('vereins_historie').select('name, saison, sp, max').limit(5000)),
+    ]) : [null, null];
     for (const b of S.entwurf) {
       const [d, m, y] = b.datum.split('.');
       await pruef(sb.from('spielberichte').delete().eq('ks_spiel_id', b.spiel_id));
@@ -1924,6 +2000,14 @@ async function berichte() {
     const meldung = ergebnisMeldung(S.entwurf);
     if ($('#newsErgebnis').checked) await pruef(sb.from('news').insert({ titel: meldung.titel, text: meldung.text, erstellt_von: S.ich.id }));
     if ($('#pushSchnitt').checked) await sendePush(meldung.titel, meldung.kurz, $('#newsErgebnis').checked ? '?tab=news' : '?tab=schnitt');
+    if (vorherErg) {
+      const best = bestleistungen(S.entwurf, vorherErg, histMax);
+      if (best) {
+        await pruef(sb.from('news').insert({ titel: best.titel, text: best.text, erstellt_von: S.ich.id }));
+        await sendePush(best.titel, best.kurz, '?tab=news');
+        toast(best.titel);
+      }
+    }
     S.entwurf = null; berichte();
   });
   document.querySelectorAll('[data-delb]').forEach(b => b.onclick = async () => {
@@ -2441,6 +2525,125 @@ async function profilSeite(seite) {
 }
 
 // ---------- Verwaltung (nur Vorstand) ----------
+// ----- Bericht für die Jahreshauptversammlung (PDF) -----
+async function jhvBericht(saison) {
+  const [y1, y2] = saison.split('/').map(Number);
+  const von = `${y1}-07-01`, bis = `${y2}-06-30`;
+  const [ber, ergRoh, spAlle, orte, fahrten, tabs, train, eins, pers, kasse, tipps, termine] = await Promise.all([
+    pruef(sb.from('spielberichte').select('*').gte('datum', von).lte('datum', bis)),
+    pruef(sb.from('ergebnisse').select('*, spielberichte!inner(heim, mannschaft, spieltag, datum, gegner)').gte('spielberichte.datum', von).lte('spielberichte.datum', bis).limit(10000)),
+    pruef(sb.from('spiele').select('*')),
+    pruef(sb.from('spielorte').select('*')),
+    pruef(sb.from('fahrten').select('*')),
+    pruef(sb.from('liga_tabellen').select('*').eq('saison', saison).order('spieltag', { ascending: false })),
+    pruef(sb.from('training').select('profile_id, datum').gte('datum', von).lte('datum', bis).limit(10000)),
+    pruef(sb.from('einsaetze').select('*').gte('datum', von).lte('datum', bis)),
+    pruef(sb.from('einsatz_personen').select('*')),
+    pruef(sb.from('kasse_status').select('*').eq('saison', saison)),
+    pruef(sb.from('tipps').select('*')),
+    pruef(sb.from('termine').select('*').gte('beginn', von).lte('beginn', bis + 'T23:59:59')).catch(() => []),
+  ]);
+  const erg = ergRoh.map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum, spieltag: e.spielberichte.spieltag, gegner: e.spielberichte.gegner }));
+  const doc = await neuesPdf(`Saisonbericht ${saison}`, `${VEREIN} · für die Jahreshauptversammlung`);
+  const nn = id => { const p = person(id); return p ? `${p.nachname} ${p.vorname}` : '?'; };
+
+  // 1. Mannschaften
+  ueberschrift(doc, '1. Mannschaften');
+  tabelle(doc, {
+    head: [['Mannschaft', 'Liga', 'Spiele', 'S', 'U', 'N', 'MP', 'Ø Holz', 'Platz']],
+    body: [1, 2, 3].map(m => {
+      const b = ber.filter(x => x.mannschaft === m && x.mp_wir != null);
+      const sum = k => b.reduce((a, x) => a + (+x[k] || 0), 0);
+      const mitHolz = b.filter(x => x.holz_wir);
+      const t = tabs.find(x => x.mannschaft === m), wir = t?.daten.tabelle.find(r => istWir(r.team));
+      return [MANNSCHAFTEN[m], t?.liga ?? (b[0]?.liga || '–'), b.length,
+        b.filter(x => +x.mp_wir > +x.mp_gegner).length, b.filter(x => +x.mp_wir === +x.mp_gegner).length, b.filter(x => +x.mp_wir < +x.mp_gegner).length,
+        `${zahl1(sum('mp_wir'))}:${zahl1(sum('mp_gegner'))}`, mitHolz.length ? Math.round(mitHolz.reduce((a, x) => a + x.holz_wir, 0) / mitHolz.length) : '–',
+        wir ? `${wir.pl}. (${wir.gesamt?.tp ?? ''}, nach ST ${t.spieltag})` : '–'];
+    }),
+    columnStyles: { 0: { fontStyle: 'bold' }, 2: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'center' }, 5: { halign: 'center' }, 6: { halign: 'center' }, 7: { halign: 'center' } },
+  });
+  const hoechste = [1, 2, 3].map(m => ber.filter(x => x.mannschaft === m && x.holz_wir).sort((a, b) => b.holz_wir - a.holz_wir)[0]).filter(Boolean);
+  if (hoechste.length) absatz(doc, 'Höchstes Mannschaftsergebnis: ' + hoechste.map(b => `${MANNSCHAFTEN[b.mannschaft]} ${b.holz_wir} Holz ${b.heim ? 'gegen' : 'bei'} ${b.gegner} (${fDatum(b.datum + 'T12:00:00Z')})`).join('; ') + '.');
+
+  // 2. Schnittliste
+  const liste = schnittliste(erg, S.mitglieder).zeilen.filter(z => z.gesamt.spiele);
+  ueberschrift(doc, '2. Schnittliste (nur gewertete Spiele)');
+  tabelle(doc, {
+    head: [['Pl.', 'Name', 'M.', 'Spiele', 'Gesamt', 'Heim', 'Auswärts', 'Fehlw. Ø']],
+    body: liste.map((z, i) => [i + 1, z.name, z.mannschaft ? MANNSCHAFTEN[z.mannschaft] : '', z.gesamt.spiele, pdfZahl(z.gesamt.ges),
+      z.heim.spiele ? pdfZahl(z.heim.ges) : '–', z.auswaerts.spiele ? pdfZahl(z.auswaerts.ges) : '–', pdfZahl(z.gesamt.fw)]),
+    columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 3: { halign: 'center' }, 4: { halign: 'right', fontStyle: 'bold' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' } },
+  });
+
+  // 3. Bestleistungen
+  const top = erg.filter(e => e.gewertet).sort((a, b) => b.ges - a.ges).slice(0, 5);
+  if (top.length) {
+    ueberschrift(doc, '3. Beste Einzelergebnisse');
+    tabelle(doc, { head: [['', 'Name', 'Holz', 'Volle', 'Abr.', 'Spiel']],
+      body: top.map((e, i) => [i + 1, e.name, e.ges, e.volle, e.abr, `${MANNSCHAFTEN[e.mannschaft] ?? ''} ${e.heim ? 'gegen' : 'bei'} ${e.gegner}, ${fDatum(e.datum + 'T12:00:00Z')}`]),
+      columnStyles: { 0: { halign: 'center', cellWidth: 8 }, 2: { halign: 'center', fontStyle: 'bold' }, 3: { halign: 'center' }, 4: { halign: 'center' } } });
+  }
+
+  // 4. Training
+  const abende = new Set(train.map(t => t.datum)).size;
+  const proT = new Map(); for (const t of train) proT.set(t.profile_id, (proT.get(t.profile_id) ?? 0) + 1);
+  ueberschrift(doc, '4. Training');
+  absatz(doc, `${abende} Trainingsabende mit zusammen ${train.length} Einträgen über die Trainingsumfrage.`);
+  if (proT.size) tabelle(doc, { head: [['Name', 'Trainings']], body: [...proT.entries()].sort((a, b) => b[1] - a[1]).map(([id, n]) => [nn(id), n]),
+    columnStyles: { 1: { halign: 'center' } } });
+
+  // 5. Arbeitseinsätze
+  ueberschrift(doc, '5. Arbeitseinsätze');
+  if (eins.length) {
+    const ids = new Set(eins.map(e => e.id)), helfer = pers.filter(p => ids.has(p.einsatz_id));
+    const proE = new Map(); for (const p of helfer) { const n = p.profile_id ? nn(p.profile_id) : `${p.name_frei} (Helfer)`; proE.set(n, (proE.get(n) ?? 0) + 1); }
+    tabelle(doc, { head: [['Datum', 'Einsatz', 'Helfer']], body: eins.sort((a, b) => a.datum.localeCompare(b.datum)).map(e => [fDatum(e.datum + 'T12:00:00Z'), e.titel, helfer.filter(p => p.einsatz_id === e.id).length]),
+      columnStyles: { 2: { halign: 'center' } } });
+    tabelle(doc, { head: [['Name', 'Einsätze']], body: [...proE.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de')), columnStyles: { 1: { halign: 'center' } } });
+  } else absatz(doc, 'Keine Arbeitseinsätze in dieser Saison eingetragen.');
+
+  // 6. Kasse
+  const fwSumme = schnittliste(erg, S.mitglieder).summe;
+  const spSaison = spAlle.filter(x => x.anpfiff && saisonVon(x.anpfiff) === saison);
+  const fg = [...fahrgeld(spSaison, fahrten, orte).values()];
+  const fgSumme = Math.round(fg.reduce((a, p) => a + p.euro, 0) * 100) / 100, fgKm = fg.reduce((a, p) => a + p.km, 0);
+  const erl = art => kasse.filter(k => k.art === art || k.art.startsWith(art)).length;
+  ueberschrift(doc, '6. Kasse');
+  tabelle(doc, { head: [['Posten', 'Betrag', 'Hinweis']], body: [
+    ['Fehlwurf-Geld (Einnahmen)', euro(fwSumme), `${erl('fehlwurf')} Spieler als bezahlt abgehakt`],
+    ['Fahrgeld (Ausgaben)', euro(fgSumme), `${fg.reduce((a, p) => a + p.fahrten, 0)} Fahrten, ${n2(fgKm)} km`],
+  ], columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } } });
+
+  // 7. Tippspiel
+  const spIds = new Map(spSaison.map(x => [x.id, x]));
+  const stand = new Map();
+  for (const t of tipps) {
+    const sp = spIds.get(t.spiel_id); if (!sp) continue;
+    const e = ber.find(b => b.mannschaft === sp.mannschaft && b.spieltag === sp.spieltag && b.mp_wir != null); if (!e) continue;
+    const p = (+t.wir === +e.mp_wir && +t.gegner === +e.mp_gegner) ? 3 : Math.sign(t.wir - t.gegner) === Math.sign(e.mp_wir - e.mp_gegner) ? 1 : 0;
+    const z = stand.get(t.profile_id) ?? { p: 0, n: 0 }; z.p += p; z.n++; stand.set(t.profile_id, z);
+  }
+  if (stand.size) {
+    ueberschrift(doc, '7. Tippspiel');
+    tabelle(doc, { head: [['Pl.', 'Name', 'Punkte', 'Tipps']], body: [...stand.entries()].sort((a, b) => b[1].p - a[1].p).slice(0, 10).map(([id, z], i) => [i + 1, nn(id), z.p, z.n]),
+      columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 2: { halign: 'center', fontStyle: 'bold' }, 3: { halign: 'center' } } });
+  }
+
+  // 8. Jubilare (runde Vereinsjubiläen im Zeitraum der Saison) und Vereinstermine
+  const jubilare = S.mitglieder.filter(p => p.eintritt).map(p => {
+    const md = p.eintritt.slice(5), jahr = md >= '07-01' ? y1 : y2, jahre = jahr - +p.eintritt.slice(0, 4);
+    return { p, jahre, datum: `${jahr}-${md}` };
+  }).filter(j => JUBILAEEN.includes(j.jahre)).sort((a, b) => b.jahre - a.jahre || a.p.nachname.localeCompare(b.p.nachname, 'de'));
+  ueberschrift(doc, `${stand.size ? 8 : 7}. Jubilare und Termine`);
+  if (jubilare.length) tabelle(doc, { head: [['Name', 'Jahre im Verein', 'Mitglied seit']],
+    body: jubilare.map(j => [`${j.p.nachname} ${j.p.vorname}`, j.jahre, fDatum(j.p.eintritt + 'T12:00:00Z')]), columnStyles: { 1: { halign: 'center', fontStyle: 'bold' } } });
+  else absatz(doc, 'Keine runden Vereinsjubiläen in dieser Saison (Eintrittsdaten laut App).');
+  if (termine.length) absatz(doc, 'Vereinstermine: ' + termine.sort((a, b) => a.beginn.localeCompare(b.beginn)).map(t => `${t.titel} (${fDatum(t.beginn)})`).join(', ') + '.');
+  absatz(doc, 'Alle Zahlen aus der Vereins-App; Spiele zählen nur, wenn der Spielbericht hochgeladen wurde. Platzierungen laut zuletzt hochgeladener Tabelle.');
+  speichern(doc, `Saisonbericht_${saison.replace('/', '-')}_${dateiDatum()}.pdf`);
+}
+
 async function verwaltung() {
   const orte = await pruef(sb.from('spielorte').select('*').order('name'));
   inhalt(`<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">⚙️ Verwaltung</h2>
@@ -2469,7 +2672,13 @@ async function verwaltung() {
       <div id="sicherungsliste" class="klein grau">Sicherungen werden geladen …</div>
       <div class="knopfreihe"><button class="btn zweit klein" id="sicherungJetzt">Jetzt sichern</button>
       <button class="btn zweit klein" id="backup">Aktuellen Stand als Excel</button></div></div>
+    <div class="gruppe-titel">Verein</div>
+    <div class="karte"><h3>📑 Bericht für die Jahreshauptversammlung</h3>
+      <p class="klein">PDF mit allem Wichtigen einer Saison: Bilanz und Tabellenplatz jeder Mannschaft, Schnittliste, Bestleistungen, Trainingsbeteiligung, Arbeitseinsätze, Kasse, Tippspiel und Jubilare.</p>
+      <label>Saison<select id="jhvSaison">${[0, 1, 2].map(i => saisonVon(new Date(Date.now() - i * 365 * 864e5))).map(x => `<option>${x}</option>`).join('')}</select></label>
+      ${pdfKnopf('jhvPdf')}</div>
     <p class="klein">Mitglieder freigeben, anlegen und bearbeiten: oben im Bereich 👥 Mitglieder.</p>`);
+  bindePdf('jhvPdf', () => jhvBericht($('#jhvSaison').value));
   $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
   document.querySelectorAll('.ortForm').forEach(f => f.onsubmit = async e => {
     e.preventDefault(); const d = formDaten(f);
