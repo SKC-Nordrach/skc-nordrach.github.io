@@ -129,7 +129,8 @@ async function start() {
   });
   const q = new URLSearchParams(location.search), tab = q.get('tab'), sub = q.get('sub');
   if (tab) S.tab = tab;
-  if (sub && (tab === 'schnitt' || tab === 'kasse')) S.sub[tab] = sub;
+  const subKey = { schnitt: 'schnitt', kasse: 'kasse', einsatz: 'termine' }[tab];
+  if (sub && subKey) S.sub[subKey] = sub;
   starteApp();
 }
 
@@ -213,7 +214,7 @@ function zeigeWarten() {
 // ---------- Rahmen ----------
 const TABS = [
   ['news', 'Start', '🏠'], ['training', 'Training', '🎳'], ['spiele', 'Aufstellung', '📋'],
-  ['schnitt', 'Schnitt', '📊'], ['kasse', 'Kasse', '💶'], ['einsatz', 'Einsatz', '🛠️'],
+  ['schnitt', 'Schnitt', '📊'], ['kasse', 'Kasse', '💶'], ['einsatz', 'Termine', '📅'],
 ];
 
 async function render() {
@@ -225,7 +226,7 @@ async function render() {
     <nav>${TABS.map(([id, t, i]) => `<button data-tab="${id}" class="${S.tab === id ? 'an' : ''}"><span>${i}</span>${t}</button>`).join('')}</nav>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub.profil = null; S.sub.mitglied = null; scrollTo(0, 0); render(); });
   bindeUpdate();
-  const views = { news, training, spiele, schnitt, kasse: schnitt, einsatz, profil, mitglieder };
+  const views = { news, training, spiele, schnitt, kasse: schnitt, einsatz: termineTab, profil, mitglieder };
   try { await (views[S.tab] ?? news)(); } catch (e) { console.error(e); $('#inhalt').innerHTML = `<p class="fehlertext">Fehler: ${esc(e.message)}</p>`; }
 }
 const inhalt = html => { $('#inhalt').innerHTML = html; };
@@ -247,15 +248,7 @@ async function news() {
     ${festeHtml(true)}
     ${vorstand() ? `<div class="vorstandzeile">
         ${pdfFeld('pdfStart', 'PDF hochladen').replace('btn zweit pdfwahl', 'chip pdfwahl').replace('📄 ', '📥 ')}
-        <button class="chip" data-panel="news">＋ Nachricht</button><button class="chip" data-panel="termin">＋ Termin</button><button class="chip" data-panel="umfrage">＋ Abstimmung</button></div>
-      <div class="karte vpanel" data-pform="termin" hidden><h3>Neuer Termin</h3>
-      <form id="terminForm"><label>Was<input name="titel" required maxlength="120" placeholder="z. B. Weihnachtsfeier"></label>
-      <div class="zwei"><label>Datum<input type="date" name="datum" required></label><label>Uhrzeit<input type="time" name="zeit" required value="19:00"></label></div>
-      <label>Ort<input name="ort" placeholder="z. B. Kegelstüble"></label>
-      <label>Beschreibung (optional)<textarea name="beschreibung" rows="3"></textarea></label>
-      <label>Zusagen bis (optional)<input type="date" name="zusage_bis"></label>
-      <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
-      <button class="btn">Termin anlegen</button></form></div>
+        <button class="chip" data-panel="news">＋ Nachricht</button><button class="chip" data-panel="umfrage">＋ Abstimmung</button><button class="chip" data-zutermine="termine">＋ Termin</button></div>
       <div class="karte vpanel" data-pform="news" hidden><h3>Neue Nachricht</h3>
       <form id="newsForm"><label>Titel<input name="titel" required></label>
       <label>Text<textarea name="text" rows="4"></textarea></label>
@@ -269,7 +262,6 @@ async function news() {
       <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
       <button class="btn">Abstimmung starten</button></form></div>` : ''}
     <h3 class="abschnitt">Aktuelles</h3>
-    ${termineHtml(termine, antworten)}
     ${umfragenHtml(umfragen, stimmen)}
     ${liste.length ? liste.map(n => `<article class="karte feed">
       ${mehr(`<button class="link rot" data-del="${n.id}">Nachricht löschen</button>`)}
@@ -292,7 +284,7 @@ async function news() {
   start.binde();
   bindePdfFeld('pdfStart');
   bindeUmfragen(umfragen, stimmen);
-  bindeTermine(termine, antworten);
+  document.querySelectorAll('[data-zutermine]').forEach(b => b.onclick = () => { S.tab = 'einsatz'; S.sub.termine = 'termine'; S.sub.terminNeu = true; render(); scrollTo(0, 0); });
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('Nachricht löschen?')) return;
     await pruef(sb.from('news').delete().eq('id', b.dataset.del), 'Gelöscht'); news();
@@ -374,8 +366,8 @@ async function startHtml(termine = [], antworten = []) {
       if (el.dataset.tabm) S.sub.tabM = +el.dataset.tabm;
       S.tab = el.dataset.geh; render(); scrollTo(0, 0);
     });
-    document.querySelectorAll('[data-zutermin]').forEach(el => el.onclick = () =>
-      document.querySelector(`[data-termin-karte="${el.dataset.zutermin}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    document.querySelectorAll('[data-zutermin]').forEach(el => el.onclick = () => {
+      S.tab = 'einsatz'; S.sub.termine = 'termine'; S.sub.springe = `[data-termin-karte="${el.dataset.zutermin}"]`; render(); });
     document.querySelectorAll('[data-smelde]').forEach(b => b.onclick = async () => {
       const saison = b.dataset.ssa, spieltag = +b.dataset.sst, status = b.dataset.smelde;
       await pruef(sb.from('verfuegbarkeit').upsert({ saison, spieltag, profile_id: S.ich.id, status, geaendert: new Date().toISOString() }), status === 'ja' ? 'Zugesagt' : 'Abgesagt');
@@ -442,14 +434,14 @@ function termineHtml(termine, antworten) {
     ${vorbei.length ? `<details class="karte"><summary>Vergangene Termine (${vorbei.length})</summary>${vorbei.map(t => karte(t, false)).join('')}</details>` : ''}`;
 }
 
-function bindeTermine(termine, antworten) {
+function bindeTermine(termine, antworten, neu = termineTab) {
   $('#terminForm')?.addEventListener('submit', async e => {
     e.preventDefault(); const f = formDaten(e.target);
     const beginn = new Date(`${f.datum}T${f.zeit}`);
     await pruef(sb.from('termine').insert({ titel: f.titel.trim(), beginn: beginn.toISOString(), ort: f.ort.trim(), beschreibung: f.beschreibung.trim(),
       zusage_bis: f.zusage_bis || null, erstellt_von: S.ich.id }), 'Termin angelegt');
-    if (f.push) await sendePush(`📅 ${f.titel.trim()}`, `${fDatum(beginn)}, ${fZeit(beginn)} Uhr${f.ort ? ', ' + f.ort.trim() : ''}. Bitte in der App zu- oder absagen.`, '?tab=news');
-    news();
+    if (f.push) await sendePush(`📅 ${f.titel.trim()}`, `${fDatum(beginn)}, ${fZeit(beginn)} Uhr${f.ort ? ', ' + f.ort.trim() : ''}. Bitte in der App zu- oder absagen.`, '?tab=einsatz&sub=termine');
+    neu();
   });
   document.querySelectorAll('[data-tantwort]').forEach(b => b.onclick = async () => {
     const tid = +b.dataset.tantwort, st = b.dataset.status;
@@ -457,17 +449,17 @@ function bindeTermine(termine, antworten) {
     if (alt?.status === st) await pruef(sb.from('termin_antworten').delete().eq('termin_id', tid).eq('profile_id', S.ich.id));
     else await pruef(sb.from('termin_antworten').upsert({ termin_id: tid, profile_id: S.ich.id, status: st, personen: alt?.personen ?? 1,
       kommentar: alt?.kommentar ?? '', geaendert: new Date().toISOString() }, { onConflict: 'termin_id,profile_id' }));
-    news();
+    neu();
   });
   document.querySelectorAll('.terminExtra').forEach(f => f.onsubmit = async e => {
     e.preventDefault(); const d = formDaten(f);
     await pruef(sb.from('termin_antworten').update({ personen: Math.min(10, Math.max(1, +d.personen || 1)), kommentar: d.kommentar.trim(), geaendert: new Date().toISOString() })
       .eq('termin_id', +f.dataset.termin).eq('profile_id', S.ich.id), 'Gespeichert');
-    news();
+    neu();
   });
   document.querySelectorAll('[data-tdel]').forEach(b => b.onclick = async () => {
     if (!confirm('Termin mit allen Antworten löschen?')) return;
-    await pruef(sb.from('termine').delete().eq('id', b.dataset.tdel), 'Gelöscht'); news();
+    await pruef(sb.from('termine').delete().eq('id', b.dataset.tdel), 'Gelöscht'); neu();
   });
 }
 
@@ -2140,6 +2132,126 @@ function einsatzEntwurfLesen(form) {
     personen, vorlage: d.vorlage === 'on', vorlageName: d.vorlageName ?? '' };
 }
 
+// ---------- Termine: Übersicht, Vereinstermine, Arbeitseinsätze, Geburtstage ----------
+const TERMIN_REITER = [['uebersicht', 'Übersicht'], ['termine', 'Vereinstermine'], ['einsaetze', 'Arbeitseinsätze'], ['geburtstage', 'Geburtstage']];
+function terminKopf() {
+  const sub = S.sub.termine ?? 'uebersicht';
+  return `<div class="chipreiter">${TERMIN_REITER.map(([id, t]) => `<button data-tsub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>
+    <div class="vorstandzeile">${vorstand() ? '<button class="chip" data-tneu="termine">＋ Termin</button><button class="chip" data-tneu="einsaetze">＋ Arbeitseinsatz</button>' : ''}
+      <button class="chip" id="zumAbo">📅 Kalender-Abo</button></div>
+    ${vorstand() ? `<div class="karte vpanel" id="terminNeuBox" ${sub === 'termine' && S.sub.terminNeu ? '' : 'hidden'}><h3>Neuer Termin</h3>
+      <form id="terminForm"><label>Was<input name="titel" required maxlength="120" placeholder="z. B. Weihnachtsfeier"></label>
+      <div class="zwei"><label>Datum<input type="date" name="datum" required></label><label>Uhrzeit<input type="time" name="zeit" required value="19:00"></label></div>
+      <label>Ort<input name="ort" placeholder="z. B. Kegelstüble"></label>
+      <label>Beschreibung (optional)<textarea name="beschreibung" rows="3"></textarea></label>
+      <label>Zusagen bis (optional)<input type="date" name="zusage_bis"></label>
+      <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
+      <button class="btn">Termin anlegen</button></form></div>` : ''}`;
+}
+function bindeTerminKopf() {
+  S.sub.terminNeu = false;
+  document.querySelectorAll('[data-tsub]').forEach(b => b.onclick = () => { S.sub.termine = b.dataset.tsub; scrollTo(0, 0); termineTab(); });
+  document.querySelector('.chipreiter .an')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  document.querySelectorAll('[data-tneu]').forEach(b => b.onclick = () => {
+    if (b.dataset.tneu === 'termine') {
+      if ((S.sub.termine ?? 'uebersicht') !== 'termine') { S.sub.termine = 'termine'; S.sub.terminNeu = true; return termineTab(); }
+      const box = $('#terminNeuBox'); box.hidden = !box.hidden; if (!box.hidden) box.querySelector('input').focus();
+    } else { S.sub.termine = 'einsaetze'; S.sub.einsatzNeu = true; S.sub.einsatzForm = null; termineTab(); }
+  });
+  $('#zumAbo').onclick = () => { S.tab = 'profil'; S.sub.profil = 'kalender'; render(); scrollTo(0, 0); };
+  $('#terminNeuBox:not([hidden]) input')?.focus();
+}
+function springe() {
+  const sel = S.sub.springe; S.sub.springe = null;
+  if (!sel) return;
+  const el = document.querySelector(sel);
+  if (el) { el.style.scrollMarginTop = '72px'; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('aufleuchten'); }
+}
+
+async function termineTab() {
+  const sub = S.sub.termine ?? 'uebersicht';
+  if (sub === 'einsaetze') return einsatz();
+  if (sub === 'termine') {
+    const [termine, antworten] = await Promise.all([
+      pruef(sb.from('termine').select('*').order('beginn')),
+      pruef(sb.from('termin_antworten').select('*')),
+    ]);
+    inhalt(terminKopf() + (termine.length ? termineHtml(termine, antworten) : '<p class="leer">Noch keine Vereinstermine.</p>'));
+    bindeTerminKopf(); bindeTermine(termine, antworten); springe();
+    return;
+  }
+  if (sub === 'geburtstage') {
+    const feste = anstehendeFeste(S.mitglieder.filter(m => m.freigegeben || !m.konto), 366);
+    const alter = f => f.datum.getFullYear() - Number(f.p.geburtstag.slice(0, 4));
+    inhalt(terminKopf() + (feste.length ? agendaHtml(feste.map(f => ({
+      datum: f.datum, art: 'geb', titel: f.art === 'geburtstag' ? `🎂 ${esc(name(f.p))} wird ${alter(f)}` : `🎉 ${esc(name(f.p))}: ${f.jahre} Jahre im Verein`,
+      info: f.inTagen === 0 ? 'heute' : f.inTagen === 1 ? 'morgen' : `in ${f.inTagen} Tagen`,
+    }))) : '<p class="leer">Keine Geburtstage eingetragen. Jeder kann seinen unter 👤 → Name und Geburtstag eintragen.</p>'));
+    bindeTerminKopf(); return;
+  }
+  // Übersicht: alles mit Datum, nach Monat
+  const vor60 = new Date(Date.now() - 60 * 864e5).toISOString();
+  const [spAlle, orte, aufMein, verfMein, termine, antworten, einsaetze, pers] = await Promise.all([
+    pruef(sb.from('spiele').select('*').gte('anpfiff', vor60).order('anpfiff')),
+    pruef(sb.from('spielorte').select('id, name, minuten_einfach')),
+    pruef(sb.from('aufstellung').select('spiel_id, position').eq('profile_id', S.ich.id)),
+    pruef(sb.from('verfuegbarkeit').select('saison, spieltag, status').eq('profile_id', S.ich.id)),
+    pruef(sb.from('termine').select('*').gte('beginn', vor60).order('beginn')),
+    pruef(sb.from('termin_antworten').select('termin_id, profile_id, status, personen')),
+    pruef(sb.from('einsaetze').select('*').gte('datum', vor60.slice(0, 10)).order('datum')),
+    pruef(sb.from('einsatz_personen').select('einsatz_id, profile_id')),
+  ]);
+  const jetzt = Date.now();
+  const e = [];
+  for (const s of spAlle) {
+    if (!s.anpfiff) continue;
+    const o = orte.find(x => x.id === s.spielort_id), a = aufMein.find(x => x.spiel_id === s.id);
+    const v = verfMein.find(x => x.saison === saisonVon(s.anpfiff) && x.spieltag === s.spieltag)?.status;
+    const st = a ? (a.position >= 7 ? ['grau', 'Ersatz'] : ['ok', 'spielst']) : v === 'ja' ? ['ok', 'zugesagt'] : v === 'nein' ? ['grau', 'abgesagt'] : null;
+    e.push({ datum: new Date(s.anpfiff), art: 'sp t' + s.mannschaft, titel: `🎳 ${MANNSCHAFTEN[s.mannschaft]} ${s.heim ? 'gegen' : 'bei'} ${esc(s.gegner)}`,
+      info: `${fZeit(s.anpfiff)} · ${s.heim ? 'Heimspiel' : o ? `Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))}` : 'Auswärts'}`,
+      status: st, ziel: `data-zuspiel="${s.spieltag}" data-saison="${saisonVon(s.anpfiff)}"` });
+  }
+  for (const t of termine) {
+    const an = antworten.filter(x => x.termin_id === t.id), m = an.find(x => x.profile_id === S.ich.id);
+    const kommen = an.filter(x => x.status === 'ja').reduce((n, x) => n + x.personen, 0);
+    const offen = new Date(t.beginn) > jetzt && !(t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt);
+    e.push({ datum: new Date(t.beginn), art: 'termin', titel: `📅 ${esc(t.titel)}`, info: `${fZeit(t.beginn)}${t.ort ? ' · ' + esc(t.ort) : ''}${kommen ? ` · ${kommen} ${kommen === 1 ? 'kommt' : 'kommen'}` : ''}`,
+      status: m ? { ja: ['ok', 'komme'], vielleicht: ['grau', 'vielleicht'], nein: ['grau', 'nein'] }[m.status] : offen ? ['off', 'antworten'] : null,
+      ziel: `data-zuziel="termine" data-sel='[data-termin-karte="${t.id}"]'` });
+  }
+  for (const x of einsaetze) {
+    const leute = pers.filter(p => p.einsatz_id === x.id);
+    e.push({ datum: new Date(x.datum + 'T' + (x.von ?? '12:00')), art: 'einsatz', titel: `🛠️ ${esc(x.titel)}`,
+      info: `${x.von ? zeitText(x) : 'ganztags'}${x.ort ? ' · ' + esc(x.ort) : ''} · ${leute.length} ${leute.length === 1 ? 'Helfer' : 'Helfer'}`,
+      status: leute.some(p => p.profile_id === S.ich.id) ? ['ok', 'eingeteilt'] : null,
+      ziel: `data-zuziel="einsaetze" data-sel='[data-einsatz-karte="${x.id}"]'` });
+  }
+  for (const f of anstehendeFeste(S.mitglieder.filter(m => m.freigegeben || !m.konto), 120)) {
+    e.push({ datum: f.datum, art: 'geb', titel: f.art === 'geburtstag' ? `🎂 ${esc(name(f.p))} wird ${f.datum.getFullYear() - Number(f.p.geburtstag.slice(0, 4))}` : `🎉 ${esc(name(f.p))}: ${f.jahre} Jahre im Verein`,
+      info: f.art === 'geburtstag' ? 'Geburtstag' : 'Vereinsjubiläum', ziel: 'data-zuziel="geburtstage"' });
+  }
+  const grenze = jetzt - 6 * 3600000;
+  const kommend = e.filter(x => x.datum.getTime() >= grenze || x.art === 'geb'), vorbei = e.filter(x => x.datum.getTime() < grenze && x.art !== 'geb').reverse();
+  inhalt(terminKopf() + (kommend.length ? agendaHtml(kommend) : '<p class="leer">Nichts geplant.</p>')
+    + (vorbei.length ? `<details class="karte"><summary>Vergangene (${vorbei.length})</summary>${agendaHtml(vorbei, false)}</details>` : ''));
+  bindeTerminKopf();
+  document.querySelectorAll('[data-zuspiel]').forEach(el => el.onclick = () => { S.tab = 'spiele'; S.sub.aufst = 'spieltag'; S.sub.saison = el.dataset.saison; S.sub.spieltag = +el.dataset.zuspiel; render(); scrollTo(0, 0); });
+  document.querySelectorAll('[data-zuziel]').forEach(el => el.onclick = () => { S.sub.termine = el.dataset.zuziel; S.sub.springe = el.dataset.sel ?? null; scrollTo(0, 0); termineTab(); });
+}
+// Liste nach Monaten: { datum, art, titel, info, status: [klasse, text], ziel }
+function agendaHtml(eintraege, sortieren = true) {
+  const l = sortieren ? eintraege.slice().sort((a, b) => a.datum - b.datum) : eintraege;
+  let monat = '', html = '';
+  for (const x of l) {
+    const m = x.datum.toLocaleDateString('de-DE', { ...TZ, month: 'long', year: 'numeric' });
+    if (m !== monat) { html += `<div class="monat">${m}</div>`; monat = m; }
+    html += `<div class="ag ${x.art} ${x.ziel ? 'klickbar' : ''}" ${x.ziel ?? ''}><div class="dat"><b>${x.datum.toLocaleDateString('de-DE', { ...TZ, day: 'numeric' })}</b><small>${x.datum.toLocaleDateString('de-DE', { ...TZ, weekday: 'short' }).replace('.', '')}</small></div>
+      <div class="t"><b>${x.titel}</b><span>${x.info}</span></div>${x.status ? `<span class="st ${x.status[0]}">${x.status[1]}</span>` : ''}</div>`;
+  }
+  return html;
+}
+
 async function einsatz() {
   const [liste, pers, vorlagen] = await Promise.all([
     pruef(sb.from('einsaetze').select('*').order('datum')),
@@ -2151,7 +2263,7 @@ async function einsatz() {
   const karte = e => {
     const leute = pers.filter(p => p.einsatz_id === e.id);
     const ich = leute.some(p => p.profile_id === S.ich.id);
-    return `<div class="karte feed ${ich ? 'markiert' : ''}">
+    return `<div class="karte feed ${ich ? 'markiert' : ''}" data-einsatz-karte="${e.id}">
       ${vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue"><button class="link" data-edit="${e.id}">Bearbeiten</button><button class="link" data-kopie="${e.id}">Als Vorlage nutzen</button><button class="link rot" data-dele="${e.id}">Löschen</button></div></details>` : ''}
       <div class="meta">${fDatum(e.datum + 'T12:00:00Z')}${e.von ? ' · ' + zeitText(e) : ''}${e.ort ? ' · ' + esc(e.ort) : ''}</div>
       <h3>${esc(e.titel)}</h3>${e.beschreibung ? `<p class="text">${esc(e.beschreibung).replace(/\n/g, '<br>')}</p>` : ''}
@@ -2168,9 +2280,10 @@ async function einsatz() {
       <input name="f${i}" placeholder="Name des Helfers" value="${esc(p?.name_frei ?? '')}" class="${frei ? '' : 'versteckt'}">
       <input name="a${i}" placeholder="Aufgabe" value="${esc(p?.aufgabe ?? '')}"></div>`;
   };
-  inhalt(`
+  if (S.sub.einsatzNeu) { S.sub.einsatzNeu = false; S.sub.einsatzOffen = true; }
+  inhalt(`${terminKopf()}
     ${kommend.length ? `<div class="pdfzeile"><button class="btn zweit klein pdfknopf" id="pdfEinsaetze">📄 Alle anstehenden als PDF</button></div>` : ''}
-    ${vorstand() ? `<details class="karte" ${f ? 'open' : ''} id="einsatzBox"><summary>${f?.id ? 'Einsatz bearbeiten' : 'Neuer Arbeitseinsatz'}</summary>
+    ${vorstand() ? `<details class="karte" ${f || S.sub.einsatzOffen ? 'open' : ''} id="einsatzBox"><summary>${f?.id ? 'Einsatz bearbeiten' : 'Neuer Arbeitseinsatz'}</summary>
       ${!f?.id && vorlagen.length ? `<label>Aus Vorlage<select id="vorlageWahl"><option value="">– leer beginnen –</option>${vorlagen.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join('')}</select></label>` : ''}
       <form id="einsatzForm"><input type="hidden" name="id" value="${f?.id ?? ''}">
         <label>Titel<input name="titel" value="${esc(f?.titel ?? '')}" required></label>
@@ -2190,7 +2303,10 @@ async function einsatz() {
         ${vorlagen.map(v => `<div class="zeile-karte"><span><strong>${esc(v.name)}</strong><br><span class="klein grau">${esc(v.titel)}${v.von ? ' · ' + zeitText(v) : ''} · ${v.personen.length} Personen</span></span>
           <span><button class="btn klein" data-vnutzen="${v.id}">Nutzen</button> <button class="link rot" data-vweg="${v.id}">Löschen</button></span></div>`).join('')}</details>` : ''}` : ''}
     <h3 class="zwischen">Anstehend</h3>${kommend.map(karte).join('') || '<p class="leer">Keine Einsätze geplant.</p>'}
-    ${vorbei.length ? `<details><summary class="zwischen">Vergangene (${vorbei.length})</summary>${vorbei.map(karte).join('')}</details>` : ''}`);
+    ${vorbei.length ? `<details class="karte"><summary>Vergangene Einsätze (${vorbei.length})</summary>${vorbei.map(karte).join('')}</details>` : ''}`);
+  S.sub.einsatzOffen = false;
+  bindeTerminKopf();
+  springe();
 
   const form = $('#einsatzForm');
   const ausVorlage = v => {
@@ -2259,7 +2375,7 @@ async function einsatz() {
       toast(`Gespeichert, Vorlage „${vn}“ angelegt`);
     } else toast('Gespeichert');
     const neu = helfer.map(h => h.profile_id).filter(p => p && !vorher.includes(p));
-    if (push && neu.length) await sendePush('Arbeitseinsatz: ' + d.titel, `Du bist eingeteilt am ${fDatum(d.datum + 'T12:00:00Z')}${d.von ? ' ab ' + d.von.slice(0, 5) + ' Uhr' : ''}.`, '?tab=einsatz', neu);
+    if (push && neu.length) await sendePush('Arbeitseinsatz: ' + d.titel, `Du bist eingeteilt am ${fDatum(d.datum + 'T12:00:00Z')}${d.von ? ' ab ' + d.von.slice(0, 5) + ' Uhr' : ''}.`, '?tab=einsatz&sub=einsaetze', neu);
     S.sub.einsatzForm = null; S.sub.einsatzZeilen = 0; einsatz();
   });
 }

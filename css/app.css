@@ -562,3 +562,21 @@ table.ligatab td.name { max-width: 9.5em; overflow: hidden; text-overflow: ellip
 [data-thema="dunkel"] .chipreiter button.an { background: #3d5a99; color: #fff; }
 details.hilfe + h3, .karte details.hilfe { margin-bottom: 8px; }
 #spielFormBox { scroll-margin-top: 72px; }
+
+/* Termine: Liste nach Monaten */
+.monat { font-size: 13px; font-weight: 700; color: var(--grau); text-transform: uppercase; letter-spacing: .06em; margin: 16px 2px 6px; }
+.ag { display: flex; gap: 12px; align-items: center; background: var(--karte); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.07); border-left: 4px solid #c9ced6; }
+details .ag { box-shadow: none; border: 1px solid var(--linie); border-left-width: 4px; }
+.ag .dat { width: 40px; text-align: center; flex: none; }
+.ag .dat b { display: block; font-size: 20px; line-height: 1.1; }
+.ag .dat small { font-size: 11px; color: var(--grau); text-transform: uppercase; }
+.ag .t { flex: 1; min-width: 0; }
+.ag .t b { display: block; font-size: 15px; }
+.ag .t span { font-size: 13px; color: var(--grau); }
+.ag .st { flex: none; font-size: 12px; font-weight: 700; border-radius: 99px; padding: 3px 8px; white-space: nowrap; }
+.ag.sp.t1 { border-left-color: var(--t1); } .ag.sp.t2 { border-left-color: var(--t2); } .ag.sp.t3 { border-left-color: var(--t3); }
+.ag.termin { border-left-color: var(--orange); } .ag.einsatz { border-left-color: #8a919c; } .ag.geb { border-left-color: #d81b60; }
+.st.ok { background: var(--gruenbg); color: var(--gruen); } .st.off { background: var(--orangebg); color: var(--orange); } .st.grau { background: #eceff3; color: var(--grau); }
+[data-thema="dunkel"] .st.grau { background: #2b313c; }
+.aufleuchten { animation: aufleuchten 1.6s ease-out; }
+@keyframes aufleuchten { 0%, 30% { box-shadow: 0 0 0 3px var(--blau2); } 100% { box-shadow: 0 1px 3px rgba(0,0,0,.07); } }
