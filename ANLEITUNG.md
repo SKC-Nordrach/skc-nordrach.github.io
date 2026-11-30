@@ -80,7 +80,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 4. **Spielplan**: Unter 👤 → Verwaltung → „Spielplan importieren“ die Spiele einfügen, eine Zeile pro Spiel:
    `Spieltag;Datum;Uhrzeit;Mannschaft;Heim/Auswärts;Gegner;Spielort`
    Das geht direkt aus dem Tab „Spielplan“ deiner Excel. Einzelne Spiele kannst du auch unter „Aufstellung → Spiel hinzufügen“ anlegen.
-5. **Spielberichte**: Unter Schnitt → Spielberichte die PDFs von kegel-sport.info hochladen, prüfen und speichern. Daraus entstehen Schnittliste und Fehlwurf-Geld.
+5. **PDFs hochladen**: Es gibt einen gemeinsamen Upload für alle PDFs von kegel-sport.info, für den Vorstand auf der Startseite („📥 PDF hochladen“) und unter Schnitt → Berichte; auch die Upload-Felder bei Tabelle, Taktik und Historie nehmen jedes PDF an. Die App erkennt die Art am Inhalt (auch hinter den Werbeseiten des Verbands): Spielbericht (Einzelergebnisse mit Volle, Abräumen, Fehlwürfen, Gesamt) landet als Entwurf unter Schnitt → Berichte und wird nach dem Prüfen mit „Alle speichern“ übernommen; daraus entstehen Schnittliste und Fehlwurf-Geld. Tabelle wird sofort gespeichert. Einzelschnittliste einer Liga geht in die Taktik, die des Vereins in die Historie. Mehrere und gemischte PDFs auf einmal sind möglich; danach springt die App zum passenden Bereich.
 
 ## Was die App rechnet
 

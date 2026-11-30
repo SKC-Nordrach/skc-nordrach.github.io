@@ -347,7 +347,8 @@ async function startHtml() {
       news();
     });
   };
-  return { html: `<h2 class="hallo">Hallo ${esc(S.ich.vorname)}${pokal(S.ich.id)}</h2>${spielKarte}${offen}${kacheln}`, binde };
+  const upload = vorstand() ? `<div class="karte upload-start"><div><strong>📥 PDF hochladen</strong><br><span class="klein grau">Spielbericht, Tabelle oder Schnittliste – wird automatisch erkannt</span></div>${pdfFeld('pdfStart', 'Auswählen')}</div>` : '';
+  return { html: `<h2 class="hallo">Hallo ${esc(S.ich.vorname)}${pokal(S.ich.id)}</h2>${spielKarte}${offen}${kacheln}${upload}`, binde: () => { binde(); bindePdfFeld('pdfStart'); } };
 }
 
 // ---------- Geburtstage und Jubiläen ----------
@@ -1197,19 +1198,7 @@ async function taktik() {
     await pruef(sb.from('aufstellung').insert([...tk.wahl.map((id, i) => ({ spiel_id: s.id, position: i + 1, profile_id: id })),
       ...ersatz.map(a => ({ spiel_id: s.id, position: 7, profile_id: a.profile_id }))]), 'In die Aufstellung übernommen');
   });
-  $('#tkUpload')?.addEventListener('change', async e => {
-    const lib = await pdfjs();
-    for (const f of e.target.files) {
-      try {
-        const r = await parseLigaliste(lib, new Uint8Array(await f.arrayBuffer()));
-        if (!r.liga || !r.saison || !r.spieler.length) { toast(`${f.name}: keine Einzelschnittliste erkannt`, true); continue; }
-        await pruef(sb.from('liga_spieler').delete().eq('saison', r.saison).eq('liga', r.liga));
-        await pruef(sb.from('liga_spieler').insert(r.spieler.map(p => ({ saison: r.saison, liga: r.liga, ...p, stand: new Date().toISOString() }))));
-        toast(`${r.liga}: ${r.spieler.length} Spieler übernommen`);
-      } catch (err) { console.error(err); toast(`${f.name}: ${err.message}`, true); }
-    }
-    taktik();
-  });
+  bindePdfFeld('tkUpload');
 }
 
 // ---------- Schnittliste, Fehlwurf-Geld, Fahrgeld, Spielberichte ----------
@@ -1432,23 +1421,7 @@ async function tabellenAnsicht(kopf, saison) {
     } catch (err) { toast('Abruf fehlgeschlagen: ' + err.message, true); }
     S.sub.tabST = null; schnitt();
   });
-  $('#tabUpload')?.addEventListener('change', async e => {
-    const lib = await pdfjs();
-    for (const f of e.target.files) {
-      try {
-        const r = await parseLigaTabelle(lib, new Uint8Array(await f.arrayBuffer()));
-        if (!r.tabelle.length || !r.spieltag) { toast(`${f.name}: keine Tabelle erkannt`, true); continue; }
-        const wir = r.tabelle.find(x => istWir(x.team));
-        const mann = LIGA_ZU_MANNSCHAFT[r.liga] ?? (wir ? mannschaftAusTeamname(wir.team) : null);
-        if (!mann) { toast(`${f.name}: ${r.liga} gehört zu keiner unserer Mannschaften`, true); continue; }
-        await pruef(sb.from('liga_tabellen').upsert({ saison: r.saison, liga: r.liga, spieltag: r.spieltag, mannschaft: mann, stand: r.stand, daten: r,
-          hochgeladen_von: S.ich.id, hochgeladen_am: new Date().toISOString() }, { onConflict: 'saison,liga,spieltag' }));
-        toast(`${MANNSCHAFTEN[mann]}: Tabelle nach Spieltag ${r.spieltag} übernommen${wir ? `, wir auf Platz ${wir.pl}` : ''}`);
-        S.sub.tabM = mann; S.sub.tabST = null;
-      } catch (err) { console.error(err); toast(`${f.name}: ${err.message}`, true); }
-    }
-    schnitt();
-  });
+  bindePdfFeld('tabUpload');
 }
 
 // ----- Tippspiel: Mannschaftspunkte unserer Spiele tippen -----
@@ -1772,24 +1745,7 @@ async function historieAnsicht(kopf) {
   $('#histSaison')?.addEventListener('change', e => { S.sub.histSaison = e.target.value; schnitt(); });
   $('#histSpieler')?.addEventListener('change', e => { S.sub.histSpieler = e.target.value; schnitt(); });
   bindeHistLinks();
-  $('#histUpload')?.addEventListener('change', async e => {
-    const lib = await pdfjs();
-    for (const f of e.target.files) {
-      try {
-        const r = await parseLigaliste(lib, new Uint8Array(await f.arrayBuffer()));
-        if (!r.saison) throw new Error('keine Saison erkannt');
-        if (r.liga) throw new Error(`das ist die Liga-Liste „${r.liga}“, bitte die Liste des Vereins nehmen`);
-        const eigene = r.spieler.filter(p => istWir(p.club));
-        if (!eigene.length) throw new Error('keine Spieler unseres Vereins gefunden');
-        await pruef(sb.from('vereins_historie').delete().eq('saison', r.saison));
-        await pruef(sb.from('vereins_historie').insert(eigene.map(p => ({ saison: r.saison, name: p.name, platz: p.platz,
-          sp: p.sp, schnitt: p.schnitt, min: p.min, max: p.max, h_sp: p.h_sp, h_schnitt: p.h_schnitt, h_min: p.h_min, h_max: p.h_max,
-          a_sp: p.a_sp, a_schnitt: p.a_schnitt, a_min: p.a_min, a_max: p.a_max }))));
-        toast(`${r.saison}: ${eigene.length} Spieler übernommen`); S.sub.histSaison = r.saison; S.sub.hist = 'saison';
-      } catch (err) { console.error(err); toast(`${f.name}: ${err.message}`, true); }
-    }
-    schnitt();
-  });
+  bindePdfFeld('histUpload');
 }
 
 // Einfache Linien-Grafik: Ergebnis pro Spiel (Punkte) und laufender Schnitt (Linie)
@@ -1896,6 +1852,77 @@ function ergebnisMeldung(berichte) {
 }
 
 // Neue Bestleistungen: Vereinsrekord, persönliche Bestleistung (alle Jahre inkl. Historie), Saisonbestleistung
+// ----- Ein Upload für alle PDFs von kegel-sport.info: Art wird am Inhalt erkannt -----
+// Spielbericht (Einzelergebnisse) -> Entwurf unter Schnitt → Berichte zum Prüfen und Speichern
+// Tabelle -> liga_tabellen · Liga-Einzelschnittliste -> Taktik · Vereins-Einzelschnittliste -> Historie
+async function pdfArt(lib, buf) {
+  const doc = await lib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
+  // Die Verbands-PDFs haben vorne oft Werbeseiten: alle Seiten durchsehen
+  for (let n = 1; n <= Math.min(doc.numPages, 8); n++) {
+    const t = (await (await doc.getPage(n)).getTextContent()).items.map(i => i.str.trim()).filter(Boolean);
+    if (t.includes('Spiel-ID') && t.includes('Heim')) return 'bericht';
+    if (t.includes('TabP') && t.includes('Pl.')) return 'tabelle';
+    if (t.some(x => /Einzelschnittliste/.test(x))) return 'schnittliste';
+  }
+  return null;
+}
+async function pdfsVerarbeiten(dateien) {
+  const lib = await pdfjs();
+  const vorhanden = new Set((await pruef(sb.from('spielberichte').select('ks_spiel_id'))).map(b => b.ks_spiel_id));
+  const neueBerichte = [], meldungen = [];
+  let ziel = null;
+  for (const f of dateien) {
+    try {
+      const buf = await f.arrayBuffer(), daten = () => new Uint8Array(buf.slice(0));
+      const art = await pdfArt(lib, buf);
+      if (art === 'bericht') {
+        const r = await parseSpielbericht(lib, daten(), VEREIN);
+        r.schonDa = vorhanden.has(r.spiel_id);
+        neueBerichte.push(r); meldungen.push(`Spielbericht ${MANNSCHAFTEN[r.mannschaft] ?? r.unser_team} ST ${r.spieltag}`);
+        ziel = 'berichte';
+      } else if (art === 'tabelle') {
+        const r = await parseLigaTabelle(lib, daten());
+        if (!r.tabelle.length || !r.spieltag) throw new Error('keine Tabelle erkannt');
+        const wir = r.tabelle.find(x => istWir(x.team));
+        const mann = LIGA_ZU_MANNSCHAFT[r.liga] ?? (wir ? mannschaftAusTeamname(wir.team) : null);
+        if (!mann) throw new Error(`${r.liga} gehört zu keiner unserer Mannschaften`);
+        await pruef(sb.from('liga_tabellen').upsert({ saison: r.saison, liga: r.liga, spieltag: r.spieltag, mannschaft: mann, stand: r.stand, daten: r,
+          hochgeladen_von: S.ich.id, hochgeladen_am: new Date().toISOString() }, { onConflict: 'saison,liga,spieltag' }));
+        meldungen.push(`Tabelle ${MANNSCHAFTEN[mann]} ST ${r.spieltag}${wir ? `, Platz ${wir.pl}` : ''}`);
+        S.sub.tabM = mann; S.sub.tabST = null; ziel ??= 'tabelle';
+      } else if (art === 'schnittliste') {
+        const r = await parseLigaliste(lib, daten());
+        if (!r.saison || !r.spieler.length) throw new Error('keine Einzelschnittliste erkannt');
+        if (r.liga) {
+          // Liga-Schnittliste: Grundlage der Taktik
+          await pruef(sb.from('liga_spieler').delete().eq('saison', r.saison).eq('liga', r.liga));
+          await pruef(sb.from('liga_spieler').insert(r.spieler.map(p => ({ saison: r.saison, liga: r.liga, ...p, stand: new Date().toISOString() }))));
+          meldungen.push(`Liga-Schnittliste ${r.liga}: ${r.spieler.length} Spieler (Taktik)`);
+          ziel ??= 'taktik';
+        } else {
+          // Vereins-Schnittliste: frühere Saison für die Historie
+          const eigene = r.spieler.filter(p => istWir(p.club));
+          if (!eigene.length) throw new Error('keine Spieler unseres Vereins gefunden');
+          await pruef(sb.from('vereins_historie').delete().eq('saison', r.saison));
+          await pruef(sb.from('vereins_historie').insert(eigene.map(p => ({ saison: r.saison, name: p.name, platz: p.platz,
+            sp: p.sp, schnitt: p.schnitt, min: p.min, max: p.max, h_sp: p.h_sp, h_schnitt: p.h_schnitt, h_min: p.h_min, h_max: p.h_max,
+            a_sp: p.a_sp, a_schnitt: p.a_schnitt, a_min: p.a_min, a_max: p.a_max }))));
+          meldungen.push(`Vereins-Schnittliste ${r.saison}: ${eigene.length} Spieler (Historie)`);
+          S.sub.histSaison = r.saison; S.sub.hist = 'saison'; ziel ??= 'historie';
+        }
+      } else throw new Error('nicht erkannt – möglich sind Spielbericht, Tabelle und Einzelschnittliste von kegel-sport.info');
+    } catch (err) { console.warn(err); toast(`${f.name}: ${err.message}`, true); }
+  }
+  if (neueBerichte.length) S.entwurf = [...(S.entwurf ?? []), ...neueBerichte];
+  if (meldungen.length) toast(meldungen.join(' · ') + (neueBerichte.length ? ' – Spielberichte bitte prüfen und speichern' : ''));
+  // Zum passenden Bereich springen (Spielberichte zuerst, die müssen noch bestätigt werden)
+  if (ziel === 'taktik') { S.tab = 'spiele'; S.sub.aufst = 'taktik'; }
+  else if (ziel) { S.tab = 'schnitt'; S.sub.schnitt = ziel; S.sub.spieler = null; }
+  render(); scrollTo(0, 0);
+}
+const pdfFeld = (id, text = 'PDF auswählen') => `<label class="btn zweit pdfwahl">📄 ${text}<input type="file" id="${id}" accept="application/pdf" multiple hidden></label>`;
+const bindePdfFeld = id => { const i = document.getElementById(id); if (i) i.onchange = e => { const f = [...e.target.files]; if (f.length) pdfsVerarbeiten(f); }; };
+
 // „Nachname Vorname“ aus dem Spielbericht als „Vorname Nachname“ (über das Profil, sonst unverändert)
 const schoenerName = n => { const p = S.mitglieder.find(m => `${m.nachname} ${m.vorname}`.trim() === n); return p ? `${p.vorname} ${p.nachname}` : n; };
 function bestleistungen(entwurf, vorher, hist) {
@@ -1938,8 +1965,8 @@ async function berichte() {
   const ohneBericht = spAlle.filter(x => !liste.some(b => b.mannschaft === x.mannschaft && b.spieltag === x.spieltag && inSaison(b.datum, saisonVon(x.anpfiff))));
   const e = S.entwurf;
   box.innerHTML = `
-    <div class="karte"><h2>Spielbericht hochladen</h2>
-      <p class="klein">PDF von kegel-sport.info. Du kannst mehrere auf einmal auswählen.</p>
+    <div class="karte"><h2>PDF hochladen</h2>
+      <p class="klein">Beliebige PDFs von kegel-sport.info, auch mehrere auf einmal: Die App erkennt selbst, ob es ein Spielbericht (Einzelergebnisse), eine Tabelle oder eine Einzelschnittliste (Liga für die Taktik, Verein für die Historie) ist. Spielberichte erscheinen hier zum Prüfen.</p>
       <input type="file" id="pdfDatei" accept="application/pdf" multiple></div>
     ${!e && ohneBericht.length ? `<details class="karte"><summary>Spiel ohne Spielbericht eintragen (nicht angetreten)</summary>
       <form id="kampflosForm">
@@ -1976,17 +2003,7 @@ async function berichte() {
       hinweis: wirWeg ? 'Nordrach nicht angetreten' : 'Gegner nicht angetreten', hochgeladen_von: S.ich.id }), 'Eingetragen');
     berichte();
   });
-  $('#pdfDatei').onchange = async ev => {
-    const lib = await pdfjs(); const neu = [];
-    for (const f of ev.target.files) {
-      try {
-        const r = await parseSpielbericht(lib, new Uint8Array(await f.arrayBuffer()), VEREIN);
-        r.schonDa = liste.some(b => b.ks_spiel_id === r.spiel_id);
-        neu.push(r);
-      } catch (err) { toast(`${f.name}: ${err.message}`, true); }
-    }
-    S.entwurf = [...(S.entwurf ?? []), ...neu]; berichte();
-  };
+  bindePdfFeld('pdfDatei');
   $('#verwerfen')?.addEventListener('click', () => { S.entwurf = null; berichte(); });
   $('#speichern')?.addEventListener('click', async () => {
     document.querySelectorAll('[data-fw]').forEach(inp => { const [i, j] = inp.dataset.fw.split('-'); S.entwurf[i].ergebnisse[j].fw = +inp.value; });

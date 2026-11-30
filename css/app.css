@@ -469,3 +469,10 @@ ul.duelle li { display: flex; justify-content: space-between; gap: 6px; padding:
 ul.duelle .badge { min-width: 22px; text-align: center; }
 details.statistik tr.ich td { background: #e6edf8; font-weight: 700; }
 [data-thema="dunkel"] details.statistik tr.ich td { background: #22304a; }
+
+/* ---- Upload ---- */
+label.pdfwahl { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; margin: 0; white-space: nowrap; }
+.karte.upload-start { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+label.pdfwahl input { display: none !important; }
+.karte.upload-start { flex-wrap: wrap; }
+.karte.upload-start > div { flex: 1 1 180px; }
