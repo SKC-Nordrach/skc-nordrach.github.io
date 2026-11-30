@@ -328,7 +328,7 @@ async function startHtml(termine = [], antworten = []) {
     const o = orte.find(x => x.id === sp1.spielort_id), t = tageBisDatum(sp1.anpfiff);
     const a = meineAuf.find(x => x.spiel_id === sp1.id), v = verfVon(sp1);
     const status = a ? (a.position >= 7 ? ['🔁', 'Ersatz', ''] : ['✔', 'du spielst', 'gruentext']) : v === 'ja' ? ['✔', 'zugesagt', 'gruentext'] : v === 'nein' ? ['✕', 'abgesagt', 'rot'] : ['?', 'nicht gemeldet', ''];
-    const treff = sp1.heim ? [fZeit(ankunft(sp1.anpfiff)), 'Treffpunkt Stüble'] : o ? [fZeit(abfahrt(sp1.anpfiff, o.minuten_einfach)), 'Abfahrt Halle'] : ['–', 'Abfahrt'];
+    const treff = sp1.heim ? [fZeit(ankunft(sp1.anpfiff)), 'Treffpunkt Kegelstüble'] : o ? [fZeit(abfahrt(sp1.anpfiff, o.minuten_einfach)), 'Abfahrt Halle'] : ['–', 'Abfahrt'];
     spielKarte = `<div class="karte spiel spiel2 t${sp1.mannschaft} klickbar" data-geh="spiele" data-st="${sp1.spieltag}">
       <div class="z1">${teamBadge(sp1.mannschaft)}<span>${kurzTag(sp1.anpfiff)} · ${fZeit(sp1.anpfiff)} Uhr</span></div>
       <h3>${sp1.heim ? 'gegen' : 'bei'} ${esc(sp1.gegner)}</h3>
