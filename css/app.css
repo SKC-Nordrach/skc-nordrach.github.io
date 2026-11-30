@@ -520,3 +520,5 @@ details.wer > summary { font-size: 14px; color: var(--grau); font-weight: 400; }
 .feed .termininfo { font-size: 14px; color: var(--grau); margin: 0 0 4px; }
 .feed .text { font-size: 15px; margin: 4px 0 0; }
 .chip { padding: 5px 11px; font-size: 13px; }
+.badge.amt { background: #e3e9f5; color: var(--blau); }
+[data-thema="dunkel"] .badge.amt { background: #24324d; color: #a9c1ec; }

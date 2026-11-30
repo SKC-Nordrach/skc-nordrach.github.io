@@ -2350,7 +2350,7 @@ function geburtstagHinweis(m) {
 function mitgliedBadges(m) {
   const b = [];
   if (m.mannschaft) b.push(`<span class="badge grau">${MANNSCHAFTEN[m.mannschaft]}</span>`);
-  if (amtText(m)) b.push(`<span class="badge gruen">${amtText(m)}</span>`);
+  if (amtText(m)) b.push(`<span class="badge amt">${amtText(m)}</span>`);
   if (m.rolle === 'passiv') b.push('<span class="badge orange">Passiv</span>');
   if (!m.konto) b.push('<span class="badge grau">ohne Konto</span>');
   return b.join('');
