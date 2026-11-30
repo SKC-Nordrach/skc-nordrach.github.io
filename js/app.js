@@ -781,9 +781,8 @@ async function spiele() {
     const leute = auf.filter(a => a.spiel_id === s.id).sort((a, b) => a.position - b.position);
     const ab = !s.heim && o ? abfahrt(s.anpfiff, o.minuten_einfach) : null;
     const bearbeiten = S.sub.bearbeite === s.id;
-    const anzahl = m === 3 ? 4 : 6, stamm = leute.filter(a => a.position <= 6).length;
     const fakten = s.heim
-      ? [[s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Treffpunkt Kegelstüble'], [`${stamm}/${anzahl}`, 'aufgestellt']]
+      ? [[s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Treffpunkt Kegelstüble']]
       : [[o ? fZeit(ab) : '–', 'Abfahrt Halle'], [s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Ankunft'], [o ? `${Math.round(o.km_einfach * 2)} km` : '–', 'hin und zurück']];
     const angS = angebote.filter(a => a.spiel_id === s.id), mitS = mitfahrer.filter(x => x.spiel_id === s.id);
     const freiPl = angS.reduce((n, a) => n + a.plaetze - mitS.filter(x => x.fahrer_id === a.fahrer_id).length, 0);
