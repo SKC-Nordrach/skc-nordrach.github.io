@@ -22,6 +22,11 @@ const CORS = {
 const antwort = (daten: unknown, status = 200) =>
   new Response(JSON.stringify(daten), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const MANNSCHAFTEN: Record<number, string> = { 1: "Männer 1", 2: "Mixed 1", 3: "Mixed 2" };
+// Ämter: alle außer Kassenprüfer bekommen Vorstands-Pushs, Aufstellungssachen nur Vorstände und Sportwarte (rolle "vorstand" = Altbestand)
+const AMT_V = ["vorstand1", "vorstand2", "sportwart1", "sportwart2", "kassierer", "schriftfuehrer"];
+const AMT_S = ["vorstand1", "vorstand2", "sportwart1", "sportwart2"];
+type Person = { id: string; rolle?: string; amt?: string | null; admin?: boolean; freigegeben?: boolean };
+const istAmt = (l: Person | null | undefined, liste = AMT_V) => !!l && !!l.freigegeben && (!!l.admin || l.rolle === "vorstand" || liste.includes(l.amt ?? ""));
 
 function berlin(d = new Date()) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
@@ -160,14 +165,16 @@ Deno.serve(async (req) => {
       }
       if (body.typ === "berichte_neu") {
         // Neue Spielberichte von kegel-sport.info liegen zum Prüfen bereit
-        const { data: vs } = await admin.from("profiles").select("id").eq("rolle", "vorstand").eq("freigegeben", true);
+        const { data: vsAlle } = await admin.from("profiles").select("id, rolle, amt, admin, freigegeben").eq("freigegeben", true);
+        const vs = (vsAlle ?? []).filter((l) => istAmt(l));
         return antwort(await sende("📥 Neue Spielberichte",
           `${String(body.text ?? "").slice(0, 120)} von kegel-sport.info geholt. Unter Schnitt → Berichte prüfen und speichern.`,
           "./?tab=schnitt", (vs ?? []).map((v) => v.id)));
       }
       if (body.typ === "abruf_fehler") {
         // Der automatische Tabellenabruf von kegel-sport.info ist fehlgeschlagen: Vorstand informieren
-        const { data: vs } = await admin.from("profiles").select("id").eq("rolle", "vorstand").eq("freigegeben", true);
+        const { data: vsAlle } = await admin.from("profiles").select("id, rolle, amt, admin, freigegeben").eq("freigegeben", true);
+        const vs = (vsAlle ?? []).filter((l) => istAmt(l));
         return antwort(await sende("Tabellenabruf fehlgeschlagen",
           `Automatischer Abruf von kegel-sport.info hat nicht geklappt (${String(body.text ?? "").slice(0, 120)}). Bitte unter Schnitt → Tabelle das PDF hochladen.`,
           "./?tab=schnitt", (vs ?? []).map((v) => v.id)));
@@ -189,7 +196,8 @@ Deno.serve(async (req) => {
         });
         if (body.test) return antwort({ saison, fehlt });
         if (!fehlt.length) return antwort({ saison, fehlt: [] });
-        const { data: vs } = await admin.from("profiles").select("id").eq("rolle", "vorstand").eq("freigegeben", true);
+        const { data: vsAlle } = await admin.from("profiles").select("id, rolle, amt, admin, freigegeben").eq("freigegeben", true);
+        const vs = (vsAlle ?? []).filter((l) => istAmt(l));
         const namen = fehlt.map((m) => MANNSCHAFTEN[m]).join(", ");
         return antwort({ saison, fehlt, ...(await sende("Tabellen hochladen",
           `Für ${namen} fehlt noch die aktuelle Tabelle. Unter Schnitt → Tabelle das PDF hochladen.`, "./?tab=schnitt", (vs ?? []).map((v) => v.id))) });
@@ -201,14 +209,15 @@ Deno.serve(async (req) => {
     const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
     const { data: u } = await admin.auth.getUser(jwt);
     if (!u?.user) return antwort({ fehler: "Nicht angemeldet" }, 401);
-    const { data: p } = await admin.from("profiles").select("rolle, freigegeben, konto, vorname, nachname, freigabe_gemeldet").eq("id", u.user.id).single();
+    const { data: p } = await admin.from("profiles").select("rolle, amt, admin, freigegeben, konto, vorname, nachname, freigabe_gemeldet").eq("id", u.user.id).single();
 
     // Neue Registrierung: der noch nicht Freigeschaltete meldet sich selbst beim Vorstand (höchstens einmal pro Tag)
     if (body.typ === "registrierung") {
       if (!p || p.freigegeben) return antwort({ kein_alarm: "schon freigeschaltet" });
       if (p.freigabe_gemeldet && Date.now() - new Date(p.freigabe_gemeldet).getTime() < 864e5) return antwort({ kein_alarm: "schon gemeldet" });
       await admin.from("profiles").update({ freigabe_gemeldet: new Date().toISOString() }).eq("id", u.user.id);
-      const { data: vs } = await admin.from("profiles").select("id").eq("rolle", "vorstand").eq("freigegeben", true);
+      const { data: vsAlle } = await admin.from("profiles").select("id, rolle, amt, admin, freigegeben").eq("freigegeben", true);
+        const vs = (vsAlle ?? []).filter((l) => istAmt(l));
       const an = (vs ?? []).map((v) => v.id);
       if (!an.length) return antwort({ kein_alarm: "kein Vorstand" });
       const wer = `${p.vorname ?? ""} ${p.nachname ?? ""}`.trim() || u.user.email || "Jemand";
@@ -235,7 +244,7 @@ Deno.serve(async (req) => {
       const aufgestellt = new Set(tagSpiele.flatMap((s) => (s.aufstellung ?? []).map((a: { profile_id: string }) => a.profile_id)));
       const [{ data: ja }, { data: leute }] = await Promise.all([
         admin.from("verfuegbarkeit").select("profile_id").eq("saison", saison).eq("spieltag", spieltag).eq("status", "ja"),
-        admin.from("profiles").select("id, vorname, nachname, rolle, freigegeben"),
+        admin.from("profiles").select("id, vorname, nachname, rolle, amt, admin, freigegeben"),
       ]);
       const nm = (id: string) => { const x = (leute ?? []).find((l) => l.id === id); return x ? `${x.vorname} ${x.nachname}` : "?"; };
       const frei = (ja ?? []).map((j) => j.profile_id).filter((id) => !aufgestellt.has(id)).map(nm);
@@ -243,7 +252,7 @@ Deno.serve(async (req) => {
         const pos = (s.aufstellung ?? []).find((a: { profile_id: string }) => a.profile_id === profile_id)?.position;
         return `${MANNSCHAFTEN[s.mannschaft]} gegen ${s.gegner}${pos ? (pos === 7 ? ", Ersatz" : `, Pos. ${pos}`) : ""}`;
       }).join("; ");
-      const vorstand = (leute ?? []).filter((l) => l.rolle === "vorstand" && l.freigegeben && l.id !== u.user.id).map((l) => l.id);
+      const vorstand = (leute ?? []).filter((l) => istAmt(l, AMT_S) && l.id !== u.user.id).map((l) => l.id);
       if (!vorstand.length) return antwort({ kein_alarm: "kein Vorstand" });
       const text = `${nm(profile_id)} kann an Spieltag ${spieltag} nicht (${wo}). ` +
         (frei.length ? `Zugesagt und noch frei: ${frei.join(", ")}.` : "Niemand mit Zusage ist noch frei.");
@@ -251,7 +260,7 @@ Deno.serve(async (req) => {
     }
 
     // Alles andere: nur Vorstand
-    if (!p?.freigegeben || p.rolle !== "vorstand") return antwort({ fehler: "Nur der Vorstand darf Push senden" }, 403);
+    if (!istAmt(p as Person)) return antwort({ fehler: "Nur der Vorstand darf Push senden" }, 403);
     return antwort(await sende(
       String(body.titel ?? "SKC Nordrach").slice(0, 80),
       String(body.text ?? "").slice(0, 200),

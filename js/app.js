@@ -49,7 +49,15 @@ setInterval(pruefeUpdate, 30 * 60e3);
 // ---------- Helfer ----------
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const vorstand = () => S.ich?.rolle === 'vorstand';
+// Ämter: alle außer Kassenprüfer haben Verwaltungsrechte, Aufstellung nur Vorstände und Sportwarte.
+// rolle 'vorstand' ist Altbestand, bis ein Amt vergeben ist.
+const AEMTER = { vorstand1: '1. Vorstand', vorstand2: '2. Vorstand', sportwart1: '1. Sportwart', sportwart2: '2. Sportwart',
+  kassierer: 'Kassierer', schriftfuehrer: 'Schriftführer', kassenpruefer1: '1. Kassenprüfer', kassenpruefer2: '2. Kassenprüfer' };
+const hatAmt = (p, liste) => !!p && (p.admin || p.rolle === 'vorstand' || liste.includes(p.amt));
+const vorstand = () => hatAmt(S.ich, ['vorstand1', 'vorstand2', 'sportwart1', 'sportwart2', 'kassierer', 'schriftfuehrer']);
+const sportleitung = () => hatAmt(S.ich, ['vorstand1', 'vorstand2', 'sportwart1', 'sportwart2']);
+const darfAemter = () => hatAmt(S.ich, ['vorstand1', 'vorstand2']);
+const amtText = p => [p.amt ? AEMTER[p.amt] : p.rolle === 'vorstand' ? 'Vorstand (Amt noch offen)' : '', p.admin ? 'Admin' : ''].filter(Boolean).join(' · ');
 const name = p => p ? `${p.vorname} ${p.nachname}`.trim() : '?';
 const person = id => S.mitglieder.find(m => m.id === id);
 // Pokal für Tippspiel-Sieger früherer Saisons
@@ -89,7 +97,7 @@ const waehlbar = () => S.mitglieder.filter(m => m.freigegeben || !m.konto)
   .sort((a, b) => (a.nachname + a.vorname).localeCompare(b.nachname + b.vorname, 'de'));
 // Für Aufstellung, Zu-/Absagen, Fahrer und Taktik: ohne passive Mitglieder
 const spielend = () => waehlbar().filter(m => m.rolle !== 'passiv');
-const ROLLEN = { spieler: 'Spieler', passiv: 'Passiv', vorstand: 'Vorstand' };
+const ROLLEN = { spieler: 'Aktiv', passiv: 'Passiv', vorstand: 'Aktiv' };
 const ZEICHEN = { ja: '✅ ', nein: '❌ ' };
 const personOptionen = (sel, leer = '– frei –', rueck = null, leute = spielend()) =>
   `<option value="">${leer}</option>` + leute.map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${rueck ? (ZEICHEN[rueck.get(m.id)] ?? '❔ ') : ''}${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('');
@@ -800,7 +808,7 @@ async function spiele() {
       ${bearbeiten ? aufstellungEditor(s, leute, rueck) : `
         <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}</li>`).join('')
           : '<li class="frei">Aufstellung noch offen</li>'}</ol>
-        ${vorstand() ? `<button class="btn zweit" data-bearb="${s.id}">Aufstellung bearbeiten</button>
+        ${sportleitung() ? `<button class="btn zweit" data-bearb="${s.id}">Aufstellung bearbeiten</button>
           <button class="link" data-spieledit="${s.id}">Spieldaten ändern</button>` : ''}`}
       ${s.heim ? '' : mitfahrBlock(s, angebote.filter(a => a.spiel_id === s.id), mitfahrer.filter(m => m.spiel_id === s.id))}
       ${s.heim ? '' : fahrerBlock(s, o, fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id), angebote.filter(a => a.spiel_id === s.id).map(a => a.fahrer_id))}
@@ -815,8 +823,8 @@ async function spiele() {
       <button class="icon" data-st="1" ${tage.indexOf(st) >= tage.length - 1 ? 'disabled' : ''}>›</button>
     </div>
     ${spListe.length ? verfuegbarkeitKarte(st, rueck, rueckListe) : ''}
-    ${spListe.length ? karten : '<p class="leer">Noch kein Spielplan eingetragen.' + (vorstand() ? ' Unter 👤 → Verwaltung kannst du ihn importieren.' : '') + '</p>'}
-    ${vorstand() ? `<details class="karte" ${S.sub.spielForm ? 'open' : ''}><summary>${S.sub.spielForm?.id ? 'Spiel ändern' : 'Spiel hinzufügen'}</summary>${spielFormular(S.sub.spielForm, orte, st)}</details>` : ''}`);
+    ${spListe.length ? karten : '<p class="leer">Noch kein Spielplan eingetragen.' + (sportleitung() ? ' Unter 👤 → Verwaltung kannst du ihn importieren.' : '') + '</p>'}
+    ${sportleitung() ? `<details class="karte" ${S.sub.spielForm ? 'open' : ''}><summary>${S.sub.spielForm?.id ? 'Spiel ändern' : 'Spiel hinzufügen'}</summary>${spielFormular(S.sub.spielForm, orte, st)}</details>` : ''}`);
 
   bindeSaison(spiele);
   bindeAufstReiter();
@@ -994,7 +1002,7 @@ function verfuegbarkeitKarte(st, rueck, liste) {
       <p class="klein"><strong>Zugesagt:</strong> ${namen(ja)}</p>
       <p class="klein"><strong>Abgesagt:</strong> ${namen(nein)}</p>
       <p class="klein"><strong>Keine Antwort:</strong> ${namen(offen)}</p>
-      ${vorstand() ? `<p class="klein">Als Vorstand kannst du für andere eintragen, z. B. wenn jemand Bescheid gibt, der die App nicht nutzt:</p>
+      ${sportleitung() ? `<p class="klein">Als Vorstand oder Sportwart kannst du für andere eintragen, z. B. wenn jemand Bescheid gibt, der die App nicht nutzt:</p>
         ${leute.map(m => `<div class="verfzeile"><span>${esc(m.nachname)} ${esc(m.vorname)}</span><span>${knopf('ja', '✅', m.id)} ${knopf('nein', '❌', m.id)}</span></div>`).join('')}` : ''}
     </details></div>`;
 }
@@ -1015,7 +1023,7 @@ function mitfahrBlock(s, angebote, mitfahrer) {
             <span><button class="btn klein">Kommentar speichern</button> <button type="button" class="btn klein zweit" data-mitraus="${s.id}">Aussteigen</button></span></form>`
           : (!fahreMit && !binFahrer && frei) ? `<form class="mitForm" data-spiel="${s.id}" data-zu="${a.fahrer_id}"><input name="kommentar" maxlength="120" placeholder="Kommentar (freiwillig), z. B. warte am Sonnenparkplatz">
             <button class="btn klein">Mitfahren</button></form>` : ''}
-        ${!vorbei && (a.fahrer_id === S.ich.id || vorstand()) ? `<button class="link rot" data-angebotweg="${s.id}" data-zu="${a.fahrer_id}">Angebot löschen</button>` : ''}
+        ${!vorbei && (a.fahrer_id === S.ich.id || sportleitung()) ? `<button class="link rot" data-angebotweg="${s.id}" data-zu="${a.fahrer_id}">Angebot löschen</button>` : ''}
       </div>`;
     }).join('') : '<p class="klein grau">Noch keine Fahrt angeboten.</p>'}
     ${vorbei || binFahrer || fahreMit ? '' : `<form class="angebotForm" data-spiel="${s.id}"><span>Ich fahre, freie Plätze:</span>
@@ -1037,7 +1045,7 @@ function fahrerBlock(s, o, fahrerIds, vorschlag = []) {
   return `<div class="fahrer"><h4>💶 Gefahren (Fahrgeld)</h4>
     <p>${fahrerIds.length ? fahrerIds.map(id => esc(name(person(id)))).join(', ') : '<span class="grau">noch nicht eingetragen</span>'}</p>
     <p class="klein">${zaehlt ? `${euro(betrag)} Fahrgeld pro Fahrer` : `Spieltag ${s.spieltag}: noch kein Fahrgeld (diese Saison erst ab Spieltag ${ab})`}</p>
-    ${vorstand() ? `<button class="btn zweit klein" data-fahrer="${s.id}">Fahrer eintragen</button>` : ''}</div>`;
+    ${sportleitung() ? `<button class="btn zweit klein" data-fahrer="${s.id}">Fahrer eintragen</button>` : ''}</div>`;
 }
 
 function aufstellungEditor(s, leute, rueck) {
@@ -1161,7 +1169,7 @@ async function taktik() {
       <details><summary class="klein">Alle Duelle: wer schlägt wen?</summary><div class="tabelle"><table class="matrix"><thead><tr><th></th>${gegner.map((g, i) => `<th>${i + 1}</th>`).join('')}</tr></thead><tbody>
         ${kader.map((p, r) => `<tr><td>${esc(p.name)}</td>${gegner.map((g, i) => `<td class="${klasse(beste.P[r][i])} ${tk.wahl[i] === p.id ? 'gewaehlt' : ''}">${Math.round(beste.P[r][i] * 100)}</td>`).join('')}</tr>`).join('')}
       </tbody></table></div><p class="klein">Siegchance in Prozent, umrandet = aktuelle Aufstellung.</p></details>
-      ${vorstand() ? '<button class="btn" id="tkUebernehmen">In Aufstellung übernehmen</button>' : ''}`;
+      ${sportleitung() ? '<button class="btn" id="tkUebernehmen">In Aufstellung übernehmen</button>' : ''}`;
   }
 
   const ohneDaten = spielend().filter(m => !modelle.has(m.id));
@@ -2342,7 +2350,7 @@ function geburtstagHinweis(m) {
 function mitgliedBadges(m) {
   const b = [];
   if (m.mannschaft) b.push(`<span class="badge grau">${MANNSCHAFTEN[m.mannschaft]}</span>`);
-  if (m.rolle === 'vorstand') b.push('<span class="badge gruen">Vorstand</span>');
+  if (amtText(m)) b.push(`<span class="badge gruen">${amtText(m)}</span>`);
   if (m.rolle === 'passiv') b.push('<span class="badge orange">Passiv</span>');
   if (!m.konto) b.push('<span class="badge grau">ohne Konto</span>');
   return b.join('');
@@ -2455,7 +2463,8 @@ async function mitgliedDetail(id) {
     if (!vorstand()) {
       inhalt(`${zurueck}${kopf}<div class="karte"><dl class="fakten">
         <dt>Mannschaft</dt><dd>${m.mannschaft ? MANNSCHAFTEN[m.mannschaft] : '–'}</dd>
-        <dt>Rolle</dt><dd>${ROLLEN[m.rolle] ?? 'Spieler'}</dd>
+        <dt>Spielt</dt><dd>${ROLLEN[m.rolle] ?? 'Aktiv'}</dd>
+        ${amtText(m) ? `<dt>Amt</dt><dd>${amtText(m)}</dd>` : ''}
         <dt>Geburtstag</dt><dd>${m.geburtstag ? `${tTMJ(m.geburtstag)} <span class="grau">(${alterVon(m.geburtstag)} Jahre)</span>` : '–'}</dd>
         <dt>Im Verein</dt><dd>${m.eintritt ? `seit ${tTMJ(m.eintritt)} <span class="grau">(${jahreImVerein(m.eintritt)} Jahre)</span>` : '–'}</dd></dl></div>`);
     } else {
@@ -2463,7 +2472,12 @@ async function mitgliedDetail(id) {
         <div class="gruppe-titel">Im Verein</div>
         <div class="karte"><div class="zwei">
           <label>Stammmannschaft<select data-mann="${m.id}"><option value="">–</option>${[1, 2, 3].map(x => `<option value="${x}" ${m.mannschaft === x ? 'selected' : ''}>${MANNSCHAFTEN[x]}</option>`).join('')}</select></label>
-          <label>Rolle<select data-rolle="${m.id}" ${m.id === S.ich.id ? 'disabled' : ''}>${Object.entries(ROLLEN).filter(([r]) => m.konto || r !== 'vorstand').map(([r, t]) => `<option value="${r}" ${(m.rolle ?? 'spieler') === r ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+          <label>Spielt<select data-rolle="${m.id}" ${m.rolle === 'vorstand' && !darfAemter() ? 'disabled' : ''}>${[['spieler', 'Aktiv'], ['passiv', 'Passiv']].map(([r, t]) => `<option value="${r}" ${(m.rolle === 'vorstand' ? 'spieler' : m.rolle ?? 'spieler') === r ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+          ${m.konto ? `<div class="zwei"><label>Amt<select data-amt="${m.id}" ${darfAemter() ? '' : 'disabled'}><option value="">kein Amt</option>${Object.entries(AEMTER).map(([a, t]) => {
+            const inh = S.mitglieder.find(x => x.amt === a && x.id !== m.id);
+            return `<option value="${a}" ${m.amt === a ? 'selected' : ''} ${inh ? 'disabled' : ''}>${t}${inh ? ` (${esc(inh.vorname)})` : ''}</option>`; }).join('')}</select></label>
+          <label class="check" style="align-self:end"><input type="checkbox" data-admin="${m.id}" ${m.admin ? 'checked' : ''} ${darfAemter() ? '' : 'disabled'}> Admin (alle Rechte)</label></div>
+          ${m.rolle === 'vorstand' ? '<p class="klein orangetext">Hat noch die alte Rolle „Vorstand“ mit allen Rechten. Bitte Amt bzw. Admin festlegen und dann Aktiv oder Passiv wählen.</p>' : ''}` : ''}
           <label>Fester Trainingsplatz<select data-trfest="${m.id}"><option value="">kein fester Platz</option>${[17, 18, 19, 20].map(u => `<option value="${u}" ${m.training_fest === u ? 'selected' : ''}>immer ${u} Uhr</option>`).join('')}</select></label>
           <p class="klein">Ein fester Trainingsplatz trägt das Mitglied jeden Sonntag um 12 Uhr automatisch in die Trainingsumfrage ein (wenn die Uhrzeit noch frei ist); wer nicht kann, trägt sich aus. „Passiv“ heißt: Das Mitglied sieht die App, taucht aber nicht bei Aufstellung, Zu- und Absagen, Fahrern, Taktik und den Spiel- und Trainings-Erinnerungen auf; beim Arbeitseinsatz kann es weiter eingeteilt werden.</p></div>
         <div class="gruppe-titel">Daten</div>
@@ -2483,7 +2497,15 @@ async function mitgliedDetail(id) {
   if (!m || !vorstand()) return;
   const upd = async (werte, ok, neu = false) => { await pruef(sb.from('profiles').update(werte).eq('id', m.id), ok); if (neu) mitgliedDetail(id); else await ladeMitglieder(); };
   $('[data-mann]').onchange = e => upd({ mannschaft: e.target.value ? +e.target.value : null }, 'Gespeichert', true);
-  $('[data-rolle]').onchange = e => upd(e.target.value === 'passiv' ? { rolle: 'passiv', mannschaft: null } : { rolle: e.target.value }, 'Rolle geändert', true);
+  $('[data-rolle]').onchange = e => {
+    if (m.rolle === 'vorstand' && !m.amt && !m.admin && !confirm('Ohne Amt oder Admin verliert das Mitglied damit alle Vorstandsrechte. Trotzdem ändern?')) { e.target.value = 'spieler'; return; }
+    upd(e.target.value === 'passiv' ? { rolle: 'passiv', mannschaft: null } : { rolle: e.target.value }, 'Gespeichert', true);
+  };
+  $('[data-amt]')?.addEventListener('change', e => upd({ amt: e.target.value || null }, e.target.value ? `Amt: ${AEMTER[e.target.value]}` : 'Amt entfernt', true));
+  $('[data-admin]')?.addEventListener('change', e => {
+    if (!e.target.checked && m.id === S.ich.id && !confirm('Dir selbst die Admin-Rechte entziehen?')) { e.target.checked = true; return; }
+    upd({ admin: e.target.checked }, e.target.checked ? 'Ist jetzt Admin' : 'Admin entfernt', true);
+  });
   $('[data-trfest]').onchange = e => upd({ training_fest: e.target.value ? +e.target.value : null }, e.target.value ? `Wird ab jetzt jeden Sonntag um 12 Uhr für ${e.target.value} Uhr eingetragen` : 'Fester Trainingsplatz entfernt');
   $('[data-geb]').onchange = e => upd({ geburtstag: e.target.value || null }, 'Geburtstag gespeichert', true);
   $('[data-eintritt]').onchange = e => upd({ eintritt: e.target.value || null }, 'Eintrittsdatum gespeichert', true);
@@ -2512,7 +2534,7 @@ async function profil() {
   inhalt(`
     <div class="karte"><div class="liste-zeile ohne-linie"><span class="ava gross">${esc(initialen(S.ich))}</span>
       <span class="mitte2"><h2 style="margin:0">${esc(S.ich.vorname)} ${esc(S.ich.nachname)}</h2>
-      <span class="klein">${ROLLEN[S.ich.rolle] ?? 'Spieler'}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</span>
+      <span class="klein">${[ROLLEN[S.ich.rolle] ?? 'Aktiv', amtText(S.ich), S.ich.mannschaft ? MANNSCHAFTEN[S.ich.mannschaft] : ''].filter(Boolean).join(' · ')}</span>
       ${S.ich.eintritt ? `<span class="klein">🏅 ${jahreImVerein(S.ich.eintritt)} Jahre im Verein</span>` : ''}</span></div></div>
     <div class="gruppe-titel">Meine Daten</div>
     <div class="karte menue">${punkt('daten', '✏️', 'Name und Geburtstag')}
@@ -2542,7 +2564,7 @@ async function profilSeite(seite) {
       <label>Geburtstag (freiwillig)<input type="date" name="geburtstag" value="${S.ich.geburtstag ?? ''}"></label>
       <p class="klein grau">Alle Mitglieder sehen deinen Geburtstag mit Jahrgang in der Mitgliederliste, an deinem Geburtstag gratuliert die App per Push.</p>
       ${S.ich.eintritt ? `<p class="mitgliedseit">🏅 Mitglied seit ${fDatum(S.ich.eintritt)} · <strong>${jahreImVerein(S.ich.eintritt)} Jahre</strong> im Verein</p>` : ''}
-      <p class="klein">${esc(S.session.user.email)} · ${ROLLEN[S.ich.rolle] ?? 'Spieler'}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</p>
+      <p class="klein">${esc(S.session.user.email)} · ${[ROLLEN[S.ich.rolle] ?? 'Aktiv', amtText(S.ich)].filter(Boolean).join(' · ')}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</p>
       <button class="btn zweit">Speichern</button></form></div>`);
     $('#profilForm').onsubmit = async e => {
       e.preventDefault(); const f = formDaten(e.target);
@@ -2727,13 +2749,13 @@ async function verwaltung() {
       <form id="neuOrt"><strong>Neuer Spielort</strong><input name="name" placeholder="Name" required><input name="adresse" placeholder="Adresse"><input name="telefon" type="tel" placeholder="Telefon">
         <div class="zwei"><input name="km" type="number" step="0.1" placeholder="km einfach"><input name="min" type="number" placeholder="Min. einfach"></div>
         <button class="btn klein">Anlegen</button></form></details>
-    <details class="karte"><summary>🗓️ Spielplan importieren</summary>
+    ${sportleitung() ? `<details class="karte"><summary>🗓️ Spielplan importieren</summary>
       <p class="klein">Eine Zeile pro Spiel, getrennt mit Semikolon oder Tab (direkt aus Excel kopierbar):<br>
       <code>Spieltag;Datum;Uhrzeit;Mannschaft;Heim/Auswärts;Gegner;Spielort</code><br>
       Mannschaft als 1, 2, 3 oder „Männer 1“, „Mixed 1“, „Mixed 2“. Spielort genau wie in der Spielort-Liste, bei Heimspielen leer lassen.</p>
       <textarea id="csv" rows="6" placeholder="8;12.12.2026;15:30;1;Auswärts;SG Lahr 1;Ninepin Kegelcenter Lahr"></textarea>
       <label class="check"><input type="checkbox" id="csvErsetzen"> Vorhandenen Spielplan vorher löschen (Aufstellungen gehen verloren)</label>
-      <button class="btn" id="csvImport">Importieren</button></details>
+      <button class="btn" id="csvImport">Importieren</button></details>` : ''}
     <div class="gruppe-titel">Daten</div>
     <div class="karte"><h3>Datensicherung</h3>
       <p class="klein">Die App legt jeden Sonntag nachts automatisch eine Sicherung aller Daten an, die letzten 12 bleiben erhalten. Jede lässt sich als Excel-Datei herunterladen. Die Sicherungen liegen in derselben Datenbank; sie schützen vor versehentlichem Löschen, aber nicht vor dem Verlust des ganzen Projekts. Deshalb zusätzlich am Saisonende eine Excel-Datei herunterladen und aufheben.</p>
@@ -2808,7 +2830,7 @@ async function verwaltung() {
     } catch (e) { toast('Sicherung fehlgeschlagen: ' + e.message, true); }
     knopf.disabled = false; knopf.textContent = 'Aktuellen Stand als Excel';
   };
-  $('#csvImport').onclick = async () => {
+  if ($('#csvImport')) $('#csvImport').onclick = async () => {
     const orte = await pruef(sb.from('spielorte').select('*'));
     const { zeilen, fehler } = parseSpielplanCsv($('#csv').value, orte);
     if (fehler.length) return alert('Bitte korrigieren:\n' + fehler.join('\n'));

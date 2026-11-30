@@ -672,3 +672,89 @@ create policy "vorstand verwirft" on public.bericht_pdfs for update using (publi
 grant select, delete on public.bericht_pdfs to authenticated;
 grant update (verworfen, pdf_base64) on public.bericht_pdfs to authenticated;
 grant all on public.bericht_pdfs to service_role;
+-- ========== Ämter und Admin ==========
+-- rolle = aktiv ('spieler') oder 'passiv'; 'vorstand' ist nur noch Altbestand bis das Amt vergeben ist
+alter table public.profiles add column if not exists amt text
+  check (amt in ('vorstand1','vorstand2','sportwart1','sportwart2','kassierer','schriftfuehrer','kassenpruefer1','kassenpruefer2'));
+alter table public.profiles add column if not exists admin boolean not null default false;
+create unique index if not exists profiles_amt_einmal on public.profiles(amt) where amt is not null;
+
+-- Amtsträger mit Rechten (Upload, Freischalten, News, Kasse, Einsatz, Verwaltung): alle Ämter außer Kassenprüfer
+create or replace function public.ist_vorstand() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select freigegeben and (admin or rolle = 'vorstand'
+    or amt in ('vorstand1','vorstand2','sportwart1','sportwart2','kassierer','schriftfuehrer'))
+    from public.profiles where id = auth.uid()), false) $$;
+-- Aufstellung, Spielplan, Fahrer, Zu-/Absagen für andere: Vorstände und Sportwarte
+create or replace function public.ist_sportleitung() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select freigegeben and (admin or rolle = 'vorstand'
+    or amt in ('vorstand1','vorstand2','sportwart1','sportwart2'))
+    from public.profiles where id = auth.uid()), false) $$;
+-- Ämter und Admin vergeben: Admin, 1. und 2. Vorstand
+create or replace function public.darf_aemter() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select freigegeben and (admin or rolle = 'vorstand' or amt in ('vorstand1','vorstand2'))
+    from public.profiles where id = auth.uid()), false) $$;
+grant execute on function public.ist_sportleitung(), public.darf_aemter() to authenticated;
+
+create or replace function public.profil_schutz() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.ist_vorstand() then
+    new.rolle := old.rolle; new.freigegeben := old.freigegeben; new.mannschaft := old.mannschaft;
+    new.eintritt := old.eintritt; new.training_fest := old.training_fest;
+    new.amt := old.amt; new.admin := old.admin;
+  elsif not public.darf_aemter() then
+    new.amt := old.amt; new.admin := old.admin;
+    if new.rolle = 'vorstand' or old.rolle = 'vorstand' then new.rolle := old.rolle; end if;
+  end if;
+  return new;
+end $$;
+
+-- Erstes Konto wird Admin
+create or replace function public.neues_profil() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare erster boolean; v text; n text; platzhalter uuid;
+begin
+  v := trim(coalesce(new.raw_user_meta_data->>'vorname',''));
+  n := trim(coalesce(new.raw_user_meta_data->>'nachname',''));
+  select not exists(select 1 from public.profiles where konto) into erster;
+  select id into platzhalter from public.profiles
+    where not konto and name_norm(vorname) = name_norm(v) and name_norm(nachname) = name_norm(n);
+  if platzhalter is not null and (select count(*) from public.profiles where not konto and name_norm(vorname) = name_norm(v) and name_norm(nachname) = name_norm(n)) = 1 then
+    update public.profiles set id = new.id, konto = true, freigegeben = erster, admin = erster where id = platzhalter;
+  else
+    insert into public.profiles(id, vorname, nachname, rolle, freigegeben, konto, admin)
+    values (new.id, v, n, 'spieler', erster, true, erster);
+  end if;
+  return new;
+end $$;
+
+create or replace function public.konto_geloescht() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.push_abos where profile_id = old.id;
+  update public.profiles set konto = false, freigegeben = false, rolle = 'spieler', amt = null, admin = false where id = old.id;
+  return old;
+end $$;
+
+-- Sportleitung statt alle Amtsträger
+drop policy "vorstand schreibt" on public.spiele;
+create policy "sportleitung schreibt" on public.spiele for all using (public.ist_sportleitung()) with check (public.ist_sportleitung());
+drop policy "vorstand schreibt" on public.aufstellung;
+create policy "sportleitung schreibt" on public.aufstellung for all using (public.ist_sportleitung()) with check (public.ist_sportleitung());
+drop policy "vorstand schreibt" on public.fahrten;
+create policy "sportleitung schreibt" on public.fahrten for all using (public.ist_sportleitung()) with check (public.ist_sportleitung());
+drop policy "selbst oder vorstand" on public.verfuegbarkeit;
+create policy "selbst oder sportleitung" on public.verfuegbarkeit for all
+  using ((public.ist_mitglied() and profile_id = auth.uid()) or public.ist_sportleitung())
+  with check ((public.ist_mitglied() and profile_id = auth.uid()) or public.ist_sportleitung());
+drop policy "selbst oder vorstand" on public.mitfahrt_angebote;
+create policy "selbst oder sportleitung" on public.mitfahrt_angebote for all
+  using ((public.ist_mitglied() and fahrer_id = auth.uid()) or public.ist_sportleitung())
+  with check ((public.ist_mitglied() and fahrer_id = auth.uid()) or public.ist_sportleitung());
+drop policy "selbst oder vorstand" on public.mitfahrer;
+create policy "selbst oder sportleitung" on public.mitfahrer for all
+  using ((public.ist_mitglied() and profile_id = auth.uid()) or public.ist_sportleitung())
+  with check ((public.ist_mitglied() and profile_id = auth.uid()) or public.ist_sportleitung());

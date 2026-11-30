@@ -130,8 +130,9 @@ Deno.serve(async (req) => {
     const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
     const { data: u } = await admin.auth.getUser(jwt);
     if (!u?.user) return antwort({ fehler: "Nicht angemeldet" }, 401);
-    const { data: p } = await admin.from("profiles").select("rolle, freigegeben").eq("id", u.user.id).single();
-    if (p?.rolle !== "vorstand" || !p.freigegeben) return antwort({ fehler: "Nur für den Vorstand" }, 403);
+    const { data: p } = await admin.from("profiles").select("rolle, amt, admin, freigegeben").eq("id", u.user.id).single();
+    const amt = ["vorstand1", "vorstand2", "sportwart1", "sportwart2", "kassierer", "schriftfuehrer"];
+    if (!p?.freigegeben || !(p.admin || p.rolle === "vorstand" || amt.includes(p.amt ?? ""))) return antwort({ fehler: "Nur für den Vorstand" }, 403);
     von = u.user.id;
   }
   const stand = "automatisch " + new Date().toLocaleString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(/,/g, "");
