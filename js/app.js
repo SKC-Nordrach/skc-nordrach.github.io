@@ -231,31 +231,49 @@ async function news() {
     pruef(sb.from('termine').select('*').gte('beginn', new Date(Date.now() - 180 * 864e5).toISOString()).order('beginn')),
     pruef(sb.from('termin_antworten').select('*')),
   ]);
-  const start = await startHtml();
+  const start = await startHtml(termine, antworten);
+  const mehr = inhalt => vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue">${inhalt}</div></details>` : '';
   inhalt(`
     ${start.html}
-    <h3 class="zwischen">Neuigkeiten und Termine</h3>
-    ${festeHtml()}
-    ${vorstand() ? `<details class="karte aktion"><summary>＋ Neuer Termin</summary>
+    ${festeHtml(true)}
+    ${vorstand() ? `<div class="vorstandzeile">
+        ${pdfFeld('pdfStart', 'PDF hochladen').replace('btn zweit pdfwahl', 'chip pdfwahl').replace('📄 ', '📥 ')}
+        <button class="chip" data-panel="news">＋ Nachricht</button><button class="chip" data-panel="termin">＋ Termin</button><button class="chip" data-panel="umfrage">＋ Abstimmung</button></div>
+      <div class="karte vpanel" data-pform="termin" hidden><h3>Neuer Termin</h3>
       <form id="terminForm"><label>Was<input name="titel" required maxlength="120" placeholder="z. B. Weihnachtsfeier"></label>
       <div class="zwei"><label>Datum<input type="date" name="datum" required></label><label>Uhrzeit<input type="time" name="zeit" required value="19:00"></label></div>
       <label>Ort<input name="ort" placeholder="z. B. Kegelstüble"></label>
       <label>Beschreibung (optional)<textarea name="beschreibung" rows="3"></textarea></label>
       <label>Zusagen bis (optional)<input type="date" name="zusage_bis"></label>
       <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
-      <button class="btn">Termin anlegen</button></form></details>` : ''}
-    ${vorstand() ? `<details class="karte aktion"><summary>＋ Neue Nachricht</summary>
+      <button class="btn">Termin anlegen</button></form></div>
+      <div class="karte vpanel" data-pform="news" hidden><h3>Neue Nachricht</h3>
       <form id="newsForm"><label>Titel<input name="titel" required></label>
       <label>Text<textarea name="text" rows="4"></textarea></label>
       <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
-      <button class="btn">Veröffentlichen</button></form></details>` : ''}
+      <button class="btn">Veröffentlichen</button></form></div>
+      <div class="karte vpanel" data-pform="umfrage" hidden><h3>Neue Abstimmung</h3>
+      <form id="umfrageForm"><label>Frage<input name="frage" required placeholder="z. B. Wann machen wir die Weihnachtsfeier?"></label>
+      <label>Antworten (eine pro Zeile)<textarea name="optionen" rows="4" required placeholder="Fr. 18.12.&#10;Sa. 19.12."></textarea></label>
+      <label class="check"><input type="checkbox" name="mehrfach"> Mehrere Antworten erlauben</label>
+      <label>Endet am (optional)<input type="datetime-local" name="ende"></label>
+      <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
+      <button class="btn">Abstimmung starten</button></form></div>` : ''}
+    <h3 class="abschnitt">Aktuelles</h3>
     ${termineHtml(termine, antworten)}
     ${umfragenHtml(umfragen, stimmen)}
-    ${liste.length ? liste.map(n => `<article class="karte">
+    ${liste.length ? liste.map(n => `<article class="karte feed">
+      ${mehr(`<button class="link rot" data-del="${n.id}">Nachricht löschen</button>`)}
       <div class="meta">${fDatum(n.created_at)} · ${nameP(n.erstellt_von)}</div>
-      <h3>${esc(n.titel)}</h3><p class="text">${esc(n.text).replace(/\n/g, '<br>')}</p>
-      ${vorstand() ? `<button class="link rot" data-del="${n.id}">Löschen</button>` : ''}</article>`).join('')
+      <h3>${esc(n.titel)}</h3><p class="text">${esc(n.text).replace(/\n/g, '<br>')}</p></article>`).join('')
       : '<p class="leer">Noch keine Neuigkeiten.</p>'}`);
+  // Vorstandsleiste: Formulare auf- und zuklappen
+  document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => {
+    const p = document.querySelector(`[data-pform="${b.dataset.panel}"]`), war = !p.hidden;
+    document.querySelectorAll('[data-pform]').forEach(x => { x.hidden = true; });
+    document.querySelectorAll('[data-panel]').forEach(x => x.classList.remove('an'));
+    if (!war) { p.hidden = false; b.classList.add('an'); p.querySelector('input,textarea')?.focus(); }
+  });
   $('#newsForm')?.addEventListener('submit', async e => {
     e.preventDefault(); const f = formDaten(e.target);
     await pruef(sb.from('news').insert({ titel: f.titel, text: f.text, erstellt_von: S.ich.id }), 'Veröffentlicht');
@@ -263,6 +281,7 @@ async function news() {
     news();
   });
   start.binde();
+  bindePdfFeld('pdfStart');
   bindeUmfragen(umfragen, stimmen);
   bindeTermine(termine, antworten);
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
@@ -281,7 +300,7 @@ function spieltagText(t, liste) {
   return `Spieltag ${t}${tage.length ? ' · ' + (tage.length > 1 ? `${tage[0]} – ${tage[tage.length - 1]}` : tage[0]) : ''}`;
 }
 
-async function startHtml() {
+async function startHtml(termine = [], antworten = []) {
   const jetzt = Date.now();
   const [{ spiele: sp, orte, auf }, verf, train, tabs, tipps] = await Promise.all([
     ladeSpiele(),
@@ -300,36 +319,43 @@ async function startHtml() {
   if (sp1) {
     const o = orte.find(x => x.id === sp1.spielort_id), t = tageBisDatum(sp1.anpfiff);
     const a = meineAuf.find(x => x.spiel_id === sp1.id), v = verfVon(sp1);
-    const status = a ? (a.position >= 7 ? ['🔁', 'Ersatz'] : ['✔', 'du spielst']) : v === 'ja' ? ['✅', 'zugesagt'] : v === 'nein' ? ['❌', 'abgesagt'] : ['❔', 'nicht gemeldet'];
+    const status = a ? (a.position >= 7 ? ['🔁', 'Ersatz', ''] : ['✔', 'du spielst', 'gruentext']) : v === 'ja' ? ['✔', 'zugesagt', 'gruentext'] : v === 'nein' ? ['✕', 'abgesagt', 'rot'] : ['?', 'nicht gemeldet', ''];
     const treff = sp1.heim ? [fZeit(ankunft(sp1.anpfiff)), 'Treffpunkt Stüble'] : o ? [fZeit(abfahrt(sp1.anpfiff, o.minuten_einfach)), 'Abfahrt Halle'] : ['–', 'Abfahrt'];
-    spielKarte = `<div class="karte spiel t${sp1.mannschaft} klickbar" data-geh="spiele" data-st="${sp1.spieltag}">
-      <div class="spielkopf">${teamBadge(sp1.mannschaft)}<span class="badge ort ${sp1.heim ? 'heim' : 'ausw'}">${sp1.heim ? 'Heim' : 'Auswärts'}</span></div>
+    spielKarte = `<div class="karte spiel spiel2 t${sp1.mannschaft} klickbar" data-geh="spiele" data-st="${sp1.spieltag}">
+      <div class="z1">${teamBadge(sp1.mannschaft)}<span>${kurzTag(sp1.anpfiff)} · ${fZeit(sp1.anpfiff)} Uhr</span></div>
       <h3>${sp1.heim ? 'gegen' : 'bei'} ${esc(sp1.gegner)}</h3>
-      <div class="meta">${kurzTag(sp1.anpfiff)} · ${fZeit(sp1.anpfiff)} Uhr · ${esc(o?.name ?? '')}</div>
-      <div class="zaehler"><div><b>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : t}</b><small>${t > 1 ? 'Tage' : '&nbsp;'}</small></div>
-        <div><b>${treff[0]}</b><small>${treff[1]}</small></div><div><b>${status[0]}</b><small>${status[1]}</small></div></div></div>`;
+      <div class="meta">${sp1.heim ? 'Heimspiel' : 'Auswärts'}${o ? ` · ${esc(o.name)}` : ''}</div>
+      <div class="fakten"><div><b>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : t}</b><small>${t > 1 ? 'Tage' : '&nbsp;'}</small></div>
+        <div><b>${treff[0]}</b><small>${treff[1]}</small></div><div><b class="${status[2]}">${status[0]}</b><small>${status[1]}</small></div></div></div>`;
   }
-  // Offen: fehlende Rückmeldungen für die nächsten zwei Spieltage und Tipps der nächsten 14 Tage
+  // Offen für dich: Rückmeldungen der nächsten Spieltage, Tipps, Termine ohne Antwort, beim Vorstand neue Spielberichte
   const tage = [...new Map(kommend.filter(s => new Date(s.anpfiff) < jetzt + 21 * 864e5).map(s => [saisonVon(s.anpfiff) + '|' + s.spieltag, s])).values()].slice(0, 2);
   const fehlt = S.ich.rolle === 'passiv' ? [] : tage.filter(s => !verfVon(s));
   const getippt = new Set(tipps.map(x => x.spiel_id));
   const tippOffen = kommend.filter(s => new Date(s.anpfiff) > jetzt && new Date(s.anpfiff) < jetzt + 14 * 864e5 && !getippt.has(s.id));
-  const offen = fehlt.length || tippOffen.length ? `<div class="karte offen"><h3>Offen für dich</h3>
-    ${fehlt.map(s => `<div class="offenzeile"><span>Spieltag ${s.spieltag} am ${kurzTag(s.anpfiff)}: Kannst du spielen?</span>
-      <span class="knoepfe"><button class="btn klein gruen" data-smelde="ja" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Ich kann</button>
-      <button class="btn klein zweit" data-smelde="nein" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Ich kann nicht</button></span></div>`).join('')}
-    ${tippOffen.length ? `<div class="offenzeile"><span>${tippOffen.length === 1 ? '1 Tipp' : tippOffen.length + ' Tipps'} offen, Tippschluss ${kurzTag(tippOffen[0].anpfiff)} ${fZeit(tippOffen[0].anpfiff)} Uhr</span>
-      <span class="knoepfe"><button class="btn klein" data-geh="schnitt" data-sub2="tipp">Jetzt tippen</button></span></div>` : ''}</div>` : '';
+  const termOffen = termine.filter(t => new Date(t.beginn) > jetzt && !(t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt)
+    && !antworten.some(a => a.termin_id === t.id && a.profile_id === S.ich.id));
+  const wartend = vorstand() ? (await sb.from('bericht_pdfs').select('ks_spiel_id', { count: 'exact', head: true }).eq('verworfen', false)).count ?? 0 : 0;
+  const zeilen = [
+    ...fehlt.map(s => `<div class="z"><i class="punkt"></i><span class="t">Spieltag ${s.spieltag} (${kurzTag(s.anpfiff)}) – kannst du?</span>
+      <button class="mini gruen" data-smelde="ja" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Ja</button>
+      <button class="mini" data-smelde="nein" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Nein</button></div>`),
+    ...(tippOffen.length ? [`<div class="z klickbar" data-geh="schnitt" data-sub2="tipp"><i class="punkt"></i><span class="t">${tippOffen.length === 1 ? '1 Tipp' : tippOffen.length + ' Tipps'} offen <span class="klein grau">bis ${kurzTag(tippOffen[0].anpfiff)}</span></span><span class="pfeil">›</span></div>`] : []),
+    ...termOffen.map(t => `<div class="z klickbar" data-zutermin="${t.id}"><i class="punkt"></i><span class="t">${esc(t.titel)}: zu- oder absagen</span><span class="pfeil">›</span></div>`),
+    ...(wartend ? [`<div class="z klickbar" data-geh="schnitt" data-sub2="berichte"><i class="punkt"></i><span class="t">${wartend === 1 ? 'Neuer Spielbericht' : wartend + ' neue Spielberichte'} prüfen</span><span class="pfeil">›</span></div>`] : []),
+  ];
+  const offen = zeilen.length ? `<div class="karte todo"><h4>Offen für dich</h4>${zeilen.join('')}</div>` : '';
   // Kacheln
   const fest = anstehendeFeste(S.mitglieder.filter(m => m.freigegeben || !m.konto), 366)[0];
   const tm = S.ich.mannschaft && tabs.some(x => x.mannschaft === S.ich.mannschaft) ? S.ich.mannschaft : tabs[0]?.mannschaft;
   const tab = tabs.find(x => x.mannschaft === tm), wir = tab?.daten.tabelle.find(r => istWir(r.team));
-  const kachel = (titel, wert, unten, geh = '', extra = '') => `<div class="kachel ${geh ? 'klickbar' : ''}" ${geh ? `data-geh="${geh}" ${extra}` : ''}><span class="klein">${titel}</span><strong>${wert}</strong><span class="klein">${unten}</span></div>`;
-  const kacheln = `<div class="kacheln start">
-    ${kachel(`🎳 Training ${kurzTag(trainingstag() + 'T12:00:00Z')}`, train.length ? train.map(x => x.uhrzeit + ':00').join(' + ') + ' Uhr' : 'nicht eingetragen', train.length ? 'du bist dabei' : umfrageOffen() ? 'Umfrage läuft' : 'Umfrage geschlossen', 'training')}
-    ${fest ? kachel(fest.art === 'geburtstag' ? '🎂 Nächster Geburtstag' : '🎉 Nächstes Jubiläum', esc(fest.p.vorname + ' ' + fest.p.nachname.slice(0, 1) + '.'), fest.inTagen === 0 ? 'heute' : fest.inTagen === 1 ? 'morgen' : `in ${fest.inTagen} Tagen`) : ''}
-    ${wir ? kachel(`📊 Tabelle ${MANNSCHAFTEN[tm]}`, `Platz ${wir.pl}`, `${esc(wir.gesamt?.tp ?? '')} Punkte nach ${tab.spieltag}. ST`, 'schnitt', `data-sub2="tabelle" data-tabm="${tm}"`) : ''}
-    ${kachel('🎯 Tippspiel', tippOffen.length ? `${tippOffen.length} offen` : 'alles getippt', 'Mannschaftspunkte tippen', 'schnitt', 'data-sub2="tipp"')}
+  const kachel = (ic, wert, unten, geh = '', extra = '') => `<div class="${geh ? 'klickbar' : ''}" ${geh ? `data-geh="${geh}" ${extra}` : ''}><span class="ic">${ic}</span><b>${wert}</b><small>${unten}</small></div>`;
+  const trTag = new Date(trainingstag() + 'T12:00:00Z').toLocaleDateString('de-DE', { ...TZ, weekday: 'short' });
+  const kacheln = `<div class="reihe">
+    ${kachel('🎳', train.length ? train.map(x => x.uhrzeit).join('+') + ' Uhr' : trTag, train.length ? `${trTag} dabei` : 'nicht<br>eingetragen', 'training')}
+    ${wir ? kachel('📊', `Platz ${wir.pl}`, MANNSCHAFTEN[tm], 'schnitt', `data-sub2="tabelle" data-tabm="${tm}"`) : kachel('📊', '–', 'Tabelle', 'schnitt', 'data-sub2="tabelle"')}
+    ${kachel('🎯', tippOffen.length ? `${tippOffen.length} offen` : 'getippt', 'Tippspiel', 'schnitt', 'data-sub2="tipp"')}
+    ${fest ? kachel(fest.art === 'geburtstag' ? '🎂' : '🎉', fest.inTagen === 0 ? 'heute' : fest.inTagen === 1 ? 'morgen' : `in ${fest.inTagen} Tg.`, esc(fest.p.vorname + ' ' + fest.p.nachname.slice(0, 1) + '.')) : ''}
   </div>`;
   const binde = () => {
     document.querySelectorAll('#inhalt [data-geh]').forEach(el => el.onclick = e => {
@@ -339,6 +365,8 @@ async function startHtml() {
       if (el.dataset.tabm) S.sub.tabM = +el.dataset.tabm;
       S.tab = el.dataset.geh; render(); scrollTo(0, 0);
     });
+    document.querySelectorAll('[data-zutermin]').forEach(el => el.onclick = () =>
+      document.querySelector(`[data-termin-karte="${el.dataset.zutermin}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
     document.querySelectorAll('[data-smelde]').forEach(b => b.onclick = async () => {
       const saison = b.dataset.ssa, spieltag = +b.dataset.sst, status = b.dataset.smelde;
       await pruef(sb.from('verfuegbarkeit').upsert({ saison, spieltag, profile_id: S.ich.id, status, geaendert: new Date().toISOString() }), status === 'ja' ? 'Zugesagt' : 'Abgesagt');
@@ -347,21 +375,20 @@ async function startHtml() {
       news();
     });
   };
-  const wartend = vorstand() ? (await sb.from('bericht_pdfs').select('ks_spiel_id', { count: 'exact', head: true }).eq('verworfen', false)).count ?? 0 : 0;
-  const upload = vorstand() ? `${wartend ? `<div class="karte offen klickbar" data-geh="schnitt" data-sub2="berichte"><strong>📥 ${wartend === 1 ? 'Ein neuer Spielbericht' : wartend + ' neue Spielberichte'} von kegel-sport.info</strong><br><span class="klein">Tippen zum Prüfen und Speichern</span></div>` : ''}
-    <div class="karte upload-start"><div><strong>📥 PDF hochladen</strong><br><span class="klein grau">Spielbericht, Tabelle oder Schnittliste – wird automatisch erkannt</span></div>${pdfFeld('pdfStart', 'Auswählen')}</div>` : '';
-  return { html: `<h2 class="hallo">Hallo ${esc(S.ich.vorname)}${pokal(S.ich.id)}</h2>${spielKarte}${offen}${kacheln}${upload}`, binde: () => { binde(); bindePdfFeld('pdfStart'); } };
+  const datum = new Date().toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: 'numeric', month: 'long' });
+  return { html: `<div class="kopfzeile"><h2>Hallo ${esc(S.ich.vorname)}${pokal(S.ich.id)}</h2><span>${datum}</span></div>${spielKarte}${offen}${kacheln}`, binde };
 }
 
 // ---------- Geburtstage und Jubiläen ----------
 const fTagMonat = d => d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
-function festeHtml() {
+function festeHtml(nurHeute = false) {
   const feste = anstehendeFeste(S.mitglieder.filter(m => m.freigegeben || !m.konto), 30);
   if (!feste.length) return '';
   const heute = feste.filter(f => f.inTagen === 0), bald = feste.filter(f => f.inTagen > 0);
   const alter = f => f.datum.getFullYear() - Number(f.p.geburtstag.slice(0, 4));
   const zeile = f => f.art === 'geburtstag' ? `🎂 <strong>${esc(name(f.p))}</strong> ${f.inTagen === 0 ? 'wird heute' : 'wird'} ${alter(f)} <span class="klein grau">(Jg. ${f.p.geburtstag.slice(0, 4)})</span>`
     : `🎉 <strong>${esc(name(f.p))}</strong> ist ${f.jahre} Jahre im Verein`;
+  if (nurHeute) return heute.length ? `<div class="karte feste heute">${heute.map(f => `<p>${zeile(f)}${f.art === 'jubilaeum' ? ' – heute!' : '!'} Herzlichen Glückwunsch!</p>`).join('')}</div>` : '';
   return `${heute.length ? `<div class="karte feste heute">${heute.map(f => `<p>${zeile(f)}${f.art === 'jubilaeum' ? ' – heute!' : '!'} Herzlichen Glückwunsch!</p>`).join('')}</div>` : ''}
     ${bald.length ? `<details class="karte feste"><summary>🎂 Geburtstage und Jubiläen in den nächsten 30 Tagen (${bald.length})</summary>
       <ul class="festliste">${bald.map(f => `<li><span>${fTagMonat(f.datum)}</span><span>${zeile(f)}${f.inTagen === 1 ? ' (morgen)' : ''}</span></li>`).join('')}</ul></details>` : ''}`;
@@ -383,24 +410,23 @@ function termineHtml(termine, antworten) {
     const fristVorbei = t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt;
     const darf = aktiv && !fristVorbei;
     const nameMit = a => `${esc(name(person(a.profile_id)))}${a.personen > 1 ? ` <span class="klein">(+${a.personen - 1})</span>` : ''}${a.kommentar ? ` <span class="kommentar">„${esc(a.kommentar)}“</span>` : ''}`;
-    return `<div class="karte termin ${aktiv ? '' : 'beendet'}">
-      <div class="meta">📅 Termin${t.zusage_bis ? ` · Zusagen bis ${fDatum(t.zusage_bis)}` : ''}</div>
+    return `<div class="karte feed termin ${aktiv ? '' : 'beendet'}" data-termin-karte="${t.id}">
+      ${vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue"><button class="link rot" data-tdel="${t.id}">Termin löschen</button></div></details>` : ''}
+      <div class="meta">📅 Termin${t.zusage_bis ? ` · Zusagen bis ${fDatum(t.zusage_bis).replace(/\d{4}$/, '')}` : ''}</div>
       <h3>${esc(t.titel)}</h3>
-      <p class="termininfo"><strong>${fDatum(t.beginn)}, ${fZeit(t.beginn)} Uhr</strong>${t.ort ? `<br>📍 ${esc(t.ort)}` : ''}</p>
+      <p class="termininfo">${fDatum(t.beginn)}, ${fZeit(t.beginn)} Uhr${t.ort ? ` · ${esc(t.ort)}` : ''}</p>
       ${t.beschreibung ? `<p class="text">${esc(t.beschreibung).replace(/\n/g, '<br>')}</p>` : ''}
-      ${darf ? `<div class="terminwahl">${Object.entries(STATUS_TERMIN).map(([st, [z, txt]]) =>
-        `<button class="btn ${meine?.status === st ? '' : 'zweit'} klein" data-tantwort="${t.id}" data-status="${st}">${z} ${txt}</button>`).join('')}</div>
+      ${darf ? `<div class="drei">${Object.entries(STATUS_TERMIN).map(([st, [z]]) =>
+        `<button class="${meine?.status === st ? 'an ' + st : ''}" data-tantwort="${t.id}" data-status="${st}">${z} ${{ ja: 'Komme', vielleicht: 'Vielleicht', nein: 'Nein' }[st]}</button>`).join('')}</div>
         ${meine && meine.status !== 'nein' ? `<form class="terminExtra" data-termin="${t.id}"><label>Personen inkl. dir<input type="number" name="personen" min="1" max="10" value="${meine.personen}"></label>
           <label>Kommentar<input name="kommentar" maxlength="120" value="${esc(meine.kommentar)}" placeholder="z. B. komme später"></label><button class="btn zweit klein">Speichern</button></form>` : ''}`
         : meine ? `<p class="klein">Deine Antwort: ${STATUS_TERMIN[meine.status][0]} ${STATUS_TERMIN[meine.status][1]}</p>` : ''}
-      <p class="terminsumme"><strong>${personen}</strong> ${personen === 1 ? 'Person kommt' : 'Personen kommen'} · ${vl.length} vielleicht · ${nein.length} abgesagt · ${offen.length} offen</p>
-      <details class="hilfe"><summary>Wer kommt?</summary>
+      <details class="hilfe wer"><summary><strong>${personen}</strong> ${personen === 1 ? 'kommt' : 'kommen'}${vl.length ? ` · ${vl.length} vielleicht` : ''}${nein.length ? ` · ${nein.length} nein` : ''} · ${offen.length} offen</summary>
         ${ja.length ? `<p class="klein"><strong>✅ Zusagen:</strong> ${ja.map(nameMit).join(', ')}</p>` : ''}
         ${vl.length ? `<p class="klein"><strong>🤔 Vielleicht:</strong> ${vl.map(nameMit).join(', ')}</p>` : ''}
         ${nein.length ? `<p class="klein"><strong>❌ Absagen:</strong> ${nein.map(nameMit).join(', ')}</p>` : ''}
         ${offen.length ? `<p class="klein grau"><strong>Noch keine Antwort:</strong> ${offen.map(m => esc(name(m))).join(', ')}</p>` : ''}
       </details>
-      ${vorstand() ? `<button class="link rot" data-tdel="${t.id}">Termin löschen</button>` : ''}
     </div>`;
   };
   return `${kommend.map(t => karte(t, true)).join('')}
@@ -444,7 +470,8 @@ function umfragenHtml(umfragen, stimmen) {
     const st = stimmen.filter(x => x.umfrage_id === u.id);
     const teilnehmer = new Set(st.map(x => x.profile_id)).size;
     const max = Math.max(1, ...u.optionen.map((_, i) => st.filter(x => x.option === i).length));
-    return `<div class="karte umfrage ${offen ? '' : 'beendet'}">
+    return `<div class="karte feed umfrage ${offen ? '' : 'beendet'}">
+      ${vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue"><button class="link rot" data-udel="${u.id}">Abstimmung löschen</button></div></details>` : ''}
       <div class="meta">🗳️ Abstimmung${u.mehrfach ? ' · mehrere Antworten möglich' : ''} · ${offen ? (u.ende ? 'läuft bis ' + fDatum(u.ende) + ' ' + fZeit(u.ende) + ' Uhr' : 'offen') : 'beendet'}</div>
       <h3>${esc(u.frage)}</h3>
       ${u.optionen.map((o, i) => {
@@ -455,19 +482,11 @@ function umfragenHtml(umfragen, stimmen) {
           <span class="otext">${ich ? '✔ ' : ''}${esc(o)}</span><span class="ozahl">${wer.length}</span></button>
           ${wer.length ? `<div class="klein onamen">${wer.map(x => esc(name(person(x.profile_id)))).join(', ')}</div>` : ''}`;
       }).join('')}
-      <p class="klein">${teilnehmer} ${teilnehmer === 1 ? 'Person hat' : 'Personen haben'} abgestimmt${offen ? '. Tippe auf eine Antwort, nochmal tippen nimmt sie zurück.' : '.'}</p>
-      ${vorstand() ? `<button class="link rot" data-udel="${u.id}">Abstimmung löschen</button>` : ''}
+      <p class="klein grau">${teilnehmer} ${teilnehmer === 1 ? 'Stimme' : 'Stimmen'}${offen ? ' · nochmal tippen nimmt die Antwort zurück' : ''}</p>
     </div>`;
   };
   const offene = umfragen.filter(u => !u.ende || new Date(u.ende) > jetzt), alte = umfragen.filter(u => u.ende && new Date(u.ende) <= jetzt);
-  return `${vorstand() ? `<details class="karte aktion"><summary>＋ Neue Abstimmung</summary>
-      <form id="umfrageForm"><label>Frage<input name="frage" required placeholder="z. B. Wann machen wir die Weihnachtsfeier?"></label>
-      <label>Antworten (eine pro Zeile)<textarea name="optionen" rows="4" required placeholder="Fr. 18.12.&#10;Sa. 19.12."></textarea></label>
-      <label class="check"><input type="checkbox" name="mehrfach"> Mehrere Antworten erlauben</label>
-      <label>Endet am (optional)<input type="datetime-local" name="ende"></label>
-      <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
-      <button class="btn">Abstimmung starten</button></form></details>` : ''}
-    ${offene.map(karte).join('')}
+  return `${offene.map(karte).join('')}
     ${alte.length ? `<details class="karte"><summary>Beendete Abstimmungen (${alte.length})</summary>${alte.map(karte).join('')}</details>` : ''}`;
 }
 

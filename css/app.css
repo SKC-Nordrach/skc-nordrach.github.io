@@ -476,3 +476,47 @@ label.pdfwahl { display: inline-flex; align-items: center; gap: 6px; cursor: poi
 label.pdfwahl input { display: none !important; }
 .karte.upload-start { flex-wrap: wrap; }
 .karte.upload-start > div { flex: 1 1 180px; }
+
+/* Startseite (aufgeräumt) */
+.kopfzeile > span { font-size: 13px; color: var(--grau); padding-top: 4px; white-space: nowrap; }
+.kopfzeile h2 { font-size: 22px; margin-bottom: 10px; }
+.spiel2 { border-left: 5px solid var(--blau2); }
+.spiel2.t1 { border-left-color: var(--t1); } .spiel2.t2 { border-left-color: var(--t2); } .spiel2.t3 { border-left-color: var(--t3); }
+.spiel2 .z1 { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--grau); margin-bottom: 6px; }
+.spiel2 h3 { font-size: 19px; margin: 0; }
+.fakten { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--linie); text-align: center; }
+.fakten > div + div { border-left: 1px solid var(--linie); }
+.fakten b { display: block; font-size: 18px; } .fakten small { font-size: 12px; color: var(--grau); }
+.karte.todo { padding: 10px 14px; }
+.todo h4 { margin: 2px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--grau); }
+.todo .z { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-top: 1px solid var(--linie); font-size: 15px; }
+.todo h4 + .z { border-top: 0; }
+.todo .z .t { flex: 1; } .todo i.punkt { background: var(--orange); margin: 0; flex: none; }
+.todo .pfeil { font-size: 20px; }
+button.mini { border: 1px solid var(--linie); background: var(--karte); color: var(--text); border-radius: 8px; padding: 5px 12px; font: inherit; font-size: 14px; font-weight: 600; }
+button.mini.gruen { background: var(--gruen); color: #fff; border-color: var(--gruen); }
+.reihe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+.reihe > div { background: var(--karte); border-radius: 12px; padding: 10px 4px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.07); min-width: 0; }
+.reihe .ic { display: block; font-size: 20px; } .reihe b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reihe small { display: block; font-size: 11px; color: var(--grau); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
+.vorstandzeile { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 12px; padding-bottom: 2px; }
+.chip { flex: none; border: 1.5px dashed var(--blau2); background: transparent; color: var(--blau2); border-radius: 99px; padding: 6px 13px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.chip.an { background: var(--blau2); color: #fff; border-style: solid; }
+label.chip.pdfwahl { display: inline-flex; align-items: center; margin: 0; }
+.abschnitt { font-size: 15px; color: var(--grau); text-transform: uppercase; letter-spacing: .05em; margin: 18px 2px 8px; }
+.karte.feed { position: relative; }
+details.mehr { position: absolute; top: 6px; right: 8px; z-index: 2; }
+details.mehr > summary { list-style: none; cursor: pointer; color: var(--grau); font-weight: 700; padding: 2px 8px; letter-spacing: 1px; }
+details.mehr > summary::-webkit-details-marker { display: none; }
+.mehrmenue { position: absolute; right: 0; top: 26px; background: var(--karte); border: 1px solid var(--linie); border-radius: 10px; padding: 8px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.15); white-space: nowrap; }
+.feed .meta { padding-right: 34px; }
+.drei { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 6px; }
+.drei button { border: 1px solid var(--linie); background: var(--karte); color: var(--text); border-radius: 9px; padding: 8px 2px; font: inherit; font-size: 14px; font-weight: 600; }
+.drei button.an.ja { background: var(--gruen); border-color: var(--gruen); color: #fff; }
+.drei button.an.vielleicht { background: var(--orange); border-color: var(--orange); color: #fff; }
+.drei button.an.nein { background: var(--rot); border-color: var(--rot); color: #fff; }
+details.wer > summary { font-size: 14px; color: var(--grau); font-weight: 400; }
+.karte.feed.termin { border-left: 0; }
+.feed .termininfo { font-size: 14px; color: var(--grau); margin: 0 0 4px; }
+.feed .text { font-size: 15px; margin: 4px 0 0; }
+.chip { padding: 5px 11px; font-size: 13px; }
