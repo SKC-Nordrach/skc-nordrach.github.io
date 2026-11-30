@@ -581,3 +581,22 @@ details .ag { box-shadow: none; border: 1px solid var(--linie); border-left-widt
 .aufleuchten { animation: aufleuchten 1.6s ease-out; }
 @keyframes aufleuchten { 0%, 30% { box-shadow: 0 0 0 3px var(--blau2); } 100% { box-shadow: 0 1px 3px rgba(0,0,0,.07); } }
 .spiel2 .ortzeile a.telnr { white-space: nowrap; }
+
+/* Abwesenheiten */
+.abwzeile { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--linie); font-size: 14px; }
+.abwform { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--linie); }
+
+/* Spielervergleich */
+.vgkopf { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+.vgkopf select { flex: 1; min-width: 0; }
+.vgkopf .vs { font-weight: 800; color: var(--grau); }
+.vgzeile { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--linie); }
+.vgt { font-size: 12px; color: var(--grau); text-align: center; min-width: 92px; }
+.vg { position: relative; display: flex; flex-direction: column; gap: 3px; }
+.vg span { font-size: 15px; font-weight: 600; }
+.vg i { display: block; height: 6px; border-radius: 3px; background: #c9d3e6; }
+.vg.l { align-items: flex-end; } .vg.r { align-items: flex-start; }
+.vg.besser span { color: var(--gruen); font-weight: 800; }
+.vg.besser i { background: var(--gruen); }
+.duell { margin: 12px 0 0; font-size: 14px; text-align: center; }
+[data-thema="dunkel"] .vg i { background: #34405a; }

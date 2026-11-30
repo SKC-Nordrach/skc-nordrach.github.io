@@ -100,6 +100,8 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Zu- und Absagen:** Unter „Aufstellung“ sagt jeder pro Spieltag zu oder ab. Beim Aufstellen siehst du ✅, ❌ oder ❔ vor jedem Namen. Der Vorstand kann auch für andere eintragen.
 
+**Abwesenheiten:** Unter „Aufstellung“ trägt jeder unter „🏖️ Abwesenheiten“ Urlaub, Krankheit o. Ä. einmal als Zeitraum ein (Grund freiwillig). Für alle Spieltage mit einem Spiel in diesem Zeitraum ist er automatisch abgesagt; in den Rückmeldungen steht dann 🏖️ mit dem Grund, und er bekommt keine Rückmelde-Erinnerung. War er schon aufgestellt, geht wie bei einer normalen Absage der Absage-Alarm an Vorstände und Sportwarte. Löschen nimmt die automatischen Absagen wieder zurück; wer zwischendurch doch selbst zu- oder absagt, behält diese Antwort. Vorstände und Sportwarte können Abwesenheiten auch für andere eintragen. Spiele, die erst nach dem Eintragen in den Spielplan kommen, werden nicht nachträglich abgesagt.
+
 **Rückmelde-Erinnerung:** Montag um 18 Uhr bekommt jeder, der für das kommende Wochenende noch nicht zu- oder abgesagt hat, eine Push-Nachricht.
 
 **Mitfahrbörse:** Bei jedem Auswärtsspiel kann jeder eine Fahrt mit freien Plätzen anbieten, andere tragen sich als Mitfahrer ein und können einen Kommentar dazuschreiben, z. B. „warte am Sonnenparkplatz“ (später änderbar). Beim „Fahrer eintragen“ sind die Anbieter vorausgewählt, der Vorstand bestätigt.
@@ -123,6 +125,10 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 **Erinnerung:** Am Vortag um 18 Uhr bekommt jeder Aufgestellte eine Push-Nachricht mit Spielbeginn und Abfahrt.
 
 **Schnittliste:** ▲ bzw. ▼ mit Zahl zeigt, um wie viele Plätze sich jemand seit dem vorigen Spieltag verbessert (grün) oder verschlechtert (rot) hat. „Vorspr.“ ist der Abstand zum nächsten Platz. Ein Tipp auf den Namen öffnet den Verlauf mit allen Spielen und einer Kurve.
+
+**Erinnerung an offenes Fehlwurf-Geld:** Unter 💶 Kasse → Fehlwurf-Geld haben Amtsträger den Knopf „🔔 An offene Beträge erinnern“. Jeder ohne Bezahlt-Haken bekommt eine Push-Nachricht mit seinem eigenen offenen Betrag; andere sehen davon nichts. Wer kein Konto in der App hat, wird vor dem Senden genannt und muss persönlich angesprochen werden.
+
+**Spielervergleich:** Unter Schnitt → „Vergleich“ stehen zwei Spieler nebeneinander (Spiele, Schnitt gesamt/Heim/Auswärts, Ø Volle, Ø Abräumen, Ø Fehlwürfe, bestes Spiel, Platz) mit Balken; der bessere Wert ist grün. Darunter: wie oft beide im selben Spiel gespielt haben und wer dabei mehr Holz hatte, und der Saisonschnitt beider über alle Jahre aus der Historie.
 
 **Bezahlt-Haken:** Bei Fehlwurf-Geld und Fahrgeld hakt der Vorstand ab, wer bezahlt hat bzw. wem ausgezahlt wurde. Oben stehen Erledigt und Offen.
 

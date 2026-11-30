@@ -764,3 +764,22 @@ alter table public.termine add column if not exists ende timestamptz;
 do $$ begin
   alter table public.termine add constraint termine_ende_nach_beginn check (ende is null or ende >= beginn);
 exception when duplicate_object then null; end $$;
+
+-- ========== Abwesenheiten (Urlaub o. Ä.): sagt alle Spieltage im Zeitraum automatisch ab ==========
+create table if not exists public.abwesenheiten (
+  id bigserial primary key,
+  profile_id uuid not null references public.profiles(id) on update cascade on delete cascade,
+  von date not null,
+  bis date not null,
+  grund text not null default '',
+  erstellt_von uuid references public.profiles(id) on delete set null,
+  erstellt timestamptz not null default now(),
+  check (bis >= von)
+);
+alter table public.abwesenheiten enable row level security;
+create policy "mitglieder lesen" on public.abwesenheiten for select using (public.ist_mitglied());
+create policy "selbst oder sportleitung" on public.abwesenheiten for all
+  using ((public.ist_mitglied() and profile_id = auth.uid()) or public.ist_sportleitung())
+  with check ((public.ist_mitglied() and profile_id = auth.uid()) or public.ist_sportleitung());
+-- Automatische Absagen gehören zur Abwesenheit und verschwinden mit ihr
+alter table public.verfuegbarkeit add column if not exists abwesenheit_id bigint references public.abwesenheiten(id) on delete cascade;

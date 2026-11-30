@@ -379,7 +379,7 @@ async function startHtml(termine = [], antworten = []) {
       S.tab = 'einsatz'; S.sub.termine = 'termine'; S.sub.springe = `[data-termin-karte="${el.dataset.zutermin}"]`; render(); });
     document.querySelectorAll('[data-smelde]').forEach(b => b.onclick = async () => {
       const saison = b.dataset.ssa, spieltag = +b.dataset.sst, status = b.dataset.smelde;
-      await pruef(sb.from('verfuegbarkeit').upsert({ saison, spieltag, profile_id: S.ich.id, status, geaendert: new Date().toISOString() }), status === 'ja' ? 'Zugesagt' : 'Abgesagt');
+      await pruef(sb.from('verfuegbarkeit').upsert({ saison, spieltag, profile_id: S.ich.id, status, notiz: '', abwesenheit_id: null, geaendert: new Date().toISOString() }), status === 'ja' ? 'Zugesagt' : 'Abgesagt');
       if (status === 'nein' && meineAuf.some(a => kommend.some(s => s.id === a.spiel_id && s.spieltag === spieltag && saisonVon(s.anpfiff) === saison)))
         sb.functions.invoke('push', { body: { typ: 'absage', saison, spieltag, profile_id: S.ich.id } }).catch(() => {});
       news();
@@ -776,12 +776,13 @@ async function spiele() {
   const st = S.sub.spieltag;
   const ort = id => orte.find(o => o.id === id);
   const tagesSpiele = spListe.filter(x => x.spieltag === st).map(x => x.id);
-  const [rueckListe, angebote, mitfahrer, berAlle, ergAlle] = await Promise.all([
+  const [rueckListe, angebote, mitfahrer, berAlle, ergAlle, abw] = await Promise.all([
     pruef(sb.from('verfuegbarkeit').select('*').eq('saison', sw.saison).eq('spieltag', st)),
     tagesSpiele.length ? pruef(sb.from('mitfahrt_angebote').select('*').in('spiel_id', tagesSpiele)) : [],
     tagesSpiele.length ? pruef(sb.from('mitfahrer').select('*').in('spiel_id', tagesSpiele)) : [],
     pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner')),
     pruef(sb.from('ergebnisse').select('bericht_id, name, gewertet, ges').eq('gewertet', true).limit(10000)),
+    pruef(sb.from('abwesenheiten').select('*').gte('bis', heuteIso()).order('von')),
   ]);
   const rueck = new Map(rueckListe.map(r => [r.profile_id, r.status]));
   const statistik = spielStatistik(alleSpiele, berAlle, ergAlle);
@@ -824,6 +825,7 @@ async function spiele() {
       <button class="icon" data-st="1" ${tage.indexOf(st) >= tage.length - 1 ? 'disabled' : ''}>›</button>
     </div>
     ${spListe.length ? verfuegbarkeitKarte(st, rueck, rueckListe) : ''}
+    ${abwesenheitenKarte(abw)}
     ${spListe.length ? karten : '<p class="leer">Noch kein Spielplan eingetragen.' + (sportleitung() ? ' Unter 👤 → Verwaltung kannst du ihn importieren.' : '') + '</p>'}
     ${sportleitung() ? `<details class="karte" id="spielFormBox" ${S.sub.spielForm ? 'open' : ''}><summary>${S.sub.spielForm?.id ? 'Spiel ändern' : 'Spiel hinzufügen'}</summary>${spielFormular(S.sub.spielForm, orte, st)}</details>` : ''}`);
 
@@ -911,7 +913,7 @@ async function spiele() {
     speichern(doc, `Aufstellung_Spieltag-${st}_${sw.saison.replace('/', '-')}.pdf`);
   });
   const melde = async (pid, status) => {
-    if (status) await pruef(sb.from('verfuegbarkeit').upsert({ saison: sw.saison, spieltag: st, profile_id: pid, status, geaendert: new Date().toISOString() }));
+    if (status) await pruef(sb.from('verfuegbarkeit').upsert({ saison: sw.saison, spieltag: st, profile_id: pid, status, notiz: '', abwesenheit_id: null, geaendert: new Date().toISOString() }));
     else await pruef(sb.from('verfuegbarkeit').delete().eq('saison', sw.saison).eq('spieltag', st).eq('profile_id', pid));
     // Absage eines bereits Aufgestellten: Vorstand sofort informieren (die Funktion prüft selbst, ob das zutrifft)
     if (status === 'nein' && auf.some(a => a.profile_id === pid && spListe.some(x => x.id === a.spiel_id && x.spieltag === st && new Date(x.anpfiff) > Date.now())))
@@ -919,6 +921,7 @@ async function spiele() {
     spiele();
   };
   document.querySelectorAll('[data-melde]').forEach(b => b.onclick = () => melde(b.dataset.pid || S.ich.id, b.dataset.melde));
+  bindeAbwesenheiten(alleSpiele, auf, spiele);
   document.querySelectorAll('.angebotForm').forEach(f => f.onsubmit = async e => {
     e.preventDefault(); const d = formDaten(f);
     await pruef(sb.from('mitfahrt_angebote').insert({ spiel_id: +f.dataset.spiel, fahrer_id: S.ich.id, plaetze: +d.plaetze, hinweis: d.hinweis.trim() }), 'Fahrt angeboten');
@@ -991,6 +994,51 @@ async function spiele() {
   });
 }
 
+// ----- Abwesenheiten: Urlaub o. Ä. als Zeitraum, sagt alle Spieltage darin automatisch ab -----
+function abwesenheitenKarte(abw) {
+  const meine = abw.filter(a => a.profile_id === S.ich.id), andere = abw.filter(a => a.profile_id !== S.ich.id);
+  const zeitraum = a => a.von === a.bis ? fDatum(a.von + 'T12:00:00Z') : `${fDatum(a.von + 'T12:00:00Z').replace(/\d{4}$/, '')} – ${fDatum(a.bis + 'T12:00:00Z')}`;
+  const zeile = a => `<div class="abwzeile"><span><strong>${a.profile_id === S.ich.id ? 'Du' : nameP(a.profile_id)}</strong> · ${zeitraum(a)}${a.grund ? ` <span class="grau">(${esc(a.grund)})</span>` : ''}</span>
+    ${a.profile_id === S.ich.id || sportleitung() ? `<button class="link rot" data-abwweg="${a.id}">löschen</button>` : ''}</div>`;
+  return `<details class="karte abw" ${S.sub.abwOffen ? 'open' : ''}><summary>🏖️ Abwesenheiten${abw.length ? ` (${abw.length})` : ''}${meine.length ? ' · du bist eingetragen' : ''}</summary>
+    <p class="klein">Urlaub, Krankheit o. Ä. einmal als Zeitraum eintragen: Für alle Spieltage darin bist du automatisch abgesagt. Löschen nimmt die Absagen wieder zurück.</p>
+    ${abw.length ? abw.map(zeile).join('') : '<p class="klein grau">Niemand ist eingetragen.</p>'}
+    <form id="abwForm" class="abwform">
+      ${sportleitung() ? `<label>Wer<select name="pid">${personOptionen(S.ich.id, "– ich selbst –", null, spielend())}</select></label>` : ''}
+      <div class="zwei"><label>Von<input type="date" name="von" required min="${heuteIso()}"></label><label>Bis<input type="date" name="bis" required min="${heuteIso()}"></label></div>
+      <label>Grund (optional)<input name="grund" maxlength="40" placeholder="z. B. Urlaub"></label>
+      <button class="btn klein">Abwesenheit eintragen</button></form></details>`;
+}
+function bindeAbwesenheiten(alleSpiele, auf, neu) {
+  $('details.abw')?.addEventListener('toggle', e => { S.sub.abwOffen = e.target.open; });
+  $('#abwForm')?.addEventListener('submit', async e => {
+    e.preventDefault(); const d = formDaten(e.target);
+    if (d.bis < d.von) return toast('„Bis“ liegt vor „Von“.', true);
+    const pid = d.pid || S.ich.id;
+    const [a] = await pruef(sb.from('abwesenheiten').insert({ profile_id: pid, von: d.von, bis: d.bis, grund: d.grund.trim(), erstellt_von: S.ich.id }).select());
+    // alle Spieltage mit einem Spiel im Zeitraum absagen
+    const tage = new Map();
+    for (const sp of alleSpiele) {
+      if (!sp.anpfiff) continue;
+      const tag = berlinIso(sp.anpfiff);
+      if (tag >= d.von && tag <= d.bis) tage.set(saisonVon(sp.anpfiff) + '|' + sp.spieltag, { saison: saisonVon(sp.anpfiff), spieltag: sp.spieltag });
+    }
+    const zeilen = [...tage.values()].map(t => ({ ...t, profile_id: pid, status: 'nein', notiz: d.grund.trim() || 'abwesend', abwesenheit_id: a.id, geaendert: new Date().toISOString() }));
+    if (zeilen.length) await pruef(sb.from('verfuegbarkeit').upsert(zeilen));
+    toast(zeilen.length ? `Eingetragen, ${zeilen.length} ${zeilen.length === 1 ? 'Spieltag' : 'Spieltage'} abgesagt` : 'Eingetragen (kein Spieltag im Zeitraum)');
+    // war er schon aufgestellt: Absage-Alarm wie bei einer normalen Absage
+    for (const t of tage.values()) {
+      const betroffen = alleSpiele.some(x => x.spieltag === t.spieltag && saisonVon(x.anpfiff) === t.saison && new Date(x.anpfiff) > Date.now() && auf.some(y => y.spiel_id === x.id && y.profile_id === pid));
+      if (betroffen) sb.functions.invoke('push', { body: { typ: 'absage', saison: t.saison, spieltag: t.spieltag, profile_id: pid } }).catch(() => {});
+    }
+    neu();
+  });
+  document.querySelectorAll('[data-abwweg]').forEach(b => b.onclick = async () => {
+    if (!confirm('Abwesenheit löschen? Die automatischen Absagen werden zurückgenommen.')) return;
+    await pruef(sb.from('abwesenheiten').delete().eq('id', +b.dataset.abwweg), 'Gelöscht'); neu();
+  });
+}
+
 function verfuegbarkeitKarte(st, rueck, liste) {
   const meins = rueck.get(S.ich.id);
   const knopf = (status, text, pid = '') => {
@@ -1000,11 +1048,12 @@ function verfuegbarkeitKarte(st, rueck, liste) {
   const leute = spielend();
   const ja = leute.filter(m => rueck.get(m.id) === 'ja'), nein = leute.filter(m => rueck.get(m.id) === 'nein');
   const offen = leute.filter(m => !rueck.has(m.id));
-  const namen = l => l.map(m => esc(name(m))).join(', ') || '–';
+  const grund = new Map(liste.filter(r => r.abwesenheit_id).map(r => [r.profile_id, r.notiz || 'abwesend']));
+  const namen = l => l.map(m => esc(name(m)) + (grund.has(m.id) ? ` <span class="grau">(🏖️ ${esc(grund.get(m.id))})</span>` : '')).join(', ') || '–';
   return `<div class="karte verf">
     <div class="zeile-karte"><strong>Kannst du an Spieltag ${st} spielen?</strong></div>
     <div class="knoepfe">${knopf('ja', '✅ Ich kann')} ${knopf('nein', '❌ Ich kann nicht')}</div>
-    <p class="klein">${meins ? 'Tippe nochmal, um deine Antwort zurückzunehmen.' : 'Noch keine Antwort von dir.'} Gilt für das ganze Wochenende.</p>
+    <p class="klein">${grund.has(S.ich.id) ? `🏖️ Automatisch abgesagt wegen deiner Abwesenheit (${esc(grund.get(S.ich.id))}).` : meins ? 'Tippe nochmal, um deine Antwort zurückzunehmen.' : 'Noch keine Antwort von dir.'} Gilt für das ganze Wochenende.</p>
     <details><summary class="klein">Rückmeldungen: ${ja.length} ✅ · ${nein.length} ❌ · ${offen.length} ❔</summary>
       <p class="klein"><strong>Zugesagt:</strong> ${namen(ja)}</p>
       <p class="klein"><strong>Abgesagt:</strong> ${namen(nein)}</p>
@@ -1243,7 +1292,7 @@ async function schnitt() {
   const kasse = S.tab === 'kasse';
   const sub = kasse ? (S.sub.kasse ?? 'konto') : (S.sub.schnitt ?? 'liste');
   const reiter = kasse ? [['konto', 'Mein Konto'], ['fwgeld', 'Fehlwurf-Geld'], ['fahrgeld', 'Fahrgeld']]
-    : [['liste', 'Schnittliste'], ['ergebnisse', 'Ergebnisse'], ['tabelle', 'Tabelle'], ['tipp', 'Tippspiel'], ['historie', 'Historie'], ['jahr', 'Dein Jahr']];
+    : [['liste', 'Schnittliste'], ['vergleich', 'Vergleich'], ['ergebnisse', 'Ergebnisse'], ['tabelle', 'Tabelle'], ['tipp', 'Tippspiel'], ['historie', 'Historie'], ['jahr', 'Dein Jahr']];
   const kopf = sub === 'berichte' ? '<a href="#" class="zurueck" data-zurverw>‹ Verwaltung</a><h2 class="seitentitel">📥 Spielberichte</h2>'
     : `<div class="${kasse ? 'reiter' : 'chipreiter'}">${reiter.map(([id, t]) => `<button data-sub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
   const binde = () => {
@@ -1274,6 +1323,7 @@ async function schnitt() {
 
   if (sub === 'liste' && S.sub.spieler) { spielerAnsicht(kopfS, S.sub.spieler, erg, liste, sw.saison, await ladeHistorie()); fertig(); return; }
   if (sub === 'ergebnisse') { await ergebnisAnsicht(kopfS, sw.saison, erg); fertig(); return; }
+  if (sub === 'vergleich') { vergleichAnsicht(kopfS, erg, liste, await ladeHistorie()); fertig(); return; }
 
   if (sub === 'liste') {
     const z = (s) => s.spiele ? `<td>${s.spiele}</td><td>${n2(s.volle)}</td><td>${n2(s.abr)}</td><td>${n2(s.fw)}</td><td class="fett">${n2(s.ges)}</td>`
@@ -1318,11 +1368,22 @@ async function schnitt() {
       .filter(r => r.summe > 0).sort((a, b) => b.summe - a.summe);
     inhalt(kopfS + `
     <div class="karte"><h2>Fehlwurf-Geld ${sw.saison}</h2><p class="klein">${euro(EINSTELLUNGEN.euroProFehlwurf)} pro Fehlwurf. Bei Auswechslungen zählen die Fehlwürfe extra. Fällig nach Saisonende.</p>
-      ${kasseSumme(zeilen, status)}${zeilen.length ? pdfKnopf('pdfFw') : ''}</div>
+      ${kasseSumme(zeilen, status)}${zeilen.length ? pdfKnopf('pdfFw') : ''}
+      ${vorstand() && zeilen.some(r => !status.has(r.name)) ? `<button class="btn zweit klein" id="fwErinnern">🔔 An offene Beträge erinnern</button>` : ''}</div>
     ${zeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Fehlwürfe €</th><th>F. Auswechseln €</th><th>Summe</th><th>Bezahlt</th></tr></thead>
       <tbody>${zeilen.map(r => `<tr class="${status.has(r.name) ? 'erledigt' : ''}"><td class="links name">${esc(r.name)}</td>
         <td>${euro(r.fw)}</td><td>${r.wechsel ? euro(r.wechsel) : ''}</td><td class="fett">${euro(r.summe)}</td><td>${kasseHaken('fehlwurf', r.name, status)}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="leer">Noch keine Spielberichte hochgeladen.</p>'}`);
+    $('#fwErinnern')?.addEventListener('click', async () => {
+      const offen = zeilen.filter(r => !status.has(r.name)).map(r => ({ ...r, p: S.mitglieder.find(m => m.konto && m.freigegeben && `${m.nachname} ${m.vorname}`.trim() === r.name) }));
+      const mit = offen.filter(r => r.p), ohne = offen.filter(r => !r.p);
+      if (!mit.length) return toast('Niemand mit offenem Betrag hat ein Konto in der App.', true);
+      if (!confirm(`${mit.length} ${mit.length === 1 ? 'Mitglied bekommt' : 'Mitglieder bekommen'} eine Push-Nachricht mit ihrem offenen Betrag (jeder sieht nur seinen eigenen).${ohne.length ? `\n\nOhne Konto, bitte persönlich ansprechen: ${ohne.map(r => r.name).join(', ')}` : ''}\n\nJetzt senden?`)) return;
+      const knopf = $('#fwErinnern'); knopf.disabled = true; knopf.textContent = 'Wird gesendet …';
+      for (const r of mit) await sendePush(`💶 Fehlwurf-Geld ${sw.saison}`, `Bei dir sind noch ${euro(r.summe)} offen. Bitte beim Kassierer bezahlen. Danke!`, '?tab=kasse&sub=konto', [r.p.id]);
+      knopf.textContent = '✔ Erinnerung gesendet';
+      toast(`Erinnerung an ${mit.length} gesendet`);
+    });
     bindePdf('pdfFw', async () => {
       const ges = zeilen.reduce((a, r) => a + r.summe, 0), bez = zeilen.filter(r => status.has(r.name)).reduce((a, r) => a + r.summe, 0);
       const doc = await neuesPdf(`Fehlwurf-Geld ${sw.saison}`, `${euro(EINSTELLUNGEN.euroProFehlwurf)} pro Fehlwurf · Stand nach Spieltag ${letzter || '–'} · fällig nach Saisonende`);
@@ -1569,6 +1630,51 @@ function bindeKasse(saison) {
     else await pruef(sb.from('kasse_status').delete().eq('saison', saison).eq('art', z.art).eq('name', z.name));
     schnitt();
   });
+}
+
+// ----- Spielervergleich: zwei Spieler nebeneinander -----
+function vergleichAnsicht(kopf, erg, liste, hist) {
+  const namen = [...new Set([...liste.zeilen.map(z => z.name), ...hist.map(h => h.name)])].sort((a, b) => a.localeCompare(b, 'de'));
+  const ich = `${S.ich.nachname} ${S.ich.vorname}`.trim();
+  const v = S.sub.vergleich ??= [namen.includes(ich) ? ich : liste.zeilen[0]?.name, liste.zeilen.find(z => z.name !== ich && z.name !== liste.zeilen[0]?.name)?.name ?? liste.zeilen[1]?.name];
+  const [a, b] = v;
+  const wahl = (i, w) => `<select data-vgl="${i}">${namen.map(n => `<option ${n === w ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  const z = n => liste.zeilen.find(x => x.name === n);
+  const bestes = n => Math.max(0, ...erg.filter(e => e.name === n && e.gewertet).map(e => e.ges)) || null;
+  // Zeile mit zwei Balken; kleiner = besser bei Fehlwürfen
+  const zeile = (titel, wa, wb, fmt = n2, kleinerBesser = false) => {
+    const max = Math.max(wa ?? 0, wb ?? 0) || 1;
+    const sieger = wa == null || wb == null || wa === wb ? 0 : (wa > wb) !== kleinerBesser ? 1 : 2;
+    const zelle = (w, s, seite) => `<div class="vg ${seite} ${s ? 'besser' : ''}"><span>${w == null ? '–' : fmt(w)}</span><i style="width:${w == null ? 0 : Math.max(4, w / max * 100)}%"></i></div>`;
+    return `<div class="vgzeile">${zelle(wa, sieger === 1, 'l')}<div class="vgt">${titel}</div>${zelle(wb, sieger === 2, 'r')}</div>`;
+  };
+  const za = z(a), zb = z(b), g = x => x?.gesamt.spiele ? x : null;
+  // direkte Duelle: im selben Spiel (Spielbericht) beide gewertet gespielt
+  const proBericht = n => new Map(erg.filter(e => e.name === n && e.gewertet).map(e => [e.bericht_id, e.ges]));
+  const ea = proBericht(a), eb = proBericht(b);
+  const gemeinsam = [...ea.keys()].filter(id => eb.has(id));
+  const sa = gemeinsam.filter(id => ea.get(id) > eb.get(id)).length, sb2 = gemeinsam.filter(id => eb.get(id) > ea.get(id)).length;
+  const saisonsAlle = [...new Set(hist.filter(h => (h.name === a || h.name === b) && h.sp > 0).map(h => h.saison))].sort().reverse();
+  const hs = (n, sa) => hist.find(h => h.name === n && h.saison === sa && h.sp > 0);
+  inhalt(kopf + `<div class="karte vergleich">
+    <div class="vgkopf">${wahl(0, a)}<span class="vs">vs</span>${wahl(1, b)}</div>
+    ${!g(za) && !g(zb) ? '<p class="leer">Beide haben in dieser Saison noch kein gewertetes Spiel.</p>' : `
+    ${zeile('Spiele', za?.gesamt.spiele ?? 0, zb?.gesamt.spiele ?? 0, x => x)}
+    ${zeile('Schnitt gesamt', g(za)?.gesamt.ges, g(zb)?.gesamt.ges)}
+    ${zeile('Schnitt Heim', za?.heim.spiele ? za.heim.ges : null, zb?.heim.spiele ? zb.heim.ges : null)}
+    ${zeile('Schnitt Auswärts', za?.auswaerts.spiele ? za.auswaerts.ges : null, zb?.auswaerts.spiele ? zb.auswaerts.ges : null)}
+    ${zeile('Ø Volle', g(za)?.gesamt.volle, g(zb)?.gesamt.volle)}
+    ${zeile('Ø Abräumen', g(za)?.gesamt.abr, g(zb)?.gesamt.abr)}
+    ${zeile('Ø Fehlwürfe', g(za)?.gesamt.fw, g(zb)?.gesamt.fw, n2, true)}
+    ${zeile('Bestes Spiel', bestes(a), bestes(b), x => x)}
+    ${zeile('Platz', za?.gesamt.spiele ? za.platz : null, zb?.gesamt.spiele ? zb.platz : null, x => x + '.', true)}`}
+    ${gemeinsam.length ? `<p class="duell">Im selben Spiel: <strong>${gemeinsam.length}×</strong> zusammen gespielt · mehr Holz: ${esc(a.split(' ').slice(-1)[0])} <strong>${sa}</strong> : <strong>${sb2}</strong> ${esc(b.split(' ').slice(-1)[0])}</p>` : ''}
+    </div>
+    ${saisonsAlle.length ? `<div class="karte"><h3>Saisonschnitt über die Jahre</h3><div class="tabelle"><table><thead><tr><th class="links">Saison</th><th>${esc(a)}</th><th>${esc(b)}</th></tr></thead>
+      <tbody>${saisonsAlle.map(sa => { const x = hs(a, sa), y = hs(b, sa); const bx = x && y ? (x.schnitt > y.schnitt ? 1 : y.schnitt > x.schnitt ? 2 : 0) : 0;
+        return `<tr><td class="links">${sa}</td><td class="${bx === 1 ? 'fett gruentext' : ''}">${x ? `${n2(x.schnitt)} <span class="klein grau">(${x.sp})</span>` : '–'}</td><td class="${bx === 2 ? 'fett gruentext' : ''}">${y ? `${n2(y.schnitt)} <span class="klein grau">(${y.sp})</span>` : '–'}</td></tr>`; }).join('')}</tbody></table></div>
+      <p class="klein grau">In Klammern: Anzahl Spiele. Grün: höherer Schnitt in der Saison.</p></div>` : ''}`);
+  document.querySelectorAll('[data-vgl]').forEach(sel => sel.onchange = () => { S.sub.vergleich[+sel.dataset.vgl] = sel.value; schnitt(); });
 }
 
 // ----- Verlauf eines Spielers -----
