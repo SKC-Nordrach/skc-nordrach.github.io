@@ -23,7 +23,7 @@ const antwort = (daten: unknown, status = 200) =>
   new Response(JSON.stringify(daten), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const MANNSCHAFTEN: Record<number, string> = { 1: "Männer 1", 2: "Mixed 1", 3: "Mixed 2" };
 // Ämter: alle außer Kassenprüfer bekommen Vorstands-Pushs, Aufstellungssachen nur Vorstände und Sportwarte (rolle "vorstand" = Altbestand)
-const AMT_V = ["vorstand1", "vorstand2", "sportwart1", "sportwart2", "kassierer", "schriftfuehrer"];
+const AMT_V = ["vorstand1", "vorstand2", "sportwart1", "sportwart2", "kassierer", "schriftfuehrer", "eventmanager"];
 const AMT_S = ["vorstand1", "vorstand2", "sportwart1", "sportwart2"];
 type Person = { id: string; rolle?: string; amt?: string | null; admin?: boolean; freigegeben?: boolean };
 const istAmt = (l: Person | null | undefined, liste = AMT_V) => !!l && !!l.freigegeben && (!!l.admin || l.rolle === "vorstand" || liste.includes(l.amt ?? ""));

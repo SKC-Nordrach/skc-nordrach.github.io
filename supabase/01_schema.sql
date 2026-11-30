@@ -675,7 +675,7 @@ grant all on public.bericht_pdfs to service_role;
 -- ========== Ämter und Admin ==========
 -- rolle = aktiv ('spieler') oder 'passiv'; 'vorstand' ist nur noch Altbestand bis das Amt vergeben ist
 alter table public.profiles add column if not exists amt text
-  check (amt in ('vorstand1','vorstand2','sportwart1','sportwart2','kassierer','schriftfuehrer','kassenpruefer1','kassenpruefer2'));
+  check (amt in ('vorstand1','vorstand2','sportwart1','sportwart2','kassierer','schriftfuehrer','eventmanager','kassenpruefer1','kassenpruefer2'));
 alter table public.profiles add column if not exists admin boolean not null default false;
 create unique index if not exists profiles_amt_einmal on public.profiles(amt) where amt is not null;
 
@@ -683,7 +683,7 @@ create unique index if not exists profiles_amt_einmal on public.profiles(amt) wh
 create or replace function public.ist_vorstand() returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce((select freigegeben and (admin or rolle = 'vorstand'
-    or amt in ('vorstand1','vorstand2','sportwart1','sportwart2','kassierer','schriftfuehrer'))
+    or amt in ('vorstand1','vorstand2','sportwart1','sportwart2','kassierer','schriftfuehrer','eventmanager'))
     from public.profiles where id = auth.uid()), false) $$;
 -- Aufstellung, Spielplan, Fahrer, Zu-/Absagen für andere: Vorstände und Sportwarte
 create or replace function public.ist_sportleitung() returns boolean

@@ -52,9 +52,9 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 // Ämter: alle außer Kassenprüfer haben Verwaltungsrechte, Aufstellung nur Vorstände und Sportwarte.
 // rolle 'vorstand' ist Altbestand, bis ein Amt vergeben ist.
 const AEMTER = { vorstand1: '1. Vorstand', vorstand2: '2. Vorstand', sportwart1: '1. Sportwart', sportwart2: '2. Sportwart',
-  kassierer: 'Kassierer', schriftfuehrer: 'Schriftführer', kassenpruefer1: '1. Kassenprüfer', kassenpruefer2: '2. Kassenprüfer' };
+  kassierer: 'Kassierer', schriftfuehrer: 'Schriftführer', eventmanager: 'Eventmanager', kassenpruefer1: '1. Kassenprüfer', kassenpruefer2: '2. Kassenprüfer' };
 const hatAmt = (p, liste) => !!p && (p.admin || p.rolle === 'vorstand' || liste.includes(p.amt));
-const vorstand = () => hatAmt(S.ich, ['vorstand1', 'vorstand2', 'sportwart1', 'sportwart2', 'kassierer', 'schriftfuehrer']);
+const vorstand = () => hatAmt(S.ich, ['vorstand1', 'vorstand2', 'sportwart1', 'sportwart2', 'kassierer', 'schriftfuehrer', 'eventmanager']);
 const sportleitung = () => hatAmt(S.ich, ['vorstand1', 'vorstand2', 'sportwart1', 'sportwart2']);
 const darfAemter = () => hatAmt(S.ich, ['vorstand1', 'vorstand2']);
 const amtText = p => [p.amt ? AEMTER[p.amt] : p.rolle === 'vorstand' ? 'Vorstand (Amt noch offen)' : '', p.admin ? 'Admin' : ''].filter(Boolean).join(' · ');
