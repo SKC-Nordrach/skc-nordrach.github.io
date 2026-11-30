@@ -143,40 +143,9 @@ async function starteApp() {
     sb.functions.invoke('push', { body: { typ: 'registrierung' } }).catch(() => {});
     return zeigeWarten();
   }
-  await Promise.all([ladeMitglieder(), ladeSieger(), ladeAdmin()]);
+  await Promise.all([ladeMitglieder(), ladeSieger()]);
   render();
   pruefeUpdate();
-  pingOnline();
-}
-// „Zuletzt online“: höchstens alle 5 Minuten melden; lesen darf nur, wer in app_admin steht
-function pingOnline() {
-  if (!S.ich?.freigegeben) return;
-  let letzt = 0; try { letzt = +localStorage.getItem('skcPing') || 0; } catch {}
-  if (Date.now() - letzt < 5 * 60e3) return;
-  try { localStorage.setItem('skcPing', String(Date.now())); } catch {}
-  sb.rpc('ping_online').then(() => {}, () => {});
-}
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.ich) pingOnline(); });
-async function ladeAdmin() {
-  const { data } = await sb.from('app_admin').select('profile_id').eq('profile_id', S.ich.id);
-  S.admin = !!data?.length;
-}
-async function ladeOnline() {
-  if (!S.admin) return (S.online = null);
-  const { data } = await sb.from('online_status').select('profile_id, zuletzt');
-  S.online = new Map((data ?? []).map(r => [r.profile_id, r.zuletzt]));
-}
-function zuletztText(id) {
-  const z = S.online?.get(id);
-  if (!z) return 'noch nie';
-  const d = new Date(z), min = Math.round((Date.now() - d) / 60e3);
-  if (min < 2) return 'gerade eben';
-  if (min < 60) return `vor ${min} Min.`;
-  const uhr = d.toLocaleTimeString('de-DE', { ...TZ, hour: '2-digit', minute: '2-digit' });
-  const tag = x => new Date(x).toLocaleDateString('de-DE', { ...TZ });
-  if (tag(d) === tag(Date.now())) return `heute ${uhr}`;
-  if (tag(d) === tag(Date.now() - 864e5)) return `gestern ${uhr}`;
-  return `${d.toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit', year: '2-digit' })} ${uhr}`;
 }
 async function ladeSieger() {
   const { data } = await sb.rpc('tipp_sieger');
@@ -2519,7 +2488,7 @@ const passtFilter = (m, f) => f === 'alle' || (f === 'passiv' ? m.rolle === 'pas
 
 async function mitglieder() {
   if (S.sub.mitglied) return mitgliedDetail(S.sub.mitglied);
-  await Promise.all([ladeMitglieder(), ladeOnline()]);
+  await ladeMitglieder();
   const alle = waehlbar(), f = S.sub.mFilter ?? 'alle';
   const wartend = vorstand() ? S.mitglieder.filter(m => m.konto && !m.freigegeben) : [];
   inhalt(`
@@ -2532,8 +2501,7 @@ async function mitglieder() {
       <span class="mitte2"><strong>${esc(m.nachname)} ${esc(m.vorname)}${pokal(m.id)}${m.id === S.ich.id ? ' <span class="klein">(du)</span>' : ''}</strong>
         <span class="badgezeile">${mitgliedBadges(m)}</span>
         <span class="klein">${[m.geburtstag ? `🎂 ${tTMJ(m.geburtstag)}` : '', m.eintritt ? `🏅 seit ${m.eintritt.slice(0, 4)}` : ''].filter(Boolean).join(' · ')}</span>
-        ${geburtstagHinweis(m) ? `<span class="klein gebhinweis">${geburtstagHinweis(m)}</span>` : ''}
-        ${S.admin && m.konto ? `<span class="klein online">🕒 zuletzt online: ${zuletztText(m.id)}</span>` : ''}</span>
+        ${geburtstagHinweis(m) ? `<span class="klein gebhinweis">${geburtstagHinweis(m)}</span>` : ''}</span>
       <span class="pfeil">›</span></a>`).join('')}
       <p class="leer versteckt" id="mLeer">Niemand gefunden.</p></div>
     ${vorstand() ? `
@@ -2611,15 +2579,14 @@ async function mitglieder() {
 }
 
 async function mitgliedDetail(id) {
-  await Promise.all([ladeMitglieder(), ladeOnline()]);
+  await ladeMitglieder();
   const m = person(id);
   const zurueck = '<a href="#" class="zurueck" id="mZurueck">‹ Mitglieder</a>';
   if (!m) { inhalt(zurueck + '<p class="leer">Mitglied nicht gefunden.</p>'); }
   else {
     const kopf = `<div class="karte"><div class="liste-zeile ohne-linie">
       <span class="mitte2"><h2 style="margin:0">${esc(m.nachname)} ${esc(m.vorname)}</h2><span class="badgezeile">${mitgliedBadges(m)}</span>
-      ${geburtstagHinweis(m) ? `<span class="klein gebhinweis">${geburtstagHinweis(m)}</span>` : ''}
-      ${S.admin && m.konto ? `<span class="klein online">🕒 zuletzt online: ${zuletztText(m.id)}</span>` : ''}</span></div></div>`;
+      ${geburtstagHinweis(m) ? `<span class="klein gebhinweis">${geburtstagHinweis(m)}</span>` : ''}</span></div></div>`;
     if (!vorstand()) {
       inhalt(`${zurueck}${kopf}<div class="karte"><dl class="fakten">
         <dt>Mannschaft</dt><dd>${m.mannschaft ? MANNSCHAFTEN[m.mannschaft] : '–'}</dd>

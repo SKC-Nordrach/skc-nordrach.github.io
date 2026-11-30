@@ -580,4 +580,3 @@ details .ag { box-shadow: none; border: 1px solid var(--linie); border-left-widt
 [data-thema="dunkel"] .st.grau { background: #2b313c; }
 .aufleuchten { animation: aufleuchten 1.6s ease-out; }
 @keyframes aufleuchten { 0%, 30% { box-shadow: 0 0 0 3px var(--blau2); } 100% { box-shadow: 0 1px 3px rgba(0,0,0,.07); } }
-.online { color: var(--grau); }
