@@ -86,8 +86,16 @@ Deno.serve(async (req) => {
         // Passive Mitglieder trainieren nicht und bekommen die Umfrage nicht
         const { data: aktive, error } = await admin.from("profiles").select("id").eq("freigegeben", true).neq("rolle", "passiv");
         if (error) throw error;
+        const an = (aktive ?? []).map((p) => p.id);
+        // Verlegt oder abgesagt? (Tabelle training_tage, Schlüssel = eigentlicher Dienstag)
+        const { data: ab } = await admin.from("training_tage").select("datum, ausfall, hinweis").eq("regeltag", di.iso).maybeSingle();
+        const zusatz = ab?.hinweis ? ` ${ab.hinweis}` : "";
+        if (ab?.ausfall) return antwort(await sende("Kein Training diese Woche", `Das Training am Dienstag, ${di.tag}.${di.monat}. fällt aus.${zusatz}`, "./?tab=training", an));
+        const tagText = ab?.datum && ab.datum !== di.iso
+          ? new Date(ab.datum + "T12:00:00Z").toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "long", day: "2-digit", month: "2-digit" }) + " (verlegt)"
+          : `Dienstag, ${di.tag}.${di.monat}.`;
         return antwort(await sende("Trainingsumfrage ist offen",
-          `Dienstag, ${di.tag}.${di.monat}.: Trag dich für 17, 18, 19 oder 20 Uhr ein (max. 4 pro Uhrzeit).`, "./?tab=training", (aktive ?? []).map((p) => p.id)));
+          `${tagText}: Trag dich für 17, 18, 19 oder 20 Uhr ein (max. 4 pro Uhrzeit).${zusatz}`, "./?tab=training", an));
       }
 
       if (body.typ === "erinnerung") {

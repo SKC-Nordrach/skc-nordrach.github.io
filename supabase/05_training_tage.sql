@@ -1,0 +1,5 @@
+-- Trainingstage verlegen (Mo–Sa derselben Woche) oder ausfallen lassen.
+-- Live angewendet als Migration „training_verlegen“ (Dez. 2026): Tabelle training_tage,
+-- Funktionen regel_trainingstag(), aktueller_trainingstag() (berücksichtigt Verlegung),
+-- training_faellt_aus(), training_tag_setzen(regeltag, datum, ausfall, hinweis) (nur Vorstand),
+-- training_feste_eintragen() überspringt ausgefallene Wochen, Insert-Policy auf training sperrt bei Ausfall.

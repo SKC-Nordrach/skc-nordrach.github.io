@@ -314,10 +314,11 @@ function spieltagText(t, liste) {
 
 async function startHtml(termine = [], antworten = []) {
   const jetzt = Date.now();
+  const tr = await ladeTrainingstag();
   const [{ spiele: sp, orte, auf }, verf, train, tabs, tipps] = await Promise.all([
     ladeSpiele(),
     pruef(sb.from('verfuegbarkeit').select('*').eq('profile_id', S.ich.id)),
-    pruef(sb.from('training').select('uhrzeit').eq('datum', trainingstag()).eq('profile_id', S.ich.id)),
+    pruef(sb.from('training').select('uhrzeit').eq('datum', tr.tag).eq('profile_id', S.ich.id)),
     pruef(sb.from('liga_tabellen').select('mannschaft, spieltag, daten').eq('saison', saisonVon()).order('spieltag', { ascending: false })),
     pruef(sb.from('tipps').select('spiel_id').eq('profile_id', S.ich.id)),
   ]);
@@ -378,9 +379,9 @@ async function startHtml(termine = [], antworten = []) {
   const tm = S.ich.mannschaft && tabs.some(x => x.mannschaft === S.ich.mannschaft) ? S.ich.mannschaft : tabs[0]?.mannschaft;
   const tab = tabs.find(x => x.mannschaft === tm), wir = tab?.daten.tabelle.find(r => istWir(r.team));
   const kachel = (ic, wert, unten, geh = '', extra = '') => `<div class="${geh ? 'klickbar' : ''}" ${geh ? `data-geh="${geh}" ${extra}` : ''}><span class="ic">${ic}</span><b>${wert}</b><small>${unten}</small></div>`;
-  const trTag = new Date(trainingstag() + 'T12:00:00Z').toLocaleDateString('de-DE', { ...TZ, weekday: 'short' });
+  const trTag = new Date(tr.tag + 'T12:00:00Z').toLocaleDateString('de-DE', { ...TZ, weekday: 'short' });
   const kacheln = `<div class="reihe">
-    ${kachel('🎳', 'Training', train.length ? `${trTag} ${train.map(x => x.uhrzeit).join('+')} Uhr` : `${trTag} offen`, 'training')}
+    ${kachel('🎳', 'Training', tr.ausfall ? 'fällt aus' : train.length ? `${trTag} ${train.map(x => x.uhrzeit).join('+')} Uhr` : `${trTag} offen`, 'training')}
     ${wir ? kachel('📊', `Platz ${wir.pl}`, MANNSCHAFTEN[tm], 'schnitt', `data-sub2="tabelle" data-tabm="${tm}"`) : kachel('📊', '–', 'Tabelle', 'schnitt', 'data-sub2="tabelle"')}
     ${kachel('🎯', tippOffen.length ? `${tippOffen.length} offen` : 'getippt', 'Tippspiel', 'schnitt', 'data-sub2="tipp"')}
     ${fest ? kachel(fest.art === 'geburtstag' ? '🎂' : '🎉', fest.inTagen === 0 ? 'heute' : fest.inTagen === 1 ? 'morgen' : `in ${fest.inTagen} Tg.`, esc(fest.p.vorname + ' ' + fest.p.nachname.slice(0, 1) + '.'), 'einsatz', 'data-tsub="geburtstage"') : ''}
@@ -558,13 +559,21 @@ async function training() {
     inhalt(reiter + await trainingErgebnisseHtml());
     bindeReiter(); bindeTrainingErgebnisse(); return;
   }
-  const tag = trainingstag();
-  const offen = umfrageOffen();
-  const eintraege = await pruef(sb.from('training').select('*').eq('datum', tag).order('created_at'));
+  const tr = await ladeTrainingstag();
+  const tag = tr.tag;
+  const offen = !tr.ausfall && umfrageOffen(new Date(), tag);
+  const [eintraege, plan] = await Promise.all([
+    pruef(sb.from('training').select('*').eq('datum', tag).order('created_at')),
+    vorstand() ? pruef(sb.from('training_tage').select('*').gte('regeltag', tr.regel).order('regeltag')) : [],
+  ]);
   const meine = eintraege.filter(e => e.profile_id === S.ich.id);
+  const hinweis = tr.hinweis ? `<p class="trhinweis">ℹ️ ${esc(tr.hinweis)}</p>` : '';
   inhalt(`
     ${reiter}
+    ${tr.ausfall ? `<div class="karte umfragekarte"><h2>Kein Training diese Woche</h2>
+      <p class="klein">Das Training am ${fTag(tr.regel)} fällt aus. Die nächste Umfrage startet am Sonntag um 12 Uhr.</p>${hinweis}</div>` : `
     <div class="karte umfragekarte"><h2>Training ${fTag(tag)}</h2>
+    ${tr.verlegt ? `<p class="trhinweis">↪️ Diese Woche verlegt (sonst ${fTag(tr.regel)})</p>` : ''}${hinweis}
     <p class="klein">${offen ? `Max. ${MAX_PRO_UHRZEIT} Spieler pro Uhrzeit` : 'Die Umfrage ist geschlossen. Die nächste startet am Sonntag um 12 Uhr.'}</p>
     ${UHRZEITEN.map(h => {
       const da = eintraege.filter(e => e.uhrzeit === h);
@@ -575,11 +584,13 @@ async function training() {
         <span class="wer">${da.length ? da.map(e => `<span class="nm">${nameP(e.profile_id)}${vorstand() && e.profile_id !== S.ich.id && offen ? `<button class="x" data-raus="${e.id}" aria-label="entfernen">×</button>` : ''}</span>`).join(', ') : '<span class="grau">noch niemand</span>'}</span>
         <span class="badge ${voll ? 'rot' : 'gruen'}">${voll ? 'voll' : `${frei} frei`}</span>
         ${offen ? (ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>` : voll ? '<span class="platzhalter"></span>' : `<button class="btn klein" data-ein="${h}">Eintragen</button>`) : ''}</div>`;
-    }).join('')}</div>
+    }).join('')}</div>`}
     ${meine.length ? `<p class="klein mitte">Du bist eingetragen um ${meine.map(m => m.uhrzeit + ':00').join(' und ')} Uhr.</p>` : ''}
     <p class="klein mitte">Ergebnis nach dem Training eintragen: Reiter <button class="link" data-trsub="schnitt">Schnittliste</button></p>
+    ${vorstand() ? trainingsplanHtml(tr, plan) : ''}
     ${await trainingStatistik()}`);
   bindeReiter();
+  bindeTrainingsplan();
   document.querySelectorAll('[data-ein]').forEach(b => b.onclick = async () => {
     await pruef(sb.from('training').insert({ uhrzeit: +b.dataset.ein, profile_id: S.ich.id, datum: tag }), 'Eingetragen').catch(() => {});
     training();
@@ -590,6 +601,42 @@ async function training() {
   });
   document.querySelectorAll('[data-raus]').forEach(b => b.onclick = async () => {
     await pruef(sb.from('training').delete().eq('id', b.dataset.raus), 'Entfernt'); training();
+  });
+}
+
+// ----- Trainingstag verlegen / ausfallen lassen (Tabelle training_tage, nur Vorstand ändert) -----
+async function ladeTrainingstag() {
+  const regel = trainingstag();
+  const { data } = await sb.from('training_tage').select('*').eq('regeltag', regel).maybeSingle();
+  S.tr = { regel, tag: data && !data.ausfall ? data.datum : regel, ausfall: !!data?.ausfall, hinweis: data?.hinweis ?? '', verlegt: !!data && !data.ausfall && data.datum !== regel };
+  return S.tr;
+}
+const isoPlus = (iso, tage) => new Date(Date.parse(iso + 'T12:00:00Z') + tage * 864e5).toISOString().slice(0, 10);
+const kurzWT = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.,', '');
+function trainingsplanHtml(tr, plan) {
+  const wochen = Array.from({ length: 10 }, (_, i) => isoPlus(tr.regel, 7 * i));
+  return `<details class="karte trplan" ${S.sub.trplanAuf ? 'open' : ''}><summary>🗓️ Trainingstage verlegen oder absagen</summary>
+    <p class="klein">Pro Woche kann das Training auf einen anderen Tag (Mo–Sa) gelegt werden oder ausfallen. Schon Eingetragene ziehen mit um; bei „fällt aus“ werden die Eintragungen gelöscht. Der Hinweis erscheint bei der Umfrage.</p>
+    ${wochen.map(di => {
+      const a = plan.find(x => x.regeltag === di);
+      const wert = a ? (a.ausfall ? 'aus' : a.datum) : di;
+      return `<form class="trtag ${a ? 'geaendert' : ''}" data-regel="${di}">
+        <span class="trwoche">Woche ${kurzWT(di)}</span>
+        <select name="tag">${[-1, 0, 1, 2, 3, 4].map(n => { const d = isoPlus(di, n); return `<option value="${d}" ${wert === d ? 'selected' : ''}>${kurzWT(d)}${n === 0 ? ' (regulär)' : ''}</option>`; }).join('')}
+          <option value="aus" ${wert === 'aus' ? 'selected' : ''}>❌ fällt aus</option></select>
+        <input name="hinweis" maxlength="120" placeholder="Hinweis (optional), z. B. Halle belegt" value="${esc(a?.hinweis ?? '')}">
+        <button class="btn zweit klein">Speichern</button></form>`;
+    }).join('')}</details>`;
+}
+function bindeTrainingsplan() {
+  document.querySelector('.trplan')?.addEventListener('toggle', e => { S.sub.trplanAuf = e.target.open; });
+  document.querySelectorAll('form.trtag').forEach(f => f.onsubmit = async e => {
+    e.preventDefault();
+    const d = formDaten(f), regel = f.dataset.regel, aus = d.tag === 'aus';
+    if (aus && !confirm(`Training der Woche ${kurzWT(regel)} absagen? Schon eingetragene Spieler werden ausgetragen.`)) return;
+    await pruef(sb.rpc('training_tag_setzen', { p_regeltag: regel, p_datum: aus ? null : d.tag, p_ausfall: aus, p_hinweis: d.hinweis.trim() }),
+      aus ? 'Training abgesagt' : d.tag === regel && !d.hinweis.trim() ? 'Zurück auf Dienstag' : `Training auf ${kurzWT(d.tag)} gelegt`);
+    training();
   });
 }
 

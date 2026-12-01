@@ -33,8 +33,7 @@ export function trainingstag(jetzt = new Date()) {
 }
 
 // Ist die Umfrage noch offen (bis Dienstag 20 Uhr)?
-export function umfrageOffen(jetzt = new Date()) {
-  const di = trainingstag(jetzt);
+export function umfrageOffen(jetzt = new Date(), di = trainingstag(jetzt)) {
   const t = berlinTeile(jetzt);
   const heute = `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`;
   return heute < di || (heute === di && t.h < 20);

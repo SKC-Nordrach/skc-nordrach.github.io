@@ -612,3 +612,11 @@ details .ag { box-shadow: none; border: 1px solid var(--linie); border-left-widt
 .ststand { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--linie); font-size: 14px; }
 .ststand span { flex: 1; }
 button.mini.rotvoll { background: var(--rot); color: #fff; border-color: var(--rot); }
+/* Trainingstage verlegen */
+.trhinweis { background: #fff6e0; border-radius: 8px; padding: 6px 10px; font-size: 14px; margin: 6px 0; }
+.trplan summary { font-weight: 600; }
+.trplan form.trtag { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: center; padding: 10px 0; border-top: 1px solid var(--linie); }
+.trplan form.trtag .trwoche { grid-column: 1 / -1; font-weight: 600; font-size: 14px; }
+.trplan form.trtag input { grid-column: 1 / -1; margin: 0; }
+.trplan form.trtag select { margin: 0; }
+.trplan form.trtag.geaendert .trwoche::after { content: " · geändert"; color: var(--orange); font-weight: 600; }
