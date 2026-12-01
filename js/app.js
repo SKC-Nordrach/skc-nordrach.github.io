@@ -57,7 +57,10 @@ const hatAmt = (p, liste) => !!p && (p.admin || p.rolle === 'vorstand' || liste.
 const vorstand = () => hatAmt(S.ich, ['vorstand1', 'vorstand2', 'sportwart1', 'sportwart2', 'kassierer', 'schriftfuehrer', 'eventmanager']);
 const sportleitung = () => hatAmt(S.ich, ['vorstand1', 'vorstand2', 'sportwart1', 'sportwart2']);
 const darfAemter = () => hatAmt(S.ich, ['vorstand1', 'vorstand2']);
-const amtText = p => [p.amt ? AEMTER[p.amt] : p.rolle === 'vorstand' ? 'Vorstand (Amt noch offen)' : '', p.admin ? 'Admin' : ''].filter(Boolean).join(' · ');
+// weibliche Amtsbezeichnungen (Geschlecht pflegt der Vorstand bei „Im Verein“)
+const AEMTER_W = { ...AEMTER, sportwart1: '1. Sportwartin', sportwart2: '2. Sportwartin', kassierer: 'Kassiererin', schriftfuehrer: 'Schriftführerin', eventmanager: 'Eventmanagerin', kassenpruefer1: '1. Kassenprüferin', kassenpruefer2: '2. Kassenprüferin' };
+const amtName = (amt, p) => (p?.geschlecht === 'w' ? AEMTER_W : AEMTER)[amt];
+const amtText = p => [p.amt ? amtName(p.amt, p) : p.rolle === 'vorstand' ? 'Vorstand (Amt noch offen)' : '', p.admin ? 'Admin' : ''].filter(Boolean).join(' · ');
 const name = p => p ? `${p.vorname} ${p.nachname}`.trim() : '?';
 const person = id => S.mitglieder.find(m => m.id === id);
 // Pokal für Tippspiel-Sieger früherer Saisons
@@ -1402,7 +1405,7 @@ async function schnitt() {
       if (!mit.length) return toast('Niemand mit offenem Betrag hat ein Konto in der App.', true);
       if (!confirm(`${mit.length} ${mit.length === 1 ? 'Mitglied bekommt' : 'Mitglieder bekommen'} eine Push-Nachricht mit ihrem offenen Betrag (jeder sieht nur seinen eigenen).${ohne.length ? `\n\nOhne Konto, bitte persönlich ansprechen: ${ohne.map(r => r.name).join(', ')}` : ''}\n\nJetzt senden?`)) return;
       const knopf = $('#fwErinnern'); knopf.disabled = true; knopf.textContent = 'Wird gesendet …';
-      for (const r of mit) await sendePush(`💶 Fehlwurf-Geld ${sw.saison}`, `Bei dir sind noch ${euro(r.summe)} offen. Bitte beim Kassierer bezahlen. Danke!`, '?tab=kasse&sub=konto', [r.p.id]);
+      for (const r of mit) await sendePush(`💶 Fehlwurf-Geld ${sw.saison}`, `Bei dir sind noch ${euro(r.summe)} offen. Bitte ${S.mitglieder.find(m => m.amt === 'kassierer')?.geschlecht === 'w' ? 'bei der Kassiererin' : 'beim Kassierer'} bezahlen. Danke!`, '?tab=kasse&sub=konto', [r.p.id]);
       knopf.textContent = '✔ Erinnerung gesendet';
       toast(`Erinnerung an ${mit.length} gesendet`);
     });
@@ -2745,9 +2748,10 @@ async function mitgliedDetail(id) {
           <label>Spielt<select data-rolle="${m.id}" ${m.rolle === 'vorstand' && !darfAemter() ? 'disabled' : ''}>${[['spieler', 'Aktiv'], ['passiv', 'Passiv']].map(([r, t]) => `<option value="${r}" ${(m.rolle === 'vorstand' ? 'spieler' : m.rolle ?? 'spieler') === r ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
           ${m.konto ? `<div class="zwei"><label>Amt<select data-amt="${m.id}" ${darfAemter() ? '' : 'disabled'}><option value="">kein Amt</option>${Object.entries(AEMTER).map(([a, t]) => {
             const inh = S.mitglieder.find(x => x.amt === a && x.id !== m.id);
-            return `<option value="${a}" ${m.amt === a ? 'selected' : ''} ${inh ? 'disabled' : ''}>${t}${inh ? ` (${esc(inh.vorname)})` : ''}</option>`; }).join('')}</select></label>
+            return `<option value="${a}" ${m.amt === a ? 'selected' : ''} ${inh ? 'disabled' : ''}>${amtName(a, m)}${inh ? ` (${esc(inh.vorname)})` : ''}</option>`; }).join('')}</select></label>
           <label class="check" style="align-self:end"><input type="checkbox" data-admin="${m.id}" ${m.admin ? 'checked' : ''} ${darfAemter() ? '' : 'disabled'}> Admin (alle Rechte)</label></div>
           ${m.rolle === 'vorstand' ? '<p class="klein orangetext">Hat noch die alte Rolle „Vorstand“ mit allen Rechten. Bitte Amt bzw. Admin festlegen und dann Aktiv oder Passiv wählen.</p>' : ''}` : ''}
+          <label>Anrede (für Amtsbezeichnungen)<select data-geschl="${m.id}"><option value="">männlich / nicht angegeben</option><option value="w" ${m.geschlecht === 'w' ? 'selected' : ''}>weiblich</option></select></label>
           <label>Fester Trainingsplatz<select data-trfest="${m.id}"><option value="">kein fester Platz</option>${[17, 18, 19, 20].map(u => `<option value="${u}" ${m.training_fest === u ? 'selected' : ''}>immer ${u} Uhr</option>`).join('')}</select></label>
           <p class="klein">Ein fester Trainingsplatz trägt das Mitglied jeden Sonntag um 12 Uhr automatisch in die Trainingsumfrage ein (wenn die Uhrzeit noch frei ist); wer nicht kann, trägt sich aus. „Passiv“ heißt: Das Mitglied sieht die App, taucht aber nicht bei Aufstellung, Zu- und Absagen, Fahrern, Taktik und den Spiel- und Trainings-Erinnerungen auf; beim Arbeitseinsatz kann es weiter eingeteilt werden.</p></div>
         <div class="gruppe-titel">Daten</div>
@@ -2771,7 +2775,8 @@ async function mitgliedDetail(id) {
     if (m.rolle === 'vorstand' && !m.amt && !m.admin && !confirm('Ohne Amt oder Admin verliert das Mitglied damit alle Vorstandsrechte. Trotzdem ändern?')) { e.target.value = 'spieler'; return; }
     upd(e.target.value === 'passiv' ? { rolle: 'passiv', mannschaft: null } : { rolle: e.target.value }, 'Gespeichert', true);
   };
-  $('[data-amt]')?.addEventListener('change', e => upd({ amt: e.target.value || null }, e.target.value ? `Amt: ${AEMTER[e.target.value]}` : 'Amt entfernt', true));
+  $('[data-amt]')?.addEventListener('change', e => upd({ amt: e.target.value || null }, e.target.value ? `Amt: ${amtName(e.target.value, m)}` : 'Amt entfernt', true));
+  $('[data-geschl]')?.addEventListener('change', e => upd({ geschlecht: e.target.value || null }, 'Gespeichert', true));
   $('[data-admin]')?.addEventListener('change', e => {
     if (!e.target.checked && m.id === S.ich.id && !confirm('Dir selbst die Admin-Rechte entziehen?')) { e.target.checked = true; return; }
     upd({ admin: e.target.checked }, e.target.checked ? 'Ist jetzt Admin' : 'Admin entfernt', true);

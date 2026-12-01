@@ -1,5 +1,5 @@
 // Service Worker: Offline-Grundgerüst und Push-Nachrichten
-const CACHE = 'skc-v78';
+const CACHE = 'skc-v79';
 const DATEIEN = ['./', './index.html', './css/app.css', './js/app.js', './js/logic.js', './js/config.js',
   './js/spielbericht.js', './js/pdf.js', './js/taktik.js', './js/ligaliste.js', './js/ligatabelle.js', './js/historie.js', './js/feste.js', './manifest.webmanifest', './icons/icon-192.png'];
 
