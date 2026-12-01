@@ -457,13 +457,35 @@ function termineHtml(termine, antworten) {
         ${nein.length ? `<p class="klein"><strong>❌ Absagen:</strong> ${nein.map(nameMit).join(', ')}</p>` : ''}
         ${offen.length ? `<p class="klein grau"><strong>Noch keine Antwort:</strong> ${offen.map(m => esc(name(m))).join(', ')}</p>` : ''}
       </details>
+      <div class="einsatzfuss"><button class="btn zweit klein" data-tpdf="${t.id}">📄 PDF</button></div>
     </div>`;
   };
   return `${kommend.map(t => karte(t, true)).join('')}
     ${vorbei.length ? `<details class="karte"><summary>Vergangene Termine (${vorbei.length})</summary>${vorbei.map(t => karte(t, false)).join('')}</details>` : ''}`;
 }
 
+// Ein Vereinstermin als PDF: Angaben, Zusagen mit Personen und Kommentar, Vielleicht, Absagen, noch offen
+async function terminPdf(t, antworten) {
+  const an = antworten.filter(a => a.termin_id === t.id);
+  const nm = a => name(person(a.profile_id));
+  const sortiert = l => l.slice().sort((a, b) => nm(a).localeCompare(nm(b), 'de'));
+  const ja = sortiert(an.filter(a => a.status === 'ja')), vl = sortiert(an.filter(a => a.status === 'vielleicht')), nein = sortiert(an.filter(a => a.status === 'nein'));
+  const offen = S.mitglieder.filter(m => m.freigegeben && m.konto && !an.some(a => a.profile_id === m.id)).map(m => name(m)).sort((a, b) => a.localeCompare(b, 'de'));
+  const personen = ja.reduce((x, a) => x + a.personen, 0);
+  const doc = await neuesPdf(t.titel, VEREIN);
+  absatz(doc, [`Wann: ${terminZeit(t)}`, t.ort ? `Wo: ${t.ort}` : '', t.zusage_bis ? `Zusagen bis: ${fDatum(t.zusage_bis)}` : '', t.beschreibung ? '\n' + t.beschreibung : ''].filter(Boolean).join('\n'));
+  ueberschrift(doc, `Zusagen: ${personen} ${personen === 1 ? 'Person' : 'Personen'}`);
+  tabelle(doc, { head: [['Nr.', 'Name', 'Personen', 'Kommentar']],
+    body: ja.length ? ja.map((a, i) => [i + 1, nm(a), a.personen, a.kommentar || '']) : [['', 'noch keine Zusage', '', '']],
+    columnStyles: { 0: { cellWidth: 12, halign: 'center' }, 2: { cellWidth: 22, halign: 'center' } } });
+  if (vl.length) { ueberschrift(doc, `Vielleicht (${vl.length})`); tabelle(doc, { head: [['Name', 'Kommentar']], body: vl.map(a => [nm(a), a.kommentar || '']) }); }
+  if (nein.length) { ueberschrift(doc, `Abgesagt (${nein.length})`); tabelle(doc, { head: [['Name', 'Kommentar']], body: nein.map(a => [nm(a), a.kommentar || '']) }); }
+  if (offen.length) { ueberschrift(doc, `Noch keine Antwort (${offen.length})`); absatz(doc, offen.join(', ')); }
+  speichern(doc, `Termin_${t.titel.replace(/[^\wäöüÄÖÜß-]+/g, '_')}_${berlinIso(t.beginn)}.pdf`);
+}
+
 function bindeTermine(termine, antworten, neu = termineTab) {
+  document.querySelectorAll('[data-tpdf]').forEach(b => bindePdf(b.id = 'tpdf' + b.dataset.tpdf, () => terminPdf(termine.find(x => x.id === +b.dataset.tpdf), antworten)));
   $('#terminForm')?.addEventListener('submit', async e => {
     e.preventDefault(); const f = formDaten(e.target);
     const beginn = new Date(`${f.datum}T${f.zeit}`);
