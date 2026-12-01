@@ -620,3 +620,39 @@ button.mini.rotvoll { background: var(--rot); color: #fff; border-color: var(--r
 .trplan form.trtag input { grid-column: 1 / -1; margin: 0; }
 .trplan form.trtag select { margin: 0; }
 .trplan form.trtag.geaendert .trwoche::after { content: " · geändert"; color: var(--orange); font-weight: 600; }
+
+/* Reaktionen unter Nachrichten */
+.reaktionen { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.reak { border: 1px solid var(--linie); background: var(--karte); border-radius: 99px; padding: 3px 10px; font: inherit; font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.reak i { font-style: normal; font-size: 13px; font-weight: 700; color: var(--grau); min-width: 0; }
+.reak.an { background: #e3e9f5; border-color: var(--blau2); }
+.reak.an i { color: var(--blau); }
+[data-thema="dunkel"] .reak.an { background: #24324d; }
+
+/* Neue Bestleistung oben auf der Startseite */
+.karte.bestkarte { background: linear-gradient(135deg, #fff8e1, #ffffff 70%); border: 1px solid #f3d27a; }
+.bestkarte h3 { margin: 2px 0 6px; }
+[data-thema="dunkel"] .karte.bestkarte { background: linear-gradient(135deg, #3a3220, var(--karte) 70%); border-color: #6b5a2a; }
+
+/* Schriftgröße */
+[data-schrift="gross"] #inhalt { zoom: 1.12; }
+[data-schrift="sehrgross"] #inhalt { zoom: 1.25; }
+[data-schrift="gross"] nav button, [data-schrift="sehrgross"] nav button { font-size: 13px; }
+
+/* Einführung beim ersten Öffnen */
+.einfuehrung { position: fixed; inset: 0; z-index: 50; background: rgba(10, 20, 40, .55); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.einf-karte { background: var(--karte); color: var(--text); border-radius: 18px; padding: 24px 20px 18px; max-width: 380px; width: 100%; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+.einf-ic { font-size: 44px; }
+.einf-karte h2 { margin: 6px 0 8px; font-size: 20px; }
+.einf-karte p { font-size: 15px; line-height: 1.5; margin: 0 0 14px; }
+.einf-punkte { display: flex; justify-content: center; gap: 6px; margin-bottom: 14px; }
+.einf-punkte i { width: 8px; height: 8px; border-radius: 50%; background: var(--linie); }
+.einf-punkte i.an { background: var(--blau2); }
+
+/* Saisonwechsel-Checkliste */
+.swzeile { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-top: 1px solid var(--linie); cursor: pointer; }
+.swzeile input { margin-top: 3px; flex: none; width: 18px; height: 18px; }
+.swzeile span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.swzeile small { color: var(--grau); font-size: 12.5px; }
+.swzeile.erledigt strong { color: var(--gruen); }
+details.saisonwechsel > summary .badge { margin-left: 6px; }

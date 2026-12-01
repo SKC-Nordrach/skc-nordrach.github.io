@@ -788,3 +788,92 @@ grant usage, select on sequence public.abwesenheiten_id_seq to authenticated;
 
 -- Anrede für weibliche Amtsbezeichnungen (Kassiererin, Schriftführerin …)
 alter table public.profiles add column if not exists geschlecht text check (geschlecht in ('m','w'));
+
+-- ========== Aufräumen (Dez. 2026): Policies nur für angemeldete Nutzer, Prüffunktionen per (select …), Schreibregeln getrennt, Fremdschlüssel-Indizes ==========
+-- ========== Aufräumen: Policies nur für angemeldete Nutzer, Prüffunktionen einmal pro Abfrage,
+-- „für alle“-Schreibregeln in einzelne Regeln aufteilen (keine doppelten Leseregeln) ==========
+do $$
+declare p record; q text; c text; hat_lesen boolean;
+begin
+  for p in select * from pg_policies where schemaname = 'public' loop
+    q := p.qual; c := p.with_check;
+    q := replace(replace(replace(replace(q, 'auth.uid()', '(select auth.uid())'), 'ist_mitglied()', '(select ist_mitglied())'), 'ist_vorstand()', '(select ist_vorstand())'), 'ist_sportleitung()', '(select ist_sportleitung())');
+    c := replace(replace(replace(replace(c, 'auth.uid()', '(select auth.uid())'), 'ist_mitglied()', '(select ist_mitglied())'), 'ist_vorstand()', '(select ist_vorstand())'), 'ist_sportleitung()', '(select ist_sportleitung())');
+    select exists(select 1 from pg_policies x where x.schemaname = 'public' and x.tablename = p.tablename and x.cmd = 'SELECT') into hat_lesen;
+    execute format('drop policy %I on public.%I', p.policyname, p.tablename);
+    if p.cmd = 'ALL' and hat_lesen then
+      execute format('create policy %I on public.%I for insert to authenticated with check (%s)', p.policyname || ' (neu)', p.tablename, coalesce(c, q));
+      execute format('create policy %I on public.%I for update to authenticated using (%s) with check (%s)', p.policyname || ' (ändern)', p.tablename, q, coalesce(c, q));
+      execute format('create policy %I on public.%I for delete to authenticated using (%s)', p.policyname || ' (löschen)', p.tablename, q);
+    elsif p.cmd = 'INSERT' then
+      execute format('create policy %I on public.%I for insert to authenticated with check (%s)', p.policyname, p.tablename, c);
+    elsif p.cmd in ('SELECT', 'DELETE') then
+      execute format('create policy %I on public.%I for %s to authenticated using (%s)', p.policyname, p.tablename, lower(p.cmd), q);
+    else -- UPDATE oder ALL ohne eigene Leseregel
+      execute format('create policy %I on public.%I for %s to authenticated using (%s)%s', p.policyname, p.tablename, lower(p.cmd), q,
+        case when c is null then '' else format(' with check (%s)', c) end);
+    end if;
+  end loop;
+end $$;
+
+-- Prüffunktionen: nicht ohne Anmeldung aufrufbar; Trigger-Funktionen gar nicht direkt
+revoke execute on function public.ist_mitglied(), public.ist_vorstand(), public.ist_sportleitung(), public.darf_aemter(),
+  public.mitfahrt_platz(), public.konto_geloescht(), public.neues_profil(), public.profil_schutz() from public, anon;
+grant execute on function public.ist_mitglied(), public.ist_vorstand(), public.ist_sportleitung(), public.darf_aemter(), public.mitfahrt_platz() to authenticated, service_role;
+-- feste Suchpfade
+alter function public.aktueller_trainingstag() set search_path = public;
+alter function public.training_max4() set search_path = public;
+alter function public.saison_von(date) set search_path = public;
+alter function public.regel_trainingstag() set search_path = public;
+alter function public.training_faellt_aus() set search_path = public;
+
+-- Indizes für alle Fremdschlüssel ohne passenden Index
+do $$
+declare f record;
+begin
+  for f in
+    select c.conrelid::regclass as tab, c.conname, array_agg(a.attname order by k.ord) as spalten
+    from pg_constraint c
+    join lateral unnest(c.conkey) with ordinality k(attnum, ord) on true
+    join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.attnum
+    where c.contype = 'f' and c.connamespace = 'public'::regnamespace
+      and not exists (select 1 from pg_index i where i.indrelid = c.conrelid and (i.indkey::int2[])[0:array_length(c.conkey, 1) - 1] = c.conkey)
+    group by c.conrelid, c.conname
+  loop
+    execute format('create index if not exists %I on %s (%s)', left(f.conname, 55) || '_idx', f.tab,
+      (select string_agg(quote_ident(x), ', ') from unnest(f.spalten) x));
+  end loop;
+end $$;
+
+-- ========== Push-Einstellungen, Reaktionen, Bestleistung im Profil, Einführung, Saisonwechsel (Dez. 2026) ==========
+alter table public.profiles add column if not exists push_aus text[] not null default '{}';
+alter table public.profiles add column if not exists bestleistung int check (bestleistung between 1 and 999);
+alter table public.profiles add column if not exists bestleistung_info text not null default '';
+alter table public.profiles add column if not exists einfuehrung_gesehen boolean not null default false;
+alter table public.news add column if not exists art text;
+create table if not exists public.reaktionen (
+  news_id bigint not null references public.news(id) on delete cascade,
+  profile_id uuid not null references public.profiles(id) on update cascade on delete cascade,
+  emoji text not null check (emoji in ('👍','🎉','💪','😂')),
+  erstellt timestamptz not null default now(),
+  primary key (news_id, profile_id, emoji)
+);
+create index if not exists reaktionen_profile_idx on public.reaktionen(profile_id);
+alter table public.reaktionen enable row level security;
+create policy "mitglieder lesen" on public.reaktionen for select to authenticated using ((select ist_mitglied()));
+create policy "selbst reagieren" on public.reaktionen for insert to authenticated with check ((select ist_mitglied()) and profile_id = (select auth.uid()));
+create policy "selbst zuruecknehmen" on public.reaktionen for delete to authenticated using (profile_id = (select auth.uid()));
+grant select, insert, delete on public.reaktionen to authenticated;
+create table if not exists public.saisonwechsel (
+  saison text not null,
+  punkt text not null,
+  erledigt_von uuid references public.profiles(id) on update cascade on delete set null,
+  erledigt_am timestamptz not null default now(),
+  primary key (saison, punkt)
+);
+create index if not exists saisonwechsel_von_idx on public.saisonwechsel(erledigt_von);
+alter table public.saisonwechsel enable row level security;
+create policy "vorstand liest" on public.saisonwechsel for select to authenticated using ((select ist_vorstand()));
+create policy "vorstand hakt ab" on public.saisonwechsel for insert to authenticated with check ((select ist_vorstand()));
+create policy "vorstand nimmt zurueck" on public.saisonwechsel for delete to authenticated using ((select ist_vorstand()));
+grant select, insert, delete on public.saisonwechsel to authenticated;

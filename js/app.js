@@ -23,6 +23,11 @@ function wendeThemaAn() {
   document.documentElement.dataset.thema = dunkel ? 'dunkel' : 'hell';
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', dunkel ? '#0b1730' : '#1f3864');
 }
+// Schriftgröße pro Gerät: normal, groß, sehr groß
+const SCHRIFT_KEY = 'skc-schrift';
+const schriftWahl = () => { try { return localStorage.getItem(SCHRIFT_KEY) || 'normal'; } catch { return 'normal'; } };
+const wendeSchriftAn = () => { document.documentElement.dataset.schrift = schriftWahl(); };
+wendeSchriftAn();
 wendeThemaAn();
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', wendeThemaAn);
 
@@ -87,8 +92,11 @@ async function pruef(res, ok) {
   if (ok) toast(ok);
   return data;
 }
-async function sendePush(titel, text, url = '/', an = null) {
-  const { error } = await sb.functions.invoke('push', { body: { titel, text, url, an } });
+// kat: Kategorie, die jeder unter 👤 → Push abschalten kann (ohne kat geht die Nachricht immer raus)
+const PUSH_KATEGORIEN = [['training', 'Trainingsumfrage am Sonntag'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Erinnerung zum Zu-/Absagen (Montag)'],
+  ['news', 'Nachrichten und Abstimmungen'], ['ergebnisse', 'Ergebnisse und Bestleistungen'], ['termine', 'Vereinstermine'], ['geburtstag', 'Geburtstage und Jubiläen']];
+async function sendePush(titel, text, url = '/', an = null, kat = null) {
+  const { error } = await sb.functions.invoke('push', { body: { titel, text, url, an, kat } });
   if (error) toast('Push konnte nicht gesendet werden: ' + error.message, true);
 }
 async function ladeMitglieder() {
@@ -128,6 +136,7 @@ async function start() {
   sb.auth.onAuthStateChange((ev, session) => {
     S.session = session;
     if (ev === 'PASSWORD_RECOVERY') return zeigePasswortNeu();
+    if (ev === 'SIGNED_OUT') navigator.serviceWorker?.controller?.postMessage('daten-leeren');   // zwischengespeicherte Daten gehören zum Konto
     if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') starteApp();
   });
   const q = new URLSearchParams(location.search), tab = q.get('tab'), sub = q.get('sub');
@@ -149,6 +158,29 @@ async function starteApp() {
   await Promise.all([ladeMitglieder(), ladeSieger()]);
   render();
   pruefeUpdate();
+  if (!S.ich.einfuehrung_gesehen) zeigeEinfuehrung();
+}
+// Kurze Einführung beim ersten Öffnen nach der Freischaltung
+const EINFUEHRUNG = [
+  ['👋', 'Willkommen beim SKC Nordrach!', 'Hier findest du alles rund um Spiele, Training und Verein. Vier kurze Hinweise, dann geht es los.'],
+  ['🏠', 'Start', 'Oben siehst du den nächsten Spieltag. Mit <strong>Ja</strong> oder <strong>Nein</strong> sagst du direkt zu oder ab. Unter „Offen für dich“ steht, was noch eine Antwort braucht.'],
+  ['🎳', 'Training', 'Ab Sonntag 12 Uhr trägst du dich unter „Training“ für Dienstag ein (17, 18, 19 oder 20 Uhr, max. 4 pro Uhrzeit).'],
+  ['📅', 'Termine & Abwesenheit', 'Unter „Termine“ stehen Spiele, Vereinstermine und Arbeitseinsätze. Bist du im Urlaub, trag es unter Aufstellung → „Abwesenheit“ ein – dann bist du automatisch abgesagt.'],
+  ['🔔', 'Push einschalten', 'Damit du nichts verpasst: Schalte unter 👤 → Push die Benachrichtigungen ein. Welche du bekommst, kannst du dort einzeln wählen.'],
+];
+function zeigeEinfuehrung(schritt = 0) {
+  document.querySelector('.einfuehrung')?.remove();
+  const [ic, titel, text] = EINFUEHRUNG[schritt], letzter = schritt === EINFUEHRUNG.length - 1;
+  const el = document.createElement('div'); el.className = 'einfuehrung';
+  el.innerHTML = `<div class="einf-karte"><div class="einf-ic">${ic}</div><h2>${titel}</h2><p>${text}</p>
+    <div class="einf-punkte">${EINFUEHRUNG.map((_, i) => `<i class="${i === schritt ? 'an' : ''}"></i>`).join('')}</div>
+    <div class="knopfzeile">${letzter ? '<button class="btn zweit" id="einfFertig">Später</button><button class="btn" id="einfPush">Push einschalten</button>'
+      : '<button class="btn zweit" id="einfFertig">Überspringen</button><button class="btn" id="einfWeiter">Weiter</button>'}</div></div>`;
+  document.body.appendChild(el);
+  const fertig = async () => { el.remove(); S.ich.einfuehrung_gesehen = true; await sb.from('profiles').update({ einfuehrung_gesehen: true }).eq('id', S.ich.id); };
+  $('#einfWeiter')?.addEventListener('click', () => zeigeEinfuehrung(schritt + 1));
+  $('#einfFertig').onclick = fertig;
+  $('#einfPush')?.addEventListener('click', async () => { await fertig(); S.tab = 'profil'; S.sub.profil = 'push'; render(); scrollTo(0, 0); });
 }
 async function ladeSieger() {
   const { data } = await sb.rpc('tipp_sieger');
@@ -236,6 +268,15 @@ const inhalt = html => { $('#inhalt').innerHTML = html; };
 const formDaten = f => Object.fromEntries(new FormData(f));
 
 // ---------- News ----------
+// Reaktionen unter Nachrichten: wenige feste Zeichen, Zahl dahinter, wer reagiert hat beim langen Drücken (title)
+const REAKTIONEN = ['👍', '🎉', '💪', '😂'];
+function reaktionHtml(nid, reak) {
+  const r = reak.filter(x => x.news_id === nid);
+  return `<div class="reaktionen">${REAKTIONEN.map(e => {
+    const l = r.filter(x => x.emoji === e), ich = l.some(x => x.profile_id === S.ich.id);
+    return `<button class="reak ${ich ? 'an' : ''}" data-reak="${nid}" data-emoji="${e}" title="${esc(l.map(x => nameP(x.profile_id).replace(/<[^>]+>/g, '')).join(', '))}">${e}<i>${l.length || ''}</i></button>`;
+  }).join('')}</div>`;
+}
 async function news() {
   const [liste, umfragen, stimmen, termine, antworten] = await Promise.all([
     pruef(sb.from('news').select('*').order('created_at', { ascending: false }).limit(50)),
@@ -244,10 +285,16 @@ async function news() {
     pruef(sb.from('termine').select('*').gte('beginn', new Date(Date.now() - 180 * 864e5).toISOString()).order('beginn')),
     pruef(sb.from('termin_antworten').select('*')),
   ]);
+  const reak = liste.length ? await pruef(sb.from('reaktionen').select('news_id, profile_id, emoji').in('news_id', liste.map(n => n.id))) : [];
   const start = await startHtml(termine, antworten);
+  // Neue Bestleistungen der letzten 7 Tage oben hervorheben (nicht doppelt unter „Aktuelles“)
+  const bestNeu = liste.filter(n => n.art === 'bestleistung' && Date.now() - new Date(n.created_at) < 7 * 864e5);
+  const ohneBest = liste.filter(n => !bestNeu.includes(n));
   const mehr = inhalt => vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue">${inhalt}</div></details>` : '';
   inhalt(`
     ${start.html}
+    ${bestNeu.map(n => `<div class="karte bestkarte"><div class="meta">${fDatum(n.created_at)}</div><h3>${esc(n.titel)}</h3>
+      <p class="text">${esc(n.text.replace(/\n\nHerzlichen Glückwunsch!$/, '')).replace(/\n/g, '<br>')}</p>${reaktionHtml(n.id, reak)}</div>`).join('')}
     ${festeHtml(true)}
     ${vorstand() ? `<div class="vorstandzeile">
         ${pdfFeld('pdfStart', 'PDF hochladen').replace('btn zweit pdfwahl', 'chip pdfwahl').replace('📄 ', '📥 ')}
@@ -266,10 +313,10 @@ async function news() {
       <button class="btn">Abstimmung starten</button></form></div>` : ''}
     <h3 class="abschnitt">Aktuelles</h3>
     ${umfragenHtml(umfragen, stimmen)}
-    ${liste.length ? liste.map(n => `<article class="karte feed">
+    ${ohneBest.length ? ohneBest.map(n => `<article class="karte feed">
       ${mehr(`<button class="link rot" data-del="${n.id}">Nachricht löschen</button>`)}
       <div class="meta">${fDatum(n.created_at)} · ${nameP(n.erstellt_von)}</div>
-      <h3>${esc(n.titel)}</h3><p class="text">${esc(n.text).replace(/\n/g, '<br>')}</p></article>`).join('')
+      <h3>${esc(n.titel)}</h3><p class="text">${esc(n.text).replace(/\n/g, '<br>')}</p>${reaktionHtml(n.id, reak)}</article>`).join('')
       : '<p class="leer">Noch keine Neuigkeiten.</p>'}`);
   // Vorstandsleiste: Formulare auf- und zuklappen
   document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => {
@@ -281,13 +328,21 @@ async function news() {
   $('#newsForm')?.addEventListener('submit', async e => {
     e.preventDefault(); const f = formDaten(e.target);
     await pruef(sb.from('news').insert({ titel: f.titel, text: f.text, erstellt_von: S.ich.id }), 'Veröffentlicht');
-    if (f.push) await sendePush(f.titel, f.text.slice(0, 120), '?tab=news');
+    if (f.push) await sendePush(f.titel, f.text.slice(0, 120), '?tab=news', null, 'news');
     news();
   });
   start.binde();
   bindePdfFeld('pdfStart');
   bindeUmfragen(umfragen, stimmen);
   document.querySelectorAll('[data-zutermine]').forEach(b => b.onclick = () => { S.tab = 'einsatz'; S.sub.termine = 'termine'; S.sub.terminNeu = true; render(); scrollTo(0, 0); });
+  document.querySelectorAll('[data-reak]').forEach(b => b.onclick = async () => {
+    const nid = +b.dataset.reak, emoji = b.dataset.emoji, an = b.classList.contains('an');
+    // sofort anzeigen, dann speichern
+    b.classList.toggle('an'); const z = b.querySelector('i'); const n = (+z.textContent || 0) + (an ? -1 : 1); z.textContent = n || '';
+    const q = an ? sb.from('reaktionen').delete().eq('news_id', nid).eq('profile_id', S.ich.id).eq('emoji', emoji)
+      : sb.from('reaktionen').insert({ news_id: nid, profile_id: S.ich.id, emoji });
+    const { error } = await q; if (error) { toast('Konnte nicht gespeichert werden.', true); news(); }
+  });
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('Nachricht löschen?')) return;
     await pruef(sb.from('news').delete().eq('id', b.dataset.del), 'Gelöscht'); news();
@@ -496,7 +551,7 @@ function bindeTermine(termine, antworten, neu = termineTab) {
     const alt = S.sub.terminEdit;
     if (alt) await pruef(sb.from('termine').update(felder).eq('id', alt.id), 'Termin gespeichert');
     else await pruef(sb.from('termine').insert({ ...felder, erstellt_von: S.ich.id }), 'Termin angelegt');
-    if (f.push) await sendePush(`📅 ${alt ? 'Geändert: ' : ''}${f.titel.trim()}`, `${terminZeit(t)}${f.ort ? ', ' + f.ort.trim() : ''}. ${alt ? 'Bitte die neuen Angaben in der App ansehen.' : 'Bitte in der App zu- oder absagen.'}`, '?tab=einsatz&sub=termine');
+    if (f.push) await sendePush(`📅 ${alt ? 'Geändert: ' : ''}${f.titel.trim()}`, `${terminZeit(t)}${f.ort ? ', ' + f.ort.trim() : ''}. ${alt ? 'Bitte die neuen Angaben in der App ansehen.' : 'Bitte in der App zu- oder absagen.'}`, '?tab=einsatz&sub=termine', null, 'termine');
     if (alt) S.sub.springe = `[data-termin-karte="${alt.id}"]`;
     S.sub.terminEdit = null;
     neu();
@@ -560,7 +615,7 @@ function bindeUmfragen(umfragen, stimmen) {
     if (optionen.length < 2) return toast('Bitte mindestens zwei Antworten eintragen.', true);
     await pruef(sb.from('umfragen').insert({ frage: f.frage.trim(), optionen, mehrfach: !!f.mehrfach,
       ende: f.ende ? new Date(f.ende).toISOString() : null, erstellt_von: S.ich.id }), 'Abstimmung gestartet');
-    if (f.push) await sendePush('Neue Abstimmung', f.frage.trim().slice(0, 150), '?tab=news');
+    if (f.push) await sendePush('Neue Abstimmung', f.frage.trim().slice(0, 150), '?tab=news', null, 'news');
     news();
   });
   document.querySelectorAll('[data-u]').forEach(b => b.onclick = async () => {
@@ -2191,20 +2246,24 @@ function bestleistungen(entwurf, vorher, hist) {
   for (const r of neu) {
     const sa = saisonVon(r.datum);
     const eigene = altApp.filter(e => e.name === r.name), eigeneHist = hist.filter(h => h.name === r.name);
-    const persBest = Math.max(0, ...eigene.map(e => e.ges), ...eigeneHist.map(h => h.max ?? 0));
-    const spieleBisher = eigene.length + eigeneHist.reduce((a, h) => a + (h.sp ?? 0), 0);
+    // eigene Angabe im Profil zählt mit (dann braucht es keine 5 Spiele Vorlauf)
+    const angabe = S.mitglieder.find(m => `${m.nachname} ${m.vorname}`.trim() === r.name)?.bestleistung ?? 0;
+    const persBest = Math.max(angabe, ...eigene.map(e => e.ges), ...eigeneHist.map(h => h.max ?? 0));
+    const spieleBisher = angabe ? 99 : eigene.length + eigeneHist.reduce((a, h) => a + (h.sp ?? 0), 0);
     const saisonAlt = eigene.filter(e => e.saison === sa);
     const saisonBest = Math.max(0, ...saisonAlt.map(e => e.ges));
     const nameSchoen = schoenerName(r.name);
-    if (r.ges > vereinsBest && vereinsBest > 0) { funde.push({ r, art: 'Vereinsrekord', text: `${nameSchoen}: ${r.ges} Holz – neuer Vereinsrekord! (bisher ${vereinsBest})` }); vereinsBest = r.ges; }
-    else if (spieleBisher >= 5 && r.ges > persBest) funde.push({ r, art: 'persönliche Bestleistung', text: `${nameSchoen}: ${r.ges} Holz – persönliche Bestleistung (bisher ${persBest})` });
+    if (r.ges > vereinsBest && vereinsBest > 0) { funde.push({ r, art: 'Vereinsrekord', pb: r.ges > persBest, text: `${nameSchoen}: ${r.ges} Holz – neuer Vereinsrekord! (bisher ${vereinsBest})` }); vereinsBest = r.ges; }
+    else if (spieleBisher >= 5 && r.ges > persBest) funde.push({ r, art: 'persönliche Bestleistung', pb: true, text: `${nameSchoen}: ${r.ges} Holz – persönliche Bestleistung (bisher ${persBest})` });
     else if (saisonAlt.length >= 3 && r.ges > saisonBest) funde.push({ r, art: 'Saisonbestleistung', text: `${nameSchoen}: ${r.ges} Holz – beste Leistung der Saison (bisher ${saisonBest})` });
     altApp.push({ name: r.name, ges: r.ges, saison: sa });
   }
   if (!funde.length) return null;
   const titel = funde.some(f => f.art === 'Vereinsrekord') ? '🏆 Neuer Vereinsrekord!' : funde.length === 1 ? '🎉 Glückwunsch zur Bestleistung!' : '🎉 Glückwunsch zu den Bestleistungen!';
   return { titel, text: funde.map(f => (f.r.team ? `${f.r.team} · ` : '') + f.text).join('\n') + '\n\nHerzlichen Glückwunsch!',
-    kurz: funde.map(f => `${schoenerName(f.r.name)} ${f.r.ges} (${f.art})`).join(' · ') };
+    kurz: funde.map(f => `${schoenerName(f.r.name)} ${f.r.ges} (${f.art})`).join(' · '),
+    // neue persönliche Bestwerte fürs Profil
+    pbs: funde.filter(f => f.pb).map(f => ({ name: f.r.name, ges: f.r.ges, info: `${f.r.datum.split('-').reverse().join('.')}${f.r.team ? ', ' + f.r.team : ''}` })) };
 }
 
 async function berichte() {
@@ -2299,12 +2358,17 @@ async function berichte() {
     await sb.from('bericht_pdfs').delete().in('ks_spiel_id', S.entwurf.map(b => String(b.spiel_id)));
     const meldung = ergebnisMeldung(S.entwurf);
     if ($('#newsErgebnis').checked) await pruef(sb.from('news').insert({ titel: meldung.titel, text: meldung.text, erstellt_von: S.ich.id }));
-    if ($('#pushSchnitt').checked) await sendePush(meldung.titel, meldung.kurz, $('#newsErgebnis').checked ? '?tab=news' : '?tab=schnitt');
+    if ($('#pushSchnitt').checked) await sendePush(meldung.titel, meldung.kurz, $('#newsErgebnis').checked ? '?tab=news' : '?tab=schnitt', null, 'ergebnisse');
     if (vorherErg) {
       const best = bestleistungen(S.entwurf, vorherErg, histMax);
       if (best) {
-        await pruef(sb.from('news').insert({ titel: best.titel, text: best.text, erstellt_von: S.ich.id }));
-        await sendePush(best.titel, best.kurz, '?tab=news');
+        await pruef(sb.from('news').insert({ titel: best.titel, text: best.text, erstellt_von: S.ich.id, art: 'bestleistung' }));
+        // persönliche Bestleistung im Profil hochsetzen
+        for (const pb of best.pbs) {
+          const m = S.mitglieder.find(x => `${x.nachname} ${x.vorname}`.trim() === pb.name);
+          if (m && (m.bestleistung ?? 0) < pb.ges) { await sb.from('profiles').update({ bestleistung: pb.ges, bestleistung_info: pb.info }).eq('id', m.id); m.bestleistung = pb.ges; m.bestleistung_info = pb.info; }
+        }
+        await sendePush(best.titel, best.kurz, '?tab=news', null, 'ergebnisse');
         toast(best.titel);
       }
     }
@@ -2822,6 +2886,7 @@ async function mitgliedDetail(id) {
         <dt>Mannschaft</dt><dd>${m.mannschaft ? MANNSCHAFTEN[m.mannschaft] : '–'}</dd>
         <dt>Spielt</dt><dd>${ROLLEN[m.rolle] ?? 'Aktiv'}</dd>
         ${amtText(m) ? `<dt>Amt</dt><dd>${amtText(m)}</dd>` : ''}
+        ${m.bestleistung ? `<dt>Bestleistung</dt><dd>🏆 ${m.bestleistung} Holz${m.bestleistung_info ? ` <span class="grau">(${esc(m.bestleistung_info)})</span>` : ''}</dd>` : ''}
         <dt>Geburtstag</dt><dd>${m.geburtstag ? `${tTMJ(m.geburtstag)} <span class="grau">(${alterVon(m.geburtstag)} Jahre)</span>` : '–'}</dd>
         <dt>Im Verein</dt><dd>${m.eintritt ? `seit ${tTMJ(m.eintritt)} <span class="grau">(${jahreImVerein(m.eintritt)} Jahre)</span>` : '–'}</dd></dl></div>`);
     } else {
@@ -2928,14 +2993,19 @@ async function profilSeite(seite) {
       <label>Nachname<input name="nachname" value="${esc(S.ich.nachname)}"></label></div>
       <label>Geburtstag (freiwillig)<input type="date" name="geburtstag" value="${S.ich.geburtstag ?? ''}"></label>
       <p class="klein grau">Alle Mitglieder sehen deinen Geburtstag mit Jahrgang in der Mitgliederliste, an deinem Geburtstag gratuliert die App per Push.</p>
+      <div class="zwei"><label>🏆 Persönliche Bestleistung (Holz, 120 Wurf)<input type="number" name="bestleistung" min="1" max="999" inputmode="numeric" value="${S.ich.bestleistung ?? ''}" placeholder="z. B. 545"></label>
+      <label>Wann / wo (optional)<input name="bestleistung_info" maxlength="60" value="${esc(S.ich.bestleistung_info ?? '')}" placeholder="z. B. 2019 in Lahr"></label></div>
+      <p class="klein grau">Wird beim Speichern von Spielberichten berücksichtigt: Schaffst du mehr, gibt es eine Glückwunsch-Meldung auf der Startseite und der Wert wird automatisch erhöht.</p>
       ${S.ich.eintritt ? `<p class="mitgliedseit">🏅 Mitglied seit ${fDatum(S.ich.eintritt)} · <strong>${jahreImVerein(S.ich.eintritt)} Jahre</strong> im Verein</p>` : ''}
       <p class="klein">${esc(S.session.user.email)} · ${[ROLLEN[S.ich.rolle] ?? 'Aktiv', amtText(S.ich)].filter(Boolean).join(' · ')}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</p>
       <button class="btn zweit">Speichern</button></form></div>`);
     $('#profilForm').onsubmit = async e => {
       e.preventDefault(); const f = formDaten(e.target);
-      await pruef(sb.from('profiles').update({ vorname: f.vorname.trim(), nachname: f.nachname.trim(), geburtstag: f.geburtstag || null }).eq('id', S.ich.id), 'Gespeichert');
-      S.ich = { ...S.ich, vorname: f.vorname.trim(), nachname: f.nachname.trim(), geburtstag: f.geburtstag || null };
-      const m = S.mitglieder.find(x => x.id === S.ich.id); if (m) Object.assign(m, { vorname: S.ich.vorname, nachname: S.ich.nachname, geburtstag: S.ich.geburtstag });
+      const neu = { vorname: f.vorname.trim(), nachname: f.nachname.trim(), geburtstag: f.geburtstag || null,
+        bestleistung: +f.bestleistung > 0 ? Math.min(999, Math.round(+f.bestleistung)) : null, bestleistung_info: f.bestleistung_info.trim() };
+      await pruef(sb.from('profiles').update(neu).eq('id', S.ich.id), 'Gespeichert');
+      S.ich = { ...S.ich, ...neu };
+      const m = S.mitglieder.find(x => x.id === S.ich.id); if (m) Object.assign(m, neu);
     };
   } else if (seite === 'push') {
     const ps = await pushStatus(), iosHinweis = istIOS() && !installiert();
@@ -2944,7 +3014,15 @@ async function profilSeite(seite) {
         In Safari unten auf <strong>Teilen</strong> tippen, dann <strong>„Zum Home-Bildschirm“</strong>. Danach die App über das neue Symbol öffnen und hier Push einschalten.</p>`
       : ps === 'nicht' ? '<p class="warnung">Dieser Browser unterstützt keine Push-Nachrichten.</p>'
       : ps === 'an' ? '<p>Push ist auf diesem Gerät eingeschaltet.</p><button class="btn zweit" id="pushAus">Ausschalten</button> <button class="link" id="pushTest">Test senden</button>'
-      : '<p>Du bekommst Nachrichten zu News, Aufstellung, Arbeitseinsatz, Schnittliste und am Sonntag zur Trainingsumfrage.</p><button class="btn" id="pushAn">Push einschalten</button>'}</div>`);
+      : '<p>Du bekommst Nachrichten zu News, Aufstellung, Arbeitseinsatz, Schnittliste und am Sonntag zur Trainingsumfrage.</p><button class="btn" id="pushAn">Push einschalten</button>'}</div>
+      <div class="karte"><h3>Welche Nachrichten möchtest du?</h3>
+      ${PUSH_KATEGORIEN.map(([k, t]) => `<label class="check schalterzeile"><input type="checkbox" data-pushkat="${k}" ${(S.ich.push_aus ?? []).includes(k) ? '' : 'checked'}> ${t}</label>`).join('')}
+      <p class="klein grau">Gilt für alle deine Geräte. Immer kommen: deine Aufstellung, Einteilung zum Arbeitseinsatz, persönliche Erinnerungen${vorstand() ? ' und Hinweise für den Vorstand (Absagen, Registrierungen, Spielberichte)' : ''}.</p></div>`);
+    document.querySelectorAll('[data-pushkat]').forEach(c => c.onchange = async () => {
+      const aus = [...document.querySelectorAll('[data-pushkat]')].filter(x => !x.checked).map(x => x.dataset.pushkat);
+      await pruef(sb.from('profiles').update({ push_aus: aus }).eq('id', S.ich.id), 'Gespeichert');
+      S.ich.push_aus = aus;
+    });
     $('#pushAn')?.addEventListener('click', async () => { await pushAn().catch(e => toast(e.message, true)); profilSeite('push'); });
     $('#pushAus')?.addEventListener('click', async () => { await pushAus(); profilSeite('push'); });
     $('#pushTest')?.addEventListener('click', () => vorstand() ? sendePush('Test', 'Push funktioniert.', '/', [S.ich.id]) : toast('Test-Push kann nur der Vorstand senden.'));
@@ -2954,7 +3032,14 @@ async function profilSeite(seite) {
   } else if (seite === 'darstellung') {
     inhalt(`${zurueck}<div class="karte">
       <div class="umschalter">${[['auto', 'Automatisch'], ['hell', 'Hell'], ['dunkel', 'Dunkel']].map(([id, t]) => `<button data-themawahl="${id}" class="${themaWahl() === id ? 'an' : ''}">${t}</button>`).join('')}</div>
-      <p class="klein grau">Automatisch folgt der Hell-/Dunkel-Einstellung deines Handys. Die Wahl gilt für dieses Gerät.</p></div>`);
+      <p class="klein grau">Automatisch folgt der Hell-/Dunkel-Einstellung deines Handys. Die Wahl gilt für dieses Gerät.</p></div>
+      <div class="karte"><h3>Schriftgröße</h3>
+      <div class="umschalter">${[['normal', 'Normal'], ['gross', 'Groß'], ['sehrgross', 'Sehr groß']].map(([id, t]) => `<button data-schriftwahl="${id}" class="${schriftWahl() === id ? 'an' : ''}">${t}</button>`).join('')}</div>
+      <p class="klein grau">Vergrößert die ganze App auf diesem Gerät.</p></div>`);
+    document.querySelectorAll('[data-schriftwahl]').forEach(b => b.onclick = () => {
+      try { localStorage.setItem(SCHRIFT_KEY, b.dataset.schriftwahl); } catch { /* privat */ }
+      wendeSchriftAn(); document.querySelectorAll('[data-schriftwahl]').forEach(x => x.classList.toggle('an', x === b));
+    });
     document.querySelectorAll('[data-themawahl]').forEach(b => b.onclick = () => {
       try { localStorage.setItem(THEMA_KEY, b.dataset.themawahl); } catch { /* privat */ }
       wendeThemaAn(); document.querySelectorAll('[data-themawahl]').forEach(x => x.classList.toggle('an', x === b));
@@ -2981,6 +3066,43 @@ async function profilSeite(seite) {
 
 // ---------- Verwaltung (nur Vorstand) ----------
 // ----- Bericht für die Jahreshauptversammlung (PDF) -----
+// ----- Saisonwechsel: Checkliste für den Vorstand (automatisch geprüft, wo möglich; sonst abhaken) -----
+async function saisonwechsel() {
+  const box = $('#swBox'); if (!box) return;
+  const neue = saisonVon(new Date(Date.now() + 60 * 864e5));   // ab Mai zählt die kommende Saison
+  const [y] = neue.split('/').map(Number), alte = `${y - 1}/${y}`;
+  const [erl, spNeu, tabNeu] = await Promise.all([
+    pruef(sb.from('saisonwechsel').select('*').eq('saison', neue)),
+    sb.from('spiele').select('id', { count: 'exact', head: true }).gte('anpfiff', `${y}-07-01`).lt('anpfiff', `${y + 1}-07-01`),
+    sb.from('liga_tabellen').select('saison', { count: 'exact', head: true }).eq('saison', neue),
+  ]);
+  const hat = k => erl.find(e => e.punkt === k);
+  const punkte = [
+    ['spielplan', `Spielplan ${neue} importiert`, spNeu.count > 0 ? `${spNeu.count} Spiele eingetragen` : null, 'Verwaltung → Spielplan importieren (Ligen, Mannschaften und Spielorte prüfen)'],
+    ['ligen', 'Liga-Nummern für den automatischen Tabellenabruf geprüft', tabNeu.count > 0 ? 'Tabellen der neuen Saison kommen schon an' : null, 'Nach Auf-/Abstieg stimmen die Liga-Nummern in der Funktion „tabellen-abruf“ (LIGEN) nicht mehr. Bis dahin Tabellen als PDF hochladen.'],
+    ['fehlwurf', `Fehlwurf-Geld ${alte} eingesammelt`, null, 'Kasse → Fehlwurf-Geld, Saison wählen; offene Beträge mit 🔔 erinnern'],
+    ['fahrgeld', `Fahrgeld Rückrunde ${alte} ausgezahlt`, null, 'Kasse → Fahrgeld → Rückrunde'],
+    ['tippspiel', `Tippspiel-Sieger ${alte} steht fest`, [...S.sieger.values()].some(l => l.includes(alte)) ? 'Sieger ist eingetragen 🏆' : null, 'Wird 3 Tage nach dem letzten Spiel automatisch ermittelt'],
+    ['jhv', `Saisonbericht ${alte} für die Jahreshauptversammlung erstellt`, null, 'Unten: Bericht für die Jahreshauptversammlung'],
+    ['sicherung', 'Datensicherung als Excel heruntergeladen und aufbewahrt', null, 'Daten → Aktuellen Stand als Excel'],
+    ['mitglieder', 'Mitglieder geprüft: Aktiv/Passiv, Stammmannschaft, Ämter', null, '👥 Mitglieder'],
+    ['training', 'Trainingszeiten und feste Trainingsplätze geprüft', null, 'Verwaltung → Mitglied → Fester Trainingsplatz'],
+  ];
+  const fertig = punkte.filter(([k, , auto]) => auto || hat(k)).length;
+  const offenZeigen = new Date().getMonth() >= 4 && new Date().getMonth() <= 8;   // Mai bis September aufgeklappt
+  box.innerHTML = `<details class="karte saisonwechsel" ${S.sub.swOffen ?? (offenZeigen && fertig < punkte.length) ? 'open' : ''}><summary>🔄 Saisonwechsel ${neue} <span class="badge ${fertig === punkte.length ? 'gruen' : 'orange'}">${fertig}/${punkte.length}</span></summary>
+    ${punkte.map(([k, titel, auto, hilfe]) => { const h = hat(k);
+      return `<label class="swzeile ${auto || h ? 'erledigt' : ''}"><input type="checkbox" data-swpunkt="${k}" ${auto || h ? 'checked' : ''} ${auto ? 'disabled' : ''}>
+        <span><strong>${titel}</strong><small>${auto ? '✔ ' + esc(auto) : h ? `✔ abgehakt von ${nameP(h.erledigt_von)} am ${fDatum(h.erledigt_am)}` : esc(hilfe)}</small></span></label>`; }).join('')}
+  </details>`;
+  box.querySelector('details').ontoggle = e => { S.sub.swOffen = e.target.open; };
+  box.querySelectorAll('[data-swpunkt]').forEach(c => c.onchange = async () => {
+    if (c.checked) await pruef(sb.from('saisonwechsel').insert({ saison: neue, punkt: c.dataset.swpunkt, erledigt_von: S.ich.id }));
+    else await pruef(sb.from('saisonwechsel').delete().eq('saison', neue).eq('punkt', c.dataset.swpunkt));
+    saisonwechsel();
+  });
+}
+
 async function jhvBericht(saison) {
   const [y1, y2] = saison.split('/').map(Number);
   const von = `${y1}-07-01`, bis = `${y2}-06-30`;
@@ -3131,12 +3253,14 @@ async function verwaltung() {
       <div class="knopfreihe"><button class="btn zweit klein" id="sicherungJetzt">Jetzt sichern</button>
       <button class="btn zweit klein" id="backup">Aktuellen Stand als Excel</button></div></div>
     <div class="gruppe-titel">Verein</div>
+    <div id="swBox"></div>
     <div class="karte"><h3>📑 Bericht für die Jahreshauptversammlung</h3>
       <p class="klein">PDF mit allem Wichtigen einer Saison: Bilanz und Tabellenplatz jeder Mannschaft, Schnittliste, Bestleistungen, Trainingsbeteiligung, Arbeitseinsätze, Kasse, Tippspiel und Jubilare.</p>
       <label>Saison<select id="jhvSaison">${[0, 1, 2].map(i => saisonVon(new Date(Date.now() - i * 365 * 864e5))).map(x => `<option>${x}</option>`).join('')}</select></label>
       ${pdfKnopf('jhvPdf')}</div>
     <p class="klein">Mitglieder freigeben, anlegen und bearbeiten: oben im Bereich 👥 Mitglieder.</p>`);
   bindePdf('jhvPdf', () => jhvBericht($('#jhvSaison').value));
+  saisonwechsel();
   $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
   $('#zuBerichten').onclick = e => { e.preventDefault(); S.tab = 'schnitt'; S.sub.schnitt = 'berichte'; render(); scrollTo(0, 0); };
   document.querySelectorAll('.ortForm').forEach(f => f.onsubmit = async e => {

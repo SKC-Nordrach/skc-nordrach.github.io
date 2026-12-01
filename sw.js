@@ -1,19 +1,37 @@
 // Service Worker: Offline-Grundgerüst und Push-Nachrichten
-const CACHE = 'skc-v82';
-const DATEIEN = ['./', './index.html', './css/app.css', './js/app.js', './js/logic.js', './js/config.js',
+const CACHE = 'skc-v83';
+const V = CACHE.slice(5);
+const DATEIEN = ['./', './index.html', `./css/app.css?v=${V}`, `./js/app.js?v=${V}`, './css/app.css', './js/app.js', './js/logic.js', './js/config.js',
   './js/spielbericht.js', './js/pdf.js', './js/taktik.js', './js/ligaliste.js', './js/ligatabelle.js', './js/historie.js', './js/feste.js', './manifest.webmanifest', './icons/icon-192.png'];
 
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN))); self.skipWaiting(); });
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))));
+  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE && x !== DATEN).map(x => caches.delete(x)))));
   self.clients.claim();
 });
-// Eigene Dateien: erst Netz, bei Offline aus dem Cache. Supabase-Anfragen nie cachen.
+// Netz mit Zeitlimit, sonst Cache
+const mitZeitlimit = (p, ms) => Promise.race([p, new Promise((_, nein) => setTimeout(() => nein(new Error('zeit')), ms))]);
+const DATEN = 'skc-daten';
+self.addEventListener('message', e => { if (e.data === 'daten-leeren') caches.delete(DATEN); });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { const k = r.clone(); caches.open(CACHE).then(c => c.put(e.request, k)); return r; })
-    .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html'))));
+  if (e.request.method !== 'GET') return;
+  // Supabase-Daten (nur Lesen): erst Netz, bei Funkloch oder nach 5 s die zuletzt geladenen Daten dieses Geräts
+  if (url.hostname.endsWith('.supabase.co') && url.pathname.startsWith('/rest/v1/')) {
+    const netz = fetch(e.request).then(r => { if (r.ok) { const k = r.clone(); caches.open(DATEN).then(c => c.put(e.request, k)); } return r; });
+    e.respondWith(mitZeitlimit(netz, 5000).catch(() => caches.open(DATEN).then(c => c.match(e.request)).then(r => r || netz)));
+    return;
+  }
+  if (url.origin !== location.origin) return;
+  // Programmdateien dieser Version: sofort aus dem Cache (jede neue Version hat einen eigenen Cache)
+  const istSeite = e.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html');
+  if (!istSeite) {
+    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(n => { const k = n.clone(); caches.open(CACHE).then(c => c.put(e.request, k)); return n; })));
+    return;
+  }
+  // Startseite: erst Netz (damit Updates ankommen), nach 4 s oder offline aus dem Cache
+  const netz = fetch(e.request, { cache: 'no-cache' }).then(r => { const k = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', k)); return r; });
+  e.respondWith(mitZeitlimit(netz, 4000).catch(() => caches.match('./index.html').then(r => r || netz)));
 });
 
 self.addEventListener('push', e => {

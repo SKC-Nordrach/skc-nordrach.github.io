@@ -53,11 +53,14 @@ Deno.serve(async (req) => {
   );
 
   // Verschickt eine Nachricht an alle (an = null) oder an bestimmte Profile
-  async function sende(titel: string, text: string, url: string, an: string[] | null) {
-    let q = admin.from("push_abos").select("endpoint, p256dh, auth, profiles!inner(freigegeben)").eq("profiles.freigegeben", true);
+  // kat: Kategorie, die Mitglieder unter Profil → Push abschalten können (profiles.push_aus)
+  const KATEGORIEN = ["training", "erinnerung", "rueckmeldung", "news", "ergebnisse", "termine", "geburtstag"];
+  async function sende(titel: string, text: string, url: string, an: string[] | null, kat: string | null = null) {
+    let q = admin.from("push_abos").select("endpoint, p256dh, auth, profiles!inner(freigegeben, push_aus)").eq("profiles.freigegeben", true);
     if (an) q = q.in("profile_id", an);
-    const { data: abos, error } = await q;
+    const { data: alleAbos, error } = await q;
     if (error) throw error;
+    const abos = (alleAbos ?? []).filter((a) => !kat || !((a.profiles as unknown as { push_aus?: string[] })?.push_aus ?? []).includes(kat));
     const nutzlast = JSON.stringify({ titel, text, url });
     let gesendet = 0, entfernt = 0, fehler = 0;
     await Promise.all((abos ?? []).map(async (a) => {
@@ -95,7 +98,7 @@ Deno.serve(async (req) => {
           ? new Date(ab.datum + "T12:00:00Z").toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "long", day: "2-digit", month: "2-digit" }) + " (verlegt)"
           : `Dienstag, ${di.tag}.${di.monat}.`;
         return antwort(await sende("Trainingsumfrage ist offen",
-          `${tagText}: Trag dich für 17, 18, 19 oder 20 Uhr ein (max. 4 pro Uhrzeit).${zusatz}`, "./?tab=training", an));
+          `${tagText}: Trag dich für 17, 18, 19 oder 20 Uhr ein (max. 4 pro Uhrzeit).${zusatz}`, "./?tab=training", an, "training"));
       }
 
       if (body.typ === "erinnerung") {
@@ -117,7 +120,7 @@ Deno.serve(async (req) => {
             ? `Heimspiel gegen ${s.gegner}, Spielbeginn ${beginn} Uhr. Treffpunkt ${berlin(new Date(new Date(s.anpfiff).getTime() - 3600000)).zeit} Uhr im Kegelstüble.`
             : `Auswärts gegen ${s.gegner}, Spielbeginn ${beginn} Uhr. Abfahrt ${berlin(abfahrt(s.anpfiff, ort?.minuten_einfach ?? 0)).zeit} Uhr an der Hansjakob-Halle${ort ? ` (${ort.name})` : ""}.`;
           if (body.test) { ergebnis.push({ spiel: s.id, an: an.length, text }); continue; }
-          ergebnis.push({ spiel: s.id, ...(await sende(`Morgen: ${MANNSCHAFTEN[s.mannschaft]}`, text, "./?tab=spiele", an)) });
+          ergebnis.push({ spiel: s.id, ...(await sende(`Morgen: ${MANNSCHAFTEN[s.mannschaft]}`, text, "./?tab=spiele", an, "erinnerung")) });
         }
         return antwort({ morgen, ergebnis });
       }
@@ -140,7 +143,7 @@ Deno.serve(async (req) => {
         if (body.test) return antwort({ saison, spieltag, offen: an.length });
         if (!an.length) return antwort({ saison, spieltag, offen: 0 });
         return antwort({ saison, spieltag, ...(await sende(`Spieltag ${spieltag}: Kannst du spielen?`,
-          "Du hast für das kommende Wochenende noch nicht zu- oder abgesagt. Bitte kurz in der App unter „Aufstellung“ Bescheid geben.", "./?tab=spiele", an)) });
+          "Du hast für das kommende Wochenende noch nicht zu- oder abgesagt. Bitte kurz in der App unter „Aufstellung“ Bescheid geben.", "./?tab=spiele", an, "rueckmeldung")) });
       }
       if (body.typ === "geburtstag") {
         // 8 Uhr deutscher Zeit: Geburtstage und runde Vereinsjubiläen (Cron 6 und 7 Uhr UTC)
@@ -159,14 +162,14 @@ Deno.serve(async (req) => {
           if (heute(l.geburtstag)) {
             if (body.test) ergebnis.push({ geburtstag: nm });
             else {
-              ergebnis.push({ geburtstag: nm, ...(await sende("🎂 Geburtstag", `Heute wird ${nm} ${jahr - Number(l.geburtstag!.slice(0, 4))}. Herzlichen Glückwunsch!`, "./?tab=news", alle.filter((id) => id !== l.id))) });
+              ergebnis.push({ geburtstag: nm, ...(await sende("🎂 Geburtstag", `Heute wird ${nm} ${jahr - Number(l.geburtstag!.slice(0, 4))}. Herzlichen Glückwunsch!`, "./?tab=news", alle.filter((id) => id !== l.id), "geburtstag")) });
               if (l.freigegeben) await sende("🎂 Alles Gute!", `Der SKC Nordrach wünscht dir alles Gute zum Geburtstag, ${l.vorname}!`, "./?tab=news", [l.id]);
             }
           }
           const jahre = l.eintritt ? jahr - Number(l.eintritt.slice(0, 4)) : 0;
           if (heute(l.eintritt) && JUBILAEEN.includes(jahre)) {
             if (body.test) ergebnis.push({ jubilaeum: nm, jahre });
-            else ergebnis.push({ jubilaeum: nm, jahre, ...(await sende("🎉 Vereinsjubiläum", `${nm} ist heute seit ${jahre} Jahren im SKC Nordrach. Herzlichen Glückwunsch!`, "./?tab=news", alle)) });
+            else ergebnis.push({ jubilaeum: nm, jahre, ...(await sende("🎉 Vereinsjubiläum", `${nm} ist heute seit ${jahre} Jahren im SKC Nordrach. Herzlichen Glückwunsch!`, "./?tab=news", alle, "geburtstag")) });
           }
         }
         return antwort({ tag: md, ergebnis });
@@ -274,6 +277,7 @@ Deno.serve(async (req) => {
       String(body.text ?? "").slice(0, 200),
       String(body.url ?? "./"),
       Array.isArray(body.an) ? body.an : null,
+      KATEGORIEN.includes(body.kat) ? body.kat : null,
     ));
   } catch (e) {
     return antwort({ fehler: String((e as Error).message ?? e) }, 500);
