@@ -441,7 +441,7 @@ function termineHtml(termine, antworten) {
     const darf = aktiv && !fristVorbei;
     const nameMit = a => `${esc(name(person(a.profile_id)))}${a.personen > 1 ? ` <span class="klein">(+${a.personen - 1})</span>` : ''}${a.kommentar ? ` <span class="kommentar">„${esc(a.kommentar)}“</span>` : ''}`;
     return `<div class="karte feed termin ${aktiv ? '' : 'beendet'}" data-termin-karte="${t.id}">
-      ${vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue"><button class="link rot" data-tdel="${t.id}">Termin löschen</button></div></details>` : ''}
+      ${vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue"><button class="link" data-tedit="${t.id}">Bearbeiten</button><button class="link rot" data-tdel="${t.id}">Termin löschen</button></div></details>` : ''}
       <div class="meta">📅 Termin${t.zusage_bis ? ` · Zusagen bis ${fDatum(t.zusage_bis).replace(/\d{4}$/, '')}` : ''}</div>
       <h3>${esc(t.titel)}</h3>
       <p class="termininfo">${terminZeit(t)}${t.ort ? ` · ${esc(t.ort)}` : ''}</p>
@@ -470,11 +470,19 @@ function bindeTermine(termine, antworten, neu = termineTab) {
     const ende = f.ende_datum ? new Date(`${f.ende_datum}T${f.ende_zeit || '23:59'}`) : f.ende_zeit ? new Date(`${f.datum}T${f.ende_zeit}`) : null;
     if (ende && ende < beginn) return toast('Das Ende liegt vor dem Beginn.', true);
     const t = { beginn: beginn.toISOString(), ende: ende?.toISOString() ?? null };
-    await pruef(sb.from('termine').insert({ titel: f.titel.trim(), ...t, ort: f.ort.trim(), beschreibung: f.beschreibung.trim(),
-      zusage_bis: f.zusage_bis || null, erstellt_von: S.ich.id }), 'Termin angelegt');
-    if (f.push) await sendePush(`📅 ${f.titel.trim()}`, `${terminZeit(t)}${f.ort ? ', ' + f.ort.trim() : ''}. Bitte in der App zu- oder absagen.`, '?tab=einsatz&sub=termine');
+    const felder = { titel: f.titel.trim(), ...t, ort: f.ort.trim(), beschreibung: f.beschreibung.trim(), zusage_bis: f.zusage_bis || null };
+    const alt = S.sub.terminEdit;
+    if (alt) await pruef(sb.from('termine').update(felder).eq('id', alt.id), 'Termin gespeichert');
+    else await pruef(sb.from('termine').insert({ ...felder, erstellt_von: S.ich.id }), 'Termin angelegt');
+    if (f.push) await sendePush(`📅 ${alt ? 'Geändert: ' : ''}${f.titel.trim()}`, `${terminZeit(t)}${f.ort ? ', ' + f.ort.trim() : ''}. ${alt ? 'Bitte die neuen Angaben in der App ansehen.' : 'Bitte in der App zu- oder absagen.'}`, '?tab=einsatz&sub=termine');
+    if (alt) S.sub.springe = `[data-termin-karte="${alt.id}"]`;
+    S.sub.terminEdit = null;
     neu();
   });
+  document.querySelectorAll('[data-tedit]').forEach(b => b.onclick = () => {
+    S.sub.terminEdit = termine.find(x => x.id === +b.dataset.tedit); S.sub.termine = 'termine'; S.sub.springe = '#terminNeuBox'; neu();
+  });
+  $('#terminAbbruch')?.addEventListener('click', () => { S.sub.terminEdit = null; neu(); });
   document.querySelectorAll('[data-tantwort]').forEach(b => b.onclick = async () => {
     const tid = +b.dataset.tantwort, st = b.dataset.status;
     const alt = antworten.find(a => a.termin_id === tid && a.profile_id === S.ich.id);
@@ -2328,23 +2336,30 @@ function terminKopf() {
   return `<div class="chipreiter">${TERMIN_REITER.map(([id, t]) => `<button data-tsub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>
     <div class="vorstandzeile">${vorstand() ? '<button class="chip" data-tneu="termine">＋ Termin</button><button class="chip" data-tneu="einsaetze">＋ Arbeitseinsatz</button>' : ''}
       <button class="chip" id="zumAbo">📅 Kalender-Abo</button></div>
-    ${vorstand() ? `<div class="karte vpanel" id="terminNeuBox" ${sub === 'termine' && S.sub.terminNeu ? '' : 'hidden'}><h3>Neuer Termin</h3>
-      <form id="terminForm"><label>Was<input name="titel" required maxlength="120" placeholder="z. B. Weihnachtsfeier"></label>
-      <div class="zwei"><label>Datum<input type="date" name="datum" required></label><label>Uhrzeit<input type="time" name="zeit" required value="19:00"></label></div>
-      <div class="zwei"><label>Endet am (optional)<input type="date" name="ende_datum"></label><label>um<input type="time" name="ende_zeit"></label></div>
+    ${vorstand() ? terminFormHtml(sub) : ''}`;
+}
+// Formular für neuen oder zu bearbeitenden Termin (S.sub.terminEdit)
+function terminFormHtml(sub) {
+  const t = S.sub.terminEdit, w = (x, f) => t && x ? esc(f(x)) : '';
+  const zeit = x => fZeit(x), tag = x => berlinIso(x);
+  return `<div class="karte vpanel" id="terminNeuBox" ${sub === 'termine' && (S.sub.terminNeu || t) ? '' : 'hidden'}><h3>${t ? 'Termin bearbeiten' : 'Neuer Termin'}</h3>
+      <form id="terminForm"><label>Was<input name="titel" required maxlength="120" placeholder="z. B. Weihnachtsfeier" value="${t ? esc(t.titel) : ''}"></label>
+      <div class="zwei"><label>Datum<input type="date" name="datum" required value="${w(t?.beginn, tag)}"></label><label>Uhrzeit<input type="time" name="zeit" required value="${t ? w(t.beginn, zeit) : '19:00'}"></label></div>
+      <div class="zwei"><label>Endet am (optional)<input type="date" name="ende_datum" value="${w(t?.ende, tag)}"></label><label>um<input type="time" name="ende_zeit" value="${w(t?.ende, zeit)}"></label></div>
       <p class="klein grau">Für mehrtägige Termine (z. B. Vereinsausflug) das Enddatum eintragen. Ohne Uhrzeit gilt der Termin bis zum Ende des Tages.</p>
-      <label>Ort<input name="ort" placeholder="z. B. Kegelstüble"></label>
-      <label>Beschreibung (optional)<textarea name="beschreibung" rows="3"></textarea></label>
-      <label>Zusagen bis (optional)<input type="date" name="zusage_bis"></label>
-      <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
-      <button class="btn">Termin anlegen</button></form></div>` : ''}`;
+      <label>Ort<input name="ort" placeholder="z. B. Kegelstüble" value="${t ? esc(t.ort ?? '') : ''}"></label>
+      <label>Beschreibung (optional)<textarea name="beschreibung" rows="3">${t ? esc(t.beschreibung ?? '') : ''}</textarea></label>
+      <label>Zusagen bis (optional)<input type="date" name="zusage_bis" value="${t?.zusage_bis ?? ''}"></label>
+      <label class="check"><input type="checkbox" name="push" ${t ? '' : 'checked'}> ${t ? 'Push an alle: Termin geändert' : 'Push an alle senden'}</label>
+      <div class="knopfzeile"><button class="btn">${t ? 'Speichern' : 'Termin anlegen'}</button>${t ? '<button type="button" class="btn zweit" id="terminAbbruch">Abbrechen</button>' : ''}</div></form></div>`;
 }
 function bindeTerminKopf() {
   S.sub.terminNeu = false;
-  document.querySelectorAll('[data-tsub]').forEach(b => b.onclick = () => { S.sub.termine = b.dataset.tsub; scrollTo(0, 0); termineTab(); });
+  document.querySelectorAll('[data-tsub]').forEach(b => b.onclick = () => { S.sub.termine = b.dataset.tsub; S.sub.terminEdit = null; scrollTo(0, 0); termineTab(); });
   document.querySelector('.chipreiter .an')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   document.querySelectorAll('[data-tneu]').forEach(b => b.onclick = () => {
     if (b.dataset.tneu === 'termine') {
+      if (S.sub.terminEdit) { S.sub.terminEdit = null; S.sub.terminNeu = true; return termineTab(); }
       if ((S.sub.termine ?? 'uebersicht') !== 'termine') { S.sub.termine = 'termine'; S.sub.terminNeu = true; return termineTab(); }
       const box = $('#terminNeuBox'); box.hidden = !box.hidden; if (!box.hidden) box.querySelector('input').focus();
     } else { S.sub.termine = 'einsaetze'; S.sub.einsatzNeu = true; S.sub.einsatzForm = null; termineTab(); }
