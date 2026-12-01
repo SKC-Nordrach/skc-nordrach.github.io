@@ -600,3 +600,15 @@ details .ag { box-shadow: none; border: 1px solid var(--linie); border-left-widt
 .vg.besser i { background: var(--gruen); }
 .duell { margin: 12px 0 0; font-size: 14px; text-align: center; }
 [data-thema="dunkel"] .vg i { background: #34405a; }
+
+/* Startseite: nächster Spieltag mit allen Mannschaften */
+.stkarte { padding: 12px 14px; }
+.stkopf { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.stkopf h3 { margin: 0; font-size: 17px; } .stkopf span { font-size: 13px; color: var(--grau); }
+.mz { display: flex; align-items: center; gap: 10px; padding: 9px 0 9px 10px; border-top: 1px solid var(--linie); border-left: 4px solid var(--t1); }
+.mz.t2 { border-left-color: var(--t2); } .mz.t3 { border-left-color: var(--t3); }
+.mz .w { flex: 1; min-width: 0; } .mz .w b { display: block; font-size: 15px; } .mz .w small { font-size: 12.5px; color: var(--grau); }
+.mz .z { text-align: right; white-space: nowrap; } .mz .z b { font-size: 14px; }
+.ststand { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--linie); font-size: 14px; }
+.ststand span { flex: 1; }
+button.mini.rotvoll { background: var(--rot); color: #fff; border-color: var(--rot); }

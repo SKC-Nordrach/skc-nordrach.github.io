@@ -320,26 +320,42 @@ async function startHtml(termine = [], antworten = []) {
   ]);
   const kommend = sp.filter(s => s.anpfiff && new Date(s.anpfiff) > jetzt - 3 * 3600e3).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff));
   const meineAuf = auf.filter(a => a.profile_id === S.ich.id);
-  const imAufgebot = kommend.find(s => meineAuf.some(a => a.spiel_id === s.id));
-  const meinTeam = kommend.find(s => s.mannschaft === S.ich.mannschaft);
-  const sp1 = imAufgebot && !(meinTeam && new Date(imAufgebot.anpfiff) - new Date(meinTeam.anpfiff) > 2 * 864e5) ? imAufgebot : meinTeam ?? kommend[0];
   const verfVon = s => verf.find(v => v.saison === saisonVon(s.anpfiff) && v.spieltag === s.spieltag)?.status;
-  let spielKarte = '';
-  if (sp1) {
+  // Oben: der nächste Spieltag. Nicht aufgestellt -> alle Mannschaften des Spieltags; aufgestellt -> nur deine Spiele (auch zwei)
+  const naechst = kommend[0];
+  const tagSp = naechst ? kommend.filter(s => s.spieltag === naechst.spieltag && saisonVon(s.anpfiff) === saisonVon(naechst.anpfiff)) : [];
+  const meineSp = tagSp.filter(s => meineAuf.some(a => a.spiel_id === s.id));
+  let spielKarte = '', frageImSpieltag = false;
+  const grosseKarte = sp1 => {
     const o = orte.find(x => x.id === sp1.spielort_id), t = tageBisDatum(sp1.anpfiff);
-    const a = meineAuf.find(x => x.spiel_id === sp1.id), v = verfVon(sp1);
-    const status = a ? (a.position >= 7 ? ['🔁', 'Ersatz', ''] : ['✔', 'du spielst', 'gruentext']) : v === 'ja' ? ['✔', 'zugesagt', 'gruentext'] : v === 'nein' ? ['✕', 'abgesagt', 'rot'] : ['?', 'nicht gemeldet', ''];
+    const a = meineAuf.find(x => x.spiel_id === sp1.id);
+    const status = a.position >= 7 ? ['🔁', 'Ersatz', ''] : ['✔', `du spielst (Pos. ${a.position})`, 'gruentext'];
     const treff = sp1.heim ? [fZeit(ankunft(sp1.anpfiff)), 'Treffpunkt Kegelstüble'] : o ? [fZeit(abfahrt(sp1.anpfiff, o.minuten_einfach)), 'Abfahrt Halle'] : ['–', 'Abfahrt'];
-    spielKarte = `<div class="karte spiel spiel2 t${sp1.mannschaft} klickbar" data-geh="spiele" data-st="${sp1.spieltag}">
+    return `<div class="karte spiel spiel2 t${sp1.mannschaft} klickbar" data-geh="spiele" data-st="${sp1.spieltag}">
       <div class="z1">${teamBadge(sp1.mannschaft)}<span>${kurzTag(sp1.anpfiff)} · ${fZeit(sp1.anpfiff)} Uhr</span></div>
       <h3>${sp1.heim ? 'gegen' : 'bei'} ${esc(sp1.gegner)}</h3>
       <div class="meta">${sp1.heim ? 'Heimspiel' : 'Auswärts'}${o ? ` · ${esc(o.name)}` : ''}</div>
       <div class="fakten"><div><b>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : t}</b><small>${t > 1 ? 'Tage' : '&nbsp;'}</small></div>
         <div><b>${treff[0]}</b><small>${treff[1]}</small></div><div><b class="${status[2]}">${status[0]}</b><small>${status[1]}</small></div></div></div>`;
+  };
+  if (meineSp.length) spielKarte = meineSp.map(grosseKarte).join('');
+  else if (naechst) {
+    const t = tageBisDatum(naechst.anpfiff), v = verfVon(naechst), passiv = S.ich.rolle === 'passiv';
+    frageImSpieltag = !passiv;
+    const zeile = s => {
+      const o = orte.find(x => x.id === s.spielort_id);
+      const unter = s.heim ? `Heimspiel · Treffpunkt ${fZeit(ankunft(s.anpfiff))} Kegelstüble` : o ? `Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))} Halle` : 'Auswärts';
+      return `<div class="mz t${s.mannschaft} klickbar" data-geh="spiele" data-st="${s.spieltag}"><div class="w"><b>${MANNSCHAFTEN[s.mannschaft]} ${s.heim ? 'gegen' : 'bei'} ${esc(s.gegner)}</b><small>${unter}</small></div>
+        <div class="z"><b>${kurzTag(s.anpfiff).split(',')[0]} ${fZeit(s.anpfiff)}</b></div></div>`;
+    };
+    const knopf = (st, txt) => `<button class="mini ${v === st ? (st === 'ja' ? 'gruen' : 'rotvoll') : ''}" data-smelde="${st}" data-sst="${naechst.spieltag}" data-ssa="${saisonVon(naechst.anpfiff)}">${txt}</button>`;
+    spielKarte = `<div class="karte stkarte"><div class="stkopf"><h3>Spieltag ${naechst.spieltag}</h3><span>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : `in ${t} Tagen`}</span></div>
+      ${tagSp.map(zeile).join('')}
+      ${passiv ? '' : `<div class="ststand"><span>${v === 'ja' ? '✔ Du hast zugesagt' : v === 'nein' ? '✕ Du hast abgesagt' : `Kannst du an Spieltag ${naechst.spieltag}?`}</span>${knopf('ja', 'Ja')}${knopf('nein', 'Nein')}</div>`}</div>`;
   }
   // Offen für dich: Rückmeldungen der nächsten Spieltage, Tipps, Termine ohne Antwort, beim Vorstand neue Spielberichte
   const tage = [...new Map(kommend.filter(s => new Date(s.anpfiff) < jetzt + 21 * 864e5).map(s => [saisonVon(s.anpfiff) + '|' + s.spieltag, s])).values()].slice(0, 2);
-  const fehlt = S.ich.rolle === 'passiv' ? [] : tage.filter(s => !verfVon(s));
+  const fehlt = S.ich.rolle === 'passiv' ? [] : tage.filter(s => !verfVon(s) && !(frageImSpieltag && s.spieltag === naechst.spieltag && saisonVon(s.anpfiff) === saisonVon(naechst.anpfiff)));
   const getippt = new Set(tipps.map(x => x.spiel_id));
   const tippOffen = kommend.filter(s => new Date(s.anpfiff) > jetzt && new Date(s.anpfiff) < jetzt + 14 * 864e5 && !getippt.has(s.id));
   const termOffen = termine.filter(t => new Date(t.beginn) > jetzt && !(t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt)
