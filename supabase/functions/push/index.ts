@@ -8,6 +8,7 @@
 //   berichte_neu: an den Vorstand, wenn neue Spielberichte zum Prüfen bereitliegen
 //   abruf_fehler: an den Vorstand, wenn der automatische Tabellenabruf fehlschlägt
 //   aufgaben:   täglich 8 Uhr, an Zuständige offener Aufgaben (2 Tage vorher und am Fälligkeitstag)
+//   stau:       alle 15 Minuten; 60 und 20 Min. vor der Abfahrt zu Auswärtsspielen Fahrzeit bei TomTom prüfen, ab 10 Min. mehr Push an die Aufgestellten
 //   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
 //   meldet dem Vorstand, wenn ein Aufgestellter absagt
@@ -37,6 +38,8 @@ function berlin(d = new Date()) {
   return { wd: p.weekday, h: Number(p.hour) % 24, min: p.minute, tag: p.day, monat: p.month, jahr: p.year,
     iso: `${p.year}-${p.month}-${p.day}`, zeit: `${p.hour}:${p.minute}` };
 }
+// Treffpunkt für Auswärtsfahrten (Hansjakob-Halle / Kegelstüble Nordrach, Im Dorf 29)
+const START = { lat: 48.398517, lon: 8.079627 };
 // Abfahrt = Spielbeginn - 1 Stunde - Fahrtzeit, auf 15 Minuten abgerundet
 const abfahrt = (anpfiff: string, minuten: number) => {
   const ms = new Date(anpfiff).getTime() - (60 + minuten) * 60000;
@@ -159,6 +162,51 @@ Deno.serve(async (req) => {
           const text = `${x.titel} – ${heute ? "heute fällig" : "fällig in 2 Tagen"}.`;
           if (body.test) { ergebnis.push({ an: x.zustaendig, text }); continue; }
           ergebnis.push(await sende(heute ? "📋 Aufgabe heute fällig" : "📋 Aufgabe bald fällig", text, "./?tab=profil&seite=aufgaben", [x.zustaendig]));
+        }
+        return antwort({ ergebnis });
+      }
+      if (body.typ === "stau") {
+        // alle 15 Minuten: vor Auswärtsfahrten die aktuelle Fahrzeit bei TomTom abfragen (60 und 20 Minuten vor der Abfahrt)
+        const key = Deno.env.get("TOMTOM_KEY");
+        if (!key) return antwort({ fehler: "TOMTOM_KEY fehlt" }, 500);
+        const jetzt = Date.now();
+        let q = admin.from("spiele").select("id, mannschaft, gegner, anpfiff, spielorte!inner(id, name, adresse, minuten_einfach, heim, lat, lon), aufstellung(profile_id)")
+          .eq("heim", false).eq("spielorte.heim", false);
+        q = body.spiel ? q.eq("id", body.spiel) : q.gte("anpfiff", new Date(jetzt).toISOString()).lte("anpfiff", new Date(jetzt + 8 * 3600e3).toISOString());
+        const { data: spiele, error } = await q;
+        if (error) throw error;
+        const ergebnis = [];
+        for (const s of spiele ?? []) {
+          const o = s.spielorte as unknown as { id: number; name: string; adresse: string; minuten_einfach: number; lat: number | null; lon: number | null };
+          const plan = abfahrt(s.anpfiff, o.minuten_einfach ?? 0).getTime();
+          const bis = (plan - jetzt) / 60000;
+          const stufe = body.spiel ? "test" : bis <= 20 && bis > -10 ? "b" : bis <= 60 && bis > 20 ? "a" : null;
+          if (!stufe) continue;
+          const { data: schon } = await admin.from("meldungen").select("schluessel").like("schluessel", `stau-${s.id}-%`);
+          const merk = (schon ?? []).map((m) => m.schluessel);
+          if (!body.spiel && merk.some((k) => k.startsWith(`stau-${s.id}-${stufe}-`))) continue;
+          // Koordinaten der Halle einmalig ermitteln und speichern
+          if (o.lat == null || o.lon == null) {
+            const g = await fetch(`https://api.tomtom.com/search/2/geocode/${encodeURIComponent(o.adresse)}.json?key=${key}&limit=1&language=de-DE`).then((r) => r.json());
+            const pos = g?.results?.[0]?.position;
+            if (!pos) { ergebnis.push({ spiel: s.id, fehler: "Adresse nicht gefunden" }); continue; }
+            o.lat = pos.lat; o.lon = pos.lon;
+            await admin.from("spielorte").update({ lat: pos.lat, lon: pos.lon }).eq("id", o.id);
+          }
+          const r = await fetch(`https://api.tomtom.com/routing/1/calculateRoute/${START.lat},${START.lon}:${o.lat},${o.lon}/json?key=${key}&traffic=true&travelMode=car&routeType=fastest`).then((r) => r.json());
+          const sum = r?.routes?.[0]?.summary;
+          if (!sum) { ergebnis.push({ spiel: s.id, fehler: "keine Route" }); continue; }
+          const min = Math.round(sum.travelTimeInSeconds / 60), mehr = min - (o.minuten_einfach ?? 0);
+          const vorher = Math.max(0, ...merk.filter((k) => k.startsWith(`stau-${s.id}-a-`)).map((k) => Number(k.split("-").pop())));
+          if (!body.spiel) await admin.from("meldungen").insert({ schluessel: `stau-${s.id}-${stufe}-${Math.max(0, mehr)}` });
+          // Push ab 10 Minuten mehr; in der zweiten Stufe nur, wenn es seit der ersten Meldung nochmal 10 Minuten schlimmer wurde
+          const melden = mehr >= 10 && (stufe !== "b" || vorher < 10 || mehr >= vorher + 10);
+          const neu = new Date(Math.floor((new Date(s.anpfiff).getTime() - (60 + min) * 60000) / 900000) * 900000);
+          const text = `Richtung ${o.name} brauchst du gerade etwa ${min} statt ${o.minuten_einfach} Minuten (${mehr} Min. mehr, TomTom). ` +
+            (neu.getTime() < plan ? `Besser schon um ${berlin(neu).zeit} Uhr losfahren statt ${berlin(new Date(plan)).zeit} Uhr.` : "Lieber etwas früher losfahren.");
+          const an = (s.aufstellung ?? []).map((a: { profile_id: string }) => a.profile_id);
+          if (body.test || body.spiel || !melden || !an.length) { ergebnis.push({ spiel: s.id, stufe, min, mehr, melden, an: an.length, text }); continue; }
+          ergebnis.push({ spiel: s.id, stufe, mehr, ...(await sende(`🚗 Stau: ${MANNSCHAFTEN[s.mannschaft]} bei ${s.gegner}`, text, "./?tab=spiele", an)) });
         }
         return antwort({ ergebnis });
       }

@@ -930,3 +930,8 @@ grant all on public.meldungen to service_role;
 -- select cron.schedule('aufgaben-erinnerung', '5 6,7 * * *', $$ select net.http_post(url := '<URL>/functions/v1/push',
 --   headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','<CRON_SECRET>'),
 --   body := jsonb_build_object('typ','aufgaben')); $$);
+
+-- ===== Stau-Hinweis (TomTom) =====
+alter table public.spielorte add column if not exists lat double precision, add column if not exists lon double precision;
+-- Edge-Function-Secret TOMTOM_KEY anlegen; Cron-Job alle 15 Minuten wie oben mit body {'typ':'stau'}:
+-- select cron.schedule('stau-check', '*/15 * * * *', $$ ... jsonb_build_object('typ','stau') ... $$);
