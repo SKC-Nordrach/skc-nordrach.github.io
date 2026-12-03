@@ -678,3 +678,25 @@ details.saisonwechsel > summary .badge { margin-left: 6px; }
 .aufg .faellig.ueber { color: #c62828; font-weight: 600; }
 .aufg input[type=checkbox] { width: 22px; height: 22px; margin-top: 2px; }
 .aufg .x { background: none; border: 0; color: var(--grau); font-size: 17px; padding: 2px 6px; }
+
+/* Formbarometer */
+.formb { display: inline-flex; gap: 4px; align-items: center; margin-left: 6px; font-size: 12px; color: var(--grau); vertical-align: middle; }
+.formb i { font-style: normal; background: var(--flaeche, rgba(127,127,127,.12)); border-radius: 4px; padding: 0 4px; }
+.formb small { font-size: 11px; }
+.fp { font-size: 11px; color: var(--grau); }
+.fp.hoch { color: #2e7d32; } .fp.runter { color: #c62828; }
+.formtab { margin: 8px 0; } .formtab summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.formtab table { font-size: 13px; }
+
+/* Saisonverlauf */
+.grafik.vl .vlinie { fill: none; stroke-width: 2.2; }
+.grafik.vl .vlinie.v0 { stroke: #1565c0; } .grafik.vl .vpunkt.v0 { fill: #1565c0; }
+.grafik.vl .vlinie.v1 { stroke: #9e9e9e; stroke-dasharray: 5 3; stroke-width: 1.6; } .grafik.vl .vpunkt.v1 { fill: #9e9e9e; }
+.grafik.vl .vlinie.v2 { stroke: #c9a227; stroke-dasharray: 2 3; stroke-width: 1.6; } .grafik.vl .vpunkt.v2 { fill: #c9a227; }
+.legende.vl .l-vl { display: inline-block; width: 16px; height: 3px; vertical-align: middle; margin-left: 8px; }
+.l-vl.v0 { background: #1565c0; } .l-vl.v1 { background: #9e9e9e; } .l-vl.v2 { background: #c9a227; }
+
+/* Bahn melden */
+.bahnmeld summary { cursor: pointer; font-weight: 600; }
+.bahnmeld textarea { width: 100%; margin: 8px 0; }
+.formtab th, .formtab td { padding-left: 6px; padding-right: 6px; }

@@ -704,9 +704,20 @@ async function training() {
     ${meine.length ? `<p class="klein mitte">Du bist eingetragen um ${meine.map(m => m.uhrzeit + ':00').join(' und ')} Uhr.</p>` : ''}
     <p class="klein mitte">Ergebnis nach dem Training eintragen: Reiter <button class="link" data-trsub="schnitt">Schnittliste</button></p>
     ${vorstand() ? trainingsplanHtml(tr, plan) : ''}
-    ${await trainingStatistik()}`);
+    ${await trainingStatistik()}
+    <details class="karte bahnmeld"><summary>🔧 Problem an der Bahn melden</summary>
+      <p class="klein">Klemmt ein Kegel, spinnt die Anzeige oder fehlt etwas? Kurz beschreiben, der Vorstand bekommt es als Aufgabe mit Push.</p>
+      <form id="bahnForm"><textarea name="text" rows="2" maxlength="400" required placeholder="z. B. Bahn 3: Kegel 5 bleibt hängen"></textarea>
+      <button class="btn voll">Melden</button></form></details>`);
   bindeReiter();
   bindeTrainingsplan();
+  $('#bahnForm')?.addEventListener('submit', async e => {
+    e.preventDefault(); const k = e.target.querySelector('button'); k.disabled = true;
+    const { data: id, error } = await sb.rpc('bahn_melden', { text_: new FormData(e.target).get('text') });
+    if (error) { toast(error.message, true); k.disabled = false; return; }
+    sb.functions.invoke('push', { body: { typ: 'bahnmeldung', id } }).catch(() => {});
+    toast('Danke, der Vorstand ist informiert'); e.target.reset(); k.disabled = false;
+  });
   document.querySelectorAll('[data-ein]').forEach(b => b.onclick = async () => {
     await pruef(sb.from('training').insert({ uhrzeit: +b.dataset.ein, profile_id: S.ich.id, datum: tag }), 'Eingetragen').catch(() => {});
     training();
@@ -959,14 +970,16 @@ async function spiele() {
   const st = S.sub.spieltag;
   const ort = id => orte.find(o => o.id === id);
   const tagesSpiele = spListe.filter(x => x.spieltag === st).map(x => x.id);
-  const [rueckListe, angebote, mitfahrer, berAlle, ergAlle, tipps] = await Promise.all([
+  const [rueckListe, angebote, mitfahrer, berAlle, ergAlle, tipps, trForm] = await Promise.all([
     pruef(sb.from('verfuegbarkeit').select('*').eq('saison', sw.saison).eq('spieltag', st)),
     tagesSpiele.length ? pruef(sb.from('mitfahrt_angebote').select('*').in('spiel_id', tagesSpiele)) : [],
     tagesSpiele.length ? pruef(sb.from('mitfahrer').select('*').in('spiel_id', tagesSpiele)) : [],
     pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner')),
     pruef(sb.from('ergebnisse').select('bericht_id, name, gewertet, ges').eq('gewertet', true).limit(10000)),
     pruef(sb.from('hallen_notizen').select('*').in('spielort_id', [...new Set(spListe.map(x => x.spielort_id).filter(Boolean))]).order('erstellt', { ascending: false })),
+    pruef(sb.from('training_ergebnisse').select('profile_id, wurf, ges').gte('datum', new Date(Date.now() - 42 * 864e5).toISOString().slice(0, 10))),
   ]);
+  formBerechnen(berAlle, ergAlle, trForm, sw.saison);
   const rueck = new Map(rueckListe.map(r => [r.profile_id, r.status]));
   const statistik = spielStatistik(alleSpiele, berAlle, ergAlle);
   const karten = [1, 2, 3].map(m => {
@@ -990,7 +1003,7 @@ async function spiele() {
       ${s.hinweis ? `<p class="klein hinweiszeile">ℹ️ ${esc(s.hinweis)}</p>` : ''}
       <div class="fakten">${fakten.map(([w, t]) => `<div><b>${w}</b><small>${t}</small></div>`).join('')}</div>
       ${bearbeiten ? aufstellungEditor(s, leute, rueck) : `
-        <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}</li>`).join('')
+        <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}${formKurz(a.profile_id)}</li>`).join('')
           : '<li class="frei">Aufstellung noch offen</li>'}</ol>`}
       ${statistik(s, leute)}
       ${s.heim ? '' : klapp('mf' + s.id, `🚗 Mitfahrbörse · ${angS.length ? `${angS.length} ${angS.length === 1 ? 'Fahrt' : 'Fahrten'}, ${freiPl} ${freiPl === 1 ? 'Platz' : 'Plätze'} frei` : 'noch keine Fahrt'}`, mitfahrBlock(s, angS, mitS))}
@@ -1305,6 +1318,43 @@ function fahrerBlock(s, o, fahrerIds, vorschlag = []) {
     ${sportleitung() ? `<button class="btn zweit klein" data-fahrer="${s.id}">Fahrer eintragen</button>` : ''}</div>`;
 }
 
+// ----- Formbarometer: letzte 3 Spiele, Trend zum Saisonschnitt, Trainingsform (6 Wochen) -----
+let FORM = new Map();
+function formBerechnen(berAlle, ergAlle, trAlle, saison) {
+  const ber = new Map(berAlle.map(b => [b.id, b])), proName = new Map();
+  for (const e of ergAlle) {
+    const b = ber.get(e.bericht_id); if (!b || !e.ges) continue;
+    if (!proName.has(e.name)) proName.set(e.name, []);
+    proName.get(e.name).push({ ges: e.ges, datum: b.datum, gegner: b.gegner, heim: b.heim });
+  }
+  const mw = l => l.length ? l.reduce((a, x) => a + x, 0) / l.length : null;
+  FORM = new Map(S.mitglieder.map(m => {
+    const l = (proName.get(`${m.nachname} ${m.vorname}`.trim()) ?? []).sort((a, b) => b.datum.localeCompare(a.datum));
+    const sai = l.filter(x => saisonVon(x.datum) === saison), letzte = l.slice(0, 3);
+    const schnitt = mw(sai.map(x => x.ges)), o3 = mw(letzte.map(x => x.ges));
+    const tr = trAlle.filter(t => t.profile_id === m.id && t.ges && t.wurf).map(t => t.ges * 120 / t.wurf);
+    return [m.id, { letzte, schnitt, diff: schnitt != null && sai.length >= 3 ? o3 - schnitt : null, tr: mw(tr), trN: tr.length }];
+  }));
+}
+const formPfeil = f => f?.diff == null ? '' : f.diff >= 8 ? `<b class="fp hoch" title="letzte 3 Spiele ${Math.round(f.diff)} Holz über dem Saisonschnitt">▲</b>`
+  : f.diff <= -8 ? `<b class="fp runter" title="letzte 3 Spiele ${Math.round(-f.diff)} Holz unter dem Saisonschnitt">▼</b>` : `<b class="fp" title="im Bereich des Saisonschnitts">►</b>`;
+function formKurz(id) {
+  const f = FORM.get(id); if (!f || (!f.letzte.length && f.tr == null)) return '';
+  return ` <span class="formb">${f.letzte.slice().reverse().map(x => `<i title="${esc((x.heim ? 'gegen ' : 'bei ') + x.gegner)}">${x.ges}</i>`).join('')}${formPfeil(f)}${f.tr != null ? `<small title="Trainingsschnitt der letzten 6 Wochen (${f.trN} Durchgänge)">Tr ${Math.round(f.tr)}</small>` : ''}</span>`;
+}
+function formTabelle(rueck) {
+  const z = { ja: 0, undefined: 1, nein: 2 };
+  const leute = spielend().filter(m => FORM.get(m.id)?.letzte.length || FORM.get(m.id)?.tr != null)
+    .sort((a, b) => (z[rueck?.get(a.id)] ?? 1) - (z[rueck?.get(b.id)] ?? 1) || (FORM.get(b.id).schnitt ?? 0) - (FORM.get(a.id).schnitt ?? 0));
+  if (!leute.length) return '';
+  return `<details class="formtab" ${S.sub.formAuf ? 'open' : ''}><summary>📊 Form der Spieler</summary>
+    <div class="tabelle"><table><thead><tr><th class="links">Name</th><th>letzte 3</th><th>Ø Saison</th><th>Tr.</th></tr></thead><tbody>
+    ${leute.map(m => { const f = FORM.get(m.id); return `<tr><td class="links">${rueck ? (ZEICHEN[rueck.get(m.id)] ?? '❔ ') : ''}${esc(m.vorname)} ${esc(m.nachname)}</td>
+      <td>${f.letzte.slice().reverse().map(x => x.ges).join(' · ') || '–'}</td><td>${f.schnitt != null ? Math.round(f.schnitt) : '–'} ${formPfeil(f)}</td>
+      <td>${f.tr != null ? Math.round(f.tr) : '–'}</td></tr>`; }).join('')}</tbody></table></div>
+    <p class="klein">▲ letzte 3 Spiele mindestens 8 Holz über dem Saisonschnitt, ▼ mindestens 8 darunter (ab 3 Saisonspielen). Tr.: Trainingsschnitt pro 120 Wurf der letzten 6 Wochen.</p></details>`;
+}
+
 function aufstellungEditor(s, leute, rueck) {
   const bei = p => leute.find(a => a.position === p);
   return `<form id="aufForm" class="aufedit">
@@ -1312,6 +1362,7 @@ function aufstellungEditor(s, leute, rueck) {
       <select name="p${p}">${personOptionen(bei(p)?.profile_id, p === 7 ? '– kein Ersatz –' : '– frei –', rueck)}</select>
 </div>`).join('')}
     <p class="klein">✅ hat zugesagt · ❌ hat abgesagt · ❔ keine Rückmeldung</p>
+    ${formTabelle(rueck)}
     <label class="check"><input type="checkbox" name="push" checked> Eingeteilte per Push benachrichtigen</label>
     <button class="btn">Speichern</button> <button type="button" class="btn zweit" id="abbrechen">Abbrechen</button>
   </form>`;
@@ -1661,8 +1712,12 @@ async function tabellenAnsicht(kopf, saison) {
   const ansicht = S.sub.tabSicht ?? 'gesamt';
   const d = t?.daten;
   const vz = x => x == null ? '' : (x > 0 ? '+' : '') + zahl1(x);
+  // Saisonverlauf: Platz und Holz je Spieltag, auf Wunsch mit den Vorjahren
+  const [vlTab, vlBer] = m ? await Promise.all([
+    pruef(sb.from('liga_tabellen').select('saison, spieltag, tabelle:daten->tabelle').eq('mannschaft', m)),
+    pruef(sb.from('spielberichte').select('datum, spieltag, holz_wir').eq('mannschaft', m)),
+  ]) : [[], []];
   // Platzverlauf unserer Mannschaft aus allen hochgeladenen Ständen
-  const verlauf = stande.slice().reverse().map(x => ({ st: x.spieltag, pl: x.daten.tabelle.find(r => istWir(r.team))?.pl })).filter(x => x.pl);
   // Formkurve (letzte 5 Spiele) aus allen hochgeladenen Ständen bis zum angezeigten Spieltag
   const bisher = t ? stande.filter(x => x.spieltag <= t.spieltag).slice().reverse() : [];
   const form = team => {
@@ -1696,9 +1751,9 @@ async function tabellenAnsicht(kopf, saison) {
     ${d ? `<div class="karte"><h2>${esc(d.liga)}</h2>
       <p class="klein">Stand nach dem ${d.spieltag}. Spieltag · ${esc(t.stand)}</p>
       ${stande.length > 1 ? `<label>Stand<select id="tabST">${stande.map(x => `<option value="${x.spieltag}" ${x === t ? 'selected' : ''}>nach Spieltag ${x.spieltag}</option>`).join('')}</select></label>` : ''}
-      ${verlauf.length > 1 ? `<p class="klein">Unser Platz: ${verlauf.map(v => `ST ${v.st}: <strong>${v.pl}.</strong>`).join(' → ')}</p>` : ''}
       <div class="umschalter">${[['gesamt', 'Gesamt'], ['heim', 'Heim'], ['ausw', 'Auswärts']].map(([id, txt]) => `<button data-tabsicht="${id}" class="${ansicht === id ? 'an' : ''}">${txt}</button>`).join('')}</div></div>
       ${tabelleHtml}
+      ${saisonVerlaufKarte(saison, vlTab, vlBer)}
       <div class="karte"><h3>Ergebnisse ${d.spieltag}. Spieltag</h3>${d.begegnungen.map(b => spiel(b, true)).join('') || '<p class="leer">–</p>'}</div>
       ${d.naechster.length ? `<div class="karte"><h3>Nächster Spieltag</h3>${d.naechster.map(b => spiel(b, false)).join('')}</div>` : ''}`
     : '<p class="leer">Für diese Saison ist noch keine Tabelle hochgeladen.</p>'}
@@ -1710,6 +1765,7 @@ async function tabellenAnsicht(kopf, saison) {
       ${t ? `<p><button class="link rot" id="tabWeg">Angezeigten Stand löschen</button></p>` : ''}</div>` : ''}`);
   document.querySelectorAll('[data-tabm]').forEach(b => b.onclick = () => { S.sub.tabM = +b.dataset.tabm; S.sub.tabST = null; schnitt(); });
   document.querySelectorAll('[data-tabsicht]').forEach(b => b.onclick = () => { S.sub.tabSicht = b.dataset.tabsicht; schnitt(); });
+  $('#vlVorjahre')?.addEventListener('change', e => { S.sub.vlVorjahre = e.target.checked; schnitt(); });
   $('#tabST')?.addEventListener('change', e => { S.sub.tabST = +e.target.value; schnitt(); });
   $('#tabWeg')?.addEventListener('click', async () => {
     if (!confirm(`Stand nach Spieltag ${t.spieltag} löschen?`)) return;
@@ -2096,6 +2152,42 @@ async function historieAnsicht(kopf) {
   $('#histSpieler')?.addEventListener('change', e => { S.sub.histSpieler = e.target.value; schnitt(); });
   bindeHistLinks();
   bindePdfFeld('histUpload');
+}
+
+// ----- Saisonverlauf: Tabellenplatz und Mannschafts-Holz je Spieltag, aktuelle Saison plus bis zu 2 Vorjahre -----
+function saisonVerlaufKarte(saison, tabs, ber) {
+  const saisons = [...new Set([...tabs.map(t => t.saison), ...ber.map(b => saisonVon(b.datum))])].filter(x => x <= saison).sort().reverse();
+  const zeige = S.sub.vlVorjahre ? saisons.slice(0, 3) : [saison];
+  const platz = zeige.map(sa => ({ name: sa, aktuell: sa === saison, p: tabs.filter(t => t.saison === sa)
+    .map(t => ({ x: t.spieltag, y: (t.tabelle ?? []).find(r => istWir(r.team))?.pl })).filter(q => q.y).sort((a, b) => a.x - b.x) }));
+  const holz = zeige.map(sa => ({ name: sa, aktuell: sa === saison, p: ber.filter(b => saisonVon(b.datum) === sa && b.holz_wir)
+    .map(b => ({ x: b.spieltag, y: b.holz_wir })).sort((a, b) => a.x - b.x) }));
+  if (!platz.some(r => r.p.length) && !holz.some(r => r.p.length)) return '';
+  const leg = zeige.length > 1 ? `<p class="klein legende vl">${zeige.map((sa, i) => `<span class="l-vl v${i}"></span> ${sa}`).join(' ')}</p>` : '';
+  return `<div class="karte"><h3>📈 Saisonverlauf</h3>
+    ${saisons.length > 1 ? `<label class="check"><input type="checkbox" id="vlVorjahre" ${S.sub.vlVorjahre ? 'checked' : ''}> Vorjahre zum Vergleich einblenden</label>` : ''}
+    ${platz.some(r => r.p.length) ? `<p class="klein fett">Tabellenplatz</p>${linienVergleich(platz, { umgedreht: true, ganz: true })}` : ''}
+    ${holz.some(r => r.p.length) ? `<p class="klein fett">Holz der Mannschaft</p>${linienVergleich(holz, {})}` : ''}
+    ${leg}<p class="klein grau">unten: Spieltag${S.sub.vlVorjahre ? ' · Achtung: nach Auf- oder Abstieg ist die Liga eine andere' : ''}</p></div>`;
+}
+function linienVergleich(reihen, { umgedreht = false, ganz = false }) {
+  const W = 340, H = 160, L = 34, R = 12, T = 12, B = 30;
+  const alle = reihen.flatMap(r => r.p);
+  if (!alle.length) return '';
+  const xs = alle.map(q => q.x), ys = alle.map(q => q.y);
+  const xmin = Math.min(...xs), xmax = Math.max(...xs, xmin + 1);
+  let ymin = Math.min(...ys), ymax = Math.max(...ys);
+  if (ganz) { ymin = 1; ymax = Math.max(ymax, ymin + 1); } else { const pad = Math.max(20, (ymax - ymin) * 0.1); ymin = Math.floor((ymin - pad) / 10) * 10; ymax = Math.ceil((ymax + pad) / 10) * 10; }
+  const x = v => L + (v - xmin) * (W - L - R) / (xmax - xmin);
+  const y = v => umgedreht ? T + (v - ymin) * (H - T - B) / (ymax - ymin) : T + (ymax - v) * (H - T - B) / (ymax - ymin);
+  const ticks = ganz ? [...new Set([1, Math.round((ymin + ymax) / 2), ymax])] : Array.from({ length: 4 }, (_, i) => ymin + i * (ymax - ymin) / 3);
+  const xt = [...new Set(xs)].sort((a, b) => a - b);
+  return `<svg class="grafik vl" viewBox="0 0 ${W} ${H}" role="img" aria-label="Verlauf">
+    ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="gitter"/><text x="${L - 4}" y="${y(v) + 3}" class="achse" text-anchor="end">${Math.round(v)}${ganz ? '.' : ''}</text>`).join('')}
+    ${xt.map(v => `<text x="${x(v)}" y="${H - 6}" class="achse" text-anchor="middle">${v}</text>`).join('')}
+    ${reihen.map((r, i) => r.p.length ? `<polyline class="vlinie v${i}" points="${r.p.map(q => `${x(q.x)},${y(q.y)}`).join(' ')}"/>
+      ${r.p.map(q => `<circle cx="${x(q.x)}" cy="${y(q.y)}" r="${i ? 2.5 : 3.5}" class="vpunkt v${i}"><title>${r.name}, Spieltag ${q.x}: ${q.y}${ganz ? '. Platz' : ' Holz'}</title></circle>`).join('')}` : '').join('')}
+  </svg>`;
 }
 
 // Einfache Linien-Grafik: Ergebnis pro Spiel (Punkte) und laufender Schnitt (Linie)

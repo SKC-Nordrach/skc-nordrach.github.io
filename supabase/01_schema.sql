@@ -935,3 +935,22 @@ grant all on public.meldungen to service_role;
 alter table public.spielorte add column if not exists lat double precision, add column if not exists lon double precision;
 -- Edge-Function-Secret TOMTOM_KEY anlegen; Cron-Job alle 15 Minuten wie oben mit body {'typ':'stau'}:
 -- select cron.schedule('stau-check', '*/15 * * * *', $$ ... jsonb_build_object('typ','stau') ... $$);
+
+-- ===== Bahnzustand melden (v85): Mitglieder legen über diese Funktion eine Aufgabe für den Vorstand an =====
+create or replace function public.bahn_melden(text_ text)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare t text := btrim(coalesce(text_, '')); nid bigint; wer text;
+begin
+  if not public.ist_mitglied() then raise exception 'Nur für Mitglieder'; end if;
+  if length(t) < 3 then raise exception 'Bitte kurz beschreiben, was nicht passt'; end if;
+  if (select count(*) from aufgaben where erstellt_von = auth.uid() and titel like '🔧 %' and erstellt > now() - interval '1 day') >= 5 then
+    raise exception 'Heute schon 5 Meldungen, bitte morgen wieder'; end if;
+  select trim(vorname || ' ' || nachname) into wer from profiles where id = auth.uid();
+  insert into aufgaben (titel, notiz, erstellt_von)
+  values ('🔧 Bahn: ' || left(t, 140), 'Gemeldet von ' || coalesce(wer, '?') || case when length(t) > 140 then E'\n' || t else '' end, auth.uid())
+  returning id into nid;
+  return nid;
+end $$;
+revoke all on function public.bahn_melden(text) from public, anon;
+grant execute on function public.bahn_melden(text) to authenticated;
+-- Cron-Job Spieltags-Ansage um 7 Uhr: select cron.schedule('spieltag-ansage', '30 5,6 * * *', $$ ... jsonb_build_object('typ','spieltag') ... $$);

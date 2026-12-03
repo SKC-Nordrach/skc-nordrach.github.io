@@ -9,6 +9,7 @@
 //   abruf_fehler: an den Vorstand, wenn der automatische Tabellenabruf fehlschlägt
 //   aufgaben:   täglich 8 Uhr, an Zuständige offener Aufgaben (2 Tage vorher und am Fälligkeitstag)
 //   stau:       alle 15 Minuten; 60 und 20 Min. vor der Abfahrt zu Auswärtsspielen Fahrzeit bei TomTom prüfen, ab 10 Min. mehr Push an die Aufgestellten
+//   spieltag:   täglich 7 Uhr, an die Aufgestellten der heutigen Spiele (Treffpunkt/Abfahrt, Wetter, Fahrzeit laut TomTom)
 //   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
 //   meldet dem Vorstand, wenn ein Aufgestellter absagt
@@ -40,6 +41,9 @@ function berlin(d = new Date()) {
 }
 // Treffpunkt für Auswärtsfahrten (Hansjakob-Halle / Kegelstüble Nordrach, Im Dorf 29)
 const START = { lat: 48.398517, lon: 8.079627 };
+// Wetterbeschreibung zu den WMO-Codes von Open-Meteo
+const WETTER = (c: number) => c === 0 ? "sonnig" : c <= 2 ? "leicht bewölkt" : c === 3 ? "bewölkt" : c <= 48 ? "Nebel" : c <= 57 ? "Nieselregen"
+  : c <= 67 ? "Regen" : c <= 77 ? "Schnee" : c <= 82 ? "Regenschauer" : c <= 86 ? "Schneeschauer" : "Gewitter";
 // Abfahrt = Spielbeginn - 1 Stunde - Fahrtzeit, auf 15 Minuten abgerundet
 const abfahrt = (anpfiff: string, minuten: number) => {
   const ms = new Date(anpfiff).getTime() - (60 + minuten) * 60000;
@@ -164,6 +168,52 @@ Deno.serve(async (req) => {
           ergebnis.push(await sende(heute ? "📋 Aufgabe heute fällig" : "📋 Aufgabe bald fällig", text, "./?tab=profil&seite=aufgaben", [x.zustaendig]));
         }
         return antwort({ ergebnis });
+      }
+      if (body.typ === "spieltag") {
+        // Cron 5:30 und 6:30 UTC: nur um 7 Uhr deutscher Zeit senden
+        if (b.h !== 7 && !body.test) return antwort({ uebersprungen: true, berlin: b });
+        const key = Deno.env.get("TOMTOM_KEY");
+        const tag = body.test && body.tag ? String(body.tag) : b.iso;
+        const { data: spiele, error } = await admin.from("spiele")
+          .select("id, mannschaft, heim, gegner, anpfiff, spielorte(id, name, adresse, minuten_einfach, lat, lon), aufstellung(profile_id, position)")
+          .gte("anpfiff", `${tag}T00:00:00+03:00`).lte("anpfiff", `${tag}T23:59:59-03:00`);
+        if (error) throw error;
+        const ergebnis = [];
+        for (const s of (spiele ?? []).filter((s) => berlin(new Date(s.anpfiff)).iso === tag && (body.test || new Date(s.anpfiff).getTime() > Date.now()))) {
+          const an = (s.aufstellung ?? []).map((a: { profile_id: string }) => a.profile_id);
+          if (!an.length && !body.test) continue;
+          const o = s.spielorte as unknown as { id: number; name: string; adresse: string; minuten_einfach: number; lat: number | null; lon: number | null } | null;
+          // Koordinaten: daheim Nordrach, auswärts die Halle (bei Bedarf einmalig über TomTom ermitteln)
+          let ziel: { lat: number; lon: number } | null = s.heim || !o ? START : (o.lat != null && o.lon != null ? { lat: o.lat, lon: o.lon } : null);
+          if (!ziel && key && o?.adresse) {
+            const g = await fetch(`https://api.tomtom.com/search/2/geocode/${encodeURIComponent(o.adresse)}.json?key=${key}&limit=1&language=de-DE`).then((r) => r.json()).catch(() => null);
+            const pos = g?.results?.[0]?.position;
+            if (pos) { ziel = { lat: pos.lat, lon: pos.lon }; await admin.from("spielorte").update({ lat: pos.lat, lon: pos.lon }).eq("id", o.id); }
+          }
+          const beginn = berlin(new Date(s.anpfiff)).zeit, ab = !s.heim && o ? abfahrt(s.anpfiff, o.minuten_einfach ?? 0) : null;
+          const teile = [s.heim
+            ? `Heimspiel gegen ${s.gegner} um ${beginn} Uhr, Treffpunkt ${berlin(new Date(new Date(s.anpfiff).getTime() - 3600e3)).zeit} Uhr im Kegelstüble.`
+            : `Auswärts bei ${s.gegner} um ${beginn} Uhr, Abfahrt ${ab ? berlin(ab).zeit : "?"} Uhr an der Hansjakob-Halle.`];
+          // Wetter zur Spielzeit (Open-Meteo, ohne Schlüssel)
+          if (ziel) {
+            const w = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ziel.lat}&longitude=${ziel.lon}&hourly=temperature_2m,precipitation_probability,weather_code&timezone=Europe%2FBerlin&start_date=${tag}&end_date=${tag}`).then((r) => r.json()).catch(() => null);
+            const i = (w?.hourly?.time ?? []).indexOf(`${tag}T${beginn.slice(0, 2)}:00`);
+            if (i >= 0) {
+              const regen = w.hourly.precipitation_probability?.[i];
+              teile.push(`Wetter${s.heim ? "" : ` in ${o?.name ?? "der Halle"}`}: ${Math.round(w.hourly.temperature_2m[i])} °C, ${WETTER(w.hourly.weather_code[i])}${regen >= 30 ? `, Regen ${regen} %` : ""}.`);
+            }
+          }
+          // voraussichtliche Fahrzeit zur Abfahrtszeit
+          if (!s.heim && ab && ziel && key && ab.getTime() > Date.now()) {
+            const r = await fetch(`https://api.tomtom.com/routing/1/calculateRoute/${START.lat},${START.lon}:${ziel.lat},${ziel.lon}/json?key=${key}&traffic=true&travelMode=car&departAt=${ab.toISOString()}`).then((r) => r.json()).catch(() => null);
+            const sek = r?.routes?.[0]?.summary?.travelTimeInSeconds;
+            if (sek) { const min = Math.round(sek / 60); teile.push(`Fahrzeit laut TomTom etwa ${min} Min.${min - (o?.minuten_einfach ?? 0) >= 10 ? " Plant etwas mehr Zeit ein." : ""}`); }
+          }
+          const text = teile.join(" ");
+          if (body.test) { ergebnis.push({ spiel: s.id, an: an.length, text }); continue; }
+          ergebnis.push({ spiel: s.id, ...(await sende(`🎳 Heute: ${MANNSCHAFTEN[s.mannschaft]}`, text, "./?tab=spiele", an, "erinnerung")) });
+        }
+        return antwort({ heute: tag, ergebnis });
       }
       if (body.typ === "stau") {
         // alle 15 Minuten: vor Auswärtsfahrten die aktuelle Fahrzeit bei TomTom abfragen (60 und 20 Minuten vor der Abfahrt)
@@ -333,6 +383,17 @@ Deno.serve(async (req) => {
       const text = `${nm(profile_id)} kann an Spieltag ${spieltag} nicht (${wo}). ` +
         (frei.length ? `Zugesagt und noch frei: ${frei.join(", ")}.` : "Niemand mit Zusage ist noch frei.");
       return antwort(await sende("⚠️ Absage eines Aufgestellten", text.slice(0, 230), "./?tab=spiele", vorstand));
+    }
+
+    // Bahnzustand: Mitglied hat über bahn_melden() eine Aufgabe angelegt, der Vorstand bekommt einen Push
+    if (body.typ === "bahnmeldung") {
+      if (!p?.freigegeben) return antwort({ fehler: "Nicht freigeschaltet" }, 403);
+      const { data: a } = await admin.from("aufgaben").select("titel, erstellt_von, erstellt").eq("id", body.id).maybeSingle();
+      if (!a || a.erstellt_von !== u.user.id || !a.titel.startsWith("🔧") || Date.now() - new Date(a.erstellt).getTime() > 600000) return antwort({ kein_alarm: true });
+      const { data: vsAlle } = await admin.from("profiles").select("id, rolle, amt, admin, freigegeben").eq("freigegeben", true);
+      const an = (vsAlle ?? []).filter((l) => istAmt(l) && l.id !== u.user.id).map((l) => l.id);
+      if (!an.length) return antwort({ kein_alarm: "kein Vorstand" });
+      return antwort(await sende("🔧 Meldung zur Kegelbahn", `${a.titel.replace(/^🔧 Bahn: /, "")} – von ${p.vorname ?? "?"}`.slice(0, 200), "./?tab=profil&seite=aufgaben", an));
     }
 
     // Alles andere: nur Vorstand
