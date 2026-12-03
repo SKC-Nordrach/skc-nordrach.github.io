@@ -877,3 +877,56 @@ create policy "vorstand liest" on public.saisonwechsel for select to authenticat
 create policy "vorstand hakt ab" on public.saisonwechsel for insert to authenticated with check ((select ist_vorstand()));
 create policy "vorstand nimmt zurueck" on public.saisonwechsel for delete to authenticated using ((select ist_vorstand()));
 grant select, insert, delete on public.saisonwechsel to authenticated;
+
+-- ===== Hallen-Tipps, Aufgaben, einmalige Meldungen (v84) =====
+create table if not exists public.hallen_notizen (
+  id bigserial primary key,
+  spielort_id int not null references public.spielorte(id) on delete cascade,
+  text text not null check (length(text) between 1 and 300),
+  profile_id uuid references public.profiles(id) on update cascade on delete set null,
+  erstellt timestamptz not null default now()
+);
+create index if not exists hallen_notizen_ort_idx on public.hallen_notizen(spielort_id);
+create index if not exists hallen_notizen_profil_idx on public.hallen_notizen(profile_id);
+alter table public.hallen_notizen enable row level security;
+create policy "mitglieder lesen" on public.hallen_notizen for select to authenticated using ((select ist_mitglied()));
+create policy "selbst schreiben" on public.hallen_notizen for insert to authenticated with check ((select ist_mitglied()) and profile_id = (select auth.uid()));
+create policy "selbst oder vorstand loeschen" on public.hallen_notizen for delete to authenticated using (profile_id = (select auth.uid()) or (select ist_vorstand()));
+grant select, insert, delete on public.hallen_notizen to authenticated;
+grant usage, select on sequence public.hallen_notizen_id_seq to authenticated;
+grant all on public.hallen_notizen to service_role;
+
+create table if not exists public.aufgaben (
+  id bigserial primary key,
+  titel text not null check (length(titel) between 1 and 150),
+  notiz text not null default '',
+  zustaendig uuid references public.profiles(id) on update cascade on delete set null,
+  faellig date,
+  erledigt boolean not null default false,
+  erledigt_am timestamptz,
+  erstellt_von uuid references public.profiles(id) on update cascade on delete set null,
+  erstellt timestamptz not null default now()
+);
+create index if not exists aufgaben_zustaendig_idx on public.aufgaben(zustaendig);
+create index if not exists aufgaben_erstellt_von_idx on public.aufgaben(erstellt_von);
+alter table public.aufgaben enable row level security;
+create policy "vorstand liest" on public.aufgaben for select to authenticated using ((select ist_vorstand()));
+create policy "vorstand legt an" on public.aufgaben for insert to authenticated with check ((select ist_vorstand()));
+create policy "vorstand aendert" on public.aufgaben for update to authenticated using ((select ist_vorstand())) with check ((select ist_vorstand()));
+create policy "vorstand loescht" on public.aufgaben for delete to authenticated using ((select ist_vorstand()));
+grant select, insert, update, delete on public.aufgaben to authenticated;
+grant usage, select on sequence public.aufgaben_id_seq to authenticated;
+grant all on public.aufgaben to service_role;
+
+-- Merker für einmalige Pushs (z. B. Wochenend-Rückblick)
+create table if not exists public.meldungen (schluessel text primary key, am timestamptz not null default now());
+alter table public.meldungen enable row level security;
+create policy "vorstand liest" on public.meldungen for select to authenticated using ((select ist_vorstand()));
+create policy "vorstand merkt" on public.meldungen for insert to authenticated with check ((select ist_vorstand()));
+grant select, insert on public.meldungen to authenticated;
+grant all on public.meldungen to service_role;
+
+-- Cron-Job für Aufgaben-Erinnerungen (8 Uhr deutscher Zeit, Geheimnis wie bei den anderen Jobs):
+-- select cron.schedule('aufgaben-erinnerung', '5 6,7 * * *', $$ select net.http_post(url := '<URL>/functions/v1/push',
+--   headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','<CRON_SECRET>'),
+--   body := jsonb_build_object('typ','aufgaben')); $$);

@@ -656,3 +656,25 @@ button.mini.rotvoll { background: var(--rot); color: #fff; border-color: var(--r
 .swzeile small { color: var(--grau); font-size: 12.5px; }
 .swzeile.erledigt strong { color: var(--gruen); }
 details.saisonwechsel > summary .badge { margin-left: 6px; }
+
+/* Hallen-Tipps */
+.hallentipps { list-style: none; padding: 0; margin: 4px 0 8px; }
+.hallentipps li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--linie); font-size: 14px; }
+.hallentipps li span { flex: 1; } .hallentipps li small { color: var(--grau); }
+.hallentipps .x { background: none; border: 0; color: var(--grau); font-size: 16px; padding: 0 4px; }
+.htform input { flex: 1; min-width: 0; }
+
+/* Wochenend-Rückblick */
+.rbzeile { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--linie); }
+.rbzeile .w { flex: 1; min-width: 0; } .rbzeile .w b { font-size: 15px; } .rbzeile .w small { display: block; font-size: 12.5px; color: var(--grau); }
+.rbzeile .z { text-align: right; white-space: nowrap; } .rbzeile .z small { display: block; font-size: 12px; color: var(--grau); }
+.rbst { font-style: normal; font-weight: 700; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 13px; flex: none; }
+.rbst.S { background: #2e7d32; } .rbst.U { background: #9e9e9e; } .rbst.N { background: #c62828; }
+
+/* Aufgaben */
+.aufg { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--linie); }
+.aufg .w { flex: 1; min-width: 0; } .aufg .w small { display: block; color: var(--grau); font-size: 12.5px; }
+.aufg.erl .w b { text-decoration: line-through; color: var(--grau); }
+.aufg .faellig.ueber { color: #c62828; font-weight: 600; }
+.aufg input[type=checkbox] { width: 22px; height: 22px; margin-top: 2px; }
+.aufg .x { background: none; border: 0; color: var(--grau); font-size: 17px; padding: 2px 6px; }

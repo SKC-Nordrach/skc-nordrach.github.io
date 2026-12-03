@@ -71,6 +71,7 @@ const person = id => S.mitglieder.find(m => m.id === id);
 // Pokal für Tippspiel-Sieger früherer Saisons
 const pokal = id => { const l = S.sieger.get(id); return l?.length ? ` <span class="pokal" title="Tippspiel-Sieger ${l.join(', ')}">🏆${l.length > 1 ? '×' + l.length : ''}</span>` : ''; };
 const nameP = id => esc(name(person(id))) + pokal(id);
+const kurzDatum = d => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
 const teamBadge = m => `<span class="team t${m}">${MANNSCHAFTEN[m]}</span>`;
 const TZ = { timeZone: 'Europe/Berlin' };
 const fDatum = d => d ? new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }) : '–';
@@ -143,6 +144,7 @@ async function start() {
   if (tab) S.tab = tab;
   const subKey = { schnitt: 'schnitt', kasse: 'kasse', einsatz: 'termine' }[tab];
   if (sub && subKey) S.sub[subKey] = sub;
+  if (tab === 'profil' && q.get('seite')) S.sub.profil = q.get('seite');
   starteApp();
 }
 
@@ -367,6 +369,29 @@ function spieltagText(t, liste) {
   return `Spieltag ${t}${tage.length ? ' · ' + (tage.length > 1 ? `${tage[0]} – ${tage[tage.length - 1]}` : tage[0]) : ''}`;
 }
 
+// ----- Wochenend-Rückblick: Ergebnisse des letzten Spieltags (bis 4 Tage danach auf der Startseite) -----
+async function rueckblick(tage = 4) {
+  const ab = new Date(Date.now() - tage * 864e5).toISOString().slice(0, 10);
+  const ber = (await pruef(sb.from('spielberichte').select('*').gte('datum', ab).order('datum'))).filter(b => b.spieltag);
+  if (!ber.length) return null;
+  const letzter = ber[ber.length - 1], sa = saisonVon(letzter.datum);
+  const tag = ber.filter(b => b.spieltag === letzter.spieltag && saisonVon(b.datum) === sa).sort((a, b) => a.mannschaft - b.mannschaft);
+  const erg = await pruef(sb.from('ergebnisse').select('bericht_id, name, ges, gewertet').in('bericht_id', tag.map(b => b.id)));
+  const zeilen = tag.map(b => {
+    const best = erg.filter(e => e.bericht_id === b.id && e.gewertet).sort((x, y) => y.ges - x.ges)[0];
+    const st = b.mp_wir > b.mp_gegner ? 'S' : b.mp_wir < b.mp_gegner ? 'N' : 'U';
+    return { ...b, st, best };
+  });
+  return { saison: sa, spieltag: letzter.spieltag, zeilen };
+}
+function rueckblickHtml(rb) {
+  const z = x => `<div class="rbzeile"><i class="rbst ${x.st}">${x.st}</i><div class="w">${teamBadge(x.mannschaft)} <b>${x.heim ? 'gegen' : 'bei'} ${esc(x.gegner)}</b>
+    <small>${x.best ? `⭐ ${esc(schoenerName(x.best.name))} ${x.best.ges}` : esc(x.hinweis ?? '')}</small></div>
+    <div class="z"><b>${zahl1(x.mp_wir)}:${zahl1(x.mp_gegner)}</b><small>${x.holz_wir ? `${x.holz_wir}:${x.holz_gegner ?? '?'}` : ''}</small></div></div>`;
+  return `<div class="karte rueckblick klickbar" data-geh="schnitt" data-sub2="ergebnisse"><div class="stkopf"><h3>🎳 Rückblick Spieltag ${rb.spieltag}</h3><span>Ergebnisse ›</span></div>${rb.zeilen.map(z).join('')}</div>`;
+}
+const rueckblickKurz = rb => rb.zeilen.map(x => `${MANNSCHAFTEN[x.mannschaft]} ${zahl1(x.mp_wir)}:${zahl1(x.mp_gegner)} ${{ S: 'Sieg', U: 'Unentschieden', N: 'Niederlage' }[x.st]}${x.best ? ` (⭐ ${schoenerName(x.best.name).split(' ')[0]} ${x.best.ges})` : ''}`).join(' · ');
+
 async function startHtml(termine = [], antworten = []) {
   const jetzt = Date.now();
   const tr = await ladeTrainingstag();
@@ -419,6 +444,9 @@ async function startHtml(termine = [], antworten = []) {
   const tippOffen = kommend.filter(s => new Date(s.anpfiff) > jetzt && new Date(s.anpfiff) < jetzt + 14 * 864e5 && !getippt.has(s.id));
   const termOffen = termine.filter(t => new Date(t.beginn) > jetzt && !(t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt)
     && !antworten.some(a => a.termin_id === t.id && a.profile_id === S.ich.id));
+  const bis7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  const meineAufg = vorstand() ? (await sb.from('aufgaben').select('id, titel, faellig').eq('zustaendig', S.ich.id).eq('erledigt', false).order('faellig')).data ?? [] : [];
+  const aufgBald = meineAufg.filter(a => !a.faellig || a.faellig <= bis7);
   const wartend = vorstand() ? (await sb.from('bericht_pdfs').select('ks_spiel_id', { count: 'exact', head: true }).eq('verworfen', false)).count ?? 0 : 0;
   const zeilen = [
     ...fehlt.map(s => `<div class="z"><i class="punkt"></i><span class="t">Spieltag ${s.spieltag} (${kurzTag(s.anpfiff)}) – kannst du?</span>
@@ -426,6 +454,7 @@ async function startHtml(termine = [], antworten = []) {
       <button class="mini" data-smelde="nein" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Nein</button></div>`),
     ...(tippOffen.length ? [`<div class="z klickbar" data-geh="schnitt" data-sub2="tipp"><i class="punkt"></i><span class="t">${tippOffen.length === 1 ? '1 Tipp' : tippOffen.length + ' Tipps'} offen <span class="klein grau">bis ${kurzTag(tippOffen[0].anpfiff)}</span></span><span class="pfeil">›</span></div>`] : []),
     ...termOffen.map(t => `<div class="z klickbar" data-zutermin="${t.id}"><i class="punkt"></i><span class="t">${esc(t.titel)}: zu- oder absagen</span><span class="pfeil">›</span></div>`),
+    ...aufgBald.map(a => `<div class="z klickbar" data-zuaufg><i class="punkt"></i><span class="t">📋 ${esc(a.titel)}${a.faellig ? ` <span class="klein grau">bis ${kurzDatum(a.faellig)}</span>` : ''}</span><span class="pfeil">›</span></div>`),
     ...(wartend ? [`<div class="z klickbar" data-geh="schnitt" data-sub2="berichte"><i class="punkt"></i><span class="t">${wartend === 1 ? 'Neuer Spielbericht' : wartend + ' neue Spielberichte'} prüfen</span><span class="pfeil">›</span></div>`] : []),
   ];
   const offen = zeilen.length ? `<div class="karte todo"><h4>Offen für dich</h4>${zeilen.join('')}</div>` : '';
@@ -450,6 +479,7 @@ async function startHtml(termine = [], antworten = []) {
       if (el.dataset.tsub) { S.sub.termine = el.dataset.tsub; S.sub.springe = null; }
       S.tab = el.dataset.geh; render(); scrollTo(0, 0);
     });
+    document.querySelectorAll('[data-zuaufg]').forEach(el => el.onclick = () => { S.tab = 'profil'; S.sub.profil = 'aufgaben'; render(); scrollTo(0, 0); });
     document.querySelectorAll('[data-zutermin]').forEach(el => el.onclick = () => {
       S.tab = 'einsatz'; S.sub.termine = 'termine'; S.sub.springe = `[data-termin-karte="${el.dataset.zutermin}"]`; render(); });
     document.querySelectorAll('[data-smelde]').forEach(b => b.onclick = async () => {
@@ -461,7 +491,8 @@ async function startHtml(termine = [], antworten = []) {
     });
   };
   const datum = new Date().toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: 'numeric', month: 'long' });
-  return { html: `<div class="kopfzeile"><h2>Hallo ${esc(S.ich.vorname)}${pokal(S.ich.id)}</h2><span>${datum}</span></div>${spielKarte}${offen}${kacheln}`, binde };
+  const rb = await rueckblick();
+  return { html: `<div class="kopfzeile"><h2>Hallo ${esc(S.ich.vorname)}${pokal(S.ich.id)}</h2><span>${datum}</span></div>${spielKarte}${offen}${rb ? rueckblickHtml(rb) : ''}${kacheln}`, binde };
 }
 
 // ---------- Geburtstage und Jubiläen ----------
@@ -928,12 +959,13 @@ async function spiele() {
   const st = S.sub.spieltag;
   const ort = id => orte.find(o => o.id === id);
   const tagesSpiele = spListe.filter(x => x.spieltag === st).map(x => x.id);
-  const [rueckListe, angebote, mitfahrer, berAlle, ergAlle] = await Promise.all([
+  const [rueckListe, angebote, mitfahrer, berAlle, ergAlle, tipps] = await Promise.all([
     pruef(sb.from('verfuegbarkeit').select('*').eq('saison', sw.saison).eq('spieltag', st)),
     tagesSpiele.length ? pruef(sb.from('mitfahrt_angebote').select('*').in('spiel_id', tagesSpiele)) : [],
     tagesSpiele.length ? pruef(sb.from('mitfahrer').select('*').in('spiel_id', tagesSpiele)) : [],
     pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner')),
     pruef(sb.from('ergebnisse').select('bericht_id, name, gewertet, ges').eq('gewertet', true).limit(10000)),
+    pruef(sb.from('hallen_notizen').select('*').in('spielort_id', [...new Set(spListe.map(x => x.spielort_id).filter(Boolean))]).order('erstellt', { ascending: false })),
   ]);
   const rueck = new Map(rueckListe.map(r => [r.profile_id, r.status]));
   const statistik = spielStatistik(alleSpiele, berAlle, ergAlle);
@@ -962,6 +994,10 @@ async function spiele() {
           : '<li class="frei">Aufstellung noch offen</li>'}</ol>`}
       ${statistik(s, leute)}
       ${s.heim ? '' : klapp('mf' + s.id, `🚗 Mitfahrbörse · ${angS.length ? `${angS.length} ${angS.length === 1 ? 'Fahrt' : 'Fahrten'}, ${freiPl} ${freiPl === 1 ? 'Platz' : 'Plätze'} frei` : 'noch keine Fahrt'}`, mitfahrBlock(s, angS, mitS))}
+      ${s.heim || !o ? '' : (() => { const t = tipps.filter(x => x.spielort_id === o.id);
+        return klapp('ht' + s.id, `📝 Hallen-Tipps${t.length ? ` (${t.length})` : ''}`, `<ul class="hallentipps">${t.map(x => `<li>${esc(x.text)} <span class="klein grau">– ${x.profile_id ? nameP(x.profile_id) : '?'}, ${fDatum(x.erstellt).replace(/^\w+\., /, '')}</span>
+          ${x.profile_id === S.ich.id || vorstand() ? `<button class="x" data-htweg="${x.id}" aria-label="löschen">×</button>` : ''}</li>`).join('') || '<li class="grau">Noch keine Tipps zu dieser Halle.</li>'}</ul>
+          <form class="htform zeile" data-htort="${o.id}"><input name="text" maxlength="300" placeholder="z. B. Bahn 3 zieht nach links" required><button class="btn klein">Speichern</button></form>`); })()}
       ${s.heim ? '' : klapp('fa' + s.id, `💶 Fahrer: ${fahrerS.length ? fahrerS.map(id => esc(person(id)?.vorname ?? '?')).join(', ') : 'noch nicht eingetragen'}`, fahrerBlock(s, o, fahrerS, angS.map(a => a.fahrer_id)))}
       ${!bearbeiten && sportleitung() ? `<div class="knopfzeile"><button class="btn zweit klein" data-bearb="${s.id}">✏️ Aufstellung</button>
         <button class="btn zweit klein" data-spieledit="${s.id}">⚙️ Spieldaten</button></div>` : ''}
@@ -983,6 +1019,14 @@ async function spiele() {
   bindeAufstReiter();
   document.querySelectorAll('[data-klapp]').forEach(d => d.ontoggle = () => {
     S.klapp ??= new Set(); d.open ? S.klapp.add(d.dataset.klapp) : S.klapp.delete(d.dataset.klapp);
+  });
+  document.querySelectorAll('.htform').forEach(f => f.onsubmit = async e => {
+    e.preventDefault(); const text = f.text.value.trim(); if (!text) return;
+    await pruef(sb.from('hallen_notizen').insert({ spielort_id: +f.dataset.htort, text, profile_id: S.ich.id }), 'Tipp gespeichert'); spiele();
+  });
+  document.querySelectorAll('[data-htweg]').forEach(b => b.onclick = async () => {
+    if (!confirm('Tipp löschen?')) return;
+    await pruef(sb.from('hallen_notizen').delete().eq('id', +b.dataset.htweg), 'Gelöscht'); spiele();
   });
   bindePdf('pdfAufst', async () => {
     const tagSp = spListe.filter(x => x.spieltag === st);
@@ -2358,7 +2402,23 @@ async function berichte() {
     await sb.from('bericht_pdfs').delete().in('ks_spiel_id', S.entwurf.map(b => String(b.spiel_id)));
     const meldung = ergebnisMeldung(S.entwurf);
     if ($('#newsErgebnis').checked) await pruef(sb.from('news').insert({ titel: meldung.titel, text: meldung.text, erstellt_von: S.ich.id }));
-    if ($('#pushSchnitt').checked) await sendePush(meldung.titel, meldung.kurz, $('#newsErgebnis').checked ? '?tab=news' : '?tab=schnitt', null, 'ergebnisse');
+    let rueckGesendet = false;
+    if ($('#pushSchnitt').checked) {
+      // alle bisher gespielten Spiele dieses Spieltags haben einen Bericht? -> einmalig Wochenend-Rückblick pushen
+      const rb = await rueckblick(6);
+      if (rb) {
+        const sp = await pruef(sb.from('spiele').select('id, anpfiff, spieltag').eq('spieltag', rb.spieltag).lte('anpfiff', new Date().toISOString()));
+        const fertig = sp.filter(x => saisonVon(x.anpfiff) === rb.saison).length <= rb.zeilen.length;
+        const schl = `rueckblick-${rb.saison}-${rb.spieltag}`;
+        const schon = (await pruef(sb.from('meldungen').select('schluessel').eq('schluessel', schl))).length;
+        if (fertig && !schon) {
+          await pruef(sb.from('meldungen').insert({ schluessel: schl }));
+          await sendePush(`🎳 Rückblick Spieltag ${rb.spieltag}`, rueckblickKurz(rb), '?tab=news', null, 'ergebnisse');
+          rueckGesendet = true;
+        }
+      }
+      if (!rueckGesendet) await sendePush(meldung.titel, meldung.kurz, $('#newsErgebnis').checked ? '?tab=news' : '?tab=schnitt', null, 'ergebnisse');
+    }
     if (vorherErg) {
       const best = bestleistungen(S.entwurf, vorherErg, histMax);
       if (best) {
@@ -2947,12 +3007,13 @@ async function mitgliedDetail(id) {
 }
 
 // ---------- Profil: Übersicht mit Unterseiten ----------
-const PSEITEN = { daten: 'Name und Geburtstag', abwesenheit: 'Abwesenheiten', push: 'Push-Benachrichtigungen', kalender: 'Kalender-Abo', darstellung: 'Darstellung', teilen: 'App teilen', verwaltung: '⚙️ Verwaltung' };
+const PSEITEN = { daten: 'Name und Geburtstag', abwesenheit: 'Abwesenheiten', push: 'Push-Benachrichtigungen', kalender: 'Kalender-Abo', darstellung: 'Darstellung', teilen: 'App teilen', verwaltung: '⚙️ Verwaltung', aufgaben: '📋 Aufgaben' };
 const zeigeProfilSeite = s => { S.sub.profil = s; scrollTo(0, 0); profil(); };
 
 async function profil() {
   const seite = S.sub.profil;
   if (seite === 'verwaltung' && vorstand()) return verwaltung();
+  if (seite === 'aufgaben' && vorstand()) return aufgaben();
   if (seite && PSEITEN[seite]) return profilSeite(seite);
   const punkt = (id, ic, t, unter = '', rechts = '') => `<a href="#" data-pseite="${id}"><span class="ic">${ic}</span><span class="t">${t}${unter ? `<br><span class="klein">${unter}</span>` : ''}</span>${rechts}<span class="pfeil">›</span></a>`;
   inhalt(`
@@ -2970,6 +3031,7 @@ async function profil() {
       ${punkt('darstellung', '🌓', 'Darstellung', { auto: 'Automatisch wie das Handy', hell: 'Immer hell', dunkel: 'Immer dunkel' }[themaWahl()])}</div>
     <div class="gruppe-titel">Verein</div>
     <div class="karte menue">${punkt('teilen', '🔗', 'App teilen')}
+      ${vorstand() ? punkt('aufgaben', '📋', 'Aufgaben', 'To-dos der Vorstandschaft') : ''}
       ${vorstand() ? punkt('verwaltung', '⚙️', 'Verwaltung', 'Spielberichte, Spielorte, Spielplan, Sicherung') : ''}</div>
     ${!installiert() && !istIOS() ? '<p class="klein">Tipp: Über das Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ liegt die App wie eine normale App auf dem Handy.</p>' : ''}
     <button class="btn zweit voll abmelden" id="logout">Abmelden</button>
@@ -2979,6 +3041,46 @@ async function profil() {
   pushStatus().then(ps => { const el = $('#pushBadge'); if (el) el.outerHTML = ps === 'an' ? '<span class="badge gruen">an</span>' : ps === 'aus' ? '<span class="badge grau">aus</span>' : ''; }).catch(() => {});
   $('#zumKonto').onclick = e => { e.preventDefault(); S.tab = 'kasse'; S.sub.kasse = 'konto'; render(); };
   $('#logout').onclick = () => sb.auth.signOut();
+}
+
+// ---------- Aufgaben der Vorstandschaft ----------
+async function aufgaben() {
+  const liste = await pruef(sb.from('aufgaben').select('*').order('erledigt').order('faellig', { nullsFirst: false }));
+  const heute = new Date().toISOString().slice(0, 10);
+  const traeger = S.mitglieder.filter(m => m.freigegeben && (m.amt || m.admin || m.rolle === 'vorstand'));
+  const nur = S.sub.aufgFilter ?? 'offen';
+  const zeig = liste.filter(a => nur === 'alle' ? true : nur === 'meine' ? !a.erledigt && a.zustaendig === S.ich.id : !a.erledigt);
+  const wer = id => { const p = person(id); return p ? `${p.vorname} ${p.nachname}` : 'niemand'; };
+  const zeile = a => `<div class="aufg ${a.erledigt ? 'erl' : ''}"><input type="checkbox" data-aerl="${a.id}" ${a.erledigt ? 'checked' : ''} aria-label="erledigt">
+    <div class="w"><b>${esc(a.titel)}</b><small>${esc(wer(a.zustaendig))}${a.faellig ? ` · <span class="faellig ${!a.erledigt && a.faellig < heute ? 'ueber' : ''}">fällig ${kurzDatum(a.faellig)}</span>` : ''}</small>
+    ${a.notiz ? `<small>${esc(a.notiz)}</small>` : ''}</div><button class="x" data-aweg="${a.id}" aria-label="löschen">✕</button></div>`;
+  inhalt(`<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">📋 Aufgaben</h2>
+    <div class="chipreiter">${[['offen', 'Offen'], ['meine', 'Meine'], ['alle', 'Alle']].map(([id, t]) => `<button data-af="${id}" class="${nur === id ? 'an' : ''}">${t}</button>`).join('')}</div>
+    <div class="karte">${zeig.length ? zeig.map(zeile).join('') : '<p class="klein">Nichts offen.</p>'}</div>
+    <div class="karte"><h3>Neue Aufgabe</h3><form id="aufgForm">
+      <label>Was ist zu tun?<input name="titel" required maxlength="120"></label>
+      <div class="zwei"><label>Zuständig<select name="zustaendig"><option value="">–</option>${traeger.map(m => `<option value="${m.id}" ${m.id === S.ich.id ? 'selected' : ''}>${esc(m.vorname)} ${esc(m.nachname)}${amtText(m) ? ` (${esc(amtText(m))})` : ''}</option>`).join('')}</select></label>
+      <label>Fällig am<input type="date" name="faellig"></label></div>
+      <label>Notiz<textarea name="notiz" rows="2"></textarea></label>
+      <button class="btn voll">Anlegen</button></form>
+      <p class="klein">Der Zuständige bekommt eine Push-Nachricht, dazu eine Erinnerung zwei Tage vorher und am Fälligkeitstag.</p></div>`);
+  $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
+  document.querySelectorAll('[data-af]').forEach(b => b.onclick = () => { S.sub.aufgFilter = b.dataset.af; aufgaben(); });
+  document.querySelectorAll('[data-aerl]').forEach(c => c.onchange = async () => {
+    await pruef(sb.from('aufgaben').update({ erledigt: c.checked, erledigt_am: c.checked ? new Date().toISOString() : null }).eq('id', +c.dataset.aerl)); aufgaben();
+  });
+  document.querySelectorAll('[data-aweg]').forEach(b => b.onclick = async () => {
+    if (!confirm('Aufgabe löschen?')) return;
+    await pruef(sb.from('aufgaben').delete().eq('id', +b.dataset.aweg)); aufgaben();
+  });
+  $('#aufgForm').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const neu = { titel: f.get('titel').trim(), zustaendig: f.get('zustaendig') || null, faellig: f.get('faellig') || null, notiz: f.get('notiz').trim(), erstellt_von: S.ich.id };
+    await pruef(sb.from('aufgaben').insert(neu), 'Aufgabe angelegt');
+    if (neu.zustaendig && neu.zustaendig !== S.ich.id)
+      sendePush('📋 Neue Aufgabe für dich', `${neu.titel}${neu.faellig ? ` (bis ${kurzDatum(neu.faellig)})` : ''} – von ${S.ich.vorname}`, '?tab=profil&seite=aufgaben', [neu.zustaendig]);
+    aufgaben();
+  };
 }
 
 async function profilSeite(seite) {

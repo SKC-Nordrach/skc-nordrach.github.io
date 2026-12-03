@@ -7,6 +7,7 @@
 //   geburtstag: täglich 8 Uhr, Geburtstage und runde Vereinsjubiläen an alle
 //   berichte_neu: an den Vorstand, wenn neue Spielberichte zum Prüfen bereitliegen
 //   abruf_fehler: an den Vorstand, wenn der automatische Tabellenabruf fehlschlägt
+//   aufgaben:   täglich 8 Uhr, an Zuständige offener Aufgaben (2 Tage vorher und am Fälligkeitstag)
 //   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
 //   meldet dem Vorstand, wenn ein Aufgestellter absagt
@@ -144,6 +145,22 @@ Deno.serve(async (req) => {
         if (!an.length) return antwort({ saison, spieltag, offen: 0 });
         return antwort({ saison, spieltag, ...(await sende(`Spieltag ${spieltag}: Kannst du spielen?`,
           "Du hast für das kommende Wochenende noch nicht zu- oder abgesagt. Bitte kurz in der App unter „Aufstellung“ Bescheid geben.", "./?tab=spiele", an, "rueckmeldung")) });
+      }
+      if (body.typ === "aufgaben") {
+        // 8 Uhr deutscher Zeit (Cron 6 und 7 Uhr UTC): Erinnerung an offene Aufgaben, 2 Tage vorher und am Fälligkeitstag
+        if (b.h !== 8 && !body.test) return antwort({ uebersprungen: true, berlin: b });
+        const in2 = berlin(new Date(Date.now() + 2 * 864e5)).iso;
+        const { data: auf, error } = await admin.from("aufgaben").select("titel, zustaendig, faellig")
+          .eq("erledigt", false).not("zustaendig", "is", null).in("faellig", [b.iso, in2]);
+        if (error) throw error;
+        const ergebnis = [];
+        for (const x of auf ?? []) {
+          const heute = x.faellig === b.iso;
+          const text = `${x.titel} – ${heute ? "heute fällig" : "fällig in 2 Tagen"}.`;
+          if (body.test) { ergebnis.push({ an: x.zustaendig, text }); continue; }
+          ergebnis.push(await sende(heute ? "📋 Aufgabe heute fällig" : "📋 Aufgabe bald fällig", text, "./?tab=profil&seite=aufgaben", [x.zustaendig]));
+        }
+        return antwort({ ergebnis });
       }
       if (body.typ === "geburtstag") {
         // 8 Uhr deutscher Zeit: Geburtstage und runde Vereinsjubiläen (Cron 6 und 7 Uhr UTC)
