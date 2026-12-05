@@ -700,3 +700,23 @@ details.saisonwechsel > summary .badge { margin-left: 6px; }
 .bahnmeld summary { cursor: pointer; font-weight: 600; }
 .bahnmeld textarea { width: 100%; margin: 8px 0; }
 .formtab th, .formtab td { padding-left: 6px; padding-right: 6px; }
+
+/* Shop-Symbol im Kopf */
+header .vname { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.shopknopf { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.7); flex: none; }
+.shopknopf svg { width: 17px; height: 17px; fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+
+/* Material */
+.matz { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--linie); }
+.matz:first-child { border-top: 0; }
+.matz .w { flex: 1; min-width: 0; } .matz .w small { display: block; font-size: 12.5px; color: var(--grau); }
+.matz .anz { min-width: 28px; text-align: center; font-weight: 700; font-size: 17px; }
+.matz.knapp .anz { color: #c62828; }
+.matz .rund { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--linie); background: var(--karte); font-size: 18px; line-height: 1; color: var(--blau); }
+.matz .x { background: none; border: 0; font-size: 15px; padding: 4px; }
+.matz form { flex: 1; }
+.karte.hinweis { border-left: 5px solid #e6a100; }
+
+/* Bahnmeldungen */
+.bmst { width: 22px; text-align: center; }
+.bmerl summary { cursor: pointer; padding: 8px 0 4px; }

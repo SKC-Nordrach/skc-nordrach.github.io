@@ -71,6 +71,7 @@ const person = id => S.mitglieder.find(m => m.id === id);
 // Pokal für Tippspiel-Sieger früherer Saisons
 const pokal = id => { const l = S.sieger.get(id); return l?.length ? ` <span class="pokal" title="Tippspiel-Sieger ${l.join(', ')}">🏆${l.length > 1 ? '×' + l.length : ''}</span>` : ''; };
 const nameP = id => esc(name(person(id))) + pokal(id);
+const SHOP_URL = 'https://team.jako.com/de-de/team/skc_nordrach/';
 const kurzDatum = d => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
 const teamBadge = m => `<span class="team t${m}">${MANNSCHAFTEN[m]}</span>`;
 const TZ = { timeZone: 'Europe/Berlin' };
@@ -256,7 +257,7 @@ const TABS = [
 
 async function render() {
   $('#app').innerHTML = `
-    <header><span>${esc(VEREIN)}</span><span class="kopfknoepfe">
+    <header><span class="vname">${esc(VEREIN)}<a class="shopknopf" href="${SHOP_URL}" target="_blank" rel="noopener" aria-label="Vereinsshop bei JAKO" title="Vereinsshop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></a></span><span class="kopfknoepfe">
       <button class="profilknopf ${S.tab === 'mitglieder' ? 'an' : ''}" data-tab="mitglieder" aria-label="Mitglieder"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.7 2.9-6 6.5-6s6.5 2.3 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2c3 .2 5 2.2 5 5.3"/></svg>Mitglieder</button>
       <button class="profilknopf ${S.tab === 'profil' ? 'an' : ''}" data-tab="profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Profil</button></span></header>
     ${updateHtml()}<main id="inhalt"><p class="laden">Lädt …</p></main>
@@ -705,6 +706,7 @@ async function training() {
     <p class="klein mitte">Ergebnis nach dem Training eintragen: Reiter <button class="link" data-trsub="schnitt">Schnittliste</button></p>
     ${vorstand() ? trainingsplanHtml(tr, plan) : ''}
     ${await trainingStatistik()}
+    ${await bahnmeldungenHtml()}
     <details class="karte bahnmeld"><summary>🔧 Problem an der Bahn melden</summary>
       <p class="klein">Klemmt ein Kegel, spinnt die Anzeige oder fehlt etwas? Kurz beschreiben, der Vorstand bekommt es als Aufgabe mit Push.</p>
       <form id="bahnForm"><textarea name="text" rows="2" maxlength="400" required placeholder="z. B. Bahn 3: Kegel 5 bleibt hängen"></textarea>
@@ -716,7 +718,11 @@ async function training() {
     const { data: id, error } = await sb.rpc('bahn_melden', { text_: new FormData(e.target).get('text') });
     if (error) { toast(error.message, true); k.disabled = false; return; }
     sb.functions.invoke('push', { body: { typ: 'bahnmeldung', id } }).catch(() => {});
-    toast('Danke, der Vorstand ist informiert'); e.target.reset(); k.disabled = false;
+    toast('Danke, der Vorstand ist informiert'); e.target.reset(); k.disabled = false; training();
+  });
+  document.querySelectorAll('[data-bmerl]').forEach(c => c.onchange = async () => {
+    const { data } = await sb.from('aufgaben').select('*').eq('id', +c.dataset.bmerl).single();
+    if (data) await aufgabeErledigt(data, c.checked); training();
   });
   document.querySelectorAll('[data-ein]').forEach(b => b.onclick = async () => {
     await pruef(sb.from('training').insert({ uhrzeit: +b.dataset.ein, profile_id: S.ich.id, datum: tag }), 'Eingetragen').catch(() => {});
@@ -1166,6 +1172,29 @@ async function spiele() {
     if (ids.length) await pruef(sb.from('fahrten').insert(ids.map(id => ({ spiel_id: sid, profile_id: id }))));
     toast('Fahrer gespeichert'); S.sub.fahrer = null; spiele();
   });
+  // Vorschlag: Zusagen der Stammmannschaft nach Saisonschnitt; Lücken mit Spielern ohne Stammmannschaft
+  // bzw. mit Überzähligen anderer Mannschaften füllen. ❔ und ❌ werden nicht eingeplant.
+  $('#aufVorschlag')?.addEventListener('click', () => {
+    const sid = S.sub.bearbeite, s = spListe.find(x => x.id === sid), anz = m => m === 3 ? 4 : 6;
+    const heute = spListe.filter(x => x.spieltag === st);
+    const woanders = new Set(auf.filter(a => heute.some(x => x.id === a.spiel_id) && a.spiel_id !== sid).map(a => a.profile_id));
+    const sn = id => FORM.get(id)?.schnitt ?? 0, nach = l => l.sort((a, b) => sn(b.id) - sn(a.id));
+    const zugesagt = spielend().filter(m => rueck.get(m.id) === 'ja' && !woanders.has(m.id));
+    const stamm = nach(zugesagt.filter(m => m.mannschaft === s.mannschaft));
+    const ohne = nach(zugesagt.filter(m => !m.mannschaft));
+    const ueber = nach(zugesagt.filter(m => {
+      if (!m.mannschaft || m.mannschaft === s.mannschaft) return false;
+      if (!heute.some(x => x.mannschaft === m.mannschaft)) return true;      // eigene Mannschaft spielt heute nicht
+      const eigene = nach(zugesagt.filter(x => x.mannschaft === m.mannschaft));
+      return eigene.indexOf(m) >= anz(m.mannschaft) + 1;                      // mehr Zusagen als Plätze + Ersatz
+    }));
+    const wahl = [...stamm, ...ohne, ...ueber], f = $('#aufForm'), n = anz(s.mannschaft);
+    for (let p = 1; p <= 7; p++) f.elements['p' + p].value = '';
+    wahl.slice(0, n).forEach((m, i) => f.elements['p' + (i + 1)].value = m.id);
+    if (wahl[n]) f.elements.p7.value = wahl[n].id;
+    const fehlt = n - Math.min(wahl.length, n);
+    toast(fehlt ? `Vorschlag eingesetzt, ${fehlt} ${fehlt === 1 ? 'Platz' : 'Plätze'} noch frei. Bitte prüfen und speichern.` : 'Vorschlag eingesetzt. Bitte prüfen und speichern.', !!fehlt);
+  });
   $('#aufForm')?.addEventListener('submit', async e => {
     e.preventDefault();
     const sid = S.sub.bearbeite, fd = new FormData(e.target);
@@ -1362,6 +1391,7 @@ function aufstellungEditor(s, leute, rueck) {
       <select name="p${p}">${personOptionen(bei(p)?.profile_id, p === 7 ? '– kein Ersatz –' : '– frei –', rueck)}</select>
 </div>`).join('')}
     <p class="klein">✅ hat zugesagt · ❌ hat abgesagt · ❔ keine Rückmeldung</p>
+    <button type="button" class="btn zweit klein" id="aufVorschlag">🪄 Vorschlag nach Zusagen</button>
     ${formTabelle(rueck)}
     <label class="check"><input type="checkbox" name="push" checked> Eingeteilte per Push benachrichtigen</label>
     <button class="btn">Speichern</button> <button type="button" class="btn zweit" id="abbrechen">Abbrechen</button>
@@ -3099,13 +3129,14 @@ async function mitgliedDetail(id) {
 }
 
 // ---------- Profil: Übersicht mit Unterseiten ----------
-const PSEITEN = { daten: 'Name und Geburtstag', abwesenheit: 'Abwesenheiten', push: 'Push-Benachrichtigungen', kalender: 'Kalender-Abo', darstellung: 'Darstellung', teilen: 'App teilen', verwaltung: '⚙️ Verwaltung', aufgaben: '📋 Aufgaben' };
+const PSEITEN = { daten: 'Name und Geburtstag', abwesenheit: 'Abwesenheiten', push: 'Push-Benachrichtigungen', kalender: 'Kalender-Abo', darstellung: 'Darstellung', teilen: 'App teilen', verwaltung: '⚙️ Verwaltung', aufgaben: '📋 Aufgaben', material: '📦 Material' };
 const zeigeProfilSeite = s => { S.sub.profil = s; scrollTo(0, 0); profil(); };
 
 async function profil() {
   const seite = S.sub.profil;
   if (seite === 'verwaltung' && vorstand()) return verwaltung();
   if (seite === 'aufgaben' && vorstand()) return aufgaben();
+  if (seite === 'material') return material();
   if (seite && PSEITEN[seite]) return profilSeite(seite);
   const punkt = (id, ic, t, unter = '', rechts = '') => `<a href="#" data-pseite="${id}"><span class="ic">${ic}</span><span class="t">${t}${unter ? `<br><span class="klein">${unter}</span>` : ''}</span>${rechts}<span class="pfeil">›</span></a>`;
   inhalt(`
@@ -3123,6 +3154,7 @@ async function profil() {
       ${punkt('darstellung', '🌓', 'Darstellung', { auto: 'Automatisch wie das Handy', hell: 'Immer hell', dunkel: 'Immer dunkel' }[themaWahl()])}</div>
     <div class="gruppe-titel">Verein</div>
     <div class="karte menue">${punkt('teilen', '🔗', 'App teilen')}
+      ${punkt('material', '📦', 'Material', 'Ersatzkegel, Seile und was sonst im Lager liegt')}
       ${vorstand() ? punkt('aufgaben', '📋', 'Aufgaben', 'To-dos der Vorstandschaft') : ''}
       ${vorstand() ? punkt('verwaltung', '⚙️', 'Verwaltung', 'Spielberichte, Spielorte, Spielplan, Sicherung') : ''}</div>
     ${!installiert() && !istIOS() ? '<p class="klein">Tipp: Über das Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ liegt die App wie eine normale App auf dem Handy.</p>' : ''}
@@ -3135,19 +3167,87 @@ async function profil() {
   $('#logout').onclick = () => sb.auth.signOut();
 }
 
+// ---------- Bahnmeldungen (Aufgaben mit 🔧, für alle sichtbar) ----------
+async function bahnmeldungenHtml() {
+  const seit = new Date(Date.now() - 120 * 864e5).toISOString();
+  const l = (await sb.from('aufgaben').select('id, titel, notiz, erledigt, erledigt_am, erstellt, erstellt_von').like('titel', '🔧 %').or(`erledigt.eq.false,erledigt_am.gte.${seit}`).order('erstellt', { ascending: false })).data ?? [];
+  if (!l.length) return '';
+  const offen = l.filter(a => !a.erledigt), erl = l.filter(a => a.erledigt);
+  const wer = id => { const p = person(id); return p ? `${p.vorname} ${p.nachname}` : '?'; };
+  const z = a => `<div class="aufg ${a.erledigt ? 'erl' : ''}">${vorstand() ? `<input type="checkbox" data-bmerl="${a.id}" ${a.erledigt ? 'checked' : ''} aria-label="erledigt">` : `<span class="bmst">${a.erledigt ? '✅' : '🔧'}</span>`}
+    <div class="w"><b>${esc(a.titel.replace(/^🔧 Bahn: /, ''))}</b><small>${kurzDatum(a.erstellt.slice(0, 10))} von ${esc(wer(a.erstellt_von))}${a.erledigt && a.erledigt_am ? ` · erledigt ${kurzDatum(a.erledigt_am.slice(0, 10))}` : ''}</small></div></div>`;
+  return `<div class="karte"><h3>🔧 Meldungen zur Bahn</h3>${offen.length ? offen.map(z).join('') : '<p class="klein">Nichts offen.</p>'}
+    ${erl.length ? `<details class="bmerl"><summary class="klein">Erledigt (letzte 4 Monate, ${erl.length})</summary>${erl.map(z).join('')}</details>` : ''}</div>`;
+}
+// Abhaken; bei Bahnmeldungen bekommt der Melder einen Push
+async function aufgabeErledigt(a, erl) {
+  await pruef(sb.from('aufgaben').update({ erledigt: erl, erledigt_am: erl ? new Date().toISOString() : null }).eq('id', a.id));
+  if (erl && a.titel.startsWith('🔧') && a.erstellt_von && a.erstellt_von !== S.ich.id)
+    sendePush('🔧 Erledigt', `Deine Meldung „${a.titel.replace(/^🔧 Bahn: /, '')}“ ist erledigt. Danke!`, '?tab=training', [a.erstellt_von]);
+}
+
+// ---------- Materialverwaltung (alle sehen, Amtsträger ändern) ----------
+async function material() {
+  const liste = await pruef(sb.from('material').select('*').order('name'));
+  const v = vorstand(), knapp = m => m.mindest > 0 && m.bestand < m.mindest;
+  const wer = id => { const p = person(id); return p ? p.vorname : ''; };
+  const bearb = S.sub.matEdit;
+  const form = m => `<form class="matform" data-matid="${m?.id ?? ''}">
+      <label>Bezeichnung<input name="name" required maxlength="80" value="${esc(m?.name ?? '')}" placeholder="z. B. Ersatzkegel"></label>
+      <div class="zwei"><label>Bestand<input name="bestand" type="number" min="0" value="${m?.bestand ?? 0}"></label>
+      <label>Mindestbestand<input name="mindest" type="number" min="0" value="${m?.mindest ?? 0}"></label></div>
+      <label>Lagerort<input name="ort" maxlength="80" value="${esc(m?.ort ?? '')}" placeholder="z. B. Schrank hinter Bahn 4"></label>
+      <label>Notiz<input name="notiz" maxlength="200" value="${esc(m?.notiz ?? '')}"></label>
+      <button class="btn">${m ? 'Speichern' : 'Hinzufügen'}</button>${m ? ` <button type="button" class="btn zweit" data-matab>Abbrechen</button> <button type="button" class="btn rot" data-matweg="${m.id}">Löschen</button>` : ''}</form>`;
+  const zeile = m => bearb === m.id ? `<div class="matz">${form(m)}</div>` : `<div class="matz ${knapp(m) ? 'knapp' : ''}">
+      <div class="w"><b>${esc(m.name)}</b><small>${[m.ort, m.notiz].filter(Boolean).map(esc).join(' · ')}${m.mindest ? `${m.ort || m.notiz ? ' · ' : ''}mind. ${m.mindest}` : ''}</small>
+      <small class="grau">geändert ${kurzDatum(m.geaendert.slice(0, 10))}${wer(m.geaendert_von) ? ` von ${esc(wer(m.geaendert_von))}` : ''}</small></div>
+      ${v ? `<button class="rund" data-matplus="${m.id}" data-d="-1" aria-label="weniger">−</button>` : ''}<span class="anz">${m.bestand}</span>${v ? `<button class="rund" data-matplus="${m.id}" data-d="1" aria-label="mehr">+</button><button class="x" data-matbe="${m.id}" aria-label="bearbeiten">✏️</button>` : ''}</div>`;
+  inhalt(`<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">📦 Material</h2>
+    ${liste.some(knapp) ? `<div class="karte hinweis">⚠️ Knapp: ${liste.filter(knapp).map(m => `${esc(m.name)} (${m.bestand} von mind. ${m.mindest})`).join(', ')}</div>` : ''}
+    <div class="karte">${liste.length ? liste.map(zeile).join('') : '<p class="klein">Noch nichts eingetragen.</p>'}</div>
+    ${v ? `<details class="karte" ${liste.length ? '' : 'open'}><summary>＋ Material hinzufügen</summary>${form(null)}</details>
+      <p class="klein">Fällt der Bestand unter den Mindestbestand, legt die App automatisch die Aufgabe „📦 Nachkaufen: …“ an.</p>` : ''}`);
+  $('#pZurueck').onclick = e => { e.preventDefault(); S.sub.matEdit = null; zeigeProfilSeite(null); };
+  const pruefKnapp = async m => {
+    if (!knapp(m)) return;
+    const titel = `📦 Nachkaufen: ${m.name}`;
+    const offen = (await sb.from('aufgaben').select('id').eq('titel', titel).eq('erledigt', false)).data ?? [];
+    if (!offen.length) await pruef(sb.from('aufgaben').insert({ titel, notiz: `Bestand ${m.bestand}, Mindestbestand ${m.mindest}${m.ort ? `, Lagerort ${m.ort}` : ''}`, erstellt_von: S.ich.id }));
+  };
+  document.querySelectorAll('[data-matplus]').forEach(b => b.onclick = async () => {
+    const m = liste.find(x => x.id === +b.dataset.matplus), neu = Math.max(0, m.bestand + +b.dataset.d);
+    await pruef(sb.from('material').update({ bestand: neu, geaendert: new Date().toISOString(), geaendert_von: S.ich.id }).eq('id', m.id));
+    await pruefKnapp({ ...m, bestand: neu }); material();
+  });
+  document.querySelectorAll('[data-matbe]').forEach(b => b.onclick = () => { S.sub.matEdit = +b.dataset.matbe; material(); });
+  $('[data-matab]')?.addEventListener('click', () => { S.sub.matEdit = null; material(); });
+  $('[data-matweg]')?.addEventListener('click', async e => {
+    if (!confirm('Material löschen?')) return;
+    await pruef(sb.from('material').delete().eq('id', +e.target.dataset.matweg)); S.sub.matEdit = null; material();
+  });
+  document.querySelectorAll('.matform').forEach(f => f.onsubmit = async e => {
+    e.preventDefault(); const d = new FormData(f), id = +f.dataset.matid || null;
+    const row = { name: d.get('name').trim(), bestand: Math.max(0, +d.get('bestand') || 0), mindest: Math.max(0, +d.get('mindest') || 0),
+      ort: d.get('ort').trim(), notiz: d.get('notiz').trim(), geaendert: new Date().toISOString(), geaendert_von: S.ich.id };
+    if (id) await pruef(sb.from('material').update(row).eq('id', id), 'Gespeichert'); else await pruef(sb.from('material').insert(row), 'Hinzugefügt');
+    await pruefKnapp(row); S.sub.matEdit = null; material();
+  });
+}
+
 // ---------- Aufgaben der Vorstandschaft ----------
 async function aufgaben() {
   const liste = await pruef(sb.from('aufgaben').select('*').order('erledigt').order('faellig', { nullsFirst: false }));
   const heute = new Date().toISOString().slice(0, 10);
   const traeger = S.mitglieder.filter(m => m.freigegeben && (m.amt || m.admin || m.rolle === 'vorstand'));
   const nur = S.sub.aufgFilter ?? 'offen';
-  const zeig = liste.filter(a => nur === 'alle' ? true : nur === 'meine' ? !a.erledigt && a.zustaendig === S.ich.id : !a.erledigt);
+  const zeig = liste.filter(a => nur === 'alle' ? true : nur === 'bahn' ? a.titel.startsWith('🔧') : nur === 'meine' ? !a.erledigt && a.zustaendig === S.ich.id : !a.erledigt);
   const wer = id => { const p = person(id); return p ? `${p.vorname} ${p.nachname}` : 'niemand'; };
   const zeile = a => `<div class="aufg ${a.erledigt ? 'erl' : ''}"><input type="checkbox" data-aerl="${a.id}" ${a.erledigt ? 'checked' : ''} aria-label="erledigt">
     <div class="w"><b>${esc(a.titel)}</b><small>${esc(wer(a.zustaendig))}${a.faellig ? ` · <span class="faellig ${!a.erledigt && a.faellig < heute ? 'ueber' : ''}">fällig ${kurzDatum(a.faellig)}</span>` : ''}</small>
     ${a.notiz ? `<small>${esc(a.notiz)}</small>` : ''}</div><button class="x" data-aweg="${a.id}" aria-label="löschen">✕</button></div>`;
   inhalt(`<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">📋 Aufgaben</h2>
-    <div class="chipreiter">${[['offen', 'Offen'], ['meine', 'Meine'], ['alle', 'Alle']].map(([id, t]) => `<button data-af="${id}" class="${nur === id ? 'an' : ''}">${t}</button>`).join('')}</div>
+    <div class="chipreiter">${[['offen', 'Offen'], ['meine', 'Meine'], ['bahn', '🔧 Bahn'], ['alle', 'Alle']].map(([id, t]) => `<button data-af="${id}" class="${nur === id ? 'an' : ''}">${t}</button>`).join('')}</div>
     <div class="karte">${zeig.length ? zeig.map(zeile).join('') : '<p class="klein">Nichts offen.</p>'}</div>
     <div class="karte"><h3>Neue Aufgabe</h3><form id="aufgForm">
       <label>Was ist zu tun?<input name="titel" required maxlength="120"></label>
@@ -3159,7 +3259,7 @@ async function aufgaben() {
   $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
   document.querySelectorAll('[data-af]').forEach(b => b.onclick = () => { S.sub.aufgFilter = b.dataset.af; aufgaben(); });
   document.querySelectorAll('[data-aerl]').forEach(c => c.onchange = async () => {
-    await pruef(sb.from('aufgaben').update({ erledigt: c.checked, erledigt_am: c.checked ? new Date().toISOString() : null }).eq('id', +c.dataset.aerl)); aufgaben();
+    await aufgabeErledigt(liste.find(a => a.id === +c.dataset.aerl), c.checked); aufgaben();
   });
   document.querySelectorAll('[data-aweg]').forEach(b => b.onclick = async () => {
     if (!confirm('Aufgabe löschen?')) return;

@@ -954,3 +954,26 @@ end $$;
 revoke all on function public.bahn_melden(text) from public, anon;
 grant execute on function public.bahn_melden(text) to authenticated;
 -- Cron-Job Spieltags-Ansage um 7 Uhr: select cron.schedule('spieltag-ansage', '30 5,6 * * *', $$ ... jsonb_build_object('typ','spieltag') ... $$);
+
+-- ===== Bahnmeldungen für alle lesbar, Materialverwaltung (v86) =====
+create policy "mitglieder lesen bahnmeldungen" on public.aufgaben for select to authenticated
+  using ((select ist_mitglied()) and titel like '🔧 %');
+create table if not exists public.material (
+  id bigserial primary key,
+  name text not null check (length(name) between 1 and 80),
+  bestand int not null default 0 check (bestand >= 0),
+  mindest int not null default 0 check (mindest >= 0),
+  ort text not null default '',
+  notiz text not null default '',
+  geaendert timestamptz not null default now(),
+  geaendert_von uuid references public.profiles(id) on update cascade on delete set null
+);
+create index if not exists material_geaendert_von_idx on public.material(geaendert_von);
+alter table public.material enable row level security;
+create policy "mitglieder lesen" on public.material for select to authenticated using ((select ist_mitglied()));
+create policy "vorstand legt an" on public.material for insert to authenticated with check ((select ist_vorstand()));
+create policy "vorstand aendert" on public.material for update to authenticated using ((select ist_vorstand())) with check ((select ist_vorstand()));
+create policy "vorstand loescht" on public.material for delete to authenticated using ((select ist_vorstand()));
+grant select, insert, update, delete on public.material to authenticated;
+grant usage, select on sequence public.material_id_seq to authenticated;
+grant all on public.material to service_role;
