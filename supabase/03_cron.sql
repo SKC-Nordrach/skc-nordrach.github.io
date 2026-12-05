@@ -44,26 +44,5 @@ select cron.schedule('geburtstag-jubilaeum', '0 6,7 * * *', $$
   );
 $$);
 
--- Ligatabellen automatisch von kegel-sport.info holen (Edge Function tabellen-abruf, „Verify JWT“ aus):
--- Samstag 22:30, Sonntag 22:00 und Montag 6:00 Uhr (Winterzeit; im Sommer jeweils eine Stunde später)
-select cron.schedule('tabellen-abruf-sa', '30 21 * * 6', $$
-  select net.http_post(
-    url := 'https://DEIN-PROJEKT.supabase.co/functions/v1/tabellen-abruf',
-    headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','DEIN-CRON-GEHEIMNIS'),
-    body := '{}'::jsonb, timeout_milliseconds := 120000
-  );
-$$);
-select cron.schedule('tabellen-abruf-so', '0 21 * * 0', $$
-  select net.http_post(
-    url := 'https://DEIN-PROJEKT.supabase.co/functions/v1/tabellen-abruf',
-    headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','DEIN-CRON-GEHEIMNIS'),
-    body := '{}'::jsonb, timeout_milliseconds := 120000
-  );
-$$);
-select cron.schedule('tabellen-abruf-mo', '0 5 * * 1', $$
-  select net.http_post(
-    url := 'https://DEIN-PROJEKT.supabase.co/functions/v1/tabellen-abruf',
-    headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','DEIN-CRON-GEHEIMNIS'),
-    body := '{}'::jsonb, timeout_milliseconds := 120000
-  );
-$$);
+-- Der automatische Abruf von kegel-sport.info (Cron-Jobs tabellen-abruf-sa/-so/-mo) ist seit Dezember 2026 abgeschaltet.
+-- Tabellen und Spielberichte werden wieder als PDF hochgeladen.

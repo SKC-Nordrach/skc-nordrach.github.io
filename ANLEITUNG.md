@@ -15,7 +15,7 @@ Was im Ordner liegt:
 | `supabase/03_cron.sql` | die Push-Nachricht am Sonntag um 12 Uhr |
 | `supabase/functions/push/index.ts` | verschickt die Push-Nachrichten |
 | `supabase/functions/kalender/index.ts` | liefert das persönliche Kalender-Abo (wie `push` anlegen, „Verify JWT“ aus) |
-| `supabase/functions/tabellen-abruf/index.ts` | holt die Ligatabellen automatisch von kegel-sport.info (wie `push` anlegen, „Verify JWT“ aus) |
+| `supabase/functions/tabellen-abruf/index.ts` | früherer automatischer Abruf von kegel-sport.info, seit Dezember 2026 abgeschaltet (nicht mehr nötig) |
 | `GEHEIM_Schluessel.txt` (liegt separat) | geheime Schlüssel, **nicht** auf GitHub hochladen |
 
 ---
@@ -110,9 +110,8 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Tabelle:** Unter Schnitt → Tabelle steht für jede Mannschaft die aktuelle Ligatabelle (Gesamt, Heim, Auswärts), die Ergebnisse des Spieltags und der nächste Spieltag; unsere Mannschaft ist hervorgehoben, dazu der Platzverlauf. Ältere Stände bleiben auswählbar.
 
-**Automatischer Tabellenabruf:** Die Edge Function `tabellen-abruf` holt die Tabellen der drei Ligen (Landesliga Männer, Bezirksklasse B, Bezirksklasse 4er) selbst von kegel-sport.info: Samstag 22:30, Sonntag 22:00 und Montag 6:00 Uhr (Cron-Jobs in `03_cron.sql`). Gespeichert wird nur, wenn der Spieltag schon Ergebnisse hat und sich etwas geändert hat; der Stand zeigt dann „automatisch …“. kegel-sport.info hat keine offizielle Schnittstelle, die Funktion ruft die Seiten wie ein Browser ab. Ändert der Verband seine Seite oder kommen neue Ligen (Auf-/Abstieg, neue Saison), schlägt der Abruf fehl und der Vorstand bekommt die Push-Nachricht „Tabellenabruf fehlgeschlagen“. Dann wie bisher unter Schnitt → Tabelle das PDF hochladen; die Liga-Nummern stehen oben in der Funktion (`LIGEN`) und müssen zur neuen Saison geprüft werden. Unter Schnitt → Tabelle kann der Vorstand mit „Jetzt von kegel-sport.info abrufen“ sofort abrufen.
+**Tabellen und Spielberichte von kegel-sport.info:** Beides lädt der Vorstand als PDF hoch (Schnitt → Tabelle bzw. Verwaltung → Spielberichte oder der gemeinsame Upload auf der Startseite). Den früheren automatischen Abruf (Edge Function `tabellen-abruf`, Cron-Jobs `tabellen-abruf-sa/-so/-mo`) gibt es seit Dezember 2026 nicht mehr; die Cron-Jobs sind gelöscht, die Funktion selbst ruft niemand mehr auf.
 
-**Spielberichte automatisch:** Beim selben Abruf lädt die Funktion die Spielbericht-PDFs unserer fertigen Spiele herunter, die noch nicht gespeichert sind (Tabelle `bericht_pdfs`). Der Vorstand bekommt die Push-Nachricht „📥 Neue Spielberichte“; auf der Startseite und unter Verwaltung → Spielberichte steht dann „Neue Spielberichte von kegel-sport.info“. Mit „Laden und prüfen“ werden sie wie hochgeladene PDFs als Entwurf angezeigt und nach dem Prüfen mit „Alle speichern“ übernommen (dann folgen Schnittliste, Fehlwurf-Geld, Ergebnis- und Bestleistungs-News). „verwerfen“ blendet einen Bericht aus; er wird dann nicht erneut geholt.
 
 **Historie:** Unter Schnitt → Historie stehen alle früheren Saisons ab 2018/2019 (aus den Einzelschnittlisten des Vereins von kegel-sport.info) und die laufende Saison aus den Spielberichten. „Saisons“ zeigt die Liste einer Saison, „Spieler“ die Entwicklung eines Spielers mit Kurve und Veränderung zum Vorjahr, „Bestenliste“ die Rekorde über alle Jahre (bester Saisonschnitt, höchstes Einzelergebnis, Vereinsbester, bester Heim- und Auswärtsschnitt, meiste Spiele). In der Wertung ist, wer mindestens 10 Spiele hat (kegel-sport.info wertet schon ab 9, die Plätze werden deshalb neu vergeben); die Zahl steht in `js/historie.js` (`MIN_SPIELE`). In der Schnittliste zeigt der Verlauf eines Spielers zusätzlich seine früheren Saisons. Weitere alte Saisons lädt der Vorstand unten im Reiter als PDF hoch.
 
@@ -160,7 +159,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Einführung:** Wer neu freigeschaltet wird, sieht beim ersten Öffnen fünf kurze Hinweise (Start, Training, Termine/Abwesenheit, Push).
 
-**Saisonwechsel:** Unter 👤 → Verwaltung → Verein steht die Checkliste „🔄 Saisonwechsel“ (ab Mai für die kommende Saison, Mai bis September aufgeklappt): Spielplan importiert, Liga-Nummern für den Tabellenabruf, Fehlwurf-Geld und Fahrgeld der alten Saison, Tippspiel-Sieger, Saisonbericht, Excel-Sicherung, Mitglieder und Trainingsplätze. Was die App selbst erkennt, ist automatisch abgehakt, den Rest hakt der Vorstand ab (mit Name und Datum).
+**Saisonwechsel:** Unter 👤 → Verwaltung → Verein steht die Checkliste „🔄 Saisonwechsel“ (ab Mai für die kommende Saison, Mai bis September aufgeklappt): Spielplan importiert, Fehlwurf-Geld und Fahrgeld der alten Saison, Tippspiel-Sieger, Saisonbericht, Excel-Sicherung, Mitglieder und Trainingsplätze. Was die App selbst erkennt, ist automatisch abgehakt, den Rest hakt der Vorstand ab (mit Name und Datum).
 
 **Hallen-Tipps:** Bei Auswärtsspielen steht unter „Aufstellung“ die Klappe „📝 Hallen-Tipps“. Jedes Mitglied kann Hinweise zur Halle eintragen (z. B. welche Bahn zieht, wo man parkt). Die Tipps gehören zur Halle und erscheinen bei jedem späteren Spiel dort wieder. Löschen kann der Verfasser und der Vorstand.
 

@@ -483,7 +483,6 @@ async function startHtml(termine = [], antworten = []) {
   const bis7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
   const meineAufg = vorstand() ? (await sb.from('aufgaben').select('id, titel, faellig').eq('zustaendig', S.ich.id).eq('erledigt', false).order('faellig')).data ?? [] : [];
   const aufgBald = meineAufg.filter(a => !a.faellig || a.faellig <= bis7);
-  const wartend = vorstand() ? (await sb.from('bericht_pdfs').select('ks_spiel_id', { count: 'exact', head: true }).eq('verworfen', false)).count ?? 0 : 0;
   const zeilen = [
     ...fehlt.map(s => `<div class="z"><i class="punkt"></i><span class="t">Spieltag ${s.spieltag} (${kurzTag(s.anpfiff)}) – kannst du?</span>
       <button class="mini gruen" data-smelde="ja" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Ja</button>
@@ -491,7 +490,6 @@ async function startHtml(termine = [], antworten = []) {
     ...(tippOffen.length ? [`<div class="z klickbar" data-geh="schnitt" data-sub2="tipp"><i class="punkt"></i><span class="t">${tippOffen.length === 1 ? '1 Tipp' : tippOffen.length + ' Tipps'} offen <span class="klein grau">bis ${kurzTag(tippOffen[0].anpfiff)}</span></span><span class="pfeil">›</span></div>`] : []),
     ...termOffen.map(t => `<div class="z klickbar" data-zutermin="${t.id}"><i class="punkt"></i><span class="t">${esc(t.titel)}: zu- oder absagen</span><span class="pfeil">›</span></div>`),
     ...aufgBald.map(a => `<div class="z klickbar" data-zuaufg><i class="punkt"></i><span class="t">📋 ${esc(a.titel)}${a.faellig ? ` <span class="klein grau">bis ${kurzDatum(a.faellig)}</span>` : ''}</span><span class="pfeil">›</span></div>`),
-    ...(wartend ? [`<div class="z klickbar" data-geh="schnitt" data-sub2="berichte"><i class="punkt"></i><span class="t">${wartend === 1 ? 'Neuer Spielbericht' : wartend + ' neue Spielberichte'} prüfen</span><span class="pfeil">›</span></div>`] : []),
   ];
   const offen = zeilen.length ? `<div class="karte todo"><h4>Offen für dich</h4>${zeilen.join('')}</div>` : '';
   // Kacheln
@@ -1826,9 +1824,7 @@ async function tabellenAnsicht(kopf, saison) {
       ${d.naechster.length ? `<div class="karte"><h3>Nächster Spieltag</h3>${d.naechster.map(b => spiel(b, false)).join('')}</div>` : ''}`
     : '<p class="leer">Für diese Saison ist noch keine Tabelle hochgeladen.</p>'}
     ${vorstand() ? `<div class="karte"><h3>Tabellen aktualisieren</h3>
-      <p class="klein">Die App holt die Tabellen aller drei Ligen automatisch von kegel-sport.info (Samstag- und Sonntagabend sowie Montagfrüh). Schlägt das fehl, bekommt der Vorstand eine Push-Nachricht.</p>
-      <button class="btn zweit" id="tabAbruf">🔄 Jetzt von kegel-sport.info abrufen</button>
-      <p class="klein" style="margin-top:12px">Ersatzweise das PDF „Tabelle“ von kegel-sport.info hochladen, mehrere Ligen auf einmal möglich. Ein Stand vom gleichen Spieltag wird ersetzt.</p>
+      <p class="klein">Das PDF „Tabelle“ von kegel-sport.info hochladen, mehrere Ligen auf einmal möglich. Ein Stand vom gleichen Spieltag wird ersetzt.</p>
       <input type="file" id="tabUpload" accept="application/pdf" multiple>
       ${t ? `<p><button class="link rot" id="tabWeg">Angezeigten Stand löschen</button></p>` : ''}</div>` : ''}`);
   document.querySelectorAll('[data-tabm]').forEach(b => b.onclick = () => { S.sub.tabM = +b.dataset.tabm; S.sub.tabST = null; schnitt(); });
@@ -1838,16 +1834,6 @@ async function tabellenAnsicht(kopf, saison) {
   $('#tabWeg')?.addEventListener('click', async () => {
     if (!confirm(`Stand nach Spieltag ${t.spieltag} löschen?`)) return;
     await pruef(sb.from('liga_tabellen').delete().eq('saison', t.saison).eq('liga', t.liga).eq('spieltag', t.spieltag), 'Gelöscht');
-    S.sub.tabST = null; schnitt();
-  });
-  $('#tabAbruf')?.addEventListener('click', async e => {
-    const k = e.target; k.disabled = true; k.textContent = 'Wird abgerufen … (ca. 30 Sekunden)';
-    try {
-      const { data, error } = await sb.functions.invoke('tabellen-abruf', { body: {} });
-      if (error) throw error;
-      const teile = (data.ergebnis ?? []).map(r => r.gespeichert ? `${r.liga}: ST ${r.spieltag} gespeichert${r.platz ? `, Platz ${r.platz}` : ''}` : r.unveraendert ? `${r.liga}: unverändert` : `${r.liga}: ${r.uebersprungen}`);
-      toast([...teile, ...(data.fehler ?? [])].join(' · ') || 'Nichts abgerufen', !!data.fehler?.length);
-    } catch (err) { toast('Abruf fehlgeschlagen: ' + err.message, true); }
     S.sub.tabST = null; schnitt();
   });
   bindePdfFeld('tabUpload');
@@ -2472,21 +2458,14 @@ function bestleistungen(entwurf, vorher, hist) {
 
 async function berichte() {
   const box = $('#berichte');
-  const [liste, spAlle, wartend] = await Promise.all([
+  const [liste, spAlle] = await Promise.all([
     pruef(sb.from('spielberichte').select('*').order('datum', { ascending: false }).order('mannschaft')),
     pruef(sb.from('spiele').select('*').lte('anpfiff', new Date().toISOString()).order('anpfiff', { ascending: false })),
-    pruef(sb.from('bericht_pdfs').select('ks_spiel_id, mannschaft, spieltag, spiel, geholt_am').eq('verworfen', false).order('geholt_am')).catch(() => []),
   ]);
-  // Automatisch von kegel-sport.info geholte Spielberichte, die noch nicht im Entwurf sind
-  const imEntwurf = new Set((S.entwurf ?? []).map(b => String(b.spiel_id)));
-  const bereit = wartend.filter(w => !imEntwurf.has(w.ks_spiel_id));
   // Gespielte Spiele ohne Bericht (für kampflose Spiele)
   const ohneBericht = spAlle.filter(x => !liste.some(b => b.mannschaft === x.mannschaft && b.spieltag === x.spieltag && inSaison(b.datum, saisonVon(x.anpfiff))));
   const e = S.entwurf;
   box.innerHTML = `
-    ${bereit.length ? `<div class="karte offen"><h3>📥 ${bereit.length === 1 ? 'Neuer Spielbericht' : bereit.length + ' neue Spielberichte'} von kegel-sport.info</h3>
-      <ul class="tippliste">${bereit.map(w => `<li><span>${teamBadge(w.mannschaft)} ST ${w.spieltag} · ${esc(w.spiel)}</span><button class="link rot" data-pdfweg="${esc(w.ks_spiel_id)}">verwerfen</button></li>`).join('')}</ul>
-      <button class="btn" id="pdfsLaden">Laden und prüfen</button></div>` : ''}
     <div class="karte"><h3>PDF hochladen</h3>
       <p class="klein">Beliebige PDFs von kegel-sport.info, auch mehrere auf einmal. Spielberichte erscheinen hier zum Prüfen.</p>
       ${pdfFeld('pdfDatei', 'PDF hochladen').replace('📄 ', '📥 ')}
@@ -2527,15 +2506,6 @@ async function berichte() {
     berichte();
   });
   bindePdfFeld('pdfDatei');
-  $('#pdfsLaden')?.addEventListener('click', async () => {
-    const roh = await pruef(sb.from('bericht_pdfs').select('ks_spiel_id, dateiname, pdf_base64').in('ks_spiel_id', bereit.map(w => w.ks_spiel_id)));
-    const dateien = roh.map(r => new File([Uint8Array.from(atob(r.pdf_base64), c => c.charCodeAt(0))], r.dateiname || `spielbericht_${r.ks_spiel_id}.pdf`, { type: 'application/pdf' }));
-    await pdfsVerarbeiten(dateien);
-  });
-  document.querySelectorAll('[data-pdfweg]').forEach(b => b.onclick = async () => {
-    if (!confirm('Diesen abgeholten Spielbericht verwerfen? Er wird dann nicht erneut geholt; hochladen kannst du ihn weiterhin von Hand.')) return;
-    await pruef(sb.from('bericht_pdfs').update({ verworfen: true, pdf_base64: '' }).eq('ks_spiel_id', b.dataset.pdfweg), 'Verworfen'); berichte();
-  });
   $('#verwerfen')?.addEventListener('click', () => { S.entwurf = null; berichte(); });
   $('#speichern')?.addEventListener('click', async () => {
     document.querySelectorAll('[data-fw]').forEach(inp => { const [i, j] = inp.dataset.fw.split('-'); S.entwurf[i].ergebnisse[j].fw = +inp.value; });
@@ -2559,7 +2529,6 @@ async function berichte() {
     }
     toast(`${S.entwurf.length} Bericht(e) gespeichert`);
     // Abgeholte PDFs dieser Berichte sind erledigt
-    await sb.from('bericht_pdfs').delete().in('ks_spiel_id', S.entwurf.map(b => String(b.spiel_id)));
     const meldung = ergebnisMeldung(S.entwurf);
     if ($('#newsErgebnis').checked) await pruef(sb.from('news').insert({ titel: meldung.titel, text: meldung.text, erstellt_von: S.ich.id }));
     let rueckGesendet = false;
@@ -3403,15 +3372,13 @@ async function saisonwechsel() {
   const box = $('#swBox'); if (!box) return;
   const neue = saisonVon(new Date(Date.now() + 60 * 864e5));   // ab Mai zählt die kommende Saison
   const [y] = neue.split('/').map(Number), alte = `${y - 1}/${y}`;
-  const [erl, spNeu, tabNeu] = await Promise.all([
+  const [erl, spNeu] = await Promise.all([
     pruef(sb.from('saisonwechsel').select('*').eq('saison', neue)),
     sb.from('spiele').select('id', { count: 'exact', head: true }).gte('anpfiff', `${y}-07-01`).lt('anpfiff', `${y + 1}-07-01`),
-    sb.from('liga_tabellen').select('saison', { count: 'exact', head: true }).eq('saison', neue),
   ]);
   const hat = k => erl.find(e => e.punkt === k);
   const punkte = [
     ['spielplan', `Spielplan ${neue} importiert`, spNeu.count > 0 ? `${spNeu.count} Spiele eingetragen` : null, 'Verwaltung → Spielplan importieren (Ligen, Mannschaften und Spielorte prüfen)'],
-    ['ligen', 'Liga-Nummern für den automatischen Tabellenabruf geprüft', tabNeu.count > 0 ? 'Tabellen der neuen Saison kommen schon an' : null, 'Nach Auf-/Abstieg stimmen die Liga-Nummern in der Funktion „tabellen-abruf“ (LIGEN) nicht mehr. Bis dahin Tabellen als PDF hochladen.'],
     ['fehlwurf', `Fehlwurf-Geld ${alte} eingesammelt`, null, 'Kasse → Fehlwurf-Geld, Saison wählen; offene Beträge mit 🔔 erinnern'],
     ['fahrgeld', `Fahrgeld Rückrunde ${alte} ausgezahlt`, null, 'Kasse → Fahrgeld → Rückrunde'],
     ['tippspiel', `Tippspiel-Sieger ${alte} steht fest`, [...S.sieger.values()].some(l => l.includes(alte)) ? 'Sieger ist eingetragen 🏆' : null, 'Wird 3 Tage nach dem letzten Spiel automatisch ermittelt'],
@@ -3556,10 +3523,9 @@ async function jhvBericht(saison) {
 async function verwaltung() {
   const orte = await pruef(sb.from('spielorte').select('*').order('name'));
   const fehler = (await sb.from('fehler_log').select('*').order('zeit', { ascending: false }).limit(50)).data ?? [];
-  const wartend = (await sb.from('bericht_pdfs').select('ks_spiel_id', { count: 'exact', head: true }).eq('verworfen', false)).count ?? 0;
   inhalt(`<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">⚙️ Verwaltung</h2>
     <div class="gruppe-titel">Spielbetrieb</div>
-    <div class="karte menue"><a href="#" id="zuBerichten"><span class="ic">📥</span><span class="t">Spielberichte<br><span class="klein">PDFs hochladen, prüfen und speichern</span></span>${wartend ? `<span class="badge orange">${wartend} neu</span>` : ''}<span class="pfeil">›</span></a></div>
+    <div class="karte menue"><a href="#" id="zuBerichten"><span class="ic">📥</span><span class="t">Spielberichte<br><span class="klein">PDFs hochladen, prüfen und speichern</span></span><span class="pfeil">›</span></a></div>
     <details class="karte"><summary>📍 Spielorte (${orte.length})</summary>
       <input type="search" id="ortSuche" placeholder="Spielort suchen (Name oder Ort) …">
       ${orte.map(o => `<form class="ortForm" data-ort="${o.id}" data-such="${esc((o.name + ' ' + o.adresse).toLowerCase())}"><strong>${esc(o.name)}</strong>
