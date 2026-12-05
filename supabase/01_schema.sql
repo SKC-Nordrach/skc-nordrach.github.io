@@ -977,3 +977,28 @@ create policy "vorstand loescht" on public.material for delete to authenticated 
 grant select, insert, update, delete on public.material to authenticated;
 grant usage, select on sequence public.material_id_seq to authenticated;
 grant all on public.material to service_role;
+
+-- ===== Fehlerprotokoll (v87) =====
+create table if not exists public.fehler_log (
+  id bigserial primary key,
+  zeit timestamptz not null default now(),
+  meldung text not null check (length(meldung) <= 300),
+  stack text not null default '' check (length(stack) <= 1500),
+  seite text not null default '' check (length(seite) <= 80),
+  version text not null default '' check (length(version) <= 10),
+  geraet text not null default '' check (length(geraet) <= 200),
+  profile_id uuid references public.profiles(id) on update cascade on delete set null
+);
+create index if not exists fehler_log_zeit_idx on public.fehler_log(zeit desc);
+create index if not exists fehler_log_profil_idx on public.fehler_log(profile_id);
+alter table public.fehler_log enable row level security;
+create policy "melden" on public.fehler_log for insert to authenticated with check (profile_id is null or profile_id = (select auth.uid()));
+create policy "vorstand liest" on public.fehler_log for select to authenticated using ((select ist_vorstand()));
+create policy "vorstand loescht" on public.fehler_log for delete to authenticated using ((select ist_vorstand()));
+grant select, insert, delete on public.fehler_log to authenticated;
+grant usage, select on sequence public.fehler_log_id_seq to authenticated;
+grant all on public.fehler_log to service_role;
+create or replace function public.fehler_log_aufraeumen() returns trigger language plpgsql security definer set search_path = public as $$
+begin delete from fehler_log where zeit < now() - interval '90 days'; return new; end $$;
+revoke all on function public.fehler_log_aufraeumen() from public, anon, authenticated;
+create trigger fehler_log_aufraeumen after insert on public.fehler_log for each statement execute function public.fehler_log_aufraeumen();

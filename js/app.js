@@ -12,6 +12,41 @@ import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebniss
 import { neuesPdf, tabelle, ueberschrift, absatz, speichern } from './pdf.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ----- Fehlerprotokoll: Abstürze landen (ohne persönliche Inhalte) in der Tabelle fehler_log -----
+const FEHLER_GEMELDET = new Set();
+function fehlerMelden(meldung, stack = '') {
+  try {
+    const m = String(meldung ?? '').slice(0, 300);
+    if (!m || FEHLER_GEMELDET.has(m) || FEHLER_GEMELDET.size >= 5) return;   // je Sitzung höchstens 5, keine Doppelten
+    if (/ResizeObserver|Script error\.?$|AbortError|Load failed|Failed to fetch|NetworkError/i.test(m)) return; // harmlos bzw. nur Funkloch
+    FEHLER_GEMELDET.add(m);
+    const v = (document.querySelector('script[src*="app.js"]')?.src.match(/v=(\d+)/) ?? [])[1] ?? '';
+    sb.from('fehler_log').insert({ meldung: m, stack: String(stack ?? '').slice(0, 1500), seite: `${S?.tab ?? ''}${S?.sub?.profil ? '/' + S.sub.profil : ''}`,
+      version: v, geraet: navigator.userAgent.slice(0, 200), profile_id: S?.ich?.id ?? null }).then(() => {}, () => {});
+  } catch { /* Fehler beim Melden ignorieren */ }
+}
+window.addEventListener('error', e => fehlerMelden(e.message, e.error?.stack));
+window.addEventListener('unhandledrejection', e => fehlerMelden(e.reason?.message ?? e.reason, e.reason?.stack));
+
+const geraetKurz = ua => /iPhone|iPad/.test(ua ?? '') ? 'iPhone/iPad' : /Android/.test(ua ?? '') ? 'Android' : /Windows/.test(ua ?? '') ? 'Windows' : /Mac/.test(ua ?? '') ? 'Mac' : 'sonstiges';
+
+// ----- Zwischenspeicher für große, selten geänderte Abfragen -----
+// Jeder Eintrag merkt sich, aus welchen Tabellen er stammt. Schreibt die App in eine dieser Tabellen,
+// wird er sofort verworfen; sonst gilt er höchstens ttl Millisekunden (Änderungen anderer Mitglieder).
+const ZWISCHEN = new Map();
+async function zwischen(schluessel, tabellen, laden, ttl = 120000) {
+  const e = ZWISCHEN.get(schluessel);
+  if (e && Date.now() - e.zeit < ttl) return e.wert;
+  const p = laden();
+  ZWISCHEN.set(schluessel, { zeit: Date.now(), tabellen, wert: p });
+  try { return await p; } catch (err) { ZWISCHEN.delete(schluessel); throw err; }
+}
+const zwischenWeg = tabelle => { for (const [k, e] of ZWISCHEN) if (!tabelle || e.tabellen.includes(tabelle)) ZWISCHEN.delete(k); };
+{ const from = sb.from.bind(sb);
+  sb.from = t => { const q = from(t);
+    for (const m of ['insert', 'update', 'upsert', 'delete']) { const o = q[m].bind(q); q[m] = (...a) => { zwischenWeg(t); return o(...a); }; }
+    return q; }; }
 const S = { session: null, ich: null, mitglieder: [], tab: 'news', sub: {}, cache: {}, entwurf: null, sieger: new Map(), update: false };
 
 // ---------- Darstellung (hell/dunkel) ----------
@@ -48,7 +83,7 @@ async function pruefeUpdate() {
     }
   } catch { /* offline */ }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pruefeUpdate(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { pruefeUpdate(); zwischenWeg(); } });
 setInterval(pruefeUpdate, 30 * 60e3);
 
 // ---------- Helfer ----------
@@ -258,8 +293,8 @@ const TABS = [
 async function render() {
   $('#app').innerHTML = `
     <header><span class="vname">${esc(VEREIN)}<a class="shopknopf" href="${SHOP_URL}" target="_blank" rel="noopener" aria-label="Vereinsshop bei JAKO" title="Vereinsshop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></a></span><span class="kopfknoepfe">
-      <button class="profilknopf ${S.tab === 'mitglieder' ? 'an' : ''}" data-tab="mitglieder" aria-label="Mitglieder"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.7 2.9-6 6.5-6s6.5 2.3 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2c3 .2 5 2.2 5 5.3"/></svg>Mitglieder</button>
-      <button class="profilknopf ${S.tab === 'profil' ? 'an' : ''}" data-tab="profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>Profil</button></span></header>
+      <button class="profilknopf ${S.tab === 'mitglieder' ? 'an' : ''}" data-tab="mitglieder" aria-label="Mitglieder"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.7 2.9-6 6.5-6s6.5 2.3 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2c3 .2 5 2.2 5 5.3"/></svg><span class="lbl">Mitglieder</span></button>
+      <button class="profilknopf ${S.tab === 'profil' ? 'an' : ''}" data-tab="profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span class="lbl">Profil</span></button></span></header>
     ${updateHtml()}<main id="inhalt"><p class="laden">Lädt …</p></main>
     <nav>${TABS.map(([id, t, i]) => `<button data-tab="${id}" class="${S.tab === id ? 'an' : ''}"><span>${i}</span>${t}</button>`).join('')}</nav>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub.profil = null; S.sub.mitglied = null; scrollTo(0, 0); render(); });
@@ -914,6 +949,9 @@ const inSaison = (datum, saison) => saisonVon(datum) === saison;
 
 // ---------- Aufstellung ----------
 async function ladeSpiele() {
+  return zwischen('spiele', ['spiele', 'spielorte', 'aufstellung', 'fahrten'], ladeSpieleFrisch, 60000);
+}
+async function ladeSpieleFrisch() {
   const [spiele, orte, auf, fahrten] = await Promise.all([
     pruef(sb.from('spiele').select('*').order('spieltag').order('mannschaft')),
     pruef(sb.from('spielorte').select('*').order('name')),
@@ -980,8 +1018,8 @@ async function spiele() {
     pruef(sb.from('verfuegbarkeit').select('*').eq('saison', sw.saison).eq('spieltag', st)),
     tagesSpiele.length ? pruef(sb.from('mitfahrt_angebote').select('*').in('spiel_id', tagesSpiele)) : [],
     tagesSpiele.length ? pruef(sb.from('mitfahrer').select('*').in('spiel_id', tagesSpiele)) : [],
-    pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner')),
-    pruef(sb.from('ergebnisse').select('bericht_id, name, gewertet, ges').eq('gewertet', true).limit(10000)),
+    zwischen('ber-kurz', ['spielberichte'], () => pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner')), 300000),
+    zwischen('erg-gewertet', ['ergebnisse', 'spielberichte'], () => pruef(sb.from('ergebnisse').select('bericht_id, name, gewertet, ges').eq('gewertet', true).limit(10000)), 300000),
     pruef(sb.from('hallen_notizen').select('*').in('spielort_id', [...new Set(spListe.map(x => x.spielort_id).filter(Boolean))]).order('erstellt', { ascending: false })),
     pruef(sb.from('training_ergebnisse').select('profile_id, wurf, ges').gte('datum', new Date(Date.now() - 42 * 864e5).toISOString().slice(0, 10))),
   ]);
@@ -1684,7 +1722,7 @@ async function schnitt() {
 
 // ----- Mannschaftsergebnisse und Rekorde -----
 async function ergebnisAnsicht(kopf, saison, erg) {
-  const alleBerichte = await pruef(sb.from('spielberichte').select('*').order('datum'));
+  const alleBerichte = await zwischen('ber-alle', ['spielberichte'], () => pruef(sb.from('spielberichte').select('*').order('datum')), 300000);
   const berichte = alleBerichte.filter(b => inSaison(b.datum, saison));
   const ausgang = b => b.tp_wir == null ? (b.mp_wir == null ? null : b.mp_wir > b.mp_gegner ? 'S' : b.mp_wir < b.mp_gegner ? 'N' : 'U')
     : b.tp_wir > b.tp_gegner ? 'S' : b.tp_wir < b.tp_gegner ? 'N' : 'U';
@@ -3517,6 +3555,7 @@ async function jhvBericht(saison) {
 
 async function verwaltung() {
   const orte = await pruef(sb.from('spielorte').select('*').order('name'));
+  const fehler = (await sb.from('fehler_log').select('*').order('zeit', { ascending: false }).limit(50)).data ?? [];
   const wartend = (await sb.from('bericht_pdfs').select('ks_spiel_id', { count: 'exact', head: true }).eq('verworfen', false)).count ?? 0;
   inhalt(`<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">⚙️ Verwaltung</h2>
     <div class="gruppe-titel">Spielbetrieb</div>
@@ -3540,6 +3579,10 @@ async function verwaltung() {
       <label class="check"><input type="checkbox" id="csvErsetzen"> Vorhandenen Spielplan vorher löschen (Aufstellungen gehen verloren)</label>
       <button class="btn" id="csvImport">Importieren</button></details>` : ''}
     <div class="gruppe-titel">Daten</div>
+    <details class="karte" id="fehlerBox"><summary>🐞 Fehlerprotokoll (${fehler.length}${fehler.length === 50 ? '+' : ''})</summary>
+      <p class="klein">Stürzt die App bei einem Mitglied ab, landet die Fehlermeldung hier, mit Version, Bereich und Gerät, ohne Inhalte. Je Sitzung höchstens 5 Meldungen; Funklöcher werden nicht gemeldet.</p>
+      ${fehler.length ? fehler.map(f => `<div class="fehlerz"><b>${esc(f.meldung)}</b><small>${f.zeit ? new Date(f.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : 'gerade eben'} · v${esc(f.version)} · ${esc(f.seite || '–')} · ${esc(person(f.profile_id) ? person(f.profile_id).vorname : 'unbekannt')} · ${esc(geraetKurz(f.geraet))}</small>
+        ${f.stack ? `<details><summary class="klein">Details</summary><pre>${esc(f.stack)}</pre></details>` : ''}</div>`).join('') + '<button class="btn zweit klein" id="fehlerLeeren">Protokoll leeren</button>' : '<p class="klein">Keine Fehler gemeldet.</p>'}</details>
     <div class="karte"><h3>Datensicherung</h3>
       <p class="klein">Automatisch jeden Sonntag nachts, die letzten 12 bleiben erhalten.</p>
       <details class="hilfe"><summary>ℹ️ Was schützt die Sicherung?</summary><p class="klein">Jede Sicherung lässt sich als Excel-Datei herunterladen. Die Sicherungen liegen in derselben Datenbank; sie schützen vor versehentlichem Löschen, aber nicht vor dem Verlust des ganzen Projekts. Deshalb zusätzlich am Saisonende eine Excel-Datei herunterladen und aufheben.</p></details>
@@ -3592,6 +3635,10 @@ async function verwaltung() {
     });
   };
   ladeSicherungen();
+  $('#fehlerLeeren')?.addEventListener('click', async () => {
+    if (!confirm('Fehlerprotokoll leeren?')) return;
+    await pruef(sb.from('fehler_log').delete().gte('id', 0), 'Geleert'); verwaltung();
+  });
   $('#sicherungJetzt')?.addEventListener('click', async e => {
     e.target.disabled = true;
     const { error } = await sb.rpc('sicherung_jetzt');

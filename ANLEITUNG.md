@@ -184,7 +184,11 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Vereinsshop:** Das Taschen-Symbol oben neben „SKC Nordrach“ öffnet den JAKO-Teamshop des Vereins (team.jako.com) in einem neuen Fenster. Die Adresse steht in `js/app.js` (`SHOP_URL`).
 
-**Schneller Start und Funkloch:** Die Programmdateien liegen nach dem ersten Laden auf dem Gerät; die App startet daraus sofort und holt nur die Startseite neu, damit Updates ankommen. Daten werden immer frisch geladen; antwortet der Server nicht innerhalb von 5 Sekunden (z. B. schlechtes Netz in der Halle), zeigt die App die zuletzt auf diesem Gerät geladenen Daten. Beim Abmelden werden diese gelöscht.
+**Schneller Start und Funkloch:** Die Programmdateien liegen nach dem ersten Laden auf dem Gerät; die App startet daraus sofort und holt nur die Startseite neu, damit Updates ankommen. Daten werden immer frisch geladen; antwortet der Server nicht innerhalb von 5 Sekunden (z. B. schlechtes Netz in der Halle), zeigt die App die zuletzt auf diesem Gerät geladenen Daten. Beim Abmelden werden diese gelöscht. Große, selten geänderte Daten (Spielplan mit Aufstellungen und Fahrten, alle Spielberichte und Einzelergebnisse) hält die App zusätzlich kurz im Speicher: den Spielplan 1 Minute, Spielberichte und Ergebnisse 5 Minuten. Speichert man selbst etwas in diesen Tabellen, wird der Zwischenspeicher sofort verworfen, ebenso jedes Mal, wenn die App wieder in den Vordergrund kommt. Änderungen anderer Mitglieder erscheinen also spätestens nach dieser Zeit oder beim nächsten Öffnen der App.
+
+**Fehlerprotokoll:** Stürzt die App bei jemandem ab, speichert sie die Fehlermeldung mit Zeit, Version, Bereich, Gerätetyp und Mitglied in der Tabelle `fehler_log` (keine eingegebenen Inhalte, höchstens 5 Meldungen pro Sitzung, Netzwerkabbrüche werden nicht gemeldet). Amtsträger sehen die letzten 50 unter 👤 → Verwaltung → Daten → „🐞 Fehlerprotokoll“ und können es leeren. Einträge älter als 90 Tage löscht die Datenbank selbst.
+
+**Kopfzeile:** Auf schmalen Handys (bis 480 px Breite) zeigen Mitglieder und Profil oben nur ihr Symbol, damit „SKC Nordrach“ in eine Zeile passt.
 
 **Sicherheit der Datenbank:** Alle Zugriffsregeln gelten nur für angemeldete Nutzer; die Prüffunktionen (`ist_mitglied()` usw.) sind ohne Anmeldung nicht aufrufbar. Im Supabase-Dashboard unter Authentication → Passwortschutz kann zusätzlich „Leaked password protection“ eingeschaltet werden (je nach Tarif verfügbar).
 
