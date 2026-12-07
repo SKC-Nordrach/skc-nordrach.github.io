@@ -1005,3 +1005,14 @@ create trigger fehler_log_aufraeumen after insert on public.fehler_log for each 
 
 -- ===== Notiz je Position in der Aufstellung (v90) =====
 alter table public.aufstellung add column if not exists notiz text not null default '' check (length(notiz) <= 60);
+-- Aufgestellte setzen ihre eigene Notiz (nur bei sich, nur bis Spielbeginn)
+create or replace function public.aufstellung_notiz(spiel bigint, text_ text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.ist_mitglied() then raise exception 'Nur für Mitglieder'; end if;
+  if exists (select 1 from spiele where id = spiel and anpfiff < now()) then raise exception 'Das Spiel hat schon begonnen'; end if;
+  update aufstellung set notiz = left(btrim(coalesce(text_, '')), 60) where spiel_id = spiel and profile_id = auth.uid();
+  if not found then raise exception 'Du bist in diesem Spiel nicht aufgestellt'; end if;
+end $$;
+revoke all on function public.aufstellung_notiz(bigint, text) from public, anon;
+grant execute on function public.aufstellung_notiz(bigint, text) to authenticated;

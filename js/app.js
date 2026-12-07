@@ -1045,7 +1045,7 @@ async function spiele() {
       ${s.hinweis ? `<p class="klein hinweiszeile">ℹ️ ${esc(s.hinweis)}</p>` : ''}
       <div class="fakten">${fakten.map(([w, t]) => `<div><b>${w}</b><small>${t}</small></div>`).join('')}</div>
       ${bearbeiten ? aufstellungEditor(s, leute, rueck) : `
-        <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}${a.notiz ? ` <span class="aufn">· ${esc(a.notiz)}</span>` : ''}${formKurz(a.profile_id)}</li>`).join('')
+        <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}${a.notiz ? ` <span class="aufn">· ${esc(a.notiz)}</span>` : ''}${formKurz(a.profile_id)}${eigeneNotiz(s, a)}</li>`).join('')
           : '<li class="frei">Aufstellung noch offen</li>'}</ol>`}
       ${statistik(s, leute)}
       ${s.heim ? '' : klapp('mf' + s.id, `🚗 Mitfahrbörse · ${angS.length ? `${angS.length} ${angS.length === 1 ? 'Fahrt' : 'Fahrten'}, ${freiPl} ${freiPl === 1 ? 'Platz' : 'Plätze'} frei` : 'noch keine Fahrt'}`, mitfahrBlock(s, angS, mitS))}
@@ -1212,6 +1212,14 @@ async function spiele() {
   });
   // Vorschlag: Zusagen der Stammmannschaft nach Saisonschnitt; Lücken mit Spielern ohne Stammmannschaft
   // bzw. mit Überzähligen anderer Mannschaften füllen. ❔ und ❌ werden nicht eingeplant.
+  document.querySelectorAll('[data-eignotiz]').forEach(b => b.onclick = () => { S.sub.notizOffen = +b.dataset.eignotiz; spiele(); });
+  document.querySelector('[data-notizzu]')?.addEventListener('click', () => { S.sub.notizOffen = null; spiele(); });
+  document.querySelectorAll('form.eignotiz').forEach(f => { f.querySelector('input').focus(); f.onsubmit = async e => {
+    e.preventDefault();
+    const { error } = await sb.rpc('aufstellung_notiz', { spiel: +f.dataset.sid, text_: f.elements.t.value });
+    if (error) return toast(error.message, true);
+    zwischenWeg('aufstellung'); S.sub.notizOffen = null; toast('Notiz gespeichert'); spiele();
+  }; });
   $('#aufVorschlag')?.addEventListener('click', () => {
     const sid = S.sub.bearbeite, s = spListe.find(x => x.id === sid), anz = m => m === 3 ? 4 : 6;
     const heute = spListe.filter(x => x.spieltag === st);
@@ -1420,6 +1428,14 @@ function formTabelle(rueck) {
       <td>${f.letzte.slice().reverse().map(x => x.ges).join(' · ') || '–'}</td><td>${f.schnitt != null ? Math.round(f.schnitt) : '–'} ${formPfeil(f)}</td>
       <td>${f.tr != null ? Math.round(f.tr) : '–'}</td></tr>`; }).join('')}</tbody></table></div>
     <p class="klein">▲ letzte 3 Spiele mindestens 8 Holz über dem Saisonschnitt, ▼ mindestens 8 darunter (ab 3 Saisonspielen). Tr.: Trainingsschnitt pro 120 Wurf der letzten 6 Wochen.</p></details>`;
+}
+
+// Eigene Notiz eines Aufgestellten (bis Spielbeginn), z. B. „komme 15 Min später“
+function eigeneNotiz(s, a) {
+  if (a.profile_id !== S.ich.id || (s.anpfiff && new Date(s.anpfiff) < new Date())) return '';
+  if (S.sub.notizOffen !== s.id) return ` <button class="link klein eignotizknopf" data-eignotiz="${s.id}">${a.notiz ? '✏️ ändern' : '✏️ Notiz'}</button>`;
+  return `<form class="eignotiz zeile" data-sid="${s.id}"><input name="t" maxlength="60" value="${esc(a.notiz ?? '')}" placeholder="z. B. komme 15 Min später" aria-label="Deine Notiz">
+    <button class="btn klein">OK</button><button type="button" class="link klein" data-notizzu>abbrechen</button></form>`;
 }
 
 function aufstellungEditor(s, leute, rueck) {

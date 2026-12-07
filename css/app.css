@@ -739,3 +739,5 @@ header .vname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; 
 .aufedit .zeile select { flex: 1 1 58%; min-width: 0; }
 .aufedit .zeile .aufnotiz { flex: 1 1 42%; min-width: 0; font-size: 14px; }
 .aufn { color: var(--grau); font-size: 13px; font-style: italic; }
+.eignotizknopf { margin-left: 4px; font-size: 13px; }
+form.eignotiz { margin: 6px 0 2px; } form.eignotiz input { flex: 1; min-width: 0; font-size: 14px; }
