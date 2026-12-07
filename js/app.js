@@ -1094,8 +1094,10 @@ async function spiele() {
       doc.setDrawColor(...SCHWARZ); doc.setLineWidth(0.25); doc.rect(x, y, w, h);
       if (text === '' || text == null) return;
       doc.setFont('helvetica', o.bold ? 'bold' : 'normal'); doc.setFontSize(o.size ?? 9);
+      // passen: Schrift verkleinern, bis der Text in eine Zeile passt (Namen nie umbrechen)
+      if (o.passen) { let g = o.size ?? 9; while (g > 6.5 && doc.getTextWidth(String(text)) > w - 3) doc.setFontSize(g -= 0.5); o = { ...o, size: g }; }
       doc.setTextColor(...(o.color ?? SCHWARZ));
-      const zeilen = doc.splitTextToSize(String(text), w - 2);
+      const zeilen = o.passen ? [String(text)] : doc.splitTextToSize(String(text), w - 2);
       const lh = (o.size ?? 9) * 0.40;
       const ty = y + h / 2 - (zeilen.length - 1) * lh / 2 + (o.size ?? 9) * 0.13;
       const tx = o.align === 'left' ? x + 1.5 : o.align === 'right' ? x + w - 1.5 : x + w / 2;
@@ -1105,7 +1107,7 @@ async function spiele() {
     const nn = id => { const p = person(id); return p ? `${p.nachname} ${p.vorname}` : '?'; };
     const block = (m, x, y, w) => {
       const s = tagSp.find(t => t.mannschaft === m);
-      const c1 = 16, c3 = w * 0.41, c2 = w - c1 - c3;
+      const c1 = 16, c3 = w * 0.36, c2 = w - c1 - c3;
       let yy = y;
       zelle(x, yy, w, 9, `Mannschaft ${m} (${MANNSCHAFTEN[m]})`, { bold: true, size: 14 }); yy += 9;
       if (!s) { zelle(x, yy, w, 14, 'spielfrei', { size: 11, color: [120, 120, 120] }); return; }
@@ -1115,7 +1117,7 @@ async function spiele() {
       zelle(x + c1 + c2, yy, c3, 10, `Spieltag ${s.spieltag}`, { fill: farbe, color: [255, 255, 255], bold: true, size: 9 }); yy += 10;
       zelle(x, yy, c1, 10, 'Gegner', { bold: true, size: 8 });
       zelle(x + c1, yy, c2, 10, s.gegner, { bold: true, size: 9.5 });
-      zelle(x + c1 + c2, yy, c3, 10, s.anpfiff ? `${new Date(s.anpfiff).toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit', year: 'numeric' })} ${fZeit(s.anpfiff)}` : '', { size: 12 }); yy += 10;
+      zelle(x + c1 + c2, yy, c3, 10, s.anpfiff ? `${new Date(s.anpfiff).toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit', year: 'numeric' })} ${fZeit(s.anpfiff)}` : '', { size: 12, passen: true }); yy += 10;
       zelle(x, yy, c1, 4.5, 'Nr.', { size: 6.5 }); zelle(x + c1, yy, c2, 4.5, 'Name', { size: 6.5 }); zelle(x + c1 + c2, yy, c3, 4.5, 'info', { size: 6.5 }); yy += 4.5;
       const leute = auf.filter(a => a.spiel_id === s.id);
       const fahrerIds = new Set(fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id));
@@ -1124,14 +1126,14 @@ async function spiele() {
       for (let p = 1; p <= 6; p++) {
         const a = leute.find(l => l.position === p), fill = p % 2 === 0 ? GRAU : null;
         zelle(x, yy, c1, 6.3, p <= anzahl ? p : '', { bold: true, size: 13, fill });
-        zelle(x + c1, yy, c2, 6.3, a ? nn(a.profile_id) : '', { bold: true, size: 11, align: 'left', fill });
+        zelle(x + c1, yy, c2, 6.3, a ? nn(a.profile_id) : '', { bold: true, size: 11, align: 'left', fill, passen: true });
         zelle(x + c1 + c2, yy, c3, 6.3, a ? info(a.profile_id) : '', { size: 8.5, fill }); yy += 6.3;
       }
       const ersatz = leute.filter(l => l.position >= 7).sort((a, b) => a.position - b.position);
       for (let i = 0; i < 2; i++) {
         const a = ersatz[i];
         zelle(x, yy, c1, 8, 'Ersatz', { bold: true, size: 9.5 });
-        zelle(x + c1, yy, c2, 8, a ? nn(a.profile_id) : '', { bold: true, size: 11, align: 'left' });
+        zelle(x + c1, yy, c2, 8, a ? nn(a.profile_id) : '', { bold: true, size: 11, align: 'left', passen: true });
         zelle(x + c1 + c2, yy, c3, 8, a ? info(a.profile_id) : '', { size: 8.5 }); yy += 8;
       }
       if (s.heim) {
