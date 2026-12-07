@@ -88,20 +88,31 @@ Deno.serve(async (req) => {
 
   try {
     // Vom Admin abgeschaltete Push-Arten (Tabelle einstellungen, Schlüssel push_aus); Test-Pushs laufen immer
+    // manuell: der Admin löst eine automatische Push-Art per Knopf sofort aus (ohne Uhrzeit-Prüfung, auch wenn sie abgeschaltet ist)
+    const MANUELL = ["training", "erinnerung", "rueckmeldung", "spieltag", "geburtstag", "aufgaben"];
+    const manuell = body.jetzt === true;
     const art = String(body.art ?? body.typ ?? "");
-    if (art && !body.test) {
+    if (art && !body.test && !manuell) {
       const { data: e } = await admin.from("einstellungen").select("wert").eq("schluessel", "push_aus").maybeSingle();
       if (Array.isArray(e?.wert) && e.wert.includes(art)) return antwort({ abgeschaltet: art });
     }
     const cron = req.headers.get("x-cron-secret");
-    if (cron) {
-      if (cron !== Deno.env.get("CRON_SECRET")) return antwort({ fehler: "Falsches Cron-Geheimnis" }, 403);
+    if (!cron && manuell) {
+      const { data: u } = await admin.auth.getUser((req.headers.get("Authorization") ?? "").replace("Bearer ", ""));
+      const { data: ich } = u?.user ? await admin.from("profiles").select("admin, freigegeben").eq("id", u.user.id).single() : { data: null };
+      if (!ich?.admin || !ich.freigegeben) return antwort({ fehler: "Nur der Admin darf Pushs manuell auslösen" }, 403);
+      if (!MANUELL.includes(body.typ)) return antwort({ fehler: "Diese Art kann nicht manuell ausgelöst werden" }, 400);
+    }
+    if (cron || manuell) {
+      if (cron && cron !== Deno.env.get("CRON_SECRET")) return antwort({ fehler: "Falsches Cron-Geheimnis" }, 403);
       const b = berlin();
 
       if (body.typ === "training") {
         // Cron läuft um 10 und 11 Uhr UTC: nur senden, wenn es in Deutschland Sonntag 12 Uhr ist
-        if (b.wd !== "Sun" || b.h !== 12) return antwort({ uebersprungen: true, berlin: b });
-        const di = berlin(new Date(Date.now() + 2 * 864e5));
+        if ((b.wd !== "Sun" || b.h !== 12) && !manuell) return antwort({ uebersprungen: true, berlin: b });
+        // normal Sonntag -> Dienstag in 2 Tagen; manuell der nächste Dienstag (heute, falls Dienstag)
+        const WT: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+        const di = berlin(new Date(Date.now() + (manuell ? (2 - WT[b.wd] + 7) % 7 : 2) * 864e5));
         // Passive Mitglieder trainieren nicht und bekommen die Umfrage nicht
         const { data: aktive, error } = await admin.from("profiles").select("id").eq("freigegeben", true).neq("rolle", "passiv");
         if (error) throw error;
@@ -119,7 +130,7 @@ Deno.serve(async (req) => {
 
       if (body.typ === "erinnerung") {
         // Cron läuft um 16 und 17 Uhr UTC: nur um 18 Uhr deutscher Zeit senden
-        if (b.h !== 18 && !body.test) return antwort({ uebersprungen: true, berlin: b });
+        if (b.h !== 18 && !body.test && !manuell) return antwort({ uebersprungen: true, berlin: b });
         const morgen = berlin(new Date(Date.now() + 864e5)).iso;
         const von = new Date(Date.now() - 864e5).toISOString(), bis = new Date(Date.now() + 3 * 864e5).toISOString();
         const { data: spiele, error } = await admin.from("spiele")
@@ -141,7 +152,7 @@ Deno.serve(async (req) => {
         return antwort({ morgen, ergebnis });
       }
       if (body.typ === "rueckmeldung") {
-        if ((b.wd !== "Mon" || b.h !== 18) && !body.test) return antwort({ uebersprungen: true, berlin: b });
+        if ((b.wd !== "Mon" || b.h !== 18) && !body.test && !manuell) return antwort({ uebersprungen: true, berlin: b });
         const { data: naechste, error } = await admin.from("spiele").select("spieltag, anpfiff")
           .gte("anpfiff", new Date().toISOString()).lte("anpfiff", new Date(Date.now() + 7 * 864e5).toISOString())
           .order("anpfiff").limit(1);
@@ -163,7 +174,7 @@ Deno.serve(async (req) => {
       }
       if (body.typ === "aufgaben") {
         // 8 Uhr deutscher Zeit (Cron 6 und 7 Uhr UTC): Erinnerung an offene Aufgaben, 2 Tage vorher und am Fälligkeitstag
-        if (b.h !== 8 && !body.test) return antwort({ uebersprungen: true, berlin: b });
+        if (b.h !== 8 && !body.test && !manuell) return antwort({ uebersprungen: true, berlin: b });
         const in2 = berlin(new Date(Date.now() + 2 * 864e5)).iso;
         const { data: auf, error } = await admin.from("aufgaben").select("titel, zustaendig, faellig")
           .eq("erledigt", false).not("zustaendig", "is", null).in("faellig", [b.iso, in2]);
@@ -179,7 +190,7 @@ Deno.serve(async (req) => {
       }
       if (body.typ === "spieltag") {
         // Cron 5:30 und 6:30 UTC: nur um 7 Uhr deutscher Zeit senden
-        if (b.h !== 7 && !body.test) return antwort({ uebersprungen: true, berlin: b });
+        if (b.h !== 7 && !body.test && !manuell) return antwort({ uebersprungen: true, berlin: b });
         const key = Deno.env.get("TOMTOM_KEY");
         const tag = body.test && body.tag ? String(body.tag) : b.iso;
         const { data: spiele, error } = await admin.from("spiele")
@@ -270,7 +281,7 @@ Deno.serve(async (req) => {
       }
       if (body.typ === "geburtstag") {
         // 8 Uhr deutscher Zeit: Geburtstage und runde Vereinsjubiläen (Cron 6 und 7 Uhr UTC)
-        if (b.h !== 8 && !body.test) return antwort({ uebersprungen: true, berlin: b });
+        if (b.h !== 8 && !body.test && !manuell) return antwort({ uebersprungen: true, berlin: b });
         const { data: leute, error } = await admin.from("profiles").select("id, vorname, nachname, geburtstag, eintritt, freigegeben");
         if (error) throw error;
         const jahr = Number(b.jahr), md = `${b.monat}-${b.tag}`;

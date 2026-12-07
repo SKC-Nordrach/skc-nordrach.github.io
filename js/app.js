@@ -147,9 +147,22 @@ async function pushSchalterHtml() {
   const aus = new Set((await sb.from('einstellungen').select('wert').eq('schluessel', 'push_aus').maybeSingle()).data?.wert ?? []);
   return `<details class="karte" id="pushSchalter"><summary>🔔 Push-Benachrichtigungen (nur Admin)${aus.size ? ` · ${aus.size} aus` : ''}</summary>
     <p class="klein">Abgeschaltete Arten verschickt die App an niemanden mehr, egal was der Einzelne unter Profil → Push gewählt hat. Der Test-Push geht immer.</p>
-    ${PUSH_ARTEN.map(([g, l]) => `<p class="klein fett">${g}</p>${l.map(([k, t]) => `<label class="check"><input type="checkbox" data-pushart="${k}" ${aus.has(k) ? '' : 'checked'}> ${t}</label>`).join('')}`).join('')}</details>`;
+    ${PUSH_ARTEN.map(([g, l]) => `<p class="klein fett">${g}</p>${l.map(([k, t]) => `<div class="pushzeile"><label class="check"><input type="checkbox" data-pushart="${k}" ${aus.has(k) ? '' : 'checked'}> ${t}</label>${PUSH_MANUELL.includes(k) ? `<button type="button" class="btn zweit klein" data-pushjetzt="${k}">Jetzt senden</button>` : ''}</div>`).join('')}`).join('')}
+    <p class="klein">„Jetzt senden“ löst die automatische Nachricht sofort aus, mit dem Inhalt, den sie zur geplanten Zeit hätte, auch wenn sie oben abgeschaltet ist. Trainingsumfrage: für den nächsten Dienstag; Erinnerung: Spiele von morgen; Spieltags-Ansage: Spiele von heute.</p></details>`;
 }
+const PUSH_MANUELL = ['training', 'erinnerung', 'rueckmeldung', 'spieltag', 'geburtstag', 'aufgaben'];
 function bindePushSchalter() {
+  document.querySelectorAll('[data-pushjetzt]').forEach(b => b.onclick = async () => {
+    const name = PUSH_ARTEN.flatMap(([, l]) => l).find(([k]) => k === b.dataset.pushjetzt)[1];
+    if (!confirm(`„${name}“ jetzt an alle Empfänger senden?`)) return;
+    b.disabled = true; b.textContent = 'Wird gesendet …';
+    const { data, error } = await sb.functions.invoke('push', { body: { typ: b.dataset.pushjetzt, jetzt: true } });
+    // Anzahl gesendeter Nachrichten aus der (je nach Art verschachtelten) Antwort zusammenzählen
+    const zaehle = o => !o || typeof o !== 'object' ? 0 : (typeof o.gesendet === 'number' ? o.gesendet : 0) + Object.values(o).reduce((a, v) => a + (typeof v === 'object' ? zaehle(v) : 0), 0);
+    if (error || data?.fehler) toast('Fehler: ' + (data?.fehler ?? error.message), true);
+    else { const n = zaehle(data); toast(n ? `Gesendet an ${n} ${n === 1 ? 'Gerät' : 'Geräte'}` : data?.kein_spieltag ? 'Kein Spieltag in den nächsten 7 Tagen' : 'Keine Empfänger für diese Nachricht (z. B. kein Spiel, niemand fällig)', !n); }
+    b.disabled = false; b.textContent = 'Jetzt senden';
+  });
   document.querySelectorAll('[data-pushart]').forEach(c => c.onchange = async () => {
     const aus = [...document.querySelectorAll('[data-pushart]')].filter(x => !x.checked).map(x => x.dataset.pushart);
     await pruef(sb.from('einstellungen').upsert({ schluessel: 'push_aus', wert: aus, geaendert: new Date().toISOString(), geaendert_von: S.ich.id }), c.checked ? 'Eingeschaltet' : 'Abgeschaltet');
