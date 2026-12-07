@@ -13,7 +13,7 @@
 //   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
 //   meldet dem Vorstand, wenn ein Aufgestellter absagt
-// Aufruf 3b: aus der App durch einen Aufgestellten -> { typ: "notiz", spiel } meldet seine Notiz an Vorstände und Sportwarte
+// Aufruf 3b: aus der App durch einen Aufgestellten -> { typ: "notiz", spiel } meldet seine Notiz an Vorstände, Sportwarte und die Mitspieler
 // Aufruf 4: aus der App durch einen noch nicht Freigeschalteten -> { typ: "registrierung" }
 //   meldet dem Vorstand die neue Registrierung (höchstens einmal pro Tag)
 import webpush from "npm:web-push@3.6.7";
@@ -397,16 +397,21 @@ Deno.serve(async (req) => {
       return antwort(await sende("🔧 Meldung zur Kegelbahn", `${a.titel.replace(/^🔧 Bahn: /, "")} – von ${p.vorname ?? "?"}`.slice(0, 200), "./?tab=profil&seite=aufgaben", an));
     }
 
-    // Notiz eines Aufgestellten (z. B. „komme später“): Vorstände und Sportwarte informieren
+    // Notiz eines Aufgestellten (z. B. „komme später“): Vorstände, Sportwarte und Mitspieler informieren
     if (body.typ === "notiz") {
       if (!p?.freigegeben) return antwort({ fehler: "Nicht freigeschaltet" }, 403);
       const { data: a } = await admin.from("aufstellung").select("notiz, position, spiele(mannschaft, gegner, anpfiff)")
         .eq("spiel_id", body.spiel).eq("profile_id", u.user.id).maybeSingle();
       if (!a?.notiz) return antwort({ kein_alarm: true });
       const sp = a.spiele as unknown as { mannschaft: number; gegner: string; anpfiff: string } | null;
-      const { data: leute } = await admin.from("profiles").select("id, rolle, amt, admin, freigegeben").eq("freigegeben", true);
-      const an = (leute ?? []).filter((l) => istAmt(l, AMT_S) && l.id !== u.user.id).map((l) => l.id);
-      if (!an.length) return antwort({ kein_alarm: "kein Vorstand" });
+      const [{ data: leute }, { data: team }] = await Promise.all([
+        admin.from("profiles").select("id, rolle, amt, admin, freigegeben").eq("freigegeben", true),
+        admin.from("aufstellung").select("profile_id").eq("spiel_id", body.spiel),
+      ]);
+      // Vorstände, Sportwarte und die anderen Aufgestellten desselben Spiels
+      const an = [...new Set([...(leute ?? []).filter((l) => istAmt(l, AMT_S)).map((l) => l.id), ...(team ?? []).map((t) => t.profile_id)])]
+        .filter((id) => id !== u.user.id);
+      if (!an.length) return antwort({ kein_alarm: "niemand" });
       const wann = sp?.anpfiff ? `${berlin(new Date(sp.anpfiff)).tag}.${berlin(new Date(sp.anpfiff)).monat}.` : "";
       return antwort(await sende(`📝 ${p.vorname ?? ""} ${p.nachname ?? ""}`.trim(),
         `${a.notiz} – ${sp ? `${MANNSCHAFTEN[sp.mannschaft]} gegen ${sp.gegner} ${wann}` : "Aufstellung"}${a.position === 7 ? " (Ersatz)" : ` (Pos. ${a.position})`}`.slice(0, 200), "./?tab=spiele", an));
