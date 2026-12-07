@@ -132,8 +132,33 @@ async function pruef(res, ok) {
 // kat: Kategorie, die jeder unter 👤 → Push abschalten kann (ohne kat geht die Nachricht immer raus)
 const PUSH_KATEGORIEN = [['training', 'Trainingsumfrage am Sonntag'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Erinnerung zum Zu-/Absagen (Montag)'],
   ['news', 'Nachrichten und Abstimmungen'], ['ergebnisse', 'Ergebnisse und Bestleistungen'], ['termine', 'Vereinstermine'], ['geburtstag', 'Geburtstage und Jubiläen']];
-async function sendePush(titel, text, url = '/', an = null, kat = null) {
-  const { error } = await sb.functions.invoke('push', { body: { titel, text, url, an, kat } });
+// Push-Arten, die der Admin unter Verwaltung vereinsweit abschalten kann (einstellungen.push_aus)
+const PUSH_ARTEN = [
+  ['Automatisch', [['training', 'Trainingsumfrage (Sonntag 12 Uhr)'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Montags-Erinnerung zum Zu-/Absagen'],
+    ['spieltag', 'Spieltags-Ansage um 7 Uhr (Wetter, Fahrzeit)'], ['stau', 'Stau-Hinweis vor Auswärtsfahrten'], ['geburtstag', 'Geburtstage und Jubiläen'], ['aufgaben', 'Erinnerung an fällige Aufgaben']]],
+  ['Vom Vorstand ausgelöst', [['aufstellung', 'Aufstellung an die Eingeteilten'], ['news', 'Nachrichten und Abstimmungen'], ['termine', 'Vereinstermine'],
+    ['ergebnisse', 'Ergebnisse und Wochenend-Rückblick'], ['bestleistung', 'Bestleistungen'], ['arbeitseinsatz', 'Einteilung zum Arbeitseinsatz'],
+    ['fehlwurf', 'Erinnerung an offenes Fehlwurf-Geld'], ['aufgabe_neu', 'Neue Aufgabe an den Zuständigen'], ['bahn_erledigt', 'Bahnmeldung erledigt (an den Melder)']]],
+  ['Von Mitgliedern ausgelöst', [['absage', 'Absage-Alarm an Vorstand und Sportwarte'], ['notiz', 'Notiz eines Aufgestellten'], ['bahnmeldung', 'Problem an der Bahn gemeldet'],
+    ['registrierung', 'Neue Registrierung an den Vorstand']]],
+];
+async function pushSchalterHtml() {
+  if (!S.ich.admin) return '';
+  const aus = new Set((await sb.from('einstellungen').select('wert').eq('schluessel', 'push_aus').maybeSingle()).data?.wert ?? []);
+  return `<details class="karte" id="pushSchalter"><summary>🔔 Push-Benachrichtigungen (nur Admin)${aus.size ? ` · ${aus.size} aus` : ''}</summary>
+    <p class="klein">Abgeschaltete Arten verschickt die App an niemanden mehr, egal was der Einzelne unter Profil → Push gewählt hat. Der Test-Push geht immer.</p>
+    ${PUSH_ARTEN.map(([g, l]) => `<p class="klein fett">${g}</p>${l.map(([k, t]) => `<label class="check"><input type="checkbox" data-pushart="${k}" ${aus.has(k) ? '' : 'checked'}> ${t}</label>`).join('')}`).join('')}</details>`;
+}
+function bindePushSchalter() {
+  document.querySelectorAll('[data-pushart]').forEach(c => c.onchange = async () => {
+    const aus = [...document.querySelectorAll('[data-pushart]')].filter(x => !x.checked).map(x => x.dataset.pushart);
+    await pruef(sb.from('einstellungen').upsert({ schluessel: 'push_aus', wert: aus, geaendert: new Date().toISOString(), geaendert_von: S.ich.id }), c.checked ? 'Eingeschaltet' : 'Abgeschaltet');
+    const sum = $('#pushSchalter summary'); if (sum) sum.textContent = `🔔 Push-Benachrichtigungen (nur Admin)${aus.length ? ` · ${aus.length} aus` : ''}`;
+  });
+}
+// art: Push-Art (PUSH_ARTEN)
+async function sendePush(titel, text, url = '/', an = null, kat = null, art = null) {
+  const { error } = await sb.functions.invoke('push', { body: { titel, text, url, an, kat, art } });
   if (error) toast('Push konnte nicht gesendet werden: ' + error.message, true);
 }
 async function ladeMitglieder() {
@@ -366,7 +391,7 @@ async function news() {
   $('#newsForm')?.addEventListener('submit', async e => {
     e.preventDefault(); const f = formDaten(e.target);
     await pruef(sb.from('news').insert({ titel: f.titel, text: f.text, erstellt_von: S.ich.id }), 'Veröffentlicht');
-    if (f.push) await sendePush(f.titel, f.text.slice(0, 120), '?tab=news', null, 'news');
+    if (f.push) await sendePush(f.titel, f.text.slice(0, 120), '?tab=news', null, 'news', 'news');
     news();
   });
   start.binde();
@@ -616,7 +641,7 @@ function bindeTermine(termine, antworten, neu = termineTab) {
     const alt = S.sub.terminEdit;
     if (alt) await pruef(sb.from('termine').update(felder).eq('id', alt.id), 'Termin gespeichert');
     else await pruef(sb.from('termine').insert({ ...felder, erstellt_von: S.ich.id }), 'Termin angelegt');
-    if (f.push) await sendePush(`📅 ${alt ? 'Geändert: ' : ''}${f.titel.trim()}`, `${terminZeit(t)}${f.ort ? ', ' + f.ort.trim() : ''}. ${alt ? 'Bitte die neuen Angaben in der App ansehen.' : 'Bitte in der App zu- oder absagen.'}`, '?tab=einsatz&sub=termine', null, 'termine');
+    if (f.push) await sendePush(`📅 ${alt ? 'Geändert: ' : ''}${f.titel.trim()}`, `${terminZeit(t)}${f.ort ? ', ' + f.ort.trim() : ''}. ${alt ? 'Bitte die neuen Angaben in der App ansehen.' : 'Bitte in der App zu- oder absagen.'}`, '?tab=einsatz&sub=termine', null, 'termine', 'termine');
     if (alt) S.sub.springe = `[data-termin-karte="${alt.id}"]`;
     S.sub.terminEdit = null;
     neu();
@@ -680,7 +705,7 @@ function bindeUmfragen(umfragen, stimmen) {
     if (optionen.length < 2) return toast('Bitte mindestens zwei Antworten eintragen.', true);
     await pruef(sb.from('umfragen').insert({ frage: f.frage.trim(), optionen, mehrfach: !!f.mehrfach,
       ende: f.ende ? new Date(f.ende).toISOString() : null, erstellt_von: S.ich.id }), 'Abstimmung gestartet');
-    if (f.push) await sendePush('Neue Abstimmung', f.frage.trim().slice(0, 150), '?tab=news', null, 'news');
+    if (f.push) await sendePush('Neue Abstimmung', f.frage.trim().slice(0, 150), '?tab=news', null, 'news', 'news');
     news();
   });
   document.querySelectorAll('[data-u]').forEach(b => b.onclick = async () => {
@@ -1257,7 +1282,7 @@ async function spiele() {
     if (fd.get('push') === 'on' && zeilen.length) {
       const s = spListe.find(x => x.id === sid), o = ort(s.spielort_id);
       const ab = !s.heim && o ? ` Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))} Uhr Hansjakob-Halle.` : s.heim ? ` Treffpunkt ${fZeit(ankunft(s.anpfiff))} Uhr im Kegelstüble.` : '';
-      await sendePush(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, `Du bist eingeteilt: ${s.heim ? 'Heimspiel' : 'Auswärts'} gegen ${s.gegner}, ${fDatum(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr.${ab}`, '?tab=spiele', zeilen.map(z => z.profile_id));
+      await sendePush(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, `Du bist eingeteilt: ${s.heim ? 'Heimspiel' : 'Auswärts'} gegen ${s.gegner}, ${fDatum(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr.${ab}`, '?tab=spiele', zeilen.map(z => z.profile_id), null, 'aufstellung');
     }
     S.sub.bearbeite = null; spiele();
   });
@@ -1719,7 +1744,7 @@ async function schnitt() {
       if (!mit.length) return toast('Niemand mit offenem Betrag hat ein Konto in der App.', true);
       if (!confirm(`${mit.length} ${mit.length === 1 ? 'Mitglied bekommt' : 'Mitglieder bekommen'} eine Push-Nachricht mit ihrem offenen Betrag (jeder sieht nur seinen eigenen).${ohne.length ? `\n\nOhne Konto, bitte persönlich ansprechen: ${ohne.map(r => r.name).join(', ')}` : ''}\n\nJetzt senden?`)) return;
       const knopf = $('#fwErinnern'); knopf.disabled = true; knopf.textContent = 'Wird gesendet …';
-      for (const r of mit) await sendePush(`💶 Fehlwurf-Geld ${sw.saison}`, `Bei dir sind noch ${euro(r.summe)} offen. Bitte ${S.mitglieder.find(m => m.amt === 'kassierer')?.geschlecht === 'w' ? 'bei der Kassiererin' : 'beim Kassierer'} bezahlen. Danke!`, '?tab=kasse&sub=konto', [r.p.id]);
+      for (const r of mit) await sendePush(`💶 Fehlwurf-Geld ${sw.saison}`, `Bei dir sind noch ${euro(r.summe)} offen. Bitte ${S.mitglieder.find(m => m.amt === 'kassierer')?.geschlecht === 'w' ? 'bei der Kassiererin' : 'beim Kassierer'} bezahlen. Danke!`, '?tab=kasse&sub=konto', [r.p.id], null, 'fehlwurf');
       knopf.textContent = '✔ Erinnerung gesendet';
       toast(`Erinnerung an ${mit.length} gesendet`);
     });
@@ -2563,11 +2588,11 @@ async function berichte() {
         const schon = (await pruef(sb.from('meldungen').select('schluessel').eq('schluessel', schl))).length;
         if (fertig && !schon) {
           await pruef(sb.from('meldungen').insert({ schluessel: schl }));
-          await sendePush(`🎳 Rückblick Spieltag ${rb.spieltag}`, rueckblickKurz(rb), '?tab=news', null, 'ergebnisse');
+          await sendePush(`🎳 Rückblick Spieltag ${rb.spieltag}`, rueckblickKurz(rb), '?tab=news', null, 'ergebnisse', 'ergebnisse');
           rueckGesendet = true;
         }
       }
-      if (!rueckGesendet) await sendePush(meldung.titel, meldung.kurz, $('#newsErgebnis').checked ? '?tab=news' : '?tab=schnitt', null, 'ergebnisse');
+      if (!rueckGesendet) await sendePush(meldung.titel, meldung.kurz, $('#newsErgebnis').checked ? '?tab=news' : '?tab=schnitt', null, 'ergebnisse', 'ergebnisse');
     }
     if (vorherErg) {
       const best = bestleistungen(S.entwurf, vorherErg, histMax);
@@ -2578,7 +2603,7 @@ async function berichte() {
           const m = S.mitglieder.find(x => `${x.nachname} ${x.vorname}`.trim() === pb.name);
           if (m && (m.bestleistung ?? 0) < pb.ges) { await sb.from('profiles').update({ bestleistung: pb.ges, bestleistung_info: pb.info }).eq('id', m.id); m.bestleistung = pb.ges; m.bestleistung_info = pb.info; }
         }
-        await sendePush(best.titel, best.kurz, '?tab=news', null, 'ergebnisse');
+        await sendePush(best.titel, best.kurz, '?tab=news', null, 'ergebnisse', 'bestleistung');
         toast(best.titel);
       }
     }
@@ -2880,7 +2905,7 @@ async function einsatz() {
       toast(`Gespeichert, Vorlage „${vn}“ angelegt`);
     } else toast('Gespeichert');
     const neu = helfer.map(h => h.profile_id).filter(p => p && !vorher.includes(p));
-    if (push && neu.length) await sendePush('Arbeitseinsatz: ' + d.titel, `Du bist eingeteilt am ${fDatum(d.datum + 'T12:00:00Z')}${d.von ? ' ab ' + d.von.slice(0, 5) + ' Uhr' : ''}.`, '?tab=einsatz&sub=einsaetze', neu);
+    if (push && neu.length) await sendePush('Arbeitseinsatz: ' + d.titel, `Du bist eingeteilt am ${fDatum(d.datum + 'T12:00:00Z')}${d.von ? ' ab ' + d.von.slice(0, 5) + ' Uhr' : ''}.`, '?tab=einsatz&sub=einsaetze', neu, null, 'arbeitseinsatz');
     S.sub.einsatzForm = null; S.sub.einsatzZeilen = 0; einsatz();
   });
 }
@@ -3211,7 +3236,7 @@ async function bahnmeldungenHtml() {
 async function aufgabeErledigt(a, erl) {
   await pruef(sb.from('aufgaben').update({ erledigt: erl, erledigt_am: erl ? new Date().toISOString() : null }).eq('id', a.id));
   if (erl && a.titel.startsWith('🔧') && a.erstellt_von && a.erstellt_von !== S.ich.id)
-    sendePush('🔧 Erledigt', `Deine Meldung „${a.titel.replace(/^🔧 Bahn: /, '')}“ ist erledigt. Danke!`, '?tab=training', [a.erstellt_von]);
+    sendePush('🔧 Erledigt', `Deine Meldung „${a.titel.replace(/^🔧 Bahn: /, '')}“ ist erledigt. Danke!`, '?tab=training', [a.erstellt_von], null, 'bahn_erledigt');
 }
 
 // ---------- Materialverwaltung (alle sehen, Amtsträger ändern) ----------
@@ -3298,7 +3323,7 @@ async function aufgaben() {
     const neu = { titel: f.get('titel').trim(), zustaendig: f.get('zustaendig') || null, faellig: f.get('faellig') || null, notiz: f.get('notiz').trim(), erstellt_von: S.ich.id };
     await pruef(sb.from('aufgaben').insert(neu), 'Aufgabe angelegt');
     if (neu.zustaendig && neu.zustaendig !== S.ich.id)
-      sendePush('📋 Neue Aufgabe für dich', `${neu.titel}${neu.faellig ? ` (bis ${kurzDatum(neu.faellig)})` : ''} – von ${S.ich.vorname}`, '?tab=profil&seite=aufgaben', [neu.zustaendig]);
+      sendePush('📋 Neue Aufgabe für dich', `${neu.titel}${neu.faellig ? ` (bis ${kurzDatum(neu.faellig)})` : ''} – von ${S.ich.vorname}`, '?tab=profil&seite=aufgaben', [neu.zustaendig], null, 'aufgabe_neu');
     aufgaben();
   };
 }
@@ -3543,6 +3568,7 @@ async function jhvBericht(saison) {
 
 async function verwaltung() {
   const orte = await pruef(sb.from('spielorte').select('*').order('name'));
+  const pushSchalter = await pushSchalterHtml();
   const fehler = (await sb.from('fehler_log').select('*').order('zeit', { ascending: false }).limit(50)).data ?? [];
   inhalt(`<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">⚙️ Verwaltung</h2>
     <div class="gruppe-titel">Spielbetrieb</div>
@@ -3566,6 +3592,7 @@ async function verwaltung() {
       <label class="check"><input type="checkbox" id="csvErsetzen"> Vorhandenen Spielplan vorher löschen (Aufstellungen gehen verloren)</label>
       <button class="btn" id="csvImport">Importieren</button></details>` : ''}
     <div class="gruppe-titel">Daten</div>
+    ${pushSchalter}
     <details class="karte" id="fehlerBox"><summary>🐞 Fehlerprotokoll (${fehler.length}${fehler.length === 50 ? '+' : ''})</summary>
       <p class="klein">Stürzt die App bei einem Mitglied ab, landet die Fehlermeldung hier, mit Version, Bereich und Gerät, ohne Inhalte. Je Sitzung höchstens 5 Meldungen; Funklöcher werden nicht gemeldet.</p>
       ${fehler.length ? fehler.map(f => `<div class="fehlerz"><b>${esc(f.meldung)}</b><small>${f.zeit ? new Date(f.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : 'gerade eben'} · v${esc(f.version)} · ${esc(f.seite || '–')} · ${esc(person(f.profile_id) ? person(f.profile_id).vorname : 'unbekannt')} · ${esc(geraetKurz(f.geraet))}</small>
@@ -3622,6 +3649,7 @@ async function verwaltung() {
     });
   };
   ladeSicherungen();
+  bindePushSchalter();
   $('#fehlerLeeren')?.addEventListener('click', async () => {
     if (!confirm('Fehlerprotokoll leeren?')) return;
     await pruef(sb.from('fehler_log').delete().gte('id', 0), 'Geleert'); verwaltung();

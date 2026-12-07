@@ -1016,3 +1016,24 @@ begin
 end $$;
 revoke all on function public.aufstellung_notiz(bigint, text) from public, anon;
 grant execute on function public.aufstellung_notiz(bigint, text) to authenticated;
+
+-- ===== Vereinsweite Einstellungen, z. B. vom Admin abgeschaltete Push-Arten (v94) =====
+create or replace function public.ist_admin() returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid() and admin and freigegeben);
+$$;
+revoke all on function public.ist_admin() from public, anon;
+grant execute on function public.ist_admin() to authenticated;
+create table if not exists public.einstellungen (
+  schluessel text primary key,
+  wert jsonb not null default '{}'::jsonb,
+  geaendert timestamptz not null default now(),
+  geaendert_von uuid references public.profiles(id) on update cascade on delete set null
+);
+create index if not exists einstellungen_geaendert_von_idx on public.einstellungen(geaendert_von);
+alter table public.einstellungen enable row level security;
+create policy "mitglieder lesen" on public.einstellungen for select to authenticated using ((select ist_mitglied()));
+create policy "admin legt an" on public.einstellungen for insert to authenticated with check ((select ist_admin()));
+create policy "admin aendert" on public.einstellungen for update to authenticated using ((select ist_admin())) with check ((select ist_admin()));
+grant select, insert, update on public.einstellungen to authenticated;
+grant all on public.einstellungen to service_role;
+insert into public.einstellungen (schluessel, wert) values ('push_aus', '[]'::jsonb) on conflict do nothing;

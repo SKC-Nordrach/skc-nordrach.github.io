@@ -14,6 +14,7 @@
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
 //   meldet dem Vorstand, wenn ein Aufgestellter absagt
 // Aufruf 3b: aus der App durch einen Aufgestellten -> { typ: "notiz", spiel } meldet seine Notiz an Vorstände, Sportwarte und die Mitspieler
+// Jede Art (body.typ bzw. body.art bei Pushs aus der App) kann der Admin unter Verwaltung abschalten (einstellungen.push_aus).
 // Aufruf 4: aus der App durch einen noch nicht Freigeschalteten -> { typ: "registrierung" }
 //   meldet dem Vorstand die neue Registrierung (höchstens einmal pro Tag)
 import webpush from "npm:web-push@3.6.7";
@@ -86,6 +87,12 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Vom Admin abgeschaltete Push-Arten (Tabelle einstellungen, Schlüssel push_aus); Test-Pushs laufen immer
+    const art = String(body.art ?? body.typ ?? "");
+    if (art && !body.test) {
+      const { data: e } = await admin.from("einstellungen").select("wert").eq("schluessel", "push_aus").maybeSingle();
+      if (Array.isArray(e?.wert) && e.wert.includes(art)) return antwort({ abgeschaltet: art });
+    }
     const cron = req.headers.get("x-cron-secret");
     if (cron) {
       if (cron !== Deno.env.get("CRON_SECRET")) return antwort({ fehler: "Falsches Cron-Geheimnis" }, 403);
