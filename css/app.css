@@ -734,3 +734,8 @@ header .vname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; 
 .fehlerz { padding: 8px 0; border-top: 1px solid var(--linie); font-size: 13.5px; word-break: break-word; }
 .fehlerz small { display: block; color: var(--grau); font-size: 12px; }
 .fehlerz pre { white-space: pre-wrap; font-size: 11px; max-height: 200px; overflow: auto; background: rgba(127,127,127,.1); padding: 6px; border-radius: 6px; }
+
+/* Notiz je Position in der Aufstellung */
+.aufedit .zeile select { flex: 1 1 58%; min-width: 0; }
+.aufedit .zeile .aufnotiz { flex: 1 1 42%; min-width: 0; font-size: 14px; }
+.aufn { color: var(--grau); font-size: 13px; font-style: italic; }

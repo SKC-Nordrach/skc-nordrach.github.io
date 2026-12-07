@@ -1045,7 +1045,7 @@ async function spiele() {
       ${s.hinweis ? `<p class="klein hinweiszeile">ℹ️ ${esc(s.hinweis)}</p>` : ''}
       <div class="fakten">${fakten.map(([w, t]) => `<div><b>${w}</b><small>${t}</small></div>`).join('')}</div>
       ${bearbeiten ? aufstellungEditor(s, leute, rueck) : `
-        <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}${formKurz(a.profile_id)}</li>`).join('')
+        <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}${a.notiz ? ` <span class="aufn">· ${esc(a.notiz)}</span>` : ''}${formKurz(a.profile_id)}</li>`).join('')
           : '<li class="frei">Aufstellung noch offen</li>'}</ol>`}
       ${statistik(s, leute)}
       ${s.heim ? '' : klapp('mf' + s.id, `🚗 Mitfahrbörse · ${angS.length ? `${angS.length} ${angS.length === 1 ? 'Fahrt' : 'Fahrten'}, ${freiPl} ${freiPl === 1 ? 'Platz' : 'Plätze'} frei` : 'noch keine Fahrt'}`, mitfahrBlock(s, angS, mitS))}
@@ -1097,7 +1097,7 @@ async function spiele() {
       // passen: Schrift verkleinern, bis der Text in eine Zeile passt (Namen nie umbrechen)
       if (o.passen) { let g = o.size ?? 9; while (g > 6.5 && doc.getTextWidth(String(text)) > w - 3) doc.setFontSize(g -= 0.5); o = { ...o, size: g }; }
       doc.setTextColor(...(o.color ?? SCHWARZ));
-      const zeilen = o.passen ? [String(text)] : doc.splitTextToSize(String(text), w - 2);
+      const zeilen = o.passen && doc.getTextWidth(String(text)) <= w - 3 ? [String(text)] : doc.splitTextToSize(String(text), w - 2);
       const lh = (o.size ?? 9) * 0.40;
       const ty = y + h / 2 - (zeilen.length - 1) * lh / 2 + (o.size ?? 9) * 0.13;
       const tx = o.align === 'left' ? x + 1.5 : o.align === 'right' ? x + w - 1.5 : x + w / 2;
@@ -1121,20 +1121,20 @@ async function spiele() {
       zelle(x, yy, c1, 4.5, 'Nr.', { size: 6.5 }); zelle(x + c1, yy, c2, 4.5, 'Name', { size: 6.5 }); zelle(x + c1 + c2, yy, c3, 4.5, 'info', { size: 6.5 }); yy += 4.5;
       const leute = auf.filter(a => a.spiel_id === s.id);
       const fahrerIds = new Set(fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id));
-      const info = id => fahrerIds.has(id) ? 'Fahrer' : '';
+      const info = a => [a.notiz, fahrerIds.has(a.profile_id) ? 'Fahrer' : ''].filter(Boolean).join(' · ');
       const anzahl = m === 3 ? 4 : 6;   // Mixed 2 spielt mit 4 Spielern
       for (let p = 1; p <= 6; p++) {
         const a = leute.find(l => l.position === p), fill = p % 2 === 0 ? GRAU : null;
         zelle(x, yy, c1, 6.3, p <= anzahl ? p : '', { bold: true, size: 13, fill });
         zelle(x + c1, yy, c2, 6.3, a ? nn(a.profile_id) : '', { bold: true, size: 11, align: 'left', fill, passen: true });
-        zelle(x + c1 + c2, yy, c3, 6.3, a ? info(a.profile_id) : '', { size: 8.5, fill }); yy += 6.3;
+        zelle(x + c1 + c2, yy, c3, 6.3, a ? info(a) : '', { size: 8.5, fill, passen: true }); yy += 6.3;
       }
       const ersatz = leute.filter(l => l.position >= 7).sort((a, b) => a.position - b.position);
       for (let i = 0; i < 2; i++) {
         const a = ersatz[i];
         zelle(x, yy, c1, 8, 'Ersatz', { bold: true, size: 9.5 });
         zelle(x + c1, yy, c2, 8, a ? nn(a.profile_id) : '', { bold: true, size: 11, align: 'left', passen: true });
-        zelle(x + c1 + c2, yy, c3, 8, a ? info(a.profile_id) : '', { size: 8.5 }); yy += 8;
+        zelle(x + c1 + c2, yy, c3, 8, a ? info(a) : '', { size: 8.5, passen: true }); yy += 8;
       }
       if (s.heim) {
         zelle(x, yy, c1 + c2, 6.5, 'Treffpunkt Kegelstüble:', { size: 12, align: 'right' });
@@ -1239,7 +1239,7 @@ async function spiele() {
     const zeilen = [];
     for (let p = 1; p <= 7; p++) {
       const id = fd.get('p' + p);
-      if (id) zeilen.push({ spiel_id: sid, position: p, profile_id: id });
+      if (id) zeilen.push({ spiel_id: sid, position: p, profile_id: id, notiz: String(fd.get('n' + p) ?? '').trim().slice(0, 60) });
     }
     if (new Set(zeilen.map(z => z.profile_id)).size !== zeilen.length) return toast('Ein Spieler ist doppelt eingetragen.', true);
     await pruef(sb.from('aufstellung').delete().eq('spiel_id', sid));
@@ -1427,7 +1427,9 @@ function aufstellungEditor(s, leute, rueck) {
   return `<form id="aufForm" class="aufedit">
     ${[1, 2, 3, 4, 5, 6, 7].map(p => `<div class="zeile"><span class="nr">${p === 7 ? 'E' : p}</span>
       <select name="p${p}">${personOptionen(bei(p)?.profile_id, p === 7 ? '– kein Ersatz –' : '– frei –', rueck)}</select>
+      <input name="n${p}" class="aufnotiz" maxlength="60" placeholder="Notiz" value="${esc(bei(p)?.notiz ?? '')}" aria-label="Notiz Position ${p === 7 ? 'Ersatz' : p}">
 </div>`).join('')}
+    <p class="klein">Notiz erscheint in der App hinter dem Namen und im PDF in der Spalte „info“, z. B. „kommt 15 Min später“ oder „muss um 18 Uhr weg“.</p>
     <p class="klein">✅ hat zugesagt · ❌ hat abgesagt · ❔ keine Rückmeldung</p>
     <button type="button" class="btn zweit klein" id="aufVorschlag">🪄 Vorschlag nach Zusagen</button>
     ${formTabelle(rueck)}

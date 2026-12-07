@@ -1002,3 +1002,6 @@ create or replace function public.fehler_log_aufraeumen() returns trigger langua
 begin delete from fehler_log where zeit < now() - interval '90 days'; return new; end $$;
 revoke all on function public.fehler_log_aufraeumen() from public, anon, authenticated;
 create trigger fehler_log_aufraeumen after insert on public.fehler_log for each statement execute function public.fehler_log_aufraeumen();
+
+-- ===== Notiz je Position in der Aufstellung (v90) =====
+alter table public.aufstellung add column if not exists notiz text not null default '' check (length(notiz) <= 60);
