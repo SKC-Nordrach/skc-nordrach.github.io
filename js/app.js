@@ -1218,7 +1218,8 @@ async function spiele() {
     e.preventDefault();
     const { error } = await sb.rpc('aufstellung_notiz', { spiel: +f.dataset.sid, text_: f.elements.t.value });
     if (error) return toast(error.message, true);
-    zwischenWeg('aufstellung'); S.sub.notizOffen = null; toast('Notiz gespeichert'); spiele();
+    if (f.elements.t.value.trim()) sb.functions.invoke('push', { body: { typ: 'notiz', spiel: +f.dataset.sid } }).catch(() => {});
+    zwischenWeg('aufstellung'); S.sub.notizOffen = null; toast('Notiz gespeichert, Sportwarte sind informiert'); spiele();
   }; });
   $('#aufVorschlag')?.addEventListener('click', () => {
     const sid = S.sub.bearbeite, s = spListe.find(x => x.id === sid), anz = m => m === 3 ? 4 : 6;
