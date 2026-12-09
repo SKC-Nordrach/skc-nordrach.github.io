@@ -745,3 +745,6 @@ form.eignotiz { margin: 6px 0 2px; } form.eignotiz input { flex: 1; min-width: 0
 .pushzeile .check { flex: 1; }
 .pushzeile .btn { flex: none; padding: 4px 10px; font-size: 12.5px; }
 .mini.rotrand { border-color: #c62828; color: #c62828; }
+/* Formbarometer in eigener Zeile unter dem Namen */
+ol .formb, ul .formb { display: flex; flex-wrap: wrap; margin: 2px 0 0; }
+.formb small { color: var(--grau); }

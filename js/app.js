@@ -1117,7 +1117,7 @@ async function spiele() {
       ${s.hinweis ? `<p class="klein hinweiszeile">ℹ️ ${esc(s.hinweis)}</p>` : ''}
       <div class="fakten">${fakten.map(([w, t]) => `<div><b>${w}</b><small>${t}</small></div>`).join('')}</div>
       ${bearbeiten ? aufstellungEditor(s, leute, rueck) : `
-        <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}${a.notiz ? ` <span class="aufn">· ${esc(a.notiz)}</span>` : ''}${formKurz(a.profile_id)}${eigeneNotiz(s, a)}</li>`).join('')
+        <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}${a.notiz ? ` <span class="aufn">· ${esc(a.notiz)}</span>` : ''}${eigeneNotiz(s, a)}${formKurz(a.profile_id)}</li>`).join('')
           : '<li class="frei">Aufstellung noch offen</li>'}</ol>`}
       ${statistik(s, leute)}
       ${s.heim ? '' : klapp('mf' + s.id, `🚗 Mitfahrbörse · ${angS.length ? `${angS.length} ${angS.length === 1 ? 'Fahrt' : 'Fahrten'}, ${freiPl} ${freiPl === 1 ? 'Platz' : 'Plätze'} frei` : 'noch keine Fahrt'}`, mitfahrBlock(s, angS, mitS))}
@@ -1496,7 +1496,7 @@ const formPfeil = f => f?.diff == null ? '' : f.diff >= 8 ? `<b class="fp hoch" 
   : f.diff <= -8 ? `<b class="fp runter" title="letzte 3 Spiele ${Math.round(-f.diff)} Holz unter dem Saisonschnitt">▼</b>` : `<b class="fp" title="im Bereich des Saisonschnitts">►</b>`;
 function formKurz(id) {
   const f = FORM.get(id); if (!f || (!f.letzte.length && f.tr == null)) return '';
-  return ` <span class="formb">${f.letzte.slice().reverse().map(x => `<i title="${esc((x.heim ? 'gegen ' : 'bei ') + x.gegner)}">${x.ges}</i>`).join('')}${formPfeil(f)}${f.tr != null ? `<small title="Trainingsschnitt der letzten 6 Wochen (${f.trN} Durchgänge)">Tr ${Math.round(f.tr)}</small>` : ''}</span>`;
+  return ` <span class="formb">${f.letzte.slice().reverse().map(x => `<i title="${esc((x.heim ? 'gegen ' : 'bei ') + x.gegner)}">${x.ges}</i>`).join('')}${formPfeil(f)}${f.tr != null ? `<small title="Trainingsschnitt der letzten 6 Wochen (${f.trN} Durchgänge)">${f.letzte.length ? '· ' : ''}Ø Training ${Math.round(f.tr)}</small>` : ''}</span>`;
 }
 function formTabelle(rueck) {
   const z = { ja: 0, undefined: 1, nein: 2 };
@@ -1504,11 +1504,11 @@ function formTabelle(rueck) {
     .sort((a, b) => (z[rueck?.get(a.id)] ?? 1) - (z[rueck?.get(b.id)] ?? 1) || (FORM.get(b.id).schnitt ?? 0) - (FORM.get(a.id).schnitt ?? 0));
   if (!leute.length) return '';
   return `<details class="formtab" ${S.sub.formAuf ? 'open' : ''}><summary>📊 Form der Spieler</summary>
-    <div class="tabelle"><table><thead><tr><th class="links">Name</th><th>letzte 3</th><th>Ø Saison</th><th>Tr.</th></tr></thead><tbody>
+    <div class="tabelle"><table><thead><tr><th class="links">Name</th><th>letzte 3</th><th>Ø Saison</th><th>Ø Training</th></tr></thead><tbody>
     ${leute.map(m => { const f = FORM.get(m.id); return `<tr><td class="links">${rueck ? (ZEICHEN[rueck.get(m.id)] ?? '❔ ') : ''}${esc(m.vorname)} ${esc(m.nachname)}</td>
       <td>${f.letzte.slice().reverse().map(x => x.ges).join(' · ') || '–'}</td><td>${f.schnitt != null ? Math.round(f.schnitt) : '–'} ${formPfeil(f)}</td>
       <td>${f.tr != null ? Math.round(f.tr) : '–'}</td></tr>`; }).join('')}</tbody></table></div>
-    <p class="klein">▲ letzte 3 Spiele mindestens 8 Holz über dem Saisonschnitt, ▼ mindestens 8 darunter (ab 3 Saisonspielen). Tr.: Trainingsschnitt pro 120 Wurf der letzten 6 Wochen.</p></details>`;
+    <p class="klein">▲ letzte 3 Spiele mindestens 8 Holz über dem Saisonschnitt, ▼ mindestens 8 darunter (ab 3 Saisonspielen). Ø Training: Trainingsschnitt pro 120 Wurf der letzten 6 Wochen.</p></details>`;
 }
 
 // Eigene Notiz eines Aufgestellten (bis Spielbeginn), z. B. „komme 15 Min später“
