@@ -395,9 +395,9 @@ Deno.serve(async (req) => {
         v.abwesenheit_id ? admin.from("abwesenheit_gruende").select("grund").eq("abwesenheit_id", v.abwesenheit_id).maybeSingle() : Promise.resolve({ data: null }),
       ]);
       const nm = (id: string) => { const x = (leute ?? []).find((l) => l.id === id); return x ? `${x.vorname} ${x.nachname}` : "?"; };
-      // noch frei: Aktive mit Konto ohne Absage (automatisch zugesagt) oder ausdrücklich zugesagt, und an dem Spieltag nicht aufgestellt
+      // noch frei: alle Aktiven sind eingeplant, außer sie haben abgesagt; dazu nicht schon an dem Spieltag aufgestellt
       const status = new Map((rueck ?? []).map((r) => [r.profile_id, r.status]));
-      const frei = (leute ?? []).filter((l) => l.freigegeben && l.rolle !== "passiv" && (status.get(l.id) === "ja" || (l.konto && !status.has(l.id))))
+      const frei = (leute ?? []).filter((l) => (l.freigegeben || !l.konto) && l.rolle !== "passiv" && status.get(l.id) !== "nein")
         .map((l) => l.id).filter((id) => !aufgestellt.has(id)).map(nm);
       const grund = gr?.grund ?? (abwG?.grund ? `abwesend, ${abwG.grund}` : "");
       const wo = betroffen.map((s) => {

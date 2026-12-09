@@ -185,8 +185,8 @@ const waehlbar = () => S.mitglieder.filter(m => m.freigegeben || !m.konto)
 const spielend = () => waehlbar().filter(m => m.rolle !== 'passiv');
 const ROLLEN = { spieler: 'Aktiv', passiv: 'Passiv', vorstand: 'Aktiv' };
 const ZEICHEN = { ja: '✅ ', nein: '❌ ' };
-// Rückmeldungen: Aktive mit App-Konto gelten als zugesagt, solange sie nicht (mit Grund) abgesagt haben
-const standardZusage = m => !!m && m.rolle !== 'passiv' && !!m.konto;
+// Rückmeldungen: alle Aktiven sind eingeplant, solange sie nicht (mit Grund) abgesagt haben
+const standardZusage = m => !!m && m.rolle !== 'passiv';
 function rueckMitStandard(liste) {
   const r = new Map(liste.map(x => [x.profile_id, x.status]));
   for (const m of spielend()) if (!r.has(m.id) && standardZusage(m)) r.set(m.id, 'ja');
@@ -533,11 +533,11 @@ async function startHtml(termine = [], antworten = []) {
       return `<div class="mz t${s.mannschaft} klickbar" data-geh="spiele" data-st="${s.spieltag}"><div class="w"><b>${MANNSCHAFTEN[s.mannschaft]} ${s.heim ? 'gegen' : 'bei'} ${esc(s.gegner)}</b><small>${unter}</small></div>
         <div class="z"><b>${kurzTag(s.anpfiff).split(',')[0]} ${fZeit(s.anpfiff)}</b></div></div>`;
     };
-    const knopf = (st, txt) => `<button class="mini ${v === st ? (st === 'ja' ? 'gruen' : 'rotvoll') : ''}" data-smelde="${st}" data-sst="${naechst.spieltag}" data-ssa="${saisonVon(naechst.anpfiff)}">${txt}</button>`;
+    const knopf = (st, txt) => `<button class="mini ${st === 'nein' ? 'rotrand' : ''}" data-smelde="${st}" data-sst="${naechst.spieltag}" data-ssa="${saisonVon(naechst.anpfiff)}">${txt}</button>`;
     const key = `${saisonVon(naechst.anpfiff)}|${naechst.spieltag}|${S.ich.id}`;
     spielKarte = `<div class="karte stkarte"><div class="stkopf"><h3>Spieltag ${naechst.spieltag}</h3><span>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : `in ${t} Tagen`}</span></div>
       ${tagSp.map(zeile).join('')}
-      ${passiv ? '' : `<div class="ststand"><span>${v === 'nein' ? '✕ Du hast abgesagt' : v === 'ja' ? (verfEcht(naechst) ? '✔ Du hast zugesagt' : '✔ Du bist eingeplant') : `Kannst du an Spieltag ${naechst.spieltag}?`}</span>${knopf('ja', 'Ja')}${knopf('nein', 'Nein')}</div>
+      ${passiv ? '' : `<div class="ststand"><span>${v === 'nein' ? '✕ Du hast abgesagt' : '✔ Du bist eingeplant'}</span>${v === 'nein' ? knopf('ja', 'Absage zurücknehmen') : knopf('nein', 'Absagen')}</div>
         ${S.sub.absageFuer === key ? absageFormHtml(key) : ''}`}</div>`;
   }
   // Offen für dich: Rückmeldungen der nächsten Spieltage, Tipps, Termine ohne Antwort, beim Vorstand neue Spielberichte
@@ -587,7 +587,7 @@ async function startHtml(termine = [], antworten = []) {
       const saison = b.dataset.ssa, spieltag = +b.dataset.sst;
       if (b.dataset.smelde === 'nein') { S.sub.absageFuer = `${saison}|${spieltag}|${S.ich.id}`; return news(); }
       // zusagen = Absage zurücknehmen (zugesagt ist der Normalfall)
-      await pruef(sb.from('verfuegbarkeit').delete().eq('saison', saison).eq('spieltag', spieltag).eq('profile_id', S.ich.id), 'Zugesagt');
+      await pruef(sb.from('verfuegbarkeit').delete().eq('saison', saison).eq('spieltag', spieltag).eq('profile_id', S.ich.id), 'Absage zurückgenommen');
       S.sub.absageFuer = null; news();
     });
     bindeAbsageForm(news);
@@ -1238,9 +1238,7 @@ async function spiele() {
   // Absagen gehen nur mit Grund (Formular); zusagen nimmt eine Absage zurück. Wer kein App-Konto hat, bekommt ein ausdrückliches „ja“.
   const melde = async (pid, status) => {
     if (status === 'nein') { S.sub.absageFuer = `${sw.saison}|${st}|${pid}`; return spiele(); }
-    const m = person(pid), jetzt = rueckListe.find(r => r.profile_id === pid)?.status;
-    if (standardZusage(m) || jetzt === 'ja') await pruef(sb.from('verfuegbarkeit').delete().eq('saison', sw.saison).eq('spieltag', st).eq('profile_id', pid));
-    else await pruef(sb.from('verfuegbarkeit').upsert({ saison: sw.saison, spieltag: st, profile_id: pid, status: 'ja', notiz: '', abwesenheit_id: null, geaendert: new Date().toISOString() }));
+    await pruef(sb.from('verfuegbarkeit').delete().eq('saison', sw.saison).eq('spieltag', st).eq('profile_id', pid), 'Absage zurückgenommen');
     zwischenWeg('verfuegbarkeit'); S.sub.absageFuer = null; spiele();
   };
   document.querySelectorAll('[data-melde]').forEach(b => b.onclick = () => b.dataset.melde && melde(b.dataset.pid || S.ich.id, b.dataset.melde));
@@ -1408,12 +1406,10 @@ function bindeAbwesenheiten(alleSpiele, auf, neu) {
 function verfuegbarkeitKarte(saison, st, rueck, liste, absGruende = [], abwGruende = []) {
   const meins = rueck.get(S.ich.id);
   const key = pid => `${saison}|${st}|${pid}`;
-  const knopf = (status, text, pid = '') => {
-    const an = (pid ? rueck.get(pid) : meins) === status;
-    // „ja“ ist bei Konto-Inhabern der Normalfall: nur klickbar, wenn abgesagt (bzw. ohne Konto zum Zurücknehmen)
-    const ziel = status === 'nein' ? 'nein' : (!an || (pid && !standardZusage(person(pid)))) ? 'ja' : '';
-    return `<button class="btn klein ${an ? (status === 'ja' ? 'gruen' : 'rot') : 'zweit'}" data-melde="${ziel}" data-pid="${pid}">${text}</button>`;
-  };
+  // alle sind eingeplant: es gibt nur „Absagen“ (mit Grund) und „Absage zurücknehmen“
+  const knopf = (pid = '') => (pid ? rueck.get(pid) : meins) === 'nein'
+    ? `<button class="btn klein zweit" data-melde="ja" data-pid="${pid}">${pid ? '↩' : '↩ Absage zurücknehmen'}</button>`
+    : `<button class="btn klein ${pid ? 'zweit' : 'rot'}" data-melde="nein" data-pid="${pid}">${pid ? '❌' : '❌ Ich kann nicht'}</button>`;
   const leute = spielend();
   const ja = leute.filter(m => rueck.get(m.id) === 'ja'), nein = leute.filter(m => rueck.get(m.id) === 'nein');
   const offen = leute.filter(m => !rueck.has(m.id));
@@ -1425,15 +1421,15 @@ function verfuegbarkeitKarte(saison, st, rueck, liste, absGruende = [], abwGruen
   const formFuer = pid => S.sub.absageFuer === key(pid) ? absageFormHtml(key(pid), pid === S.ich.id ? '' : name(person(pid))) : '';
   return `<div class="karte verf">
     <div class="zeile-karte"><strong>Spieltag ${st}: ${meins === 'nein' ? 'du hast abgesagt' : meins === 'ja' ? 'du bist eingeplant' : 'kannst du spielen?'}</strong></div>
-    <div class="knoepfe">${knopf('ja', '✅ Ich kann')} ${knopf('nein', '❌ Ich kann nicht')}</div>
+    <div class="knoepfe">${knopf()}</div>
     ${formFuer(S.ich.id)}
-    <p class="klein">${abwId.has(S.ich.id) ? `🏖️ Automatisch abgesagt wegen deiner Abwesenheit (${esc(grundVon(S.ich.id).replace('🏖️ ', ''))}).` : meins === 'nein' ? `Dein Grund: ${esc(absG.get(S.ich.id) ?? '–')}. „Ich kann“ nimmt die Absage zurück.` : 'Alle aktiven Spieler sind automatisch zugesagt. Wer nicht kann, sagt mit Grund ab.'} Gilt für das ganze Wochenende.</p>
-    <details ${S.sub.absageFuer && S.sub.absageFuer !== key(S.ich.id) ? 'open' : ''}><summary class="klein">Rückmeldungen: ${ja.length} ✅ · ${nein.length} ❌${offen.length ? ` · ${offen.length} ❔` : ''}</summary>
+    <p class="klein">${abwId.has(S.ich.id) ? `🏖️ Automatisch abgesagt wegen deiner Abwesenheit (${esc(grundVon(S.ich.id).replace('🏖️ ', ''))}).` : meins === 'nein' ? `Dein Grund: ${esc(absG.get(S.ich.id) ?? '–')}.` : 'Alle aktiven Spieler sind eingeplant. Wer nicht kann, sagt mit Grund ab.'} Gilt für das ganze Wochenende.</p>
+    <details ${S.sub.absageFuer && S.sub.absageFuer !== key(S.ich.id) ? 'open' : ''}><summary class="klein">Eingeplant: ${ja.length} ✅ · abgesagt: ${nein.length} ❌</summary>
       <p class="klein"><strong>Eingeplant:</strong> ${namen(ja, false)}</p>
       <p class="klein"><strong>Abgesagt:</strong> ${namen(nein, true)}</p>
-      ${offen.length ? `<p class="klein"><strong>Ohne App, noch offen:</strong> ${namen(offen, false)}</p>` : ''}
-      ${sportleitung() ? `<p class="klein">Als Vorstand oder Sportwart kannst du für andere eintragen. Absagen brauchen auch hier einen Grund.</p>
-        ${leute.map(m => `<div class="verfzeile"><span>${esc(m.nachname)} ${esc(m.vorname)}${m.konto ? '' : ' <span class="grau klein">(ohne App)</span>'}</span><span>${knopf('ja', '✅', m.id)} ${knopf('nein', '❌', m.id)}</span></div>${formFuer(m.id)}`).join('')}` : ''}
+
+      ${sportleitung() ? `<p class="klein">Als Vorstand oder Sportwart kannst du für andere absagen (❌, mit Grund) oder eine Absage zurücknehmen (↩).</p>
+        ${leute.map(m => `<div class="verfzeile"><span>${rueck.get(m.id) === 'nein' ? '❌' : '✅'} ${esc(m.nachname)} ${esc(m.vorname)}${m.konto ? '' : ' <span class="grau klein">(ohne App)</span>'}</span><span>${knopf(m.id)}</span></div>${formFuer(m.id)}`).join('')}` : ''}
     </details></div>`;
 }
 
