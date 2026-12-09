@@ -1080,13 +1080,12 @@ async function spiele() {
   const st = S.sub.spieltag;
   const ort = id => orte.find(o => o.id === id);
   const tagesSpiele = spListe.filter(x => x.spieltag === st).map(x => x.id);
-  const [rueckListe, angebote, mitfahrer, berAlle, ergAlle, tipps, trForm] = await Promise.all([
+  const [rueckListe, angebote, mitfahrer, berAlle, ergAlle, trForm] = await Promise.all([
     pruef(sb.from('verfuegbarkeit').select('*').eq('saison', sw.saison).eq('spieltag', st)),
     tagesSpiele.length ? pruef(sb.from('mitfahrt_angebote').select('*').in('spiel_id', tagesSpiele)) : [],
     tagesSpiele.length ? pruef(sb.from('mitfahrer').select('*').in('spiel_id', tagesSpiele)) : [],
     zwischen('ber-kurz', ['spielberichte'], () => pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner')), 300000),
     zwischen('erg-gewertet', ['ergebnisse', 'spielberichte'], () => pruef(sb.from('ergebnisse').select('bericht_id, name, gewertet, ges').eq('gewertet', true).limit(10000)), 300000),
-    pruef(sb.from('hallen_notizen').select('*').in('spielort_id', [...new Set(spListe.map(x => x.spielort_id).filter(Boolean))]).order('erstellt', { ascending: false })),
     pruef(sb.from('training_ergebnisse').select('profile_id, wurf, ges').gte('datum', new Date(Date.now() - 42 * 864e5).toISOString().slice(0, 10))),
   ]);
   formBerechnen(berAlle, ergAlle, trForm, sw.saison);
@@ -1120,11 +1119,7 @@ async function spiele() {
         <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}${a.notiz ? ` <span class="aufn">· ${esc(a.notiz)}</span>` : ''}${eigeneNotiz(s, a)}${formKurz(a.profile_id)}</li>`).join('')
           : '<li class="frei">Aufstellung noch offen</li>'}</ol>`}
       ${statistik(s, leute)}
-      ${s.heim ? '' : klapp('mf' + s.id, `🚗 Mitfahrbörse · ${angS.length ? `${angS.length} ${angS.length === 1 ? 'Fahrt' : 'Fahrten'}, ${freiPl} ${freiPl === 1 ? 'Platz' : 'Plätze'} frei` : 'noch keine Fahrt'}`, mitfahrBlock(s, angS, mitS))}
-      ${s.heim || !o ? '' : (() => { const t = tipps.filter(x => x.spielort_id === o.id);
-        return klapp('ht' + s.id, `📝 Hallen-Tipps${t.length ? ` (${t.length})` : ''}`, `<ul class="hallentipps">${t.map(x => `<li>${esc(x.text)} <span class="klein grau">– ${x.profile_id ? nameP(x.profile_id) : '?'}, ${fDatum(x.erstellt).replace(/^\w+\., /, '')}</span>
-          ${x.profile_id === S.ich.id || vorstand() ? `<button class="x" data-htweg="${x.id}" aria-label="löschen">×</button>` : ''}</li>`).join('') || '<li class="grau">Noch keine Tipps zu dieser Halle.</li>'}</ul>
-          <form class="htform zeile" data-htort="${o.id}"><input name="text" maxlength="300" placeholder="z. B. Bahn 3 zieht nach links" required><button class="btn klein">Speichern</button></form>`); })()}
+      ${s.heim ? '' : `<div class="mfoffen"><div class="mfkopf">🚗 Mitfahrbörse · ${angS.length ? `${angS.length} ${angS.length === 1 ? 'Fahrt' : 'Fahrten'}, ${freiPl} ${freiPl === 1 ? 'Platz' : 'Plätze'} frei` : 'noch keine Fahrt'}</div>${mitfahrBlock(s, angS, mitS)}</div>`}
       ${s.heim ? '' : klapp('fa' + s.id, `💶 Fahrer: ${fahrerS.length ? fahrerS.map(id => esc(person(id)?.vorname ?? '?')).join(', ') : 'noch nicht eingetragen'}`, fahrerBlock(s, o, fahrerS, angS.map(a => a.fahrer_id)))}
       ${!bearbeiten && sportleitung() ? `<div class="knopfzeile"><button class="btn zweit klein" data-bearb="${s.id}">✏️ Aufstellung</button>
         <button class="btn zweit klein" data-spieledit="${s.id}">⚙️ Spieldaten</button></div>` : ''}
@@ -1146,14 +1141,6 @@ async function spiele() {
   bindeAufstReiter();
   document.querySelectorAll('[data-klapp]').forEach(d => d.ontoggle = () => {
     S.klapp ??= new Set(); d.open ? S.klapp.add(d.dataset.klapp) : S.klapp.delete(d.dataset.klapp);
-  });
-  document.querySelectorAll('.htform').forEach(f => f.onsubmit = async e => {
-    e.preventDefault(); const text = f.text.value.trim(); if (!text) return;
-    await pruef(sb.from('hallen_notizen').insert({ spielort_id: +f.dataset.htort, text, profile_id: S.ich.id }), 'Tipp gespeichert'); spiele();
-  });
-  document.querySelectorAll('[data-htweg]').forEach(b => b.onclick = async () => {
-    if (!confirm('Tipp löschen?')) return;
-    await pruef(sb.from('hallen_notizen').delete().eq('id', +b.dataset.htweg), 'Gelöscht'); spiele();
   });
   bindePdf('pdfAufst', async () => {
     const tagSp = spListe.filter(x => x.spieltag === st);
@@ -1451,7 +1438,7 @@ function mitfahrBlock(s, angebote, mitfahrer) {
             <button class="btn klein">Mitfahren</button></form>` : ''}
         ${!vorbei && (a.fahrer_id === S.ich.id || sportleitung()) ? `<button class="link rot" data-angebotweg="${s.id}" data-zu="${a.fahrer_id}">Angebot löschen</button>` : ''}
       </div>`;
-    }).join('') : '<p class="klein grau">Noch keine Fahrt angeboten.</p>'}
+    }).join('') : ''}
     ${vorbei || binFahrer || fahreMit ? '' : `<form class="angebotForm" data-spiel="${s.id}"><span>Ich fahre, freie Plätze:</span>
       <select name="plaetze">${[1, 2, 3, 4, 5, 6].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <input name="hinweis" placeholder="Hinweis, z. B. hole in Zell ab"><button class="btn klein">Anbieten</button></form>`}

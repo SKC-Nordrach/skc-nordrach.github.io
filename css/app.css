@@ -748,3 +748,7 @@ form.eignotiz { margin: 6px 0 2px; } form.eignotiz input { flex: 1; min-width: 0
 /* Formbarometer in eigener Zeile unter dem Namen */
 ol .formb, ul .formb { display: flex; flex-wrap: wrap; margin: 2px 0 0; }
 .formb small { color: var(--grau); }
+/* Mitfahrbörse immer aufgeklappt */
+.mfoffen { margin-top: 10px; border-top: 1px solid var(--linie); padding-top: 8px; }
+.mfoffen .mfkopf { font-weight: 600; font-size: 14.5px; }
+.mfoffen .mitfahrt { border-top: 0; margin-top: 6px; padding-top: 0; }

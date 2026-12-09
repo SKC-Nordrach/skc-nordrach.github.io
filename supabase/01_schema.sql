@@ -1065,3 +1065,5 @@ grant all on public.abwesenheit_gruende to service_role;
 -- Funktionen absage_melden(saison, spieltag, pid, grund) und abwesenheit_eintragen(pid, von, bis, grund) (security definer, Grund Pflicht)
 -- sowie Trigger verfuegbarkeit_pruefen: „nein“ ohne Grund (und ohne Abwesenheit) wird abgelehnt, beim Zurücknehmen verschwindet der Grund.
 -- Die Spalten abwesenheiten.grund und verfuegbarkeit.notiz bleiben leer (für alle lesbar).
+
+-- v99: Hallen-Tipps aus der App entfernt; die (leere) Tabelle hallen_notizen bleibt bestehen.

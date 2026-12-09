@@ -104,7 +104,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Montags-Hinweis:** Montag um 18 Uhr bekommt jeder Aktive mit Konto, der für das kommende Wochenende nicht abgesagt hat, den Push „Du bist eingeplant – wer nicht kann, sagt mit Grund ab“.
 
-**Mitfahrbörse:** Bei jedem Auswärtsspiel kann jeder eine Fahrt mit freien Plätzen anbieten, andere tragen sich als Mitfahrer ein und können einen Kommentar dazuschreiben, z. B. „warte am Sonnenparkplatz“ (später änderbar). Beim „Fahrer eintragen“ sind die Anbieter vorausgewählt, der Vorstand bestätigt.
+**Mitfahrbörse:** Bei jedem Auswärtsspiel steht sie unter „Aufstellung“ immer aufgeklappt. Dort kann jeder eine Fahrt mit freien Plätzen anbieten, andere tragen sich als Mitfahrer ein und können einen Kommentar dazuschreiben, z. B. „warte am Sonnenparkplatz“ (später änderbar). Beim „Fahrer eintragen“ sind die Anbieter vorausgewählt, der Vorstand bestätigt.
 
 **Ergebnisse:** Unter Schnitt → Ergebnisse stehen pro Mannschaft Bilanz, Punkte, Holzschnitt und alle Spiele, dazu Rekorde und der Spieler des Spieltags.
 
@@ -163,7 +163,6 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Saisonwechsel:** Unter 👤 → Verwaltung → Verein steht die Checkliste „🔄 Saisonwechsel“ (ab Mai für die kommende Saison, Mai bis September aufgeklappt): Spielplan importiert, Fehlwurf-Geld und Fahrgeld der alten Saison, Tippspiel-Sieger, Saisonbericht, Excel-Sicherung, Mitglieder und Trainingsplätze. Was die App selbst erkennt, ist automatisch abgehakt, den Rest hakt der Vorstand ab (mit Name und Datum).
 
-**Hallen-Tipps:** Bei Auswärtsspielen steht unter „Aufstellung“ die Klappe „📝 Hallen-Tipps“. Jedes Mitglied kann Hinweise zur Halle eintragen (z. B. welche Bahn zieht, wo man parkt). Die Tipps gehören zur Halle und erscheinen bei jedem späteren Spiel dort wieder. Löschen kann der Verfasser und der Vorstand.
 
 **Wochenend-Rückblick:** Bis 4 Tage nach einem Spieltag zeigt die Startseite die Karte „🎳 Rückblick Spieltag …“ mit Sieg/Unentschieden/Niederlage, Mannschaftspunkten, Holz und dem besten Spieler jeder Mannschaft. Sind beim Speichern alle bisher gespielten Spiele des Spieltags erfasst und ist „Ergebnis als Push“ angehakt, geht statt der Einzelmeldung einmalig ein Push „Rückblick Spieltag …“ mit allen Ergebnissen raus (Kategorie Ergebnisse). Dass er schon verschickt wurde, merkt sich die Tabelle `meldungen`.
 
