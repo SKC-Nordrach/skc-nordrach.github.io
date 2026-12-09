@@ -1037,3 +1037,31 @@ create policy "admin aendert" on public.einstellungen for update to authenticate
 grant select, insert, update on public.einstellungen to authenticated;
 grant all on public.einstellungen to service_role;
 insert into public.einstellungen (schluessel, wert) values ('push_aus', '[]'::jsonb) on conflict do nothing;
+
+-- ===== Automatische Zusage, Absage nur mit Grund, Gründe nur für Betroffene und Sportleitung (v96) =====
+-- (vollständig wie in der Migration „absage_mit_grund“ angewendet)
+create table if not exists public.absage_gruende (
+  saison text not null, spieltag smallint not null,
+  profile_id uuid not null references public.profiles(id) on update cascade on delete cascade,
+  grund text not null check (length(btrim(grund)) between 2 and 120),
+  geaendert timestamptz not null default now(),
+  primary key (saison, spieltag, profile_id)
+);
+create index if not exists absage_gruende_profil_idx on public.absage_gruende(profile_id);
+alter table public.absage_gruende enable row level security;
+create policy "selbst oder sportleitung lesen" on public.absage_gruende for select to authenticated
+  using (profile_id = (select auth.uid()) or (select ist_sportleitung()));
+grant select on public.absage_gruende to authenticated;
+grant all on public.absage_gruende to service_role;
+create table if not exists public.abwesenheit_gruende (
+  abwesenheit_id bigint primary key references public.abwesenheiten(id) on delete cascade,
+  grund text not null check (length(btrim(grund)) between 2 and 60)
+);
+alter table public.abwesenheit_gruende enable row level security;
+create policy "selbst oder sportleitung lesen" on public.abwesenheit_gruende for select to authenticated
+  using ((select ist_sportleitung()) or exists (select 1 from public.abwesenheiten a where a.id = abwesenheit_id and a.profile_id = (select auth.uid())));
+grant select on public.abwesenheit_gruende to authenticated;
+grant all on public.abwesenheit_gruende to service_role;
+-- Funktionen absage_melden(saison, spieltag, pid, grund) und abwesenheit_eintragen(pid, von, bis, grund) (security definer, Grund Pflicht)
+-- sowie Trigger verfuegbarkeit_pruefen: „nein“ ohne Grund (und ohne Abwesenheit) wird abgelehnt, beim Zurücknehmen verschwindet der Grund.
+-- Die Spalten abwesenheiten.grund und verfuegbarkeit.notiz bleiben leer (für alle lesbar).
