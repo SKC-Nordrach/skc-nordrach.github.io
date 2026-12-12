@@ -80,6 +80,11 @@ export async function parseSpielbericht(pdfjs, data, vereinsname = 'SKC Nordrach
 
     if (namen.length <= 1) {
       ergebnisse.push({ name: name(namen[0] ?? `Unbekannt ${k + 1}`), gewertet: true, ...summe, bahnen: bahnen.length });
+    } else if (abWurf === 1) {
+      // Wechsel schon vor dem ersten Wurf: der Eingewechselte hat alle 120 Wurf gespielt und zählt voll zum Schnitt,
+      // der Ausgewechselte hat keinen Wurf gemacht und taucht nicht auf
+      ergebnisse.push({ name: name(namen[1]), gewertet: true, ...summe, bahnen: bahnen.length });
+      warnungen.push(`Wechsel vor dem ersten Wurf: ${name(namen[1])} hat alle 120 Wurf gespielt und zählt zum Schnitt, ${name(namen[0])} wird nicht gewertet.`);
     } else {
       // Auswechslung: Spiel zählt nicht zum Schnitt, nur die Fehlwürfe werden pro Spieler gezählt
       let split = abWurf ? (abWurf - 1) / WURF_PRO_BAHN : null;

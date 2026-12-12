@@ -84,7 +84,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 ## Was die App rechnet
 
-**Schnitt:** Heim, Auswärts und Gesamt, jeweils mit Anzahl Spiele, Volle, Abräumen, Fehlwürfen und Gesamt. Spiele mit Auswechslung zählen nicht zum Schnitt.
+**Schnitt:** Heim, Auswärts und Gesamt, jeweils mit Anzahl Spiele, Volle, Abräumen, Fehlwürfen und Gesamt. Spiele mit Auswechslung zählen nicht zum Schnitt, weil dann keiner der beiden 120 Wurf gespielt hat. Ausnahme: Steht im Bericht „ab Wurf 1“ (Wechsel vor dem ersten Wurf), hat der Eingewechselte alle 120 Wurf gespielt; er zählt dann voll zum Schnitt, und der Ausgewechselte erscheint gar nicht.
 
 **Auswechslung:** Die App liest „ab Wurf 61“ aus dem Bericht. Die Bahnen davor gehören dem ausgewechselten Spieler, die Bahnen danach dem eingewechselten. Die Fehlwürfe zählen getrennt in „F. Auswechseln“. Liegt der Wechsel mitten in einer Bahn, trägt der Vorstand die Fehlwürfe beim Hochladen von Hand ein.
 
