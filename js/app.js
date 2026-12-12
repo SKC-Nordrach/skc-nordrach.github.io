@@ -544,7 +544,7 @@ async function startHtml(termine = [], antworten = []) {
   const tage = [...new Map(kommend.filter(s => new Date(s.anpfiff) < jetzt + 21 * 864e5).map(s => [saisonVon(s.anpfiff) + '|' + s.spieltag, s])).values()].slice(0, 2);
   const fehlt = S.ich.rolle === 'passiv' ? [] : tage.filter(s => !verfVon(s) && !(frageImSpieltag && s.spieltag === naechst.spieltag && saisonVon(s.anpfiff) === saisonVon(naechst.anpfiff)));
   const getippt = new Set(tipps.map(x => x.spiel_id));
-  const tippOffen = kommend.filter(s => new Date(s.anpfiff) > jetzt && new Date(s.anpfiff) < jetzt + 14 * 864e5 && !getippt.has(s.id));
+  const tippOffen = tippWochenende(kommend.filter(s => new Date(s.anpfiff) > jetzt)).filter(s => !getippt.has(s.id));
   const termOffen = termine.filter(t => new Date(t.beginn) > jetzt && !(t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt)
     && !antworten.some(a => a.termin_id === t.id && a.profile_id === S.ich.id));
   const bis7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
@@ -1929,6 +1929,13 @@ async function tabellenAnsicht(kopf, saison) {
 
 // ----- Tippspiel: Mannschaftspunkte unserer Spiele tippen -----
 const maxMP = m => m === 3 ? 6 : 8;   // Mixed 2 spielt 4er (6 MP), sonst 6er (8 MP)
+// Getippt wird nur das jeweilige Wochenende: alle offenen Spiele aus der Woche (Mo–So) des nächsten Spiels
+function tippWochenende(offen) {
+  if (!offen.length) return [];
+  const mo = new Date(offen[0].anpfiff); mo.setHours(0, 0, 0, 0); mo.setDate(mo.getDate() - (mo.getDay() + 6) % 7);
+  const so = new Date(mo); so.setDate(so.getDate() + 7);
+  return offen.filter(s => new Date(s.anpfiff) < so);
+}
 const mp = x => zahl1(+x);
 async function tippAnsicht(kopf, saison) {
   const [spAlle, tipps, berichte] = await Promise.all([
@@ -1954,7 +1961,7 @@ async function tippAnsicht(kopf, saison) {
   rang.forEach((z, i) => { z.pl = i && rang[i - 1].p === z.p && rang[i - 1].exakt === z.exakt ? rang[i - 1].pl : i + 1; });
   const meine = new Map(tipps.filter(t => t.profile_id === S.ich.id).map(t => [t.spiel_id, t]));
   const offen = sp.filter(s => new Date(s.anpfiff) > jetzt);
-  const zeigen = offen.filter((s, i) => i < 3 || new Date(s.anpfiff) < jetzt + 21 * 864e5).slice(0, 9);
+  const zeigen = tippWochenende(offen);
   const vergangen = sp.filter(s => new Date(s.anpfiff) <= jetzt).reverse();
   const letzterTag = vergangen[0] ? vergangen.filter(s => s.spieltag === vergangen[0].spieltag) : [];
   const sieger = [...S.sieger.entries()].flatMap(([id, l]) => l.map(sa => ({ id, sa }))).sort((a, b) => b.sa.localeCompare(a.sa));
@@ -1965,8 +1972,8 @@ async function tippAnsicht(kopf, saison) {
     return `<label class="tippfeld"><input type="number" inputmode="decimal" step="0.5" min="0" max="${m}" name="${seite}${s.id}" data-max="${m}" data-paar="${wir ? 'g' : 'w'}${s.id}" value="${t ? +(wir ? t.wir : t.gegner) : ''}"><span>${wir ? 'Nordrach' : 'Gegner'}</span></label>`; };
   inhalt(kopf + `
     <div class="karte"><h2>🎯 Tippspiel ${saison}</h2>
-      <details class="hilfe"><summary>ℹ️ So funktioniert's</summary><p class="klein">Getippt werden die Mannschaftspunkte (MP) unserer Spiele: 8 MP bei Männer 1 und Mixed 1, 6 MP bei Mixed 2. Links steht immer die Heimmannschaft, rechts die Gastmannschaft, wie im Spielplan; unter jedem Feld steht, ob es Nordrach oder der Gegner ist. Tippst du die eine Zahl, ergänzt sich die andere. Exaktes Ergebnis 3 Punkte, richtige Tendenz (Sieg, Unentschieden, Niederlage) 1 Punkt. Tippschluss ist Spielbeginn, die Tipps der anderen siehst du ab dann. Gewertet wird, sobald der Spielbericht hochgeladen ist. Wer am Saisonende vorne liegt, bekommt den 🏆 dauerhaft an seinen Namen.</p></details></div>
-    ${zeigen.length ? `<form class="karte" id="tippForm"><h3>Deine Tipps</h3>
+      <details class="hilfe"><summary>ℹ️ So funktioniert's</summary><p class="klein">Getippt werden die Mannschaftspunkte (MP) unserer Spiele: 8 MP bei Männer 1 und Mixed 1, 6 MP bei Mixed 2. Links steht immer die Heimmannschaft, rechts die Gastmannschaft, wie im Spielplan; unter jedem Feld steht, ob es Nordrach oder der Gegner ist. Tippst du die eine Zahl, ergänzt sich die andere. Exaktes Ergebnis 3 Punkte, richtige Tendenz (Sieg, Unentschieden, Niederlage) 1 Punkt. Getippt wird immer nur das nächste Wochenende; die Spiele danach erscheinen, sobald es vorbei ist. Tippschluss ist Spielbeginn, die Tipps der anderen siehst du ab dann. Gewertet wird, sobald der Spielbericht hochgeladen ist. Wer am Saisonende vorne liegt, bekommt den 🏆 dauerhaft an seinen Namen.</p></details></div>
+    ${zeigen.length ? `<form class="karte" id="tippForm"><h3>Deine Tipps fürs Wochenende</h3>
       ${zeigen.map(s => { const t = meine.get(s.id), m = maxMP(s.mannschaft); return `<div class="tippzeile">
         <div class="tippinfo">${teamBadge(s.mannschaft)} <span>${gegnerTxt(s)}</span><br><span class="klein grau">${kurzTag(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr · ${s.heim ? 'Heim' : 'Auswärts'}</span></div>
         <div class="tippfelder">${feld(s, s.heim ? 'w' : 'g', t, m)}<b>:</b>${feld(s, s.heim ? 'g' : 'w', t, m)}</div></div>`; }).join('')}
