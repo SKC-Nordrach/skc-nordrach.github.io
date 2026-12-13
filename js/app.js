@@ -799,7 +799,7 @@ async function training() {
       const voll = da.length >= MAX_PRO_UHRZEIT;
       const frei = MAX_PRO_UHRZEIT - da.length;
       return `<div class="zeitzeile ${ich ? 'meins' : ''}"><b>${h} Uhr</b>
-        <span class="wer">${da.length ? da.map(e => `<span class="nm">${nameP(e.profile_id)}${vorstand() && e.profile_id !== S.ich.id && offen ? `<button class="x" data-raus="${e.id}" aria-label="entfernen">×</button>` : ''}</span>`).join(', ') : '<span class="grau">noch niemand</span>'}</span>
+        <span class="wer">${da.length ? da.map(e => `<span class="nm">${nameP(e.profile_id)}${vorstand() && e.profile_id !== S.ich.id && offen ? `<button class="x" data-raus="${e.id}" aria-label="entfernen">×</button>` : ''}</span>`).join('') : '<span class="grau">noch niemand</span>'}</span>
         <span class="badge ${voll ? 'rot' : 'gruen'}">${voll ? 'voll' : `${frei} frei`}</span>
         ${offen ? (ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>` : voll ? '<span class="platzhalter"></span>' : `<button class="btn klein" data-ein="${h}">Eintragen</button>`) : ''}</div>`;
     }).join('')}</div>`}

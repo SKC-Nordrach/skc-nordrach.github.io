@@ -528,6 +528,7 @@ details.wer > summary { font-size: 14px; color: var(--grau); font-weight: 400; }
 .umfragekarte h2 + p + .zeitzeile { border-top: 0; }
 .zeitzeile > b { font-size: 16px; width: 54px; flex: none; }
 .zeitzeile .wer { flex: 1; font-size: 14px; min-width: 0; }
+.zeitzeile .wer .nm { display: block; line-height: 1.4; }
 .zeitzeile.meins > b { color: var(--gruen); }
 .zeitzeile .btn { flex: none; min-width: 96px; }
 .zeitzeile .platzhalter { min-width: 96px; }
