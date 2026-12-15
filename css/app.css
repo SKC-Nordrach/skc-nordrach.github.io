@@ -964,3 +964,8 @@ table.ligatab tr.ich td { box-shadow: none; } table.ligatab tr.ich td:first-chil
 .karte .tabelle { box-shadow: none; }
 @media (max-width: 370px) { header { padding-left: 8px; padding-right: 6px; gap: 5px; } header .vname { gap: 6px; } header .vname img { width: 34px; height: 34px; } header .vname b { font-size: 15.5px; } header .vname small { font-size: 10.5px; } .kopfknoepfe .profilknopf { min-width: 40px; } .kopfknoepfe .lbl { font-size: 9.5px; }
   .balken h1 { font-size: 22px; } .balken b { font-size: 13px; } .erg .marke { width: 66px; font-size: 9px; } .paarung { grid-template-columns: 1fr 92px 1fr; gap: 6px; } .pa-mitte b { font-size: 28px; } }
+
+/* Untere Leiste hell (im Dunkelmodus weiter dunkel) */
+:root:not([data-thema="dunkel"]) nav { background: #fff; border-top: 1px solid #dde2ea; box-shadow: 0 -2px 10px rgba(10,31,68,.06); }
+:root:not([data-thema="dunkel"]) nav button { color: #5b6472; }
+:root:not([data-thema="dunkel"]) nav button.an { color: #0a1f44; }
