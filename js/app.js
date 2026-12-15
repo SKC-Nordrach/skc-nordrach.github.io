@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, EINSTELLUNGEN } from './config.js';
-import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, trainingstag, umfrageOffen, abfahrt, ankunft,
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN } from './config.js';
+import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
          schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung } from './logic.js';
 import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js';
 import { parseLigaTabelle } from './ligatabelle.js';
@@ -17,6 +17,7 @@ const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const FEHLER_GEMELDET = new Set();
 function fehlerMelden(meldung, stack = '') {
   try {
+    if (S?.ansicht) return;
     const m = String(meldung ?? '').slice(0, 300);
     if (!m || FEHLER_GEMELDET.has(m) || FEHLER_GEMELDET.size >= 5) return;   // je Sitzung höchstens 5, keine Doppelten
     if (/ResizeObserver|Script error\.?$|AbortError|Load failed|Failed to fetch|NetworkError/i.test(m)) return; // harmlos bzw. nur Funkloch
@@ -45,9 +46,17 @@ async function zwischen(schluessel, tabellen, laden, ttl = 120000) {
 const zwischenWeg = tabelle => { for (const [k, e] of ZWISCHEN) if (!tabelle || e.tabellen.includes(tabelle)) ZWISCHEN.delete(k); };
 { const from = sb.from.bind(sb);
   sb.from = t => { const q = from(t);
-    for (const m of ['insert', 'update', 'upsert', 'delete']) { const o = q[m].bind(q); q[m] = (...a) => { zwischenWeg(t); return o(...a); }; }
-    return q; }; }
-const S = { session: null, ich: null, mitglieder: [], tab: 'news', sub: {}, cache: {}, entwurf: null, sieger: new Map(), update: false };
+    for (const m of ['insert', 'update', 'upsert', 'delete']) { const o = q[m].bind(q); q[m] = (...a) => { if (S.ansicht) return gesperrt(); zwischenWeg(t); return o(...a); }; }
+    return q; };
+  // Ansicht als Mitglied (Admin): nichts speichern, keine schreibenden Funktionen, keine Pushs
+  const rpc = sb.rpc.bind(sb); sb.rpc = (n, ...a) => S.ansicht && n !== 'tipp_sieger' ? gesperrt() : rpc(n, ...a); }
+const NUR_ANSICHT = 'Nur Ansicht: Es wird nichts gespeichert.';
+function gesperrt() {   // verhält sich wie eine Abfrage, die mit einer Meldung endet
+  const p = new Proxy(() => p, { get: (_, k) => k === 'then' ? (ja, nein) => Promise.resolve({ data: null, error: { message: NUR_ANSICHT } }).then(ja, nein) : () => p });
+  return p;
+}
+const funktion = (n, o) => S.ansicht ? Promise.resolve({ data: null, error: { message: NUR_ANSICHT } }) : sb.functions.invoke(n, o);
+const S = { session: null, ich: null, mitglieder: [], tab: 'news', sub: {}, cache: {}, entwurf: null, sieger: new Map(), update: false, ansicht: null, echt: null, banner: null };
 
 // ---------- Darstellung (hell/dunkel) ----------
 const THEMA_KEY = 'skc-thema';
@@ -83,7 +92,7 @@ async function pruefeUpdate() {
     }
   } catch { /* offline */ }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { pruefeUpdate(); zwischenWeg(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; pruefeUpdate(); zwischenWeg(); if (S.ich?.freigegeben) { nutzungMelden(); ladeEinstellungen().then(zeigeHinweis).catch(() => {}); } });
 setInterval(pruefeUpdate, 30 * 60e3);
 
 // ---------- Helfer ----------
@@ -145,7 +154,7 @@ const PUSH_ARTEN = [
 async function pushSchalterHtml() {
   if (!S.ich.admin) return '';
   const aus = new Set((await sb.from('einstellungen').select('wert').eq('schluessel', 'push_aus').maybeSingle()).data?.wert ?? []);
-  return `<details class="karte" id="pushSchalter"><summary>🔔 Push-Arten vereinsweit${aus.size ? ` · ${aus.size} aus` : ''}</summary>
+  return `<details class="karte" id="pushSchalter" open><summary>🔔 Push-Arten vereinsweit${aus.size ? ` · ${aus.size} aus` : ''}</summary>
     <p class="klein">Abgeschaltete Arten verschickt die App an niemanden mehr, egal was der Einzelne unter Profil → Push gewählt hat. Der Test-Push geht immer.</p>
     ${PUSH_ARTEN.map(([g, l]) => `<p class="klein fett">${g}</p>${l.map(([k, t]) => `<div class="pushzeile"><label class="check"><input type="checkbox" data-pushart="${k}" ${aus.has(k) ? '' : 'checked'}> ${t}</label>${PUSH_MANUELL.includes(k) ? `<button type="button" class="btn zweit klein" data-pushjetzt="${k}">Jetzt senden</button>` : ''}</div>`).join('')}`).join('')}
     <p class="klein">„Jetzt senden“ löst die automatische Nachricht sofort aus, mit dem Inhalt, den sie zur geplanten Zeit hätte, auch wenn sie oben abgeschaltet ist. Trainingsumfrage: für den nächsten Dienstag; Erinnerung: Spiele von morgen; Spieltags-Ansage: Spiele von heute.</p></details>`;
@@ -156,7 +165,7 @@ function bindePushSchalter() {
     const name = PUSH_ARTEN.flatMap(([, l]) => l).find(([k]) => k === b.dataset.pushjetzt)[1];
     if (!confirm(`„${name}“ jetzt an alle Empfänger senden?`)) return;
     b.disabled = true; b.textContent = 'Wird gesendet …';
-    const { data, error } = await sb.functions.invoke('push', { body: { typ: b.dataset.pushjetzt, jetzt: true } });
+    const { data, error } = await funktion('push', { body: { typ: b.dataset.pushjetzt, jetzt: true } });
     // Anzahl gesendeter Nachrichten aus der (je nach Art verschachtelten) Antwort zusammenzählen
     const zaehle = o => !o || typeof o !== 'object' ? 0 : (typeof o.gesendet === 'number' ? o.gesendet : 0) + Object.values(o).reduce((a, v) => a + (typeof v === 'object' ? zaehle(v) : 0), 0);
     if (error || data?.fehler) toast('Fehler: ' + (data?.fehler ?? error.message), true);
@@ -171,7 +180,7 @@ function bindePushSchalter() {
 }
 // art: Push-Art (PUSH_ARTEN)
 async function sendePush(titel, text, url = '/', an = null, kat = null, art = null) {
-  const { error } = await sb.functions.invoke('push', { body: { titel, text, url, an, kat, art } });
+  const { error } = await funktion('push', { body: { titel, text, url, an, kat, art } });
   if (error) toast('Push konnte nicht gesendet werden: ' + error.message, true);
 }
 async function ladeMitglieder() {
@@ -198,7 +207,7 @@ async function absagen(saison, spieltag, pid, grund) {
   if (error) { toast(error.message, true); return false; }
   zwischenWeg('verfuegbarkeit');
   // Absage-Alarm: die Push-Funktion prüft selbst, ob er schon aufgestellt war
-  sb.functions.invoke('push', { body: { typ: 'absage', saison, spieltag, profile_id: pid } }).catch(() => {});
+  funktion('push', { body: { typ: 'absage', saison, spieltag, profile_id: pid } }).catch(() => {});
   toast('Abgesagt'); return true;
 }
 const absageFormHtml = (key, wer = '') => `<form class="absageform" data-absage="${key}"><label class="klein">${wer ? `Grund für die Absage von ${esc(wer)}` : 'Warum kannst du nicht? (Pflicht, sehen nur Vorstände und Sportwarte)'}</label>
@@ -251,22 +260,62 @@ async function start() {
 async function starteApp() {
   if (!S.session) return zeigeLogin();
   const { data } = await sb.from('profiles').select('*').eq('id', S.session.user.id).single();
-  S.ich = data;
+  S.ich = data; S.echt = data;
+  if (S.session.user.user_metadata?.pw_neu && data) return zeigePasswortNeu('Der Admin hat dein Passwort zurückgesetzt. Wähle jetzt ein eigenes.');
   if (!S.ich?.freigegeben) {
     // Vorstand per Push informieren; die Funktion verhindert Wiederholungen
-    sb.functions.invoke('push', { body: { typ: 'registrierung' } }).catch(() => {});
+    funktion('push', { body: { typ: 'registrierung' } }).catch(() => {});
     return zeigeWarten();
   }
-  await Promise.all([ladeMitglieder(), ladeSieger()]);
+  await Promise.all([ladeMitglieder(), ladeSieger(), ladeEinstellungen()]);
+  if (S.ansicht) S.ich = ansichtPerson(S.ansicht);   // Sitzung wurde erneuert, Ansicht beibehalten
+  nutzungMelden();
   render();
   pruefeUpdate();
-  if (!S.ich.einfuehrung_gesehen) zeigeEinfuehrung();
+  if (!S.ich.einfuehrung_gesehen && !S.ansicht) zeigeEinfuehrung();
+}
+// Vereinsweite Einstellungen des Admins: Regeln (Beträge, Trainingszeiten) und Hinweisbanner
+async function ladeEinstellungen() {
+  const { data } = await sb.from('einstellungen').select('schluessel, wert, geaendert').in('schluessel', ['regeln', 'banner']);
+  if (!data) return;
+  setzeRegeln(data.find(e => e.schluessel === 'regeln')?.wert);
+  const b = data.find(e => e.schluessel === 'banner');
+  S.banner = b?.wert?.text ? { ...b.wert, id: b.geaendert } : null;
+}
+// Letzter Aufruf mit Version, höchstens einmal pro Stunde (nur der Admin sieht das, Hinweis steht im Profil)
+let nutzungZuletzt = 0;
+function nutzungMelden() {
+  if (S.ansicht || !S.ich?.freigegeben || Date.now() - nutzungZuletzt < 3600e3) return;
+  nutzungZuletzt = Date.now();
+  sb.rpc('nutzung_melden', { version_: VERSION ?? '', geraet_: geraetKurz(navigator.userAgent) }).then(() => {}, () => {});
+}
+const BANNER_KEY = 'skc-banner-weg';
+function hinweisHtml() {
+  const b = S.banner; if (!b || (b.bis && new Date(b.bis) < new Date())) return '';
+  try { if (localStorage.getItem(BANNER_KEY) === b.id) return ''; } catch { /* privat */ }
+  return `<div class="hinweisbanner ${b.art === 'wichtig' ? 'wichtig' : ''}" id="hinweisBanner"><span>${b.art === 'wichtig' ? '⚠️' : 'ℹ️'} ${esc(b.text)}</span><button id="hinweisWeg" aria-label="Hinweis ausblenden">×</button></div>`;
+}
+function zeigeHinweis() {
+  document.getElementById('hinweisBanner')?.remove();
+  const ziel = document.getElementById('inhalt'); if (!ziel) return;
+  ziel.insertAdjacentHTML('beforebegin', hinweisHtml());
+  const k = document.getElementById('hinweisWeg');
+  if (k) k.onclick = () => { try { localStorage.setItem(BANNER_KEY, S.banner.id); } catch { /* privat */ } document.getElementById('hinweisBanner').remove(); };
+}
+// Ansicht als Mitglied: „person:<id>“ oder „amt:<schlüssel>“, „spieler“, „passiv“
+function ansichtPerson(a) {
+  if (a.startsWith('person:')) { const p = person(a.slice(7)); if (p) return { ...p, einfuehrung_gesehen: true }; }
+  return { ...S.echt, admin: false, einfuehrung_gesehen: true, rolle: a === 'passiv' ? 'passiv' : 'spieler', amt: a.startsWith('amt:') ? a.slice(4) : null };
+}
+const ansichtName = a => a.startsWith('person:') ? name(person(a.slice(7))) : a.startsWith('amt:') ? AEMTER[a.slice(4)] : a === 'passiv' ? 'passives Mitglied' : 'normaler Spieler';
+function setzeAnsicht(a) {
+  S.ansicht = a; S.ich = a ? ansichtPerson(a) : S.echt; S.sub = a ? {} : { admin: 'ansicht' }; S.tab = a ? 'news' : 'admin'; zwischenWeg(); scrollTo(0, 0); render();
 }
 // Kurze Einführung beim ersten Öffnen nach der Freischaltung
 const EINFUEHRUNG = [
   ['👋', 'Willkommen beim SKC Nordrach!', 'Hier findest du alles rund um Spiele, Training und Verein. Vier kurze Hinweise, dann geht es los.'],
   ['🏠', 'Start', 'Oben siehst du den nächsten Spieltag. Mit <strong>Ja</strong> oder <strong>Nein</strong> sagst du direkt zu oder ab. Unter „Offen für dich“ steht, was noch eine Antwort braucht.'],
-  ['🎳', 'Training', 'Ab Sonntag 12 Uhr trägst du dich unter „Training“ für Dienstag ein (17, 18, 19 oder 20 Uhr, max. 4 pro Uhrzeit).'],
+  ['🎳', 'Training', 'Ab Sonntag 12 Uhr trägst du dich unter „Training“ für Dienstag ein. Die Plätze je Uhrzeit sind begrenzt.'],
   ['📅', 'Termine & Abwesenheit', 'Unter „Termine“ stehen Spiele, Vereinstermine und Arbeitseinsätze. Bist du im Urlaub, trag es unter Aufstellung → „Abwesenheit“ ein – dann bist du automatisch abgesagt.'],
   ['🔔', 'Push einschalten', 'Damit du nichts verpasst: Schalte unter 👤 → Push die Benachrichtigungen ein. Welche du bekommst, kannst du dort einzeln wählen.'],
 ];
@@ -327,13 +376,14 @@ function zeigeLogin(modus = 'login') {
   };
 }
 
-function zeigePasswortNeu() {
+function zeigePasswortNeu(hinweis = '') {
   $('#app').innerHTML = `<div class="login"><h1>Neues Passwort</h1>
-    <form id="pwForm" class="karte"><label>Neues Passwort<input name="pw" type="password" minlength="8" required></label>
+    <form id="pwForm" class="karte">${hinweis ? `<p>${esc(hinweis)}</p>` : ''}<label>Neues Passwort (mindestens 8 Zeichen)<input name="pw" type="password" minlength="8" required autocomplete="new-password"></label>
     <button class="btn">Speichern</button></form></div>`;
   $('#pwForm').onsubmit = async e => {
     e.preventDefault();
-    await pruef(sb.auth.updateUser({ password: new FormData(e.target).get('pw') }), 'Passwort geändert');
+    const u = await pruef(sb.auth.updateUser({ password: new FormData(e.target).get('pw'), data: { pw_neu: false } }), 'Passwort geändert');
+    if (u?.user && S.session) S.session = { ...S.session, user: u.user };
     starteApp();
   };
 }
@@ -360,10 +410,11 @@ async function render() {
       <button class="profilknopf ${S.tab === 'mitglieder' ? 'an' : ''}" data-tab="mitglieder" aria-label="Mitglieder"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.7 2.9-6 6.5-6s6.5 2.3 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2c3 .2 5 2.2 5 5.3"/></svg><span class="lbl">Mitglieder</span></button>
       <button class="profilknopf ${S.tab === 'profil' ? 'an' : ''}" data-tab="profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span class="lbl">Profil</span></button>
       ${S.ich.admin ? `<button class="profilknopf ${S.tab === 'admin' ? 'an' : ''}" data-tab="admin" aria-label="Admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 2.8v5.4c0 4.6-3 8-7.5 9.8-4.5-1.8-7.5-5.2-7.5-9.8V5.8z"/><path d="M8.8 12l2.3 2.3 4.2-4.5"/></svg><span class="lbl">Admin</span></button>` : ''}</span></header>
-    ${updateHtml()}<main id="inhalt"><p class="laden">Lädt …</p></main>
+    ${S.ansicht ? `<div class="ansichtbanner">👁️ Ansicht: ${esc(ansichtName(S.ansicht))}<button id="ansichtEnde">Beenden</button></div>` : ''}${updateHtml()}<main id="inhalt"><p class="laden">Lädt …</p></main>
     <nav>${TABS.map(([id, t, i]) => `<button data-tab="${id}" class="${S.tab === id ? 'an' : ''}"><span>${i}</span>${t}</button>`).join('')}</nav>`;
-  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub.profil = null; S.sub.mitglied = null; scrollTo(0, 0); render(); });
-  bindeUpdate();
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub.profil = null; S.sub.mitglied = null; S.sub.admin = null; scrollTo(0, 0); render(); });
+  bindeUpdate(); zeigeHinweis();
+  const ae = $('#ansichtEnde'); if (ae) ae.onclick = () => setzeAnsicht(null);
   const views = { news, training, spiele, schnitt, kasse: schnitt, einsatz: termineTab, profil, mitglieder, ...(S.ich.admin ? { admin: adminTab } : {}) };
   try { await (views[S.tab] ?? news)(); } catch (e) { console.error(e); $('#inhalt').innerHTML = `<p class="fehlertext">Fehler: ${esc(e.message)}</p>`; }
 }
@@ -794,12 +845,12 @@ async function training() {
     <div class="karte umfragekarte"><h2>Training ${fTag(tag)}</h2>
     ${tr.verlegt ? `<p class="trhinweis">↪️ Diese Woche verlegt (sonst ${fTag(tr.regel)})</p>` : ''}${hinweis}
     <p class="klein">${offen ? `Max. ${MAX_PRO_UHRZEIT} Spieler pro Uhrzeit` : 'Die Umfrage ist geschlossen. Die nächste startet am Sonntag um 12 Uhr.'}</p>
-    ${UHRZEITEN.map(h => {
+    ${[...new Set([...UHRZEITEN, ...eintraege.map(e => e.uhrzeit)])].sort((a, b) => a - b).map(h => {
       const da = eintraege.filter(e => e.uhrzeit === h);
       const ich = da.some(e => e.profile_id === S.ich.id);
       const voll = da.length >= MAX_PRO_UHRZEIT;
-      const frei = MAX_PRO_UHRZEIT - da.length;
-      const knopf = !offen ? '' : ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>` : voll ? '' : `<button class="btn klein" data-ein="${h}">Eintragen</button>`;
+      const frei = MAX_PRO_UHRZEIT - da.length, angeboten = UHRZEITEN.includes(h);
+      const knopf = !offen ? '' : ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>` : voll || !angeboten ? '' : `<button class="btn klein" data-ein="${h}">Eintragen</button>`;
       return `<div class="zeitzeile ${ich ? 'meins' : ''}">
         <div class="zeitkopf"><b>${h} Uhr</b><span class="badge ${voll ? 'rot' : 'gruen'}">${voll ? 'voll' : `${frei} frei`}</span>${knopf}</div>
         ${da.length ? `<div class="wer">${da.map(e => `<span class="nm"><span>${nameP(e.profile_id)}</span>${vorstand() && e.profile_id !== S.ich.id && offen ? `<button class="x" data-raus="${e.id}" aria-label="entfernen">×</button>` : ''}</span>`).join('')}</div>` : '<span class="grau klein">noch niemand</span>'}</div>`;
@@ -819,7 +870,7 @@ async function training() {
     e.preventDefault(); const k = e.target.querySelector('button'); k.disabled = true;
     const { data: id, error } = await sb.rpc('bahn_melden', { text_: new FormData(e.target).get('text') });
     if (error) { toast(error.message, true); k.disabled = false; return; }
-    sb.functions.invoke('push', { body: { typ: 'bahnmeldung', id } }).catch(() => {});
+    funktion('push', { body: { typ: 'bahnmeldung', id } }).catch(() => {});
     toast('Danke, der Vorstand ist informiert'); e.target.reset(); k.disabled = false; training();
   });
   document.querySelectorAll('[data-bmerl]').forEach(c => c.onchange = async () => {
@@ -1340,7 +1391,7 @@ async function spiele() {
     e.preventDefault();
     const { error } = await sb.rpc('aufstellung_notiz', { spiel: +f.dataset.sid, text_: f.elements.t.value });
     if (error) return toast(error.message, true);
-    if (f.elements.t.value.trim()) sb.functions.invoke('push', { body: { typ: 'notiz', spiel: +f.dataset.sid } }).catch(() => {});
+    if (f.elements.t.value.trim()) funktion('push', { body: { typ: 'notiz', spiel: +f.dataset.sid } }).catch(() => {});
     zwischenWeg('aufstellung'); S.sub.notizOffen = null; toast('Notiz gespeichert, Mitspieler und Sportwarte sind informiert'); spiele();
   }; });
   $('#aufVorschlag')?.addEventListener('click', () => {
@@ -1444,7 +1495,7 @@ function bindeAbwesenheiten(alleSpiele, auf, neu) {
     // war er schon aufgestellt: Absage-Alarm wie bei einer normalen Absage
     for (const t of tage.values()) {
       const betroffen = alleSpiele.some(x => x.spieltag === t.spieltag && saisonVon(x.anpfiff) === t.saison && new Date(x.anpfiff) > Date.now() && auf.some(y => y.spiel_id === x.id && y.profile_id === pid));
-      if (betroffen) sb.functions.invoke('push', { body: { typ: 'absage', saison: t.saison, spieltag: t.spieltag, profile_id: pid } }).catch(() => {});
+      if (betroffen) funktion('push', { body: { typ: 'absage', saison: t.saison, spieltag: t.spieltag, profile_id: pid } }).catch(() => {});
     }
     neu();
   });
@@ -1510,9 +1561,9 @@ function mitfahrBlock(s, angebote, mitfahrer) {
 }
 
 function fahrerBlock(s, o, fahrerIds, vorschlag = []) {
-  const ab = EINSTELLUNGEN.fahrgeldAbSpieltag(s.anpfiff);
+  const ab = geldAm(s.anpfiff).abSpieltag;
   const zaehlt = s.spieltag >= ab;
-  const betrag = o ? o.km_einfach * 2 * EINSTELLUNGEN.euroProKm : 0;
+  const betrag = o ? o.km_einfach * 2 * geldAm(s.anpfiff).km : 0;
   if (S.sub.fahrer === s.id) return `<form id="fahrerForm" class="fahrer">
     <h4>Wer ist gefahren?</h4>
     ${!fahrerIds.length && vorschlag.length ? '<p class="klein">Vorausgewählt sind die Fahrer aus der Mitfahrbörse. Bitte prüfen.</p>' : ''}
@@ -1849,7 +1900,7 @@ async function schnitt() {
     const zeilen = liste.zeilen.map(r => ({ name: r.name, fw: r.fw_euro, wechsel: r.fw_wechsel_euro, summe: r.fw_euro + r.fw_wechsel_euro }))
       .filter(r => r.summe > 0).sort((a, b) => b.summe - a.summe);
     inhalt(kopfS + `
-    <div class="karte"><h2>Fehlwurf-Geld ${sw.saison}</h2><p class="klein">${euro(EINSTELLUNGEN.euroProFehlwurf)} pro Fehlwurf. Bei Auswechslungen zählen die Fehlwürfe extra. Fällig nach Saisonende.</p>
+    <div class="karte"><h2>Fehlwurf-Geld ${sw.saison}</h2><p class="klein">${euro(geldRegel(sw.saison).fehlwurf)} pro Fehlwurf. Bei Auswechslungen zählen die Fehlwürfe extra. Fällig nach Saisonende.</p>
       ${kasseSumme(zeilen, status)}${zeilen.length ? pdfKnopf('pdfFw') : ''}
       ${vorstand() && zeilen.some(r => !status.has(r.name)) ? `<button class="btn zweit klein" id="fwErinnern">🔔 An offene Beträge erinnern</button>` : ''}</div>
     ${zeilen.length ? `<div class="tabelle"><table class="eng"><thead><tr><th class="links">Name</th><th>Betrag</th><th>Bezahlt</th></tr></thead>
@@ -1868,7 +1919,7 @@ async function schnitt() {
     });
     bindePdf('pdfFw', async () => {
       const ges = zeilen.reduce((a, r) => a + r.summe, 0), bez = zeilen.filter(r => status.has(r.name)).reduce((a, r) => a + r.summe, 0);
-      const doc = await neuesPdf(`Fehlwurf-Geld ${sw.saison}`, `${euro(EINSTELLUNGEN.euroProFehlwurf)} pro Fehlwurf · Stand nach Spieltag ${letzter || '–'} · fällig nach Saisonende`);
+      const doc = await neuesPdf(`Fehlwurf-Geld ${sw.saison}`, `${euro(geldRegel(sw.saison).fehlwurf)} pro Fehlwurf · Stand nach Spieltag ${letzter || '–'} · fällig nach Saisonende`);
       tabelle(doc, {
         head: [['Name', 'Fehlwürfe €', 'F. Auswechseln €', 'Summe €', 'Bezahlt']],
         body: zeilen.map(r => [r.name, pdfZahl(r.fw), r.wechsel ? pdfZahl(r.wechsel) : '', pdfZahl(r.summe), status.has(r.name) ? 'ja, ' + new Date(status.get(r.name)).toLocaleDateString('de-DE') : '']),
@@ -2256,7 +2307,7 @@ async function deinJahr(kopf, saison, erg, sl) {
       ${kachel(bestes ? bestes.ges : '–', 'Bestes Spiel', spielInfo(bestes))}
       ${kachel(meisteVolle ? meisteVolle.volle : '–', 'Meiste Volle', spielInfo(meisteVolle))}
       ${kachel(meisteAbr ? meisteAbr.abr : '–', 'Bestes Abräumen', spielInfo(meisteAbr))}
-      ${kachel(fw, 'Fehlwürfe', euro(fw * EINSTELLUNGEN.euroProFehlwurf) + (meine.length > gew.length ? ' · inkl. Wechsel' : ''))}
+      ${kachel(fw, 'Fehlwürfe', euro(fw * geldRegel(saison).fehlwurf) + (meine.length > gew.length ? ' · inkl. Wechsel' : ''))}
       ${auswaerts.length ? kachel(`${Math.round(km).toLocaleString('de-DE')}`, 'km zu Auswärtsspielen', `${auswaerts.length} Auswärtsspiele, hin und zurück${ohneKm ? ` · ${ohneKm} ohne Spielort` : ''}`) : ''}
       ${fg ? kachel(euro(fg.euro), 'Fahrgeld', `${fg.fahrten} ${fg.fahrten === 1 ? "Fahrt" : "Fahrten"} als Fahrer`) : ''}
     </div>
@@ -2473,25 +2524,25 @@ async function fahrgeldAnsicht(kopf, saison) {
   const status = await ladeKasse(saison, art);
   const ort = id => orte.find(o => o.id === id);
   const fahrtenListe = fahrten.map(f => ({ ...f, s: sp.find(x => x.id === f.spiel_id) }))
-    .filter(f => f.s && !f.s.heim && f.s.spieltag >= EINSTELLUNGEN.fahrgeldAbSpieltag(f.s.anpfiff) && inRunde(f.s) === runde)
+    .filter(f => f.s && !f.s.heim && f.s.spieltag >= geldAm(f.s.anpfiff).abSpieltag && inRunde(f.s) === runde)
     .sort((a, b) => a.s.spieltag - b.s.spieltag || a.s.mannschaft - b.s.mannschaft);
   const titel = `Fahrgeld ${RUNDEN[runde]} ${saison}`;
   inhalt(kopf + `
     <div class="umschalter">${Object.entries(RUNDEN).map(([r, t]) => `<button data-fgrunde="${r}" class="${runde === r ? 'an' : ''}">${t}</button>`).join('')}</div>
-    <div class="karte"><h2>${titel}</h2><p class="klein">${euro(EINSTELLUNGEN.euroProKm)} pro km hin und zurück, je Fahrer bei Auswärtsspielen.</p>
-      <details class="hilfe"><summary>ℹ️ So wird gerechnet</summary><p class="klein">Ausgezahlt wird nach der Hinrunde (Spieltag 1–9) und nach der Rückrunde (ab Spieltag 10). In der Saison 2026/2027 zählt es ab Spieltag 4, ab der nächsten Saison ab Spieltag 1. Fahrer trägt der Vorstand oder Sportwart unter „Aufstellung“ beim jeweiligen Spiel ein.</p></details>
+    <div class="karte"><h2>${titel}</h2><p class="klein">${euro(geldRegel(saison).km)} pro km hin und zurück, je Fahrer bei Auswärtsspielen.</p>
+      <details class="hilfe"><summary>ℹ️ So wird gerechnet</summary><p class="klein">Ausgezahlt wird nach der Hinrunde (Spieltag 1–9) und nach der Rückrunde (ab Spieltag 10). In der Saison ${saison} zählt es ab Spieltag ${geldRegel(saison).abSpieltag}. Fahrer trägt der Vorstand oder Sportwart unter „Aufstellung“ beim jeweiligen Spiel ein.</p></details>
       ${kasseSumme(zeilen, status)}<p class="klein grau">Ganze Saison bisher: ${euro(fgSaison)}</p>${zeilen.length ? pdfKnopf('pdfFahrgeld') : ''}</div>
     ${zeilen.length ? `<div class="tabelle"><table class="eng"><thead><tr><th class="links">Fahrer</th><th>Fahrten</th><th>km</th><th>€</th><th>Ausgezahlt</th></tr></thead>
       <tbody>${zeilen.map(r => `<tr class="${status.has(r.name) ? 'erledigt' : ''}"><td class="links name">${esc(r.name)}</td><td>${r.fahrten}</td><td>${n2(r.km)}</td><td class="fett">${euro(r.euro)}</td><td>${kasseHaken(art, r.name, status)}</td></tr>`).join('')}</tbody></table></div>
       <details class="karte"><summary>Alle Fahrten (${fahrtenListe.length})</summary>
         <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Mannschaft</th><th class="links">Spielort</th><th class="links">Fahrer</th><th>€</th></tr></thead>
         <tbody>${fahrtenListe.map(f => { const o = ort(f.s.spielort_id); return `<tr><td>${f.s.spieltag}</td><td class="links">${MANNSCHAFTEN[f.s.mannschaft]}</td>
-          <td class="links">${esc(o?.name ?? '–')}</td><td class="links">${esc(kname(f.profile_id))}</td><td>${o ? euro(o.km_einfach * 2 * EINSTELLUNGEN.euroProKm) : '–'}</td></tr>`; }).join('')}</tbody></table></div></details>`
+          <td class="links">${esc(o?.name ?? '–')}</td><td class="links">${esc(kname(f.profile_id))}</td><td>${o ? euro(o.km_einfach * 2 * geldAm(f.s.anpfiff).km) : '–'}</td></tr>`; }).join('')}</tbody></table></div></details>`
       : `<p class="leer">In der ${RUNDEN[runde]} noch keine Fahrten eingetragen.</p>`}`);
   document.querySelectorAll('[data-fgrunde]').forEach(b => b.onclick = () => { S.sub.fgRunde = b.dataset.fgrunde; schnitt(); });
   bindePdf('pdfFahrgeld', async () => {
     const ges = zeilen.reduce((a, r) => a + r.euro, 0), bez = zeilen.filter(r => status.has(r.name)).reduce((a, r) => a + r.euro, 0);
-    const doc = await neuesPdf(titel, `${euro(EINSTELLUNGEN.euroProKm)} pro km hin und zurück · Auszahlung nach der ${RUNDEN[runde]}`);
+    const doc = await neuesPdf(titel, `${euro(geldRegel(saison).km)} pro km hin und zurück · Auszahlung nach der ${RUNDEN[runde]}`);
     ueberschrift(doc, 'Übersicht je Fahrer');
     tabelle(doc, {
       head: [['Fahrer', 'Fahrten', 'km', 'Betrag €', 'Ausgezahlt']],
@@ -2504,10 +2555,10 @@ async function fahrgeldAnsicht(kopf, saison) {
     tabelle(doc, {
       head: [['Spieltag', 'Datum', 'Mannschaft', 'Spielort', 'Fahrer', 'km', 'Betrag €']],
       body: fahrtenListe.map(f => { const o = ort(f.s.spielort_id); return [f.s.spieltag, f.s.anpfiff ? new Date(f.s.anpfiff).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }) : '',
-        MANNSCHAFTEN[f.s.mannschaft], o?.name ?? '–', kname(f.profile_id), o ? pdfZahl(o.km_einfach * 2) : '–', o ? pdfZahl(o.km_einfach * 2 * EINSTELLUNGEN.euroProKm) : '–']; }),
+        MANNSCHAFTEN[f.s.mannschaft], o?.name ?? '–', kname(f.profile_id), o ? pdfZahl(o.km_einfach * 2) : '–', o ? pdfZahl(o.km_einfach * 2 * geldAm(f.s.anpfiff).km) : '–']; }),
       columnStyles: { 0: { halign: 'center' }, 5: { halign: 'right' }, 6: { halign: 'right' } },
     });
-    absatz(doc, `In der Saison 2026/2027 zählt das Fahrgeld ab Spieltag 4, ab der Saison 2027/2028 ab Spieltag 1. km = einfache Strecke ab Hansjakob-Halle mal 2.`);
+    absatz(doc, `In der Saison ${saison} zählt das Fahrgeld ab Spieltag ${geldRegel(saison).abSpieltag}. km = einfache Strecke ab Hansjakob-Halle mal 2.`);
     speichern(doc, `Fahrgeld_${RUNDEN[runde]}_${saison.replace('/', '-')}_${dateiDatum()}.pdf`);
   });
 }
@@ -3085,7 +3136,7 @@ async function meinKontoHtml() {
   const status = (ok, offenText) => ok ? `<span class="gruentext">✅ erledigt ${new Date(ok.erledigt_am).toLocaleDateString('de-DE')}</span>` : `<span class="orangetext">${offenText}</span>`;
   return `<div class="karte"><h2>Mein Konto</h2>
     ${zeilen.length ? zeilen.map(z => `<h4>Saison ${z.saison}</h4>
-      ${z.fw > 0 ? `<div class="zeile-karte"><span>Fehlwurf-Geld<br><span class="klein grau">${z.fwAnzahl} Fehlwürfe × ${euro(EINSTELLUNGEN.euroProFehlwurf)}</span></span>
+      ${z.fw > 0 ? `<div class="zeile-karte"><span>Fehlwurf-Geld<br><span class="klein grau">${z.fwAnzahl} Fehlwürfe × ${euro(geldRegel(z.saison).fehlwurf)}</span></span>
         <span class="rechts"><strong>${euro(z.fw)}</strong><br><span class="klein">${status(z.fwOk, 'offen, zahlst du')}</span></span></div>` : ''}
       ${z.fgR.map(({ r, fg, ok }) => `<div class="zeile-karte"><span>Fahrgeld ${RUNDEN[r]}<br><span class="klein grau">${fg.fahrten} Fahrt${fg.fahrten === 1 ? '' : 'en'}, ${n2(fg.km)} km</span></span>
         <span class="rechts"><strong>${euro(fg.euro)}</strong><br><span class="klein">${status(ok, 'offen, bekommst du')}</span></span></div>`).join('')}
@@ -3285,7 +3336,7 @@ async function mitgliedDetail(id) {
           <label class="check" style="align-self:end"><input type="checkbox" data-admin="${m.id}" ${m.admin ? 'checked' : ''} ${darfAemter() ? '' : 'disabled'}> Admin (alle Rechte)</label></div>
           ${m.rolle === 'vorstand' ? '<p class="klein orangetext">Hat noch die alte Rolle „Vorstand“ mit allen Rechten. Bitte Amt bzw. Admin festlegen und dann Aktiv oder Passiv wählen.</p>' : ''}` : ''}
           <label>Anrede (für Amtsbezeichnungen)<select data-geschl="${m.id}"><option value="">männlich / nicht angegeben</option><option value="w" ${m.geschlecht === 'w' ? 'selected' : ''}>weiblich</option></select></label>
-          <label>Fester Trainingsplatz<select data-trfest="${m.id}"><option value="">kein fester Platz</option>${[17, 18, 19, 20].map(u => `<option value="${u}" ${m.training_fest === u ? 'selected' : ''}>immer ${u} Uhr</option>`).join('')}</select></label>
+          <label>Fester Trainingsplatz<select data-trfest="${m.id}"><option value="">kein fester Platz</option>${[...new Set([...UHRZEITEN, ...(m.training_fest ? [m.training_fest] : [])])].sort((a, b) => a - b).map(u => `<option value="${u}" ${m.training_fest === u ? 'selected' : ''}>immer ${u} Uhr</option>`).join('')}</select></label>
           <p class="klein">Ein fester Trainingsplatz trägt das Mitglied jeden Sonntag um 12 Uhr automatisch in die Trainingsumfrage ein (wenn die Uhrzeit noch frei ist); wer nicht kann, trägt sich aus. „Passiv“ heißt: Das Mitglied sieht die App, taucht aber nicht bei Aufstellung, Zu- und Absagen, Fahrern, Taktik und den Spiel- und Trainings-Erinnerungen auf; beim Arbeitseinsatz kann es weiter eingeteilt werden.</p></div>
         <div class="gruppe-titel">Daten</div>
         <div class="karte"><div class="zwei datumpaar">
@@ -3361,12 +3412,13 @@ async function profil() {
       ${vorstand() ? punkt('verwaltung', '⚙️', 'Verwaltung', 'Spielberichte, Spielorte, Spielplan, Sicherung') : ''}</div>
     ${!installiert() && !istIOS() ? '<p class="klein">Tipp: Über das Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ liegt die App wie eine normale App auf dem Handy.</p>' : ''}
     <button class="btn zweit voll abmelden" id="logout">Abmelden</button>
-    <p class="klein mitte">${esc(S.session.user.email)}</p>`);
+    <p class="klein mitte">${S.ansicht ? '' : esc(S.session.user.email)}</p>
+    <p class="klein mitte grau">Der Admin sieht, wann und mit welcher Version du die App zuletzt geöffnet hast.</p>`);
   document.querySelectorAll('[data-pseite]').forEach(a => a.onclick = e => { e.preventDefault(); zeigeProfilSeite(a.dataset.pseite); });
   // Push-Status nachladen, ohne die Seite aufzuhalten
-  pushStatus().then(ps => { const el = $('#pushBadge'); if (el) el.outerHTML = ps === 'an' ? '<span class="badge gruen">an</span>' : ps === 'aus' ? '<span class="badge grau">aus</span>' : ''; }).catch(() => {});
+  if (!S.ansicht) pushStatus().then(ps => { const el = $('#pushBadge'); if (el) el.outerHTML = ps === 'an' ? '<span class="badge gruen">an</span>' : ps === 'aus' ? '<span class="badge grau">aus</span>' : ''; }).catch(() => {});
   $('#zumKonto').onclick = e => { e.preventDefault(); S.tab = 'kasse'; S.sub.kasse = 'konto'; render(); };
-  $('#logout').onclick = () => sb.auth.signOut();
+  $('#logout').onclick = () => S.ansicht ? toast('In der Ansicht nicht möglich.') : sb.auth.signOut();
 }
 
 // ---------- Bahnmeldungen (Aufgaben mit 🔧, für alle sichtbar) ----------
@@ -3479,6 +3531,11 @@ async function aufgaben() {
 
 async function profilSeite(seite) {
   const zurueck = `<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">${PSEITEN[seite]}</h2>`;
+  if (S.ansicht && ['push', 'kalender'].includes(seite)) {
+    inhalt(`${zurueck}<div class="karte"><p>Diese Seite gehört zum Gerät und Konto des Mitglieds und ist in der Ansicht nicht verfügbar.</p></div>`);
+    $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
+    return;
+  }
   if (seite === 'abwesenheit') {
     await abwesenheitAnsicht(zurueck.replace(/<h2[^]*<\/h2>/, ''), () => profilSeite('abwesenheit'));
     $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
@@ -3493,7 +3550,7 @@ async function profilSeite(seite) {
       <label>Wann / wo (optional)<input name="bestleistung_info" maxlength="60" value="${esc(S.ich.bestleistung_info ?? '')}" placeholder="z. B. 2019 in Lahr"></label></div>
       <p class="klein grau">Wird beim Speichern von Spielberichten berücksichtigt: Schaffst du mehr, gibt es eine Glückwunsch-Meldung auf der Startseite und der Wert wird automatisch erhöht.</p>
       ${S.ich.eintritt ? `<p class="mitgliedseit">🏅 Mitglied seit ${fDatum(S.ich.eintritt)} · <strong>${jahreImVerein(S.ich.eintritt)} Jahre</strong> im Verein</p>` : ''}
-      <p class="klein">${esc(S.session.user.email)} · ${[ROLLEN[S.ich.rolle] ?? 'Aktiv', amtText(S.ich)].filter(Boolean).join(' · ')}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</p>
+      <p class="klein">${S.ansicht ? '' : esc(S.session.user.email) + ' · '}${[ROLLEN[S.ich.rolle] ?? 'Aktiv', amtText(S.ich)].filter(Boolean).join(' · ')}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</p>
       <button class="btn voll">Speichern</button></form></div>`);
     $('#profilForm').onsubmit = async e => {
       e.preventDefault(); const f = formDaten(e.target);
@@ -3717,7 +3774,7 @@ async function jhvBericht(saison) {
 
 // ----- Bausteine für Verwaltung (Amtsträger) und Admin-Tab -----
 const ladeFehler = async () => (await sb.from('fehler_log').select('*').order('zeit', { ascending: false }).limit(50)).data ?? [];
-const fehlerHtml = fehler => `<details class="karte" id="fehlerBox"><summary>🐞 Fehlerprotokoll (${fehler.length}${fehler.length === 50 ? '+' : ''})</summary>
+const fehlerHtml = fehler => `<details class="karte" id="fehlerBox" ${S.tab === 'admin' ? 'open' : ''}><summary>🐞 Fehlerprotokoll (${fehler.length}${fehler.length === 50 ? '+' : ''})</summary>
       <p class="klein">Stürzt die App bei einem Mitglied ab, landet die Fehlermeldung hier, mit Version, Bereich und Gerät, ohne Inhalte. Je Sitzung höchstens 5 Meldungen; Funklöcher werden nicht gemeldet.</p>
       ${fehler.length ? fehler.map(f => `<div class="fehlerz"><b>${esc(f.meldung)}</b><small>${f.zeit ? new Date(f.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : 'gerade eben'} · v${esc(f.version)} · ${esc(f.seite || '–')} · ${esc(person(f.profile_id) ? person(f.profile_id).vorname : 'unbekannt')} · ${esc(geraetKurz(f.geraet))}</small>
         ${f.stack ? `<details><summary class="klein">Details</summary><pre>${esc(f.stack)}</pre></details>` : ''}</div>`).join('') + '<button class="btn zweit klein" id="fehlerLeeren">Protokoll leeren</button>' : '<p class="klein">Keine Fehler gemeldet.</p>'}</details>`;
@@ -3738,8 +3795,9 @@ function bindeSicherung() {
     const el = $('#sicherungsliste'); if (!el) return;
     const l = await pruef(sb.from('sicherungen').select('id, am, groesse').order('am', { ascending: false })).catch(() => []);
     el.innerHTML = l.length ? `<ul class="sicherungen">${l.map(x => `<li><span>${fDatum(x.am)}, ${fZeit(x.am)} Uhr <span class="grau">· ${Math.max(1, Math.round(x.groesse / 1024))} KB</span></span>
-      <button class="link" data-sicherung="${x.id}">📥 Excel</button></li>`).join('')}</ul>` : 'Noch keine automatische Sicherung vorhanden.';
+      <span>${S.ich.admin ? `<button class="link" data-zurueckspielen="${x.id}">↩︎ Zurückspielen</button> ` : ''}<button class="link" data-sicherung="${x.id}">📥 Excel</button></span></li>`).join('')}</ul>` : 'Noch keine automatische Sicherung vorhanden.';
     el.classList.remove('grau');
+    el.querySelectorAll('[data-zurueckspielen]').forEach(b => b.onclick = () => { S.sub.admin = 'zurueck'; S.sub.sicherung = +b.dataset.zurueckspielen; S.tab = 'admin'; scrollTo(0, 0); render(); });
     el.querySelectorAll('[data-sicherung]').forEach(b => b.onclick = async () => {
       b.disabled = true; b.textContent = 'Lädt …';
       try {
@@ -3796,34 +3854,291 @@ function pushWerHtml(abos, fehler) {
       ${a ? `<span class="klein">${a.geraete > 1 ? `${a.geraete} Geräte · ` : ''}${a.typen.map(esc).join(', ')} · seit ${new Date(a.seit).toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
       ${weg.length ? `<span class="klein orangetext">Selbst abgewählt: ${weg.join(', ')}</span>` : ''}` : ''}</span>
       <span class="badge ${a ? 'gruen' : 'grau'}">${a ? 'an' : 'aus'}</span></a>`; };
-  return `<details class="karte" id="pushWer"><summary>📲 Wer hat Push aktiviert? <span class="badge gruen">${an.length} von ${mit.length}</span></summary>
+  return `<details class="karte" id="pushWer" open><summary>📲 Wer hat Push aktiviert? <span class="badge gruen">${an.length} von ${mit.length}</span></summary>
     <h4>Eingeschaltet (${an.length})</h4>${an.map(zeile).join('') || '<p class="klein">Noch niemand.</p>'}
     <h4>Nicht eingeschaltet (${aus.length})</h4>${aus.map(zeile).join('') || '<p class="klein">Alle haben Push an.</p>'}
     <p class="klein grau">${ohne ? `Dazu ${ohne} Spieler ohne App-Konto, die kein Push bekommen können. ` : ''}Wer die App löscht oder Push in den Handy-Einstellungen sperrt, steht hier eventuell noch kurz als „an“: Die App merkt das erst bei einer der nächsten Nachrichten.</p></details>`;
 }
-async function adminTab() {
-  const [pushWer, pushArten, fehler] = await Promise.all([sb.rpc('push_uebersicht'), pushSchalterHtml(), ladeFehler(), ladeMitglieder()]);
-  const reihe = [...Object.keys(AEMTER)], rang = m => m.admin ? -1 : m.amt ? reihe.indexOf(m.amt) : 99;
-  const rechte = S.mitglieder.filter(m => m.admin || m.amt || m.rolle === 'vorstand').sort((a, b) => rang(a) - rang(b));
-  const wartend = S.mitglieder.filter(m => m.konto && !m.freigegeben).length;
-  const punkt = (id, ic, t, unter) => `<a href="#" data-admingeh="${id}"><span class="ic">${ic}</span><span class="t">${t}<br><span class="klein">${unter}</span></span><span class="pfeil">›</span></a>`;
-  inhalt(`<h2 class="seitentitel">🛡️ Admin</h2>
-    <div class="gruppe-titel">Push</div>
-    ${pushWerHtml(pushWer.data ?? [], pushWer.error)}
-    ${pushArten}
-    <div class="gruppe-titel">Mitglieder und Rechte</div>
-    <details class="karte" id="adminRechte"><summary>🔑 Ämter und Admin-Rechte (${rechte.length})</summary>
-      ${rechte.map(m => `<a href="#" class="liste-zeile" data-zumitglied="${m.id}"><span class="mitte2"><strong>${esc(m.nachname)} ${esc(m.vorname)}</strong><span class="klein">${esc(amtText(m))}</span></span><span class="pfeil">›</span></a>`).join('')}
-      <p class="klein">Antippen, um Amt oder Admin-Haken beim Mitglied zu ändern.</p></details>
-    <div class="karte menue">${punkt('mitglieder', '👥', 'Mitglieder', wartend ? `<span class="orangetext">${wartend} ${wartend === 1 ? 'wartet' : 'warten'} auf Freigabe</span>` : 'Freigeben, anlegen, bearbeiten')}
-      ${punkt('verwaltung', '⚙️', 'Verwaltung', 'Spielberichte, Spielorte, Spielplan, Saisonwechsel')}</div>
-    <div class="gruppe-titel">Daten und Technik</div>
-    ${fehlerHtml(fehler)}
-    ${sicherungHtml()}`);
-  bindePushSchalter(); bindeFehler(adminTab); bindeSicherung();
+// Startseite des Admin-Tabs: Überblick, jede Funktion auf einer eigenen Unterseite (S.sub.admin)
+const ASEITEN = { pushwer: ['📲', 'Wer hat Push aktiviert?', aPushWer], pusharten: ['🔔', 'Push-Arten vereinsweit', aPushArten], pushlog: ['📨', 'Push-Protokoll', aPushLog],
+  rechte: ['🔑', 'Ämter und Admin-Rechte', aRechte], passwort: ['🔐', 'Passwort zurücksetzen', aPasswort], nutzung: ['📱', 'App-Nutzung', aNutzung], ansicht: ['👁️', 'Ansicht als Mitglied', aAnsicht],
+  regeln: ['💶', 'Beträge und Regeln', aRegeln], banner: ['📢', 'Hinweisbanner', aBanner],
+  automatik: ['🚦', 'Automatik', aAutomatik], aenderungen: ['📝', 'Änderungsprotokoll', aAenderungen], fehler: ['🐞', 'Fehlerprotokoll', aFehler], sicherung: ['💾', 'Datensicherung', aSicherung], zurueck: ['↩️', 'Sicherung zurückspielen', aZurueck] };
+const aZeit = d => new Date(d).toLocaleString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const aGeh = s => { S.sub.admin = s; scrollTo(0, 0); adminTab(); };
+function aSeite(html) {
+  const s = S.sub.admin, [ic, t] = ASEITEN[s];
+  inhalt(`<a href="#" class="zurueck" id="aZurueck">‹ ${s === 'zurueck' ? 'Datensicherung' : 'Admin'}</a><h2 class="seitentitel">${ic} ${t}</h2>${html}`);
+  $('#aZurueck').onclick = e => { e.preventDefault(); aGeh(s === 'zurueck' ? 'sicherung' : null); };
   document.querySelectorAll('[data-zumitglied]').forEach(a => a.onclick = e => { e.preventDefault(); S.tab = 'mitglieder'; S.sub.mitglied = a.dataset.zumitglied; scrollTo(0, 0); render(); });
-  document.querySelectorAll('[data-admingeh]').forEach(a => a.onclick = e => { e.preventDefault(); const v = a.dataset.admingeh === 'verwaltung';
-    S.tab = v ? 'profil' : 'mitglieder'; S.sub.profil = v ? 'verwaltung' : null; S.sub.mitglied = null; scrollTo(0, 0); render(); });
+}
+async function adminTab() {
+  const s = S.sub.admin;
+  if (s && ASEITEN[s]) return ASEITEN[s][2]();
+  const [abos, einst, fehler, auto] = await Promise.all([sb.rpc('push_uebersicht'), sb.from('einstellungen').select('wert').eq('schluessel', 'push_aus').maybeSingle(), ladeFehler(), sb.rpc('automatik_status'), ladeMitglieder()]);
+  const aus = einst.data?.wert?.length ?? 0, konten = S.mitglieder.filter(m => m.konto && m.freigegeben).length, wartend = S.mitglieder.filter(m => m.konto && !m.freigegeben).length;
+  const rot = (auto.data ?? []).filter(j => ampel(j)[0] === 'rot').length;
+  const orange = t => `<span class="orangetext">${t}</span>`;
+  const unter = {
+    pushwer: abos.error ? '' : `${new Set((abos.data ?? []).map(a => a.profile_id)).size} von ${konten} Mitgliedern`, pusharten: aus ? orange(`${aus} abgeschaltet`) : 'Alle an, „Jetzt senden“', pushlog: 'Was wann an wen ging',
+    rechte: 'Wer hat welches Amt', passwort: 'Startpasswort vergeben', nutzung: 'Zuletzt geöffnet, Version', ansicht: 'App sehen wie ein Spieler oder Amt',
+    regeln: `${euro(geldRegel(saisonVon()).fehlwurf)} je Fehlwurf, ${euro(geldRegel(saisonVon()).km)} je km, Trainingszeiten`, banner: S.banner && hinweisAktiv() ? orange('Wird gerade angezeigt') : 'Kurzer Text oben für alle',
+    automatik: auto.error ? orange('Status nicht abrufbar') : rot ? `<span class="rottext">${rot} ${rot === 1 ? 'Problem' : 'Probleme'}</span>` : 'Läuft', aenderungen: 'Wer hat was geändert', fehler: fehler.length ? orange(`${fehler.length} ${fehler.length === 1 ? 'Meldung' : 'Meldungen'}`) : 'Keine Fehler', sicherung: 'Sichern, herunterladen, zurückspielen' };
+  const zeile = (k, ic, t, u) => `<a href="#" data-aseite="${k}"><span class="ic">${ic}</span><span class="t">${t}${u ? `<br><span class="klein">${u}</span>` : ''}</span><span class="pfeil">›</span></a>`;
+  const gruppe = (t, l, extra = '') => `<div class="gruppe-titel">${t}</div><div class="karte menue">${l.map(k => zeile(k, ASEITEN[k][0], ASEITEN[k][1], unter[k])).join('')}${extra}</div>`;
+  inhalt(`<h2 class="seitentitel">🛡️ Admin</h2>
+    ${gruppe('Push', ['pushwer', 'pusharten', 'pushlog'])}
+    ${gruppe('Mitglieder', ['rechte', 'passwort', 'nutzung', 'ansicht'], zeile('>mitglieder', '👥', 'Mitglieder', wartend ? orange(`${wartend} ${wartend === 1 ? 'wartet' : 'warten'} auf Freigabe`) : 'Freigeben, anlegen, bearbeiten'))}
+    ${gruppe('Verein', ['regeln', 'banner'], zeile('>verwaltung', '⚙️', 'Verwaltung', 'Spielberichte, Spielorte, Spielplan, Saisonwechsel'))}
+    ${gruppe('Daten und Technik', ['automatik', 'aenderungen', 'fehler', 'sicherung'])}`);
+  document.querySelectorAll('[data-aseite]').forEach(a => a.onclick = e => { e.preventDefault(); const k = a.dataset.aseite;
+    if (k[0] !== '>') return aGeh(k);
+    S.tab = k === '>verwaltung' ? 'profil' : 'mitglieder'; S.sub.profil = k === '>verwaltung' ? 'verwaltung' : null; S.sub.mitglied = null; scrollTo(0, 0); render(); });
+}
+const hinweisAktiv = () => !S.banner.bis || new Date(S.banner.bis) > new Date();
+
+async function aPushWer() { const r = await sb.rpc('push_uebersicht'); await ladeMitglieder(); aSeite(pushWerHtml(r.data ?? [], r.error)); }
+async function aPushArten() { aSeite(await pushSchalterHtml()); bindePushSchalter(); }
+async function aFehler() { aSeite(fehlerHtml(await ladeFehler())); bindeFehler(aFehler); }
+async function aSicherung() { aSeite(sicherungHtml()); bindeSicherung(); }
+async function aRechte() {
+  await ladeMitglieder();
+  const reihe = Object.keys(AEMTER), rang = m => m.admin ? -1 : m.amt ? reihe.indexOf(m.amt) : 99;
+  const l = S.mitglieder.filter(m => m.admin || m.amt || m.rolle === 'vorstand').sort((a, b) => rang(a) - rang(b));
+  const frei = reihe.filter(a => !l.some(m => m.amt === a)).map(a => AEMTER[a]);
+  aSeite(`<div class="karte">${l.map(m => `<a href="#" class="liste-zeile" data-zumitglied="${m.id}"><span class="mitte2"><strong>${esc(m.nachname)} ${esc(m.vorname)}</strong><span class="klein">${esc(amtText(m))}</span></span><span class="pfeil">›</span></a>`).join('')}
+    <p class="klein">Antippen, um Amt oder Admin-Haken beim Mitglied zu ändern.${frei.length ? ` Nicht vergeben: ${frei.join(', ')}.` : ''}</p></div>`);
+}
+
+// ----- Push-Protokoll -----
+async function aPushLog() {
+  const l = await pruef(sb.from('push_log').select('*').order('zeit', { ascending: false }).limit(100));
+  const artName = Object.fromEntries(PUSH_ARTEN.flatMap(([, x]) => x));
+  const namen = ids => ids.map(id => person(id) ? esc(name(person(id))) : '?').sort((a, b) => a.localeCompare(b, 'de')).join(', ');
+  const block = (t, ids) => ids?.length ? `<p class="klein"><strong>${t} (${ids.length}):</strong> ${namen(ids)}</p>` : '';
+  aSeite(`<div class="karte">${l.length ? l.map(x => { const e = x.empfaenger ?? {};
+    return `<details class="logz"><summary><b>${esc(x.titel || artName[x.art] || 'Push')}</b><small>${aZeit(x.zeit)} · ${x.gesendet} ${x.gesendet === 1 ? 'Gerät' : 'Geräte'}${x.fehler ? ` · <span class="rottext">${x.fehler} Fehler</span>` : ''}</small></summary>
+      <p class="klein grau">${esc(artName[x.art] ?? x.art)} · ${x.quelle === 'automatisch' ? 'automatisch' : `${x.quelle === 'manuell' ? 'von Hand ausgelöst' : 'aus der App'}${x.von ? ` von ${nameP(x.von)}` : ''}`}</p>
+      ${block('Zugestellt', e.erreicht)}${block('Kein Push eingeschaltet', e.ohne)}${block('Selbst abgewählt', e.abgewaehlt)}${block('Fehler beim Senden', e.fehler)}${x.entfernt ? `<p class="klein">${x.entfernt} abgemeldete Geräte entfernt.</p>` : ''}</details>`; }).join('')
+      : '<p class="klein">Noch nichts erfasst. Das Protokoll beginnt mit der nächsten Nachricht.</p>'}
+    <p class="klein grau">Die letzten 100 Nachrichten, höchstens 90 Tage. „Zugestellt“ heißt: vom Push-Dienst angenommen. Ob das Handy sie anzeigt, hängt von den Geräteeinstellungen ab. Der Nachrichtentext wird nicht gespeichert.</p></div>`);
+}
+
+// ----- Automatik: Cron-Jobs mit letztem und nächstem Lauf -----
+// stunde: Sollzeit in Deutschland. Diese Jobs starten wegen der Sommerzeit doppelt, nur der Lauf zur Sollstunde arbeitet.
+const JOBS = { trainingsumfrage: ['Trainingsumfrage (Push)', 12], 'training-feste-plaetze': ['Feste Trainingsplätze eintragen', 12], 'spiel-erinnerung': ['Erinnerung am Vortag', 18], 'rueckmelde-erinnerung': ['Montags-Erinnerung', 18],
+  'geburtstag-jubilaeum': ['Geburtstage und Jubiläen', 8], 'aufgaben-erinnerung': ['Fällige Aufgaben', 8], 'spieltag-ansage': ['Spieltags-Ansage', 7], 'stau-check': ['Stau-Prüfung'], 'training-ergebnis': ['Erinnerung ans Trainingsergebnis'],
+  'sicherung-woechentlich': ['Wöchentliche Datensicherung'], 'protokolle-aufraeumen': ['Alte Protokolle löschen'] };
+function cronPasst(plan) {
+  const feld = (f, min, max) => new Set(f.split(',').flatMap(t => { const [b, s] = t.split('/'), [v, z] = b === '*' ? [min, max] : b.includes('-') ? b.split('-').map(Number) : [+b, s ? max : +b];
+    const l = []; for (let i = v; i <= z; i += +(s ?? 1)) l.push(i); return l; }));
+  const [mi, h, , , wt] = plan.split(/\s+/), M = feld(mi, 0, 59), H = feld(h, 0, 23), W = feld(wt, 0, 6);
+  return d => M.has(d.getUTCMinutes()) && H.has(d.getUTCHours()) && W.has(d.getUTCDay());
+}
+const deStunde = d => +new Intl.DateTimeFormat('en-GB', { ...TZ, hour: '2-digit', hour12: false }).format(d) % 24;
+function cronLauf(plan, richtung, stunde) {   // nächster (1) oder voriger (-1) Termin, höchstens 8 Tage weit
+  const passt = cronPasst(plan); let t = Math.floor(Date.now() / 6e4) * 6e4 + (richtung > 0 ? 6e4 : 0);
+  for (let i = 0; i < 8 * 1440; i++, t += richtung * 6e4) { const d = new Date(t); if (passt(d) && (stunde == null || deStunde(d) === stunde)) return d; }
+  return null;
+}
+function ampel(j) {
+  if (!j.aktiv) return ['grau', 'Ausgeschaltet'];
+  if (j.status === 'failed') return ['rot', `Fehlgeschlagen: ${j.meldung ?? ''}`];
+  const soll = cronLauf(j.plan, -1), spaet = soll && Date.now() - soll > 10 * 6e4;
+  if (!j.start) return ['grau', 'Noch kein Lauf'];
+  if (spaet && new Date(j.start) < soll - 2 * 6e4) return ['rot', `Nicht gestartet, fällig war ${aZeit(soll)}`];
+  if (j.http) {
+    if (!j.lauf) return ['grau', 'Gestartet, Ergebnis wird ab dem nächsten Lauf erfasst'];
+    if (!j.lauf.ok) return ['rot', `Fehler: ${j.lauf.fehler_text}`];
+    if (spaet && new Date(j.lauf.aufruf) < soll - 2 * 6e4) return ['rot', 'Gestartet, aber ohne Antwort der Funktion'];
+  }
+  return ['gruen', 'In Ordnung'];
+}
+async function aAutomatik() {
+  const [l, e] = await Promise.all([pruef(sb.rpc('automatik_status')), sb.from('einstellungen').select('wert').eq('schluessel', 'push_aus').maybeSingle()]);
+  const aus = new Set(e.data?.wert ?? []), rang = { rot: 0, grau: 1, gruen: 2 };
+  aSeite(`<div class="karte">${l.map(j => ({ j, a: ampel(j) })).sort((x, y) => rang[x.a[0]] - rang[y.a[0]]).map(({ j, a }) => { const [t, st] = JOBS[j.name] ?? [j.name]; const n = cronLauf(j.plan, 1, st), letzter = j.http ? j.lauf?.zuletzt ?? null : j.start;
+    return `<div class="autoz"><i class="ampel ${a[0]}" title="${a[0]}"></i><div><b>${esc(t)}</b><small class="${a[0] === 'rot' ? 'rottext' : ''}">${esc(a[1])}${aus.has(j.typ) ? ' · Versand vereinsweit abgeschaltet' : ''}</small>
+      <small>${letzter ? `Zuletzt: ${aZeit(letzter)}` : ''}${letzter && n ? ' · ' : ''}${n ? `Nächster: ${aZeit(n)}` : ''}</small></div></div>`; }).join('')}
+    <p class="klein grau">Rot: fehlgeschlagen oder nicht gelaufen. Grau: ausgeschaltet oder noch ohne Ergebnis.</p></div>
+    <button class="btn zweit voll" id="autoNeu">Neu laden</button>`);
+  $('#autoNeu').onclick = aAutomatik;
+}
+
+// ----- Änderungsprotokoll -----
+const AE_FILTER = [['alle', 'Alle'], ['aufstellung', 'Aufstellung'], ['spiele', 'Spielplan'], ['kasse', 'Kasse'], ['profiles', 'Mitglieder'], ['sonst', 'Admin']];
+const aeGruppe = t => t === 'kasse_status' || t === 'fahrten' ? 'kasse' : ['aufstellung', 'spiele', 'profiles'].includes(t) ? t : 'sonst';
+const AE_TABELLEN = { aufstellung: ['aufstellung'], spiele: ['spiele'], kasse: ['kasse_status', 'fahrten'], profiles: ['profiles'], sonst: ['einstellungen', 'konto', 'sicherung'] };
+async function aAenderungen() {
+  const f = S.sub.aeFilter ?? 'alle';
+  let q = sb.from('aenderungen').select('*').order('id', { ascending: false }).limit(400); if (f !== 'alle') q = q.in('tabelle', AE_TABELLEN[f]);
+  const [roh, { spiele, orte }] = await Promise.all([pruef(q), ladeSpiele()]);
+  const spielText = id => { const x = spiele.find(y => y.id === id); return x ? `${MANNSCHAFTEN[x.mannschaft]}, Spieltag ${x.spieltag} (${x.gegner})` : `gelöschtes Spiel`; };
+  const pos = p => p === 7 ? 'Ersatz' : `Pos. ${p}`, nm = id => { const p = person(id); return p ? name(p) : 'gelöschtes Mitglied'; };
+  // Beim Speichern einer Aufstellung wird alles gelöscht und neu angelegt: zu einer Änderung zusammenfassen
+  const gruppen = [];
+  for (const a of roh) {
+    const sid = a.tabelle === 'aufstellung' ? (a.neu ?? a.alt).spiel_id : null, g = sid && gruppen.find(x => x.sid === sid && x.wer === a.wer && Math.abs(new Date(x.zeit) - new Date(a.zeit)) < 10e3);
+    if (g) g.l.push(a); else gruppen.push({ ...a, sid, l: [a] });
+  }
+  const KF = { amt: 'Amt', admin: 'Admin', rolle: 'Spielt', freigegeben: 'Freigegeben', mannschaft: 'Stammmannschaft', vorname: 'Vorname', nachname: 'Nachname' };
+  const SF = { spieltag: 'Spieltag', anpfiff: 'Anpfiff', mannschaft: 'Mannschaft', heim: 'Heimspiel', gegner: 'Gegner', spielort_id: 'Spielort', hinweis: 'Hinweis' };
+  const wert = (k, v) => v == null || v === '' ? '–' : v === true ? 'ja' : v === false ? 'nein' : k === 'amt' ? AEMTER[v] ?? v : k === 'mannschaft' ? MANNSCHAFTEN[v] : k === 'rolle' ? ROLLEN[v] ?? v : k === 'anpfiff' ? aZeit(v) : k === 'spielort_id' ? orte.find(o => o.id === v)?.name ?? v : v;
+  const diff = (a, felder) => Object.keys(felder).filter(k => JSON.stringify(a.alt?.[k] ?? null) !== JSON.stringify(a.neu?.[k] ?? null)).map(k => `${felder[k]}: ${wert(k, a.alt?.[k])} → ${wert(k, a.neu?.[k])}`);
+  const text = g => {   // [Überschrift, Zeilen] oder null, wenn sich unterm Strich nichts geändert hat
+    const a = g.l[0], z = a.neu ?? a.alt, weg = a.aktion === 'delete', da = a.aktion === 'insert';
+    if (g.tabelle === 'aufstellung') {
+      const alt = new Map(), neu = new Map();
+      for (const x of [...g.l].reverse()) { if (x.alt && !alt.has(x.alt.position) && !neu.has(x.alt.position)) alt.set(x.alt.position, x.alt); if (x.alt) neu.delete(x.alt.position); if (x.neu) neu.set(x.neu.position, x.neu); }
+      const zl = [...new Set([...alt.keys(), ...neu.keys()])].sort((x, y) => x - y).flatMap(p => { const o = alt.get(p), n = neu.get(p), r = [];
+        if (o?.profile_id !== n?.profile_id) r.push(`${pos(p)}: ${o ? nm(o.profile_id) : '–'} → ${n ? nm(n.profile_id) : '–'}`);
+        if ((o?.notiz || '') !== (n?.notiz || '') && n) r.push(`${pos(p)}, Notiz: ${n.notiz || 'entfernt'}`); return r; });
+      return zl.length ? [`Aufstellung ${spielText(g.sid)}`, zl] : null;
+    }
+    if (g.tabelle === 'spiele') return [`Spiel ${weg ? 'gelöscht' : da ? 'angelegt' : 'geändert'}: ${MANNSCHAFTEN[z.mannschaft]}, Spieltag ${z.spieltag} (${z.gegner})`, weg || da ? [] : diff(a, SF)];
+    if (g.tabelle === 'kasse_status') return [`${z.art === 'fehlwurf' ? 'Fehlwurf-Geld' : `Fahrgeld ${RUNDEN[z.art.replace('fahrgeld_', '')] ?? ''}`} ${z.saison}: ${z.name}`, [weg ? 'Haken entfernt' : 'Als erledigt abgehakt']];
+    if (g.tabelle === 'fahrten') return [`Fahrer ${weg ? 'entfernt' : 'eingetragen'}: ${nm(z.profile_id)}`, [spielText(z.spiel_id)]];
+    if (g.tabelle === 'profiles') return [`${weg ? 'Mitglied gelöscht' : da ? 'Mitglied angelegt' : 'Mitglied geändert'}: ${z.vorname} ${z.nachname}`, weg || da ? [] : diff(a, KF)];
+    if (g.tabelle === 'konto') return [`Passwort zurückgesetzt: ${nm(z.profile_id)}`, []];
+    if (g.tabelle === 'sicherung') return [`Sicherung zurückgespielt: ${BEREICHE[z.bereich] ?? z.bereich}`, [`${z.neu} wiederhergestellt, ${z.geaendert} zurückgesetzt${z.uebersprungen ? `, ${z.uebersprungen} übersprungen` : ''}`]];
+    return [{ push_aus: 'Push-Arten geändert', regeln: 'Beträge und Regeln geändert', banner: a.neu?.wert?.text ? `Hinweisbanner: ${a.neu.wert.text}` : 'Hinweisbanner entfernt' }[z.schluessel] ?? `Einstellung ${z.schluessel}`, []];
+  };
+  const zeilen = gruppen.map(g => [g, text(g)]).filter(([, t]) => t);
+  aSeite(`<div class="chips">${AE_FILTER.map(([id, t]) => `<button data-aef="${id}" class="${f === id ? 'an' : ''}">${t}</button>`).join('')}</div>
+    <div class="karte">${zeilen.length ? zeilen.map(([g, [t, z]]) => `<div class="logz"><b>${esc(t)}</b>${z.map(x => `<small>${esc(x)}</small>`).join('')}<small class="grau">${aZeit(g.zeit)} · ${g.wer ? nameP(g.wer) : 'System'}</small></div>`).join('') : '<p class="klein">Noch keine Änderungen erfasst.</p>'}
+    <p class="klein grau">Erfasst ab Version 109: Aufstellung, Spielplan, Kasse, Fahrer, Ämter und Status der Mitglieder sowie Admin-Einstellungen. Einträge bleiben 12 Monate.</p></div>`);
+  document.querySelectorAll('[data-aef]').forEach(b => b.onclick = () => { S.sub.aeFilter = b.dataset.aef; aAenderungen(); });
+}
+
+// ----- Passwort zurücksetzen -----
+async function aPasswort() {
+  await ladeMitglieder();
+  const l = S.mitglieder.filter(m => m.konto && m.id !== S.ich.id);
+  aSeite(`<div class="karte"><p class="klein">Die App erzeugt ein Startpasswort, das alte gilt dann nicht mehr. Gib es dem Mitglied persönlich weiter. Beim nächsten Anmelden muss es ein eigenes Passwort wählen.</p>
+    <form id="pwReset"><label>Mitglied<select name="id" required><option value="">Bitte wählen</option>${l.map(m => `<option value="${m.id}">${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('')}</select></label>
+    <button class="btn voll">Startpasswort erzeugen</button></form><div id="pwErgebnis"></div></div>`);
+  $('#pwReset').onsubmit = async e => {
+    e.preventDefault(); const p = person(new FormData(e.target).get('id')), k = e.target.querySelector('button');
+    if (!confirm(`Passwort von ${name(p)} wirklich zurücksetzen?`)) return;
+    k.disabled = true;
+    const { data, error } = await funktion('admin-konto', { body: { aktion: 'passwort', profile_id: p.id } });
+    k.disabled = false;
+    if (error || data?.fehler) { let t = data?.fehler ?? error.message; try { t = (await error.context.json()).fehler ?? t; } catch { /* keine Details */ } return toast(t, true); }
+    const text = `Hallo ${p.vorname}, dein neues Startpasswort für die App vom ${VEREIN}:\n\nE-Mail: ${data.email}\nPasswort: ${data.passwort}\n\n${APP_LINK}\nNach dem Anmelden wählst du ein eigenes Passwort.`;
+    $('#pwErgebnis').innerHTML = `<div class="pwbox"><p><strong>${esc(name(p))}</strong></p><p>E-Mail: ${esc(data.email)}</p><p>Passwort: <code>${esc(data.passwort)}</code></p>
+      <div class="knopfzeile"><button class="btn zweit" id="pwKopie">Nachricht kopieren</button><a class="btn zweit" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">WhatsApp</a></div>
+      <p class="klein">Wird nur jetzt angezeigt und nicht gespeichert.</p></div>`;
+    $('#pwKopie').onclick = async () => { try { await navigator.clipboard.writeText(text); toast('Kopiert'); } catch { prompt('Nachricht:', text); } };
+  };
+}
+
+// ----- App-Nutzung -----
+async function aNutzung() {
+  const [l] = await Promise.all([pruef(sb.from('app_nutzung').select('*')), ladeMitglieder()]);
+  const je = new Map(l.map(x => [x.profile_id, x])), konten = S.mitglieder.filter(m => m.konto && m.freigegeben).sort((a, b) => String(je.get(b.id)?.zuletzt ?? '').localeCompare(String(je.get(a.id)?.zuletzt ?? '')));
+  const woche = konten.filter(m => je.get(m.id) && Date.now() - new Date(je.get(m.id).zuletzt) < 7 * 864e5).length, alt = x => VERSION && x.version && +x.version < +VERSION;
+  aSeite(`<div class="karte"><p><strong>${woche} von ${konten.length}</strong> haben die App in den letzten 7 Tagen geöffnet.</p>
+    ${konten.map(m => { const x = je.get(m.id); return `<a href="#" class="liste-zeile" data-zumitglied="${m.id}"><span class="mitte2"><strong>${esc(m.nachname)} ${esc(m.vorname)}</strong>
+      <span class="klein">${x ? `${aZeit(x.zuletzt)} · ${esc(x.geraet)} · <span class="${alt(x) ? 'orangetext' : ''}">Version ${esc(x.version || '?')}</span>` : 'noch nicht erfasst'}</span></span></a>`; }).join('')}
+    <p class="klein grau">Erfasst ab Version 109, gespeichert wird nur der jeweils letzte Aufruf. Orange: ältere Version als deine. Im Profil steht für alle ein Hinweis, dass der Admin das sieht.</p></div>`);
+}
+
+// ----- Ansicht als Mitglied -----
+async function aAnsicht() {
+  await ladeMitglieder();
+  const l = S.mitglieder.filter(m => m.konto && m.freigegeben && m.id !== S.ich.id);
+  aSeite(`<div class="karte"><form id="ansichtForm"><label>Ansehen als<select name="a"><optgroup label="Rolle"><option value="spieler">Normaler Spieler</option><option value="passiv">Passives Mitglied</option>${Object.entries(AEMTER).map(([k, t]) => `<option value="amt:${k}">${t}</option>`).join('')}</optgroup>
+      <optgroup label="Mitglied">${l.map(m => `<option value="person:${m.id}">${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('')}</optgroup></select></label>
+    <button class="btn voll">Ansicht starten</button></form>
+    <p class="klein grau">Du siehst Reiter, Knöpfe und Startseite wie dieses Mitglied. Gespeichert oder verschickt wird dabei nichts. Geladen werden die Daten weiter mit deinen Rechten, vereinzelt kann deshalb mehr oder weniger zu sehen sein als beim Mitglied selbst. Persönliche Push- und Kalender-Einstellungen sind gesperrt.</p></div>`);
+  $('#ansichtForm').onsubmit = e => { e.preventDefault(); setzeAnsicht(new FormData(e.target).get('a')); };
+}
+
+// ----- Beträge und Regeln -----
+async function aRegeln() {
+  await ladeEinstellungen();
+  const jetzt = saisonVon(), [y] = jetzt.split('/').map(Number), naechste = `${y + 1}/${y + 2}`, sa = S.sub.regelSaison ?? jetzt, g = geldRegel(sa);
+  const speichere = async (geld, training) => {
+    const wert = { geld, training };
+    await pruef(sb.from('einstellungen').upsert({ schluessel: 'regeln', wert, geaendert: new Date().toISOString(), geaendert_von: S.ich.id }), 'Gespeichert');
+    setzeRegeln(wert); aRegeln();
+  };
+  aSeite(`<div class="karte"><h3>Beträge</h3><form id="geldForm">
+      <label>Saison<select id="regelSaison">${[jetzt, naechste].map(x => `<option ${x === sa ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+      <div class="zwei"><label>€ je Fehlwurf<input name="fehlwurf" type="number" step="0.01" min="0" max="10" required value="${g.fehlwurf}"></label>
+      <label>€ je Kilometer<input name="km" type="number" step="0.01" min="0" max="5" required value="${g.km}"></label></div>
+      <label>Fahrgeld zählt ab Spieltag<input name="abSpieltag" type="number" min="1" max="40" required value="${g.abSpieltag}"></label>
+      ${sa === jetzt ? '<label class="check"><input type="checkbox" name="folge" checked> Beträge auch für die folgenden Saisons übernehmen</label>' : ''}
+      <button class="btn voll">Beträge speichern</button></form>
+      <p class="klein">Frühere Saisons bleiben unverändert. ${sa === jetzt ? 'Eine Änderung in der laufenden Saison rechnet alle Beträge dieser Saison neu, auch schon abgehakte.' : `Gilt ab Juli ${y + 1}.`}</p></div>
+    <div class="karte"><h3>Training</h3><form id="trainForm">
+      <p class="klein fett">Uhrzeiten</p><div class="stunden">${Array.from({ length: 14 }, (_, i) => i + 8).map(h => `<label class="check"><input type="checkbox" name="h" value="${h}" ${UHRZEITEN.includes(h) ? 'checked' : ''}> ${h} Uhr</label>`).join('')}</div>
+      <label>Plätze je Uhrzeit<input name="max" type="number" min="1" max="20" required value="${MAX_PRO_UHRZEIT}"></label>
+      <button class="btn voll">Training speichern</button></form>
+      <p class="klein">Gilt sofort, auch für die laufende Umfrage. Wer schon eingetragen ist, bleibt eingetragen. Die Umfrage schließt am Trainingstag zur letzten Uhrzeit. Feste Plätze zu einer gestrichenen Uhrzeit werden nicht mehr eingetragen.</p></div>`);
+  $('#regelSaison').onchange = e => { S.sub.regelSaison = e.target.value; aRegeln(); };
+  $('#geldForm').onsubmit = async e => {
+    e.preventDefault(); const d = new FormData(e.target), neu = { ab: sa, fehlwurf: +d.get('fehlwurf'), km: +d.get('km'), abSpieltag: +d.get('abSpieltag') };
+    if (sa === jetzt && (neu.fehlwurf !== g.fehlwurf || neu.km !== g.km || neu.abSpieltag !== g.abSpieltag) && !confirm(`Die Beträge der laufenden Saison ${sa} werden damit neu berechnet. Speichern?`)) return;
+    // Ändert man eine Saison mitten in einem Zeitraum, behält die folgende ihren bisherigen Stand
+    const folge = `${+sa.slice(0, 4) + 1}/${+sa.slice(0, 4) + 2}`, l = GELD.filter(x => x.ab !== sa && x.ab !== folge).concat({ ...geldRegel(folge), ab: folge });
+    await speichere([...l.map(x => x.ab > sa && (d.get('folge') || sa !== jetzt) ? { ...x, fehlwurf: neu.fehlwurf, km: neu.km } : x), neu].sort((a, b) => a.ab.localeCompare(b.ab)), { zeiten: UHRZEITEN, max: MAX_PRO_UHRZEIT });
+  };
+  $('#trainForm').onsubmit = async e => {
+    e.preventDefault(); const d = new FormData(e.target), zeiten = d.getAll('h').map(Number);
+    if (!zeiten.length) return toast('Mindestens eine Uhrzeit auswählen', true);
+    await speichere(GELD, { zeiten, max: +d.get('max') });
+  };
+}
+
+// ----- Hinweisbanner -----
+async function aBanner() {
+  await ladeEinstellungen();
+  const b = S.banner;
+  aSeite(`<div class="karte"><form id="bannerForm"><label>Text<input name="text" required maxlength="160" value="${esc(b?.text ?? '')}" placeholder="z. B. Heute kein Training"></label>
+      <div class="zwei"><label>Art<select name="art"><option value="info">ℹ️ Hinweis</option><option value="wichtig" ${b?.art === 'wichtig' ? 'selected' : ''}>⚠️ Wichtig</option></select></label>
+      <label>Anzeigen bis (optional)<input name="bis" type="datetime-local" value="${lokalInput(b?.bis)}"></label></div>
+      <label class="check"><input type="checkbox" name="push"> Zusätzlich als Push an alle</label>
+      <button class="btn voll">${b ? 'Aktualisieren' : 'Anzeigen'}</button></form>
+      ${b ? `<button class="btn rot voll" id="bannerWeg">Banner entfernen</button>${hinweisAktiv() ? '' : '<p class="klein orangetext">Abgelaufen, wird nicht mehr angezeigt.</p>'}` : ''}
+      <p class="klein grau">Erscheint bei allen oben in der App, sobald sie geöffnet wird. Jeder kann den Hinweis für sich ausblenden. Speicherst du ihn neu, erscheint er wieder.</p></div>`);
+  const speichere = async (wert, ok) => {
+    await pruef(sb.from('einstellungen').upsert({ schluessel: 'banner', wert, geaendert: new Date().toISOString(), geaendert_von: S.ich.id }), ok);
+    await ladeEinstellungen(); zeigeHinweis(); aBanner();
+  };
+  $('#bannerForm').onsubmit = async e => {
+    e.preventDefault(); const d = formDaten(e.target), bis = d.bis ? new Date(d.bis) : null;
+    if (bis && bis < new Date()) return toast('Das Ablaufdatum liegt in der Vergangenheit', true);
+    await speichere({ text: d.text.trim(), art: d.art, bis: bis?.toISOString() ?? null }, 'Banner ist aktiv');
+    if (d.push) await sendePush(VEREIN, d.text.trim(), '?tab=news', null, 'news', 'news');
+  };
+  $('#bannerWeg')?.addEventListener('click', () => speichere({ text: '' }, 'Banner entfernt'));
+}
+
+// ----- Sicherung zurückspielen -----
+const BEREICHE = { aufstellung: 'Aufstellungen', spielplan: 'Spielplan mit Aufstellungen, Fahrern, Mitfahrten und Tipps', fahrten: 'Fahrer', kasse: 'Kasse (Bezahlt-Haken)', berichte: 'Spielberichte und Ergebnisse', tabellen: 'Ligatabellen',
+  trainingserg: 'Trainingsergebnisse', termine: 'Vereinstermine mit Antworten', einsaetze: 'Arbeitseinsätze', news: 'Nachrichten und Abstimmungen', aufgaben: 'Aufgaben und Material' };
+async function aZurueck() {
+  const id = S.sub.sicherung; if (!id) return aGeh('sicherung');
+  const [[si], v, { spiele }] = await Promise.all([pruef(sb.from('sicherungen').select('am').eq('id', id)), pruef(sb.rpc('sicherung_vergleich', { p_id: id })), ladeSpiele()]);
+  const nm = x => x ? name(person(x)) : '', sp = (x, alt) => { const y = spiele.find(q => q.id === x) ?? alt; return y ? `${MANNSCHAFTEN[y.mannschaft]}, Spieltag ${y.spieltag}` : 'gelöschtes Spiel'; };
+  const zeile = ({ t, s, z }) => `${s === 'fehlt' ? '＋' : '✎'} ` + esc({ spiele: () => `Spiel ${sp(0, z)} (${z.gegner})`, aufstellung: () => `${sp(z.spiel_id)}: ${z.position === 7 ? 'Ersatz' : `Pos. ${z.position}`} ${nm(z.profile_id)}`, fahrten: () => `Fahrer ${nm(z.profile_id)}, ${sp(z.spiel_id)}`,
+    kasse_status: () => `${z.name}, ${z.saison}, ${z.art === 'fehlwurf' ? 'Fehlwurf-Geld' : 'Fahrgeld'}`, spielberichte: () => `Spielbericht ${sp(0, z)} (${z.gegner})`, ergebnisse: () => `Ergebnis ${z.name}: ${z.ges}`,
+    training_ergebnisse: () => `${nm(z.profile_id)}, ${kurzDatum(z.datum)}: ${z.ges}`, liga_tabellen: () => `${z.liga}, Spieltag ${z.spieltag}` }[t]?.() ?? `${z.titel ?? z.name ?? z.frage ?? nm(z.profile_id) ?? ''}`.trim()) ;
+  const mit = v.filter(b => b.fehlt || b.anders);
+  aSeite(`<div class="karte"><p>Sicherung vom <strong>${si ? aZeit(si.am) : '?'} Uhr</strong></p><p class="klein">Vergleich mit dem jetzigen Stand. ＋ fehlt heute, ✎ ist heute anders. Auch bewusst Gelöschtes oder Geändertes erscheint hier. Neuere Einträge bleiben immer erhalten, und vor dem Zurückspielen sichert die App den jetzigen Stand.</p></div>
+    ${mit.map(b => `<details class="karte"><summary>${BEREICHE[b.bereich]} <span class="badge orange">${[b.fehlt ? `${b.fehlt} ＋` : '', b.anders ? `${b.anders} ✎` : ''].filter(Boolean).join(' · ')}</span></summary>
+      <ul class="zurliste">${b.beispiele.slice(0, 30).map(x => `<li>${zeile(x)}</li>`).join('')}${b.fehlt + b.anders > Math.min(30, b.beispiele.length) ? '<li>…</li>' : ''}</ul>
+      <div class="knopfzeile">${b.fehlt ? `<button class="btn klein" data-zurb="${b.bereich}">${b.fehlt} fehlende zurückholen</button>` : ''}${b.anders ? `<button class="btn zweit klein" data-zurb="${b.bereich}" data-auch="1">Alles auf diesen Stand</button>` : ''}</div></details>`).join('') || '<div class="karte"><p>Alles aus dieser Sicherung ist unverändert vorhanden.</p></div>'}
+    <p class="klein grau">Mitglieder, Absagen mit Gründen, Trainingsumfrage und Spielorte lassen sich hier nicht zurückspielen; sie stehen in der Excel-Datei.</p>`);
+  document.querySelectorAll('[data-zurb]').forEach(k => k.onclick = async () => {
+    const b = mit.find(x => x.bereich === k.dataset.zurb), auch = !!k.dataset.auch;
+    if (!confirm(`${BEREICHE[b.bereich]}: ${b.fehlt} fehlende Einträge wiederherstellen${auch ? ` und ${b.anders} geänderte auf den Stand der Sicherung zurücksetzen` : ''}?`)) return;
+    document.querySelectorAll('[data-zurb]').forEach(x => { x.disabled = true; });
+    const { data, error } = await sb.rpc('sicherung_zurueck', { p_id: id, p_bereich: b.bereich, p_auch_geaendert: auch });
+    if (error) toast(error.message, true); else { zwischenWeg(); toast(`${data.neu} wiederhergestellt${auch ? `, ${data.geaendert} zurückgesetzt` : ''}${data.uebersprungen ? `, ${data.uebersprungen} übersprungen` : ''}`); }
+    await aZurueck().catch(() => aGeh('sicherung'));   // älteste Sicherung kann inzwischen weggefallen sein
+  });
 }
 
 async function verwaltung() {

@@ -56,6 +56,24 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const body = await req.json().catch(() => ({}));
+  const r = await bearbeite(req, body, admin);
+  // Letzten automatischen Lauf für den Admin-Tab merken (Tabelle automatik_lauf); r.status 403 = falsches Geheimnis
+  if (req.headers.get("x-cron-secret") && r.status !== 403 && !body.test && !body.spiel && body.typ) {
+    try {
+      const d = await r.clone().json(), jetzt = new Date().toISOString(), ok = r.status < 400 && !d.fehler;
+      await admin.from("automatik_lauf").upsert({ typ: String(body.typ), aufruf: jetzt, ok,
+        ...(ok ? (d.uebersprungen ? {} : { zuletzt: jetzt, ergebnis: JSON.stringify(d).slice(0, 400) }) : { fehler_am: jetzt, fehler_text: String(d.fehler ?? r.status).slice(0, 300) }) });
+    } catch { /* Protokoll darf den Versand nie stören */ }
+  }
+  return r;
+});
+
+// deno-lint-ignore no-explicit-any
+async function bearbeite(req: Request, body: any, admin: any): Promise<Response> {
+  // Trainingszeiten und Plätze aus den Einstellungen
+  const regel = async () => (await admin.rpc("training_regel")).data ?? { zeiten: [17, 18, 19, 20], max: 4 };
+  // für das Push-Protokoll
+  const protokoll = { art: String(body.art ?? body.typ ?? ""), quelle: req.headers.get("x-cron-secret") ? "automatisch" : body.jetzt === true ? "manuell" : "app", von: null as string | null };
   webpush.setVapidDetails(
     Deno.env.get("VAPID_SUBJECT") ?? "mailto:vorstand@example.com",
     Deno.env.get("VAPID_PUBLIC_KEY")!,
@@ -66,23 +84,36 @@ Deno.serve(async (req) => {
   // kat: Kategorie, die Mitglieder unter Profil → Push abschalten können (profiles.push_aus)
   const KATEGORIEN = ["training", "erinnerung", "rueckmeldung", "news", "ergebnisse", "termine", "geburtstag"];
   async function sende(titel: string, text: string, url: string, an: string[] | null, kat: string | null = null) {
-    let q = admin.from("push_abos").select("endpoint, p256dh, auth, profiles!inner(freigegeben, push_aus)").eq("profiles.freigegeben", true);
+    let q = admin.from("push_abos").select("endpoint, profile_id, p256dh, auth, profiles!inner(freigegeben, push_aus)").eq("profiles.freigegeben", true);
     if (an) q = q.in("profile_id", an);
     const { data: alleAbos, error } = await q;
     if (error) throw error;
-    const abos = (alleAbos ?? []).filter((a) => !kat || !((a.profiles as unknown as { push_aus?: string[] })?.push_aus ?? []).includes(kat));
+    // deno-lint-ignore no-explicit-any
+    const abos = (alleAbos ?? []).filter((a: any) => !kat || !((a.profiles as unknown as { push_aus?: string[] })?.push_aus ?? []).includes(kat));
     const nutzlast = JSON.stringify({ titel, text, url });
     let gesendet = 0, entfernt = 0, fehler = 0;
-    await Promise.all((abos ?? []).map(async (a) => {
+    const erreicht = new Set<string>(), gescheitert = new Set<string>();
+    // deno-lint-ignore no-explicit-any
+    await Promise.all((abos ?? []).map(async (a: any) => {
       try {
         await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, nutzlast, { TTL: 86400 });
-        gesendet++;
+        gesendet++; erreicht.add(a.profile_id);
       } catch (e) {
+        gescheitert.add(a.profile_id);
         const code = (e as { statusCode?: number }).statusCode;
         if (code === 404 || code === 410) { await admin.from("push_abos").delete().eq("endpoint", a.endpoint); entfernt++; }
         else fehler++;
       }
     }));
+    // Push-Protokoll: Titel und Empfänger, nicht der Text (kann Persönliches wie Absagegründe enthalten)
+    try {
+      const mitAbo = new Set<string>((alleAbos ?? []).map((a: { profile_id: string }) => a.profile_id)), angeschrieben = new Set<string>(abos.map((a: { profile_id: string }) => a.profile_id));
+      let ziel = an;
+      if (!ziel) ziel = ((await admin.from("profiles").select("id").eq("freigegeben", true)).data ?? []).map((x: { id: string }) => x.id);
+      await admin.from("push_log").insert({ ...protokoll, titel: titel.slice(0, 120), gesendet, entfernt, fehler, empfaenger: {
+        erreicht: [...erreicht], fehler: [...gescheitert].filter((x) => !erreicht.has(x)),
+        abgewaehlt: [...mitAbo].filter((x) => !angeschrieben.has(x)), ohne: [...new Set(ziel)].filter((x) => !mitAbo.has(x as string)) } });
+    } catch { /* Protokoll darf den Versand nie stören */ }
     return { gesendet, entfernt, fehler };
   }
 
@@ -101,6 +132,7 @@ Deno.serve(async (req) => {
       const { data: u } = await admin.auth.getUser((req.headers.get("Authorization") ?? "").replace("Bearer ", ""));
       const { data: ich } = u?.user ? await admin.from("profiles").select("admin, freigegeben").eq("id", u.user.id).single() : { data: null };
       if (!ich?.admin || !ich.freigegeben) return antwort({ fehler: "Nur der Admin darf Pushs manuell auslösen" }, 403);
+      protokoll.von = u!.user!.id;
       if (!MANUELL.includes(body.typ)) return antwort({ fehler: "Diese Art kann nicht manuell ausgelöst werden" }, 400);
     }
     if (cron || manuell) {
@@ -124,8 +156,9 @@ Deno.serve(async (req) => {
         const tagText = ab?.datum && ab.datum !== di.iso
           ? new Date(ab.datum + "T12:00:00Z").toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "long", day: "2-digit", month: "2-digit" }) + " (verlegt)"
           : `Dienstag, ${di.tag}.${di.monat}.`;
+        const rg = await regel(), z = (rg.zeiten as number[]).map(String);
         return antwort(await sende("Trainingsumfrage ist offen",
-          `${tagText}: Trag dich für 17, 18, 19 oder 20 Uhr ein (max. 4 pro Uhrzeit).${zusatz}`, "./?tab=training", an, "training"));
+          `${tagText}: Trag dich für ${z.length > 1 ? `${z.slice(0, -1).join(", ")} oder ${z.at(-1)}` : z[0]} Uhr ein (max. ${rg.max} pro Uhrzeit).${zusatz}`, "./?tab=training", an, "training"));
       }
 
       if (body.typ === "erinnerung") {
@@ -355,6 +388,7 @@ Deno.serve(async (req) => {
     const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
     const { data: u } = await admin.auth.getUser(jwt);
     if (!u?.user) return antwort({ fehler: "Nicht angemeldet" }, 401);
+    protokoll.von = u.user.id;
     const { data: p } = await admin.from("profiles").select("rolle, amt, admin, freigegeben, konto, vorname, nachname, freigabe_gemeldet").eq("id", u.user.id).single();
 
     // Neue Registrierung: der noch nicht Freigeschaltete meldet sich selbst beim Vorstand (höchstens einmal pro Tag)
@@ -454,4 +488,4 @@ Deno.serve(async (req) => {
   } catch (e) {
     return antwort({ fehler: String((e as Error).message ?? e) }, 500);
   }
-});
+}
