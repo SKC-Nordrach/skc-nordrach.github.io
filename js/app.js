@@ -798,10 +798,10 @@ async function training() {
       const ich = da.some(e => e.profile_id === S.ich.id);
       const voll = da.length >= MAX_PRO_UHRZEIT;
       const frei = MAX_PRO_UHRZEIT - da.length;
-      return `<div class="zeitzeile ${ich ? 'meins' : ''}"><b>${h} Uhr</b>
-        <span class="wer">${da.length ? da.map(e => `<span class="nm">${nameP(e.profile_id)}${vorstand() && e.profile_id !== S.ich.id && offen ? `<button class="x" data-raus="${e.id}" aria-label="entfernen">×</button>` : ''}</span>`).join('') : '<span class="grau">noch niemand</span>'}</span>
-        <span class="badge ${voll ? 'rot' : 'gruen'}">${voll ? 'voll' : `${frei} frei`}</span>
-        ${offen ? (ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>` : voll ? '<span class="platzhalter"></span>' : `<button class="btn klein" data-ein="${h}">Eintragen</button>`) : ''}</div>`;
+      const knopf = !offen ? '' : ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>` : voll ? '' : `<button class="btn klein" data-ein="${h}">Eintragen</button>`;
+      return `<div class="zeitzeile ${ich ? 'meins' : ''}">
+        <div class="zeitkopf"><b>${h} Uhr</b><span class="badge ${voll ? 'rot' : 'gruen'}">${voll ? 'voll' : `${frei} frei`}</span>${knopf}</div>
+        ${da.length ? `<div class="wer">${da.map(e => `<span class="nm"><span>${nameP(e.profile_id)}</span>${vorstand() && e.profile_id !== S.ich.id && offen ? `<button class="x" data-raus="${e.id}" aria-label="entfernen">×</button>` : ''}</span>`).join('')}</div>` : '<span class="grau klein">noch niemand</span>'}</div>`;
     }).join('')}</div>`}
     ${meine.length ? `<p class="klein mitte">Du bist eingetragen um ${meine.map(m => m.uhrzeit + ':00').join(' und ')} Uhr.</p>` : ''}
     <p class="klein mitte">Ergebnis nach dem Training eintragen: Reiter <button class="link" data-trsub="schnitt">Schnittliste</button></p>

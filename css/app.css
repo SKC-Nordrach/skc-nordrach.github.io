@@ -524,15 +524,16 @@ details.wer > summary { font-size: 14px; color: var(--grau); font-weight: 400; }
 [data-thema="dunkel"] .badge.amt { background: #24324d; color: #a9c1ec; }
 
 /* Trainingsumfrage in einer Karte */
-.zeitzeile { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--linie); }
+.zeitzeile { padding: 12px 0; border-top: 1px solid var(--linie); }
 .umfragekarte h2 + p + .zeitzeile { border-top: 0; }
-.zeitzeile > b { font-size: 16px; width: 54px; flex: none; }
-.zeitzeile .wer { flex: 1; font-size: 14px; min-width: 0; }
-.zeitzeile .wer .nm { display: block; line-height: 1.4; }
-.zeitzeile.meins > b { color: var(--gruen); }
-.zeitzeile .btn { flex: none; min-width: 96px; }
-.zeitzeile .platzhalter { min-width: 96px; }
-.zeitzeile .x { border: 0; background: none; color: var(--rot); font-size: 16px; padding: 0 2px; cursor: pointer; }
+.zeitkopf { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+.zeitkopf > b { font-size: 16px; flex: none; }
+.zeitzeile.meins .zeitkopf > b { color: var(--gruen); }
+.zeitkopf .btn { flex: none; min-width: 96px; margin: 0 0 0 auto; }
+.zeitzeile .wer { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 7px; margin-top: 8px; font-size: 14px; }
+.zeitzeile .nm { display: flex; align-items: center; justify-content: space-between; min-width: 0; min-height: 34px; padding-left: 9px; border: 1px solid var(--linie); border-radius: 8px; background: var(--bg); line-height: 1.2; }
+.zeitzeile .nm > span { min-width: 0; overflow-wrap: anywhere; }
+.zeitzeile .x { flex: none; align-self: stretch; width: 28px; border: 0; background: none; color: var(--rot); font-size: 17px; padding: 0; cursor: pointer; }
 
 /* Spielkarte unter Aufstellung */
 .spiel2 .ortzeile { font-size: 14px; color: var(--grau); margin-top: 2px; }
