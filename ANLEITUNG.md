@@ -47,7 +47,7 @@ Der öffentliche Schlüssel darf auf GitHub stehen. Die Rechte in der Datenbank 
 1. Links auf **Authentication**, dann **Sign In / Providers**, dann **Email**: **„Confirm email“ ausschalten** und speichern.
    Grund: Ohne eigenen Mailserver schickt Supabase Mails nur an Mitglieder deines Supabase-Teams, also nicht an die Spieler. Neue Konten musst du in der App ohnehin selbst freischalten.
 2. Unter **Authentication → URL Configuration** bei **Site URL** die spätere App-Adresse aus Schritt 7 eintragen. Das kannst du auch nachholen.
-3. Ohne eigenen Mailserver funktioniert **„Passwort vergessen“ nicht**. Wenn jemand sein Passwort vergisst, löschst du ihn unter Authentication → Users, und er registriert sich neu. Willst du die Funktion trotzdem haben, geht das kostenlos mit Brevo: Unter Authentication → Emails → SMTP Settings tragen. Das ist optional.
+3. Ohne eigenen Mailserver funktioniert **„Passwort vergessen“ nicht**. Wenn jemand sein Passwort vergisst, vergibst du unter 🛡️ Admin → „Passwort zurücksetzen“ ein Startpasswort. Willst du die Funktion trotzdem haben, geht das kostenlos mit Brevo: Unter Authentication → Emails → SMTP Settings tragen. Das ist optional.
 
 ## 5. Push-Funktion anlegen
 
@@ -154,7 +154,18 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Push-Einstellungen:** Unter 👤 → Push wählt jeder selbst, welche Nachrichten er bekommt: Trainingsumfrage, Erinnerung ans Trainingsergebnis, Erinnerung am Vortag eines Spiels, Montags-Erinnerung zum Zu-/Absagen, Nachrichten und Abstimmungen, Ergebnisse und Bestleistungen, Vereinstermine, Geburtstage und Jubiläen. Die Wahl gilt für alle Geräte. Immer kommen die eigene Aufstellung, die Einteilung zum Arbeitseinsatz, persönliche Erinnerungen (z. B. offenes Fehlwurf-Geld), Trainingsausfall und die Hinweise für Amtsträger.
 
-**Admin-Tab:** Wer den Haken „Admin“ hat, sieht oben rechts neben dem Profil ein Schild-Symbol. Dort steht alles für den Admin an einer Stelle: „📲 Wer hat Push aktiviert?“ (mit Anzahl und Art der Geräte, seit wann und was jemand selbst abgewählt hat, darunter alle ohne Push), die vereinsweiten Push-Arten, Ämter und Admin-Rechte, Fehlerprotokoll und Datensicherung sowie Sprünge zu Mitglieder und Verwaltung. Beim Admin stehen Push-Arten, Fehlerprotokoll und Datensicherung deshalb nicht mehr in der Verwaltung; die anderen Amtsträger finden Fehlerprotokoll und Datensicherung weiter dort. Technisch: Datenbank-Funktion `push_uebersicht()`, liefert nur dem Admin Daten.
+**Admin-Tab:** Wer den Haken „Admin“ hat, sieht oben rechts neben dem Profil ein Schild-Symbol. Dort steht alles für den Admin, jede Funktion auf einer eigenen Seite. Fehlerprotokoll und Datensicherung finden die anderen Amtsträger weiter unter Verwaltung. Datenbank-Teil: `supabase/06_admin_funktionen.sql`.
+
+- **Wer hat Push aktiviert:** je Mitglied Anzahl und Art der Geräte, seit wann, was selbst abgewählt ist.
+- **Push-Protokoll:** jede Nachricht mit Zeit, Auslöser und Empfängern (zugestellt, kein Push, selbst abgewählt, Fehler), 90 Tage. Der Text wird nicht gespeichert, weil er Persönliches enthalten kann. Tabelle `push_log`.
+- **Passwort zurücksetzen:** erzeugt ein Startpasswort (wird nur einmal angezeigt). Beim nächsten Anmelden muss das Mitglied ein eigenes wählen. Edge Function `admin-konto` („Verify JWT“ aus, prüft selbst auf Admin).
+- **App-Nutzung:** letzter Aufruf, Version und Geräteart je Mitglied. Im Profil steht für alle ein Hinweis darauf. Tabelle `app_nutzung`.
+- **Ansicht als Mitglied:** zeigt die App wie für ein Amt, einen Spieler oder ein bestimmtes Mitglied. Gespeichert oder verschickt wird dabei nichts; geladen wird weiter mit den Rechten des Admins.
+- **Beträge und Regeln:** Fehlwurf-Geld, Kilometersatz und erster Fahrgeld-Spieltag je Saison (frühere Saisons bleiben unverändert), Trainingszeiten (8 bis 21 Uhr) und Plätze je Uhrzeit. Gespeichert in `einstellungen`, Schlüssel `regeln`.
+- **Hinweisbanner:** kurzer Text oben in der App für alle, mit Ablaufdatum und auf Wunsch mit Push. Jeder kann ihn für sich ausblenden.
+- **Automatik:** alle Cron-Jobs mit letztem und nächstem Lauf und Ampel (rot: fehlgeschlagen oder nicht gelaufen). Tabelle `automatik_lauf`, Funktion `automatik_status()`.
+- **Änderungsprotokoll:** wer wann Aufstellung, Spielplan, Kasse, Fahrer, Ämter und Mitgliederstatus oder Admin-Einstellungen geändert hat, 12 Monate. Tabelle `aenderungen`.
+- **Sicherung zurückspielen:** unter Datensicherung bei jeder Sicherung. Die App zeigt je Bereich, was heute fehlt oder anders ist, und holt Fehlendes zurück oder setzt den Bereich auf den alten Stand. Neuere Einträge bleiben erhalten, vorher wird automatisch gesichert. Mitglieder, Absagen mit Gründen, Trainingsumfrage und Spielorte gehen so nicht.
 
 **Push-Arten abschalten (Admin):** Unter 🛡️ Admin → „🔔 Push-Arten vereinsweit“ schaltet der Admin jede Push-Art vereinsweit ein oder aus, gegliedert in Automatisch (Trainingsumfrage, Erinnerung ans Trainingsergebnis, Vortags-Erinnerung, Montags-Erinnerung, Spieltags-Ansage, Stau-Hinweis, Geburtstage, Aufgaben-Erinnerung), vom Vorstand ausgelöst (Aufstellung, Nachrichten/Abstimmungen, Termine, Ergebnisse/Rückblick, Bestleistungen, Arbeitseinsatz, Fehlwurf-Erinnerung, neue Aufgabe, Bahnmeldung erledigt) und von Mitgliedern ausgelöst (Absage-Alarm, Notiz eines Aufgestellten, Bahnmeldung, neue Registrierung). Eine abgeschaltete Art geht an niemanden mehr, unabhängig von den persönlichen Push-Einstellungen; der Test-Push geht immer. Gespeichert in der Tabelle `einstellungen` (Schlüssel `push_aus`), geprüft in der Push-Funktion. Bei den automatischen Arten (außer Stau-Hinweis und Trainingsergebnis) steht dort zusätzlich „Jetzt senden“: Der Admin löst die Nachricht damit sofort aus, mit dem Inhalt, den sie zur geplanten Zeit hätte (Trainingsumfrage für den nächsten Dienstag, Vortags-Erinnerung für die Spiele von morgen, Spieltags-Ansage für die Spiele von heute, Rückmelde-Erinnerung für den nächsten Spieltag, Geburtstage von heute, fällige Aufgaben), auch wenn die Art abgeschaltet ist. Das prüft die Push-Funktion serverseitig (nur Admin).
 
@@ -233,7 +244,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Training:** Die Umfrage ist von Sonntag 12 Uhr bis Dienstag 20 Uhr offen. Es gibt die Zeiten 17, 18, 19 und 20 Uhr mit maximal 4 Spielern pro Uhrzeit. Die Datenbank lässt keinen fünften Eintrag zu. Wer immer zur selben Zeit kommt, bekommt unter 👤 → Verwaltung → „Spieler und Mitglieder“ einen festen Platz („Training: immer 17 Uhr“). Er wird dann jeden Sonntag um 12 Uhr automatisch eingetragen, sofern die Uhrzeit noch frei ist, und trägt sich aus, wenn er nicht kann. Spieler ohne Konto trägt der Vorstand über „entfernen“ aus.
 
-Die Beträge und Regeln stehen in `js/config.js` (`EINSTELLUNGEN`) und lassen sich dort ändern.
+Beträge, Trainingszeiten und Plätze änderst du unter 🛡️ Admin → „Beträge und Regeln“. Die Vorgaben dafür stehen in `js/config.js` (`EINSTELLUNGEN`).
 
 ## Kosten
 

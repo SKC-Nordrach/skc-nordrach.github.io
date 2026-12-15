@@ -9,8 +9,19 @@ export function saisonVon(datum) {
 }
 
 export const MANNSCHAFTEN = { 1: 'Männer 1', 2: 'Mixed 1', 3: 'Mixed 2' };
-export const UHRZEITEN = [17, 18, 19, 20];
-export const MAX_PRO_UHRZEIT = 4;
+// Beträge und Trainingsregeln: Vorgabe aus config.js, der Admin kann sie in der App ändern (Tabelle einstellungen, Schlüssel regeln).
+// geld: je Eintrag gültig ab der Saison „ab“, bis ein späterer Eintrag übernimmt; frühere Saisons bleiben so unverändert.
+export let UHRZEITEN = [17, 18, 19, 20];
+export let MAX_PRO_UHRZEIT = 4;
+export let GELD = EINSTELLUNGEN.geld;
+export function setzeRegeln(r) {
+  const z = r?.training?.zeiten, m = r?.training?.max;
+  UHRZEITEN = Array.isArray(z) && z.length ? [...z].sort((a, b) => a - b) : [17, 18, 19, 20];
+  MAX_PRO_UHRZEIT = m > 0 ? m : 4;
+  GELD = Array.isArray(r?.geld) && r.geld.length ? [...r.geld].sort((a, b) => a.ab.localeCompare(b.ab)) : EINSTELLUNGEN.geld;
+}
+export const geldRegel = saison => GELD.filter(g => g.ab <= saison).at(-1) ?? GELD[0];
+export const geldAm = datum => geldRegel(saisonVon(datum));
 
 // Datum/Uhrzeit in deutscher Zeit zerlegen
 function berlinTeile(d) {
@@ -32,11 +43,11 @@ export function trainingstag(jetzt = new Date()) {
   return di.toISOString().slice(0, 10);
 }
 
-// Ist die Umfrage noch offen (bis Dienstag 20 Uhr)?
+// Ist die Umfrage noch offen (bis zur letzten Trainingszeit, normal Dienstag 20 Uhr)?
 export function umfrageOffen(jetzt = new Date(), di = trainingstag(jetzt)) {
   const t = berlinTeile(jetzt);
   const heute = `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`;
-  return heute < di || (heute === di && t.h < 20);
+  return heute < di || (heute === di && t.h < Math.max(...UHRZEITEN));
 }
 
 // Abfahrt = Anpfiff - 1 Stunde - Fahrtzeit, auf 15 Minuten abgerundet
@@ -74,8 +85,7 @@ export function schnittliste(ergebnisse, profile = []) {
   const zeilen = [...proName.entries()].map(([name, alle]) => {
     const gew = alle.filter(e => e.gewertet);
     const wechsel = alle.filter(e => !e.gewertet);
-    const fwGewertet = gew.reduce((a, b) => a + b.fw, 0);
-    const fwWechsel = wechsel.reduce((a, b) => a + b.fw, 0);
+    const fwEuro = liste => liste.reduce((a, b) => a + b.fw * geldAm(b.datum).fehlwurf, 0);
     // Stammmannschaft aus dem Profil, sonst die Mannschaft, in der er am häufigsten gespielt hat
     const zaehl = {};
     for (const e of alle) if (e.mannschaft) zaehl[e.mannschaft] = (zaehl[e.mannschaft] ?? 0) + 1;
@@ -86,8 +96,8 @@ export function schnittliste(ergebnisse, profile = []) {
     return {
       name, mannschaft: mannschaftVon.get(name) ?? (haeufigste ? +haeufigste : null), trend,
       heim: schnitt(gew.filter(e => e.heim)), auswaerts: schnitt(gew.filter(e => !e.heim)), gesamt: schnitt(gew),
-      fw_euro: rund(fwGewertet * EINSTELLUNGEN.euroProFehlwurf),
-      fw_wechsel_euro: rund(fwWechsel * EINSTELLUNGEN.euroProFehlwurf),
+      fw_euro: rund(fwEuro(gew)),
+      fw_wechsel_euro: rund(fwEuro(wechsel)),
     };
   });
   zeilen.sort((a, b) => b.gesamt.ges - a.gesamt.ges || b.gesamt.spiele - a.gesamt.spiele);
@@ -119,7 +129,7 @@ export function schnittliste(ergebnisse, profile = []) {
   return { zeilen, summe };
 }
 
-// Fahrgeld: jeder eingetragene Fahrer bekommt km hin und zurück x 0,20 € bei Auswärtsspielen (ab Spieltag laut config.js)
+// Fahrgeld: jeder eingetragene Fahrer bekommt km hin und zurück x Kilometersatz bei Auswärtsspielen (Satz und erster Spieltag: geldRegel)
 // fahrten: [{spiel_id, profile_id}]
 // Hinrunde/Rückrunde: je Mannschaft die erste Hälfte der Spieltage der Saison (bei 18 Spieltagen 1–9) ist die Hinrunde
 export function rundeVon(spiele) {
@@ -137,13 +147,13 @@ export function fahrgeld(spiele, fahrten, spielorte, runde = null) {
   const proPerson = new Map();
   for (const f of fahrten) {
     const s = spiel.get(f.spiel_id);
-    if (!s || s.heim || s.spieltag < EINSTELLUNGEN.fahrgeldAbSpieltag(s.anpfiff)) continue;
+    if (!s || s.heim || s.spieltag < geldAm(s.anpfiff).abSpieltag) continue;
     if (runde && inRunde(s) !== runde) continue;
     const o = ort.get(s.spielort_id);
     if (!o) continue;
     const km = o.km_einfach * 2;
     const p = proPerson.get(f.profile_id) ?? { fahrten: 0, km: 0, euro: 0 };
-    p.fahrten += 1; p.km = rund(p.km + km, 1); p.euro = rund(p.euro + km * EINSTELLUNGEN.euroProKm);
+    p.fahrten += 1; p.km = rund(p.km + km, 1); p.euro = rund(p.euro + km * geldAm(s.anpfiff).km);
     proPerson.set(f.profile_id, p);
   }
   return proPerson;

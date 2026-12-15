@@ -23,6 +23,18 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const test = body.test === true;
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const r = await bearbeite(body, test, admin);
+  // Letzten Lauf für den Admin-Tab merken (Tabelle automatik_lauf)
+  if (!test) try {
+    const d = await r.clone().json(), jetzt = new Date().toISOString(), ok = r.status < 400;
+    await admin.from("automatik_lauf").upsert({ typ: ART, aufruf: jetzt, ok,
+      ...(ok ? { zuletzt: jetzt, ergebnis: JSON.stringify(d).slice(0, 400) } : { fehler_am: jetzt, fehler_text: String(d.fehler ?? r.status).slice(0, 300) }) });
+  } catch { /* Protokoll darf den Versand nie stören */ }
+  return r;
+});
+
+// deno-lint-ignore no-explicit-any
+async function bearbeite(body: any, test: boolean, admin: any): Promise<Response> {
   try {
     const b = berlin();
     const stunde = test && body.stunde ? Number(body.stunde) : b.h - 1;
@@ -35,14 +47,15 @@ Deno.serve(async (req) => {
       admin.from("training_ergebnisse").select("profile_id").eq("datum", b.iso),
     ]);
     if (e1 || e2) throw e1 ?? e2;
-    const hat = new Set((fertig ?? []).map((x) => x.profile_id));
-    const an = [...new Set((da ?? []).map((x) => x.profile_id))].filter((id) => !hat.has(id));
+    const hat = new Set((fertig ?? []).map((x: { profile_id: string }) => x.profile_id));
+    const an: string[] = [...new Set<string>((da ?? []).map((x: { profile_id: string }) => x.profile_id))].filter((id) => !hat.has(id));
     if (!an.length) return antwort({ stunde, eingetragen: da?.length ?? 0, empfaenger: 0 });
 
     const { data: alle, error: e3 } = await admin.from("push_abos")
-      .select("endpoint, p256dh, auth, profiles!inner(freigegeben, push_aus)").eq("profiles.freigegeben", true).in("profile_id", an);
+      .select("endpoint, profile_id, p256dh, auth, profiles!inner(freigegeben, push_aus)").eq("profiles.freigegeben", true).in("profile_id", an);
     if (e3) throw e3;
-    const abos = (alle ?? []).filter((a) => !((a.profiles as unknown as { push_aus?: string[] })?.push_aus ?? []).includes(ART));
+    // deno-lint-ignore no-explicit-any
+    const abos = (alle ?? []).filter((a: any) => !((a.profiles as unknown as { push_aus?: string[] })?.push_aus ?? []).includes(ART));
     if (test) return antwort({ stunde, eingetragen: da?.length ?? 0, empfaenger: an.length, geraete: abos.length });
 
     // Pro Tag und Trainingszeit nur einmal senden
@@ -54,18 +67,25 @@ Deno.serve(async (req) => {
     const nutzlast = JSON.stringify({ titel: "🎳 Trainingsergebnis eintragen",
       text: `Wie lief dein Training um ${stunde} Uhr? Trag dein Ergebnis kurz in der App ein.`, url: "./?tab=training&sub=schnitt" });
     let gesendet = 0, entfernt = 0, fehler = 0;
-    await Promise.all(abos.map(async (a) => {
+    const erreicht = new Set<string>(), gescheitert = new Set<string>();
+    // deno-lint-ignore no-explicit-any
+    await Promise.all(abos.map(async (a: any) => {
       try {
         await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, nutzlast, { TTL: 43200 });
-        gesendet++;
+        gesendet++; erreicht.add(a.profile_id);
       } catch (x) {
+        gescheitert.add(a.profile_id);
         const code = (x as { statusCode?: number }).statusCode;
         if (code === 404 || code === 410) { await admin.from("push_abos").delete().eq("endpoint", a.endpoint); entfernt++; }
         else fehler++;
       }
     }));
+    const mitAbo = new Set<string>((alle ?? []).map((a: { profile_id: string }) => a.profile_id)), angeschrieben = new Set<string>(abos.map((a: { profile_id: string }) => a.profile_id));
+    try { await admin.from("push_log").insert({ art: ART, quelle: "automatisch", titel: "🎳 Trainingsergebnis eintragen", gesendet, entfernt, fehler, empfaenger: {
+      erreicht: [...erreicht], fehler: [...gescheitert].filter((x) => !erreicht.has(x)), abgewaehlt: [...mitAbo].filter((x) => !angeschrieben.has(x)), ohne: an.filter((x) => !mitAbo.has(x)) } });
+    } catch { /* Protokoll darf den Versand nie stören */ }
     return antwort({ stunde, empfaenger: an.length, gesendet, entfernt, fehler });
   } catch (x) {
     return antwort({ fehler: String((x as Error)?.message ?? x) }, 500);
   }
-});
+}
