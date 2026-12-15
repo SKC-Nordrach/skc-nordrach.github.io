@@ -130,11 +130,11 @@ async function pruef(res, ok) {
   return data;
 }
 // kat: Kategorie, die jeder unter 👤 → Push abschalten kann (ohne kat geht die Nachricht immer raus)
-const PUSH_KATEGORIEN = [['training', 'Trainingsumfrage am Sonntag'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Erinnerung zum Zu-/Absagen (Montag)'],
+const PUSH_KATEGORIEN = [['training', 'Trainingsumfrage am Sonntag'], ['training_ergebnis', 'Erinnerung, das Trainingsergebnis einzutragen'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Erinnerung zum Zu-/Absagen (Montag)'],
   ['news', 'Nachrichten und Abstimmungen'], ['ergebnisse', 'Ergebnisse und Bestleistungen'], ['termine', 'Vereinstermine'], ['geburtstag', 'Geburtstage und Jubiläen']];
 // Push-Arten, die der Admin unter Verwaltung vereinsweit abschalten kann (einstellungen.push_aus)
 const PUSH_ARTEN = [
-  ['Automatisch', [['training', 'Trainingsumfrage (Sonntag 12 Uhr)'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Montags-Erinnerung zum Zu-/Absagen'],
+  ['Automatisch', [['training', 'Trainingsumfrage (Sonntag 12 Uhr)'], ['training_ergebnis', 'Trainingsergebnis eintragen (1 Stunde nach Trainingsbeginn)'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Montags-Erinnerung zum Zu-/Absagen'],
     ['spieltag', 'Spieltags-Ansage um 7 Uhr (Wetter, Fahrzeit)'], ['stau', 'Stau-Hinweis vor Auswärtsfahrten'], ['geburtstag', 'Geburtstage und Jubiläen'], ['aufgaben', 'Erinnerung an fällige Aufgaben']]],
   ['Vom Vorstand ausgelöst', [['aufstellung', 'Aufstellung an die Eingeteilten'], ['news', 'Nachrichten und Abstimmungen'], ['termine', 'Vereinstermine'],
     ['ergebnisse', 'Ergebnisse und Wochenend-Rückblick'], ['bestleistung', 'Bestleistungen'], ['arbeitseinsatz', 'Einteilung zum Arbeitseinsatz'],
@@ -242,7 +242,7 @@ async function start() {
   });
   const q = new URLSearchParams(location.search), tab = q.get('tab'), sub = q.get('sub');
   if (tab) S.tab = tab;
-  const subKey = { schnitt: 'schnitt', kasse: 'kasse', einsatz: 'termine' }[tab];
+  const subKey = { training: 'training', schnitt: 'schnitt', kasse: 'kasse', einsatz: 'termine' }[tab];
   if (sub && subKey) S.sub[subKey] = sub;
   if (tab === 'profil' && q.get('seite')) S.sub.profil = q.get('seite');
   starteApp();

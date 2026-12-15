@@ -46,3 +46,13 @@ $$);
 
 -- Der automatische Abruf von kegel-sport.info (Cron-Jobs tabellen-abruf-sa/-so/-mo) ist seit Dezember 2026 abgeschaltet.
 -- Tabellen und Spielberichte werden wieder als PDF hochgeladen.
+
+-- Trainingsergebnis eintragen: 18, 19, 20 und 21 Uhr deutscher Zeit (16 bis 20 Uhr UTC deckt Sommer- und Winterzeit ab),
+-- jeweils an die Trainierenden der vorigen Stunde. Eigene Edge Function "training-erinnerung".
+select cron.schedule('training-ergebnis', '0 16-20 * * *', $$
+  select net.http_post(
+    url := 'https://DEIN-PROJEKT.supabase.co/functions/v1/training-erinnerung',
+    headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','DEIN-CRON-GEHEIMNIS'),
+    body := jsonb_build_object('typ','training_ergebnis')
+  );
+$$);
