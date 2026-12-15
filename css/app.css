@@ -808,3 +808,8 @@ small.unter { display: block; font-size: 11.5px; font-weight: 400; color: var(--
 table.eng.umbr th, table.eng.umbr td { padding-left: 3px; padding-right: 3px; } table.eng.umbr td:first-child { padding-left: 7px; }
 @media (max-width: 380px) { table.ligatab { font-size: 12px; } table.ligatab th, table.ligatab td { padding-left: 2px; padding-right: 2px; } .form i { width: 9px; height: 9px; margin-right: 2px; } }
 [data-thema="dunkel"] .chips button { background: #232a35; border-color: #2b313c; } [data-thema="dunkel"] .chips button.an { background: #3b5ea8; color: #fff; }
+
+/* Dein Jahr: Spiele und Training getrennt */
+.jahr-abschnitt { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 18px 2px 8px; padding-left: 10px; border-left: 5px solid var(--blau2); }
+.jahr-abschnitt h3 { margin: 0; color: var(--blau); } .jahr-abschnitt small { color: var(--grau); font-size: 12.5px; text-align: right; }
+.jahr-abschnitt.training { border-color: var(--orange); } .jahr-abschnitt.training h3, .kacheln.training .kachel strong { color: var(--orange); }

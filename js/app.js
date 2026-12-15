@@ -2135,7 +2135,7 @@ async function deinJahr(kopf, saison, erg, sl) {
     pruef(sb.from('fahrten').select('*').limit(5000)),
     pruef(sb.from('spielorte').select('id, km_einfach, minuten_einfach')),
     p ? pruef(sb.from('training').select('datum').eq('profile_id', p.id).gte('datum', von).lte('datum', bis)) : [],
-    p ? pruef(sb.from('training_ergebnisse').select('ges').eq('profile_id', p.id).gte('datum', von).lte('datum', bis)) : [],
+    p ? pruef(sb.from('training_ergebnisse').select('id, datum, ges, volle, abr, fw').eq('profile_id', p.id).gte('datum', von).lte('datum', bis)) : [],
     p ? pruef(sb.from('einsatz_personen').select('einsaetze(datum)').eq('profile_id', p.id)) : [],
     p ? pruef(sb.from('termin_antworten').select('status, termine(beginn)').eq('profile_id', p.id).eq('status', 'ja')) : [],
     pruef(sb.from('vereins_historie').select('saison, schnitt, platz, sp').eq('name', nm)),
@@ -2158,13 +2158,23 @@ async function deinJahr(kopf, saison, erg, sl) {
   const ohneKm = auswaerts.filter(e => kmVon(e) == null).length;
   const km = auswaerts.reduce((a, e) => a + 2 * (kmVon(e) ?? 0), 0);
   const fg = p ? fahrgeld(sp, fahrten, orte).get(p.id) : null;
-  const trSchnitt = trErg.length ? trErg.reduce((a, x) => a + x.ges, 0) / trErg.length : null;
+  // Training: eigener Bereich, fließt nie in die Spielwerte ein. Volle, Abräumen und Fehlwürfe sind freiwillig
+  const trMit = f => trErg.filter(x => x[f] != null);
+  const trAvg = f => { const m = trMit(f); return m.length ? m.reduce((a, x) => a + x[f], 0) / m.length : null; };
+  const trSchnitt = trAvg('ges'), trVolle = trAvg('volle'), trAbr = trAvg('abr'), trFw = trAvg('fw');
+  const trBester = trErg.slice().sort((a, b) => b.ges - a.ges)[0];
+  const trTage = new Set(trErg.map(x => x.datum)).size;
+  const trDiff = trSchnitt != null && zeile?.gesamt.spiele ? trSchnitt - zeile.gesamt.ges : null;
+  const trDatum = d => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  // Einzelne Trainingsergebnisse anderer sieht wie im Reiter Training nur der Vorstand
+  const trListe = trErg.length && (nm === ichName || vorstand());
   const einsaetze = einsatzP.filter(x => x.einsaetze && x.einsaetze.datum >= von && x.einsaetze.datum <= bis).length;
   const termine = antworten.filter(a => a.termine && inSaison(a.termine.beginn, saison)).length;
   const vorjahr = hist.find(h => h.saison === `${y1 - 1}/${y1}`);
   const diff = vorjahr && zeile?.gesamt.spiele ? zeile.gesamt.ges - vorjahr.schnitt : null;
   const jahre = p?.eintritt ? jahreImVerein(p.eintritt) : null;
   const kachel = (zahl, text, klein = '') => `<div class="kachel"><strong>${zahl}</strong><span>${text}</span>${klein ? `<span class="klein">${klein}</span>` : ''}</div>`;
+  const abschnitt = (icon, titel, text, art = '') => `<div class="jahr-abschnitt ${art}"><h3>${icon} ${titel}</h3><small>${text}</small></div>`;
   const spielInfo = e => e ? `${fDatum(e.datum)} gegen ${esc(e.gegner ?? '')}` : '';
   const vorname = p?.vorname ?? nm.split(' ').slice(-1)[0];
   const teilText = [`🎳 Mein Kegeljahr ${saison} beim SKC Nordrach`,
@@ -2174,7 +2184,8 @@ async function deinJahr(kopf, saison, erg, sl) {
   inhalt(kopf + `
     <div class="karte jahr-kopf"><div class="meta">🎉 Saisonrückblick ${saison}</div><h2>${esc(nm === ichName ? 'Dein' : /[sßxz]$/i.test(vorname) ? vorname + '’' : vorname + 's')} Kegeljahr</h2>
       <label>Spieler<select id="jahrName">${namen.map(n => `<option ${n === nm ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
-    ${!meine.length && !training.length ? '<p class="leer">In dieser Saison noch keine Spiele oder Trainings.</p>' : `
+    ${!meine.length && !training.length && !trErg.length ? '<p class="leer">In dieser Saison noch keine Spiele oder Trainings.</p>' : `
+    ${abschnitt('🎳', 'Spiele', 'nur gewertete Spiele')}
     <div class="kacheln">
       ${kachel(gew.length, 'Spiele', meine.length > gew.length ? `+${meine.length - gew.length} mit Wechsel` : `${gew.filter(e => e.heim).length} heim · ${gew.filter(e => !e.heim).length} ausw.`)}
       ${kachel(zeile?.gesamt.spiele ? n2(zeile.gesamt.ges) : '–', 'Schnitt', diff != null ? `${diff >= 0 ? '+' : '−'}${n2(Math.abs(diff))} zum Vorjahr` : '')}
@@ -2182,14 +2193,27 @@ async function deinJahr(kopf, saison, erg, sl) {
       ${kachel(bestes ? bestes.ges : '–', 'Bestes Spiel', spielInfo(bestes))}
       ${kachel(meisteVolle ? meisteVolle.volle : '–', 'Meiste Volle', spielInfo(meisteVolle))}
       ${kachel(meisteAbr ? meisteAbr.abr : '–', 'Bestes Abräumen', spielInfo(meisteAbr))}
-      ${training.length || trErg.length ? kachel(training.length, 'Trainings', trSchnitt ? `Ø ${n2(trSchnitt)} pro Durchgang` : '') : ''}
+      ${kachel(fw, 'Fehlwürfe', euro(fw * EINSTELLUNGEN.euroProFehlwurf) + (meine.length > gew.length ? ' · inkl. Wechsel' : ''))}
       ${auswaerts.length ? kachel(`${Math.round(km).toLocaleString('de-DE')}`, 'km zu Auswärtsspielen', `${auswaerts.length} Auswärtsspiele, hin und zurück${ohneKm ? ` · ${ohneKm} ohne Spielort` : ''}`) : ''}
-      ${kachel(fw, 'Fehlwürfe', euro(fw * EINSTELLUNGEN.euroProFehlwurf))}
       ${fg ? kachel(euro(fg.euro), 'Fahrgeld', `${fg.fahrten} ${fg.fahrten === 1 ? "Fahrt" : "Fahrten"} als Fahrer`) : ''}
+    </div>
+    ${abschnitt('🏋️', 'Training', 'zählt nicht in den Spielschnitt', 'training')}
+    ${!training.length && !trErg.length ? '<p class="leer">In dieser Saison noch kein Training eingetragen.</p>' : `<div class="kacheln training">
+      ${kachel(training.length, 'Trainings', 'laut Trainingsumfrage')}
+      ${trErg.length ? kachel(trErg.length, trErg.length === 1 ? 'Durchgang' : 'Durchgänge', `an ${trTage} ${trTage === 1 ? 'Tag' : 'Tagen'}, je 120 Wurf`)
+        + kachel(n2(trSchnitt), 'Trainingsschnitt', trDiff != null ? `${trDiff >= 0 ? '+' : '−'}${n2(Math.abs(trDiff))} zum Spielschnitt` : 'pro Durchgang')
+        + kachel(trBester.ges, 'Bester Durchgang', trDatum(trBester.datum)) : kachel('–', 'Trainingsschnitt', 'noch kein Ergebnis eingetragen')}
+      ${trVolle != null ? kachel(n2(trVolle), 'Ø Volle', `aus ${trMit('volle').length} ${trMit('volle').length === 1 ? 'Durchgang' : 'Durchgängen'}`) : ''}
+      ${trAbr != null ? kachel(n2(trAbr), 'Ø Abräumen', trFw != null ? `Ø ${n2(trFw)} Fehlwürfe` : '') : trFw != null ? kachel(n2(trFw), 'Ø Fehlwürfe') : ''}
+    </div>`}
+    ${trListe ? `<details class="karte" ${trErg.length <= 10 ? 'open' : ''}><summary>Alle Trainingsergebnisse</summary>
+      <div class="tabelle"><table class="eng"><thead><tr><th class="links">Datum</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th></tr></thead>
+      <tbody>${trErg.slice().sort((a, b) => b.datum.localeCompare(a.datum) || a.id - b.id).map(x => `<tr><td class="links">${trDatum(x.datum)}</td><td>${x.volle ?? '–'}</td><td>${x.abr ?? '–'}</td><td>${x.fw ?? '–'}</td><td class="fett">${x.ges}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    ${einsaetze || termine || jahre != null ? `${abschnitt('🤝', 'Verein', '')}<div class="kacheln">
       ${einsaetze ? kachel(einsaetze, 'Arbeitseinsätze') : ''}
       ${termine ? kachel(termine, 'Vereinstermine', 'zugesagt') : ''}
       ${jahre != null ? kachel(jahre, 'Jahre im Verein', `seit ${fDatum(p.eintritt)}`) : ''}
-    </div>
+    </div>` : ''}
     ${nm === ichName ? '<button class="btn voll" id="jahrTeilen">📤 Mein Jahr teilen</button>' : ''}`}`);
   $('#jahrName')?.addEventListener('change', e => { S.sub.jahrName = e.target.value; schnitt(); });
   $('#jahrTeilen')?.addEventListener('click', async () => {
