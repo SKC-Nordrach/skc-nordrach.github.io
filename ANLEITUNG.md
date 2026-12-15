@@ -108,7 +108,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Mitfahrbörse:** Bei jedem Auswärtsspiel steht sie unter „Aufstellung“ immer aufgeklappt. Dort kann jeder eine Fahrt mit freien Plätzen anbieten, andere tragen sich als Mitfahrer ein und können einen Kommentar dazuschreiben, z. B. „warte am Sonnenparkplatz“ (später änderbar). Beim „Fahrer eintragen“ sind die Anbieter vorausgewählt, der Vorstand bestätigt.
 
-**Ergebnisse:** Unter Statistik → Ergebnisse stehen pro Mannschaft Bilanz, Punkte, Holzschnitt und alle Spiele, dazu Rekorde und der Spieler des Spieltags.
+**Ergebnisse:** Unter Statistik → Ergebnisse stehen pro Mannschaft Bilanz, Punkte, Holzschnitt und alle Spiele, dazu Rekorde und der Spieler des Spieltags. Die Rekorde der Saison lassen sich mit dem Umschalter für alle zusammen (Gesamt) oder einzeln für Männer 1, Mixed 1 und Mixed 2 anzeigen; gezählt wird ein Ergebnis bei der Mannschaft, in der es gespielt wurde. Den Vereinsrekord über alle Saisons gibt es nur unter Gesamt.
 
 **Tabelle:** Unter Statistik → Tabelle steht für jede Mannschaft die aktuelle Ligatabelle (Gesamt, Heim, Auswärts), die Ergebnisse des Spieltags und der nächste Spieltag; unsere Mannschaft ist hervorgehoben, dazu der Platzverlauf. Ältere Stände bleiben auswählbar.
 

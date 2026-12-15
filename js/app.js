@@ -2023,16 +2023,32 @@ async function ergebnisAnsicht(kopf, saison, erg) {
   const desTages = letzterST ? top(gew.filter(e => e.spieltag === letzterST), e => e.ges, 1)[0] : null;
   const sdt = desTages ? `<div class="karte spieler-des-tages">⭐ Spieler des Spieltags ${letzterST}: <strong>${esc(desTages.name)}</strong> mit ${desTages.ges} Holz</div>` : '';
   const fehltGegner = vorstand() && berichte.some(b => b.holz_gegner == null && !b.hinweis);
+  // Je Auswahl ein Block (0 = Gesamt, 1–3 = Mannschaft), der Umschalter blendet nur um
+  const rekordTeams = [0, ...[1, 2, 3].filter(m => gew.some(e => e.mannschaft === m))];
+  const rekordWahl = rekordTeams.includes(S.sub.rekM) ? S.sub.rekM : 0;
+  const rekordBlock = m => {
+    const l = m ? gew.filter(e => e.mannschaft === m) : gew;
+    const mb = m ? top(berichte.filter(b => b.mannschaft === m && b.holz_wir), b => b.holz_wir) : besteMannschaft;
+    return `<div data-rekblock="${m}" ${m === rekordWahl ? '' : 'hidden'}>
+    <h4>Höchstes Einzelergebnis</h4><ol>${top(l, e => e.ges).map(e => zeile(e, e.ges)).join('')}</ol>
+    <h4>Bestes Abräumen</h4><ol>${top(l, e => e.abr).map(e => zeile(e, e.abr)).join('')}</ol>
+    <h4>Wenigste Fehlwürfe</h4><ol>${top(l, e => e.fw, 3, true).map(e => zeile(e, e.fw)).join('')}</ol>
+    ${mb.length ? `<h4>Bestes Mannschaftsergebnis</h4><ol>${mb.map(b => `<li><strong>${b.holz_wir}</strong> ${m ? '' : MANNSCHAFTEN[b.mannschaft] + ' '}<span class="klein grau">ST ${b.spieltag}, ${esc(b.gegner)}</span></li>`).join('')}</ol>` : ''}
+    ${!m && alleErg.length ? `<h4>Vereinsrekord Einzel (alle Saisons)</h4><ol>${alleErg.slice(0, 3).map(e => `<li><strong>${e.ges}</strong> ${esc(e.name)} <span class="klein grau">${new Date(e.datum).toLocaleDateString('de-DE')}, ${esc(e.gegner)}</span></li>`).join('')}</ol>` : ''}
+    </div>`;
+  };
   const rekorde = gew.length ? `<details class="karte rekorde"><summary>🏆 Rekorde ${saison}</summary>
-    <h4>Höchstes Einzelergebnis</h4><ol>${top(gew, e => e.ges).map(e => zeile(e, e.ges)).join('')}</ol>
-    <h4>Bestes Abräumen</h4><ol>${top(gew, e => e.abr).map(e => zeile(e, e.abr)).join('')}</ol>
-    <h4>Wenigste Fehlwürfe</h4><ol>${top(gew, e => e.fw, 3, true).map(e => zeile(e, e.fw)).join('')}</ol>
-    ${besteMannschaft.length ? `<h4>Bestes Mannschaftsergebnis</h4><ol>${besteMannschaft.map(b => `<li><strong>${b.holz_wir}</strong> ${MANNSCHAFTEN[b.mannschaft]} <span class="klein grau">ST ${b.spieltag}, ${esc(b.gegner)}</span></li>`).join('')}</ol>` : ''}
-    ${alleErg.length ? `<h4>Vereinsrekord Einzel (alle Saisons)</h4><ol>${alleErg.slice(0, 3).map(e => `<li><strong>${e.ges}</strong> ${esc(e.name)} <span class="klein grau">${new Date(e.datum).toLocaleDateString('de-DE')}, ${esc(e.gegner)}</span></li>`).join('')}</ol>` : ''}
+    <div class="umschalter">${rekordTeams.map(m => `<button data-rekm="${m}" class="${m === rekordWahl ? 'an' : ''}">${m ? MANNSCHAFTEN[m] : 'Gesamt'}</button>`).join('')}</div>
+    ${rekordTeams.map(rekordBlock).join('')}
   </details>` : '';
   inhalt(kopf + (berichte.length ? sdt + mannschaften + rekorde
     + (fehltGegner ? '<p class="klein">Bei einigen älteren Spielen fehlt das Gegnerergebnis. Diese Spielberichte unter Verwaltung → Spielberichte einfach noch einmal hochladen.</p>' : '')
     : '<p class="leer">Noch keine Spielberichte für diese Saison.</p>'));
+  document.querySelectorAll('[data-rekm]').forEach(k => k.onclick = () => {
+    S.sub.rekM = +k.dataset.rekm;
+    document.querySelectorAll('[data-rekm]').forEach(x => x.classList.toggle('an', x === k));
+    document.querySelectorAll('[data-rekblock]').forEach(x => { x.hidden = +x.dataset.rekblock !== S.sub.rekM; });
+  });
 }
 
 // ----- Liga-Tabellen (PDF vom Verband, vom Vorstand hochgeladen) -----
