@@ -754,3 +754,57 @@ ol .formb, ul .formb { display: flex; flex-wrap: wrap; margin: 2px 0 0; }
 .mfoffen { margin-top: 10px; border-top: 1px solid var(--linie); padding-top: 8px; }
 .mfoffen .mfkopf { font-weight: 600; font-size: 14.5px; }
 .mfoffen .mitfahrt { border-top: 0; margin-top: 6px; padding-top: 0; }
+
+/* ---- Layout-Überarbeitung v104 ---- */
+:where(a) { color: var(--blau2); }
+.karte > p:last-child, .karte > form:last-child > p:last-child { margin-bottom: 0; }
+.karte > .btn.voll:last-child, .karte > form:last-child > .btn.voll:last-child { margin-bottom: 0; }
+.umschalter { margin-bottom: 12px; } .karte > .umschalter:last-child { margin-bottom: 0; }
+.knopfzeile > .btn { margin: 0; } .knopfzeile.ohne-abstand { margin-top: 0; }
+/* Unterreiter: alle sichtbar statt seitlich wischen */
+.chipreiter { flex-wrap: wrap; overflow: visible; margin: 0 0 12px; padding: 0; }
+.chipreiter button { flex: 1 1 auto; padding: 8px 10px; font-size: 14px; }
+.chips, .vorstandzeile { flex-wrap: wrap; overflow: visible; }
+.vorstandzeile .chip { flex: 1 1 auto; text-align: center; justify-content: center; padding: 7px 9px; }
+/* Tabellen, die ohne Wischen aufs Handy passen */
+table.eng th, table.eng td { padding-left: 4px; padding-right: 4px; }
+table.eng.umbr td.links { white-space: normal; } table.eng.umbrkopf th { white-space: normal; vertical-align: bottom; }
+table.eng td .haken { margin: 0 auto; }
+table.eng td.name a, table.schnitt td.name a { display: inline-block; padding: 5px 0 0; margin: -5px 0 0; line-height: 1.3; }
+table.ligatab td.name { max-width: none; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
+.pf { font-size: 11px; margin-left: 2px; }
+/* Größere Tippflächen */
+details.karte > summary { margin: -14px; padding: 14px; }
+details.karte[open] > summary { margin-bottom: -4px; }
+.spiel2 details.statistik > summary { margin: -8px -10px; padding: 11px 10px; }
+.spiel2 details.statistik[open] > summary { margin-bottom: 0; }
+details.mehr { top: 0; right: 0; } details.mehr > summary { padding: 8px 14px; }
+.mehrmenue { right: 8px; top: 34px; }
+.matz .x, .aufg .x { min-width: 38px; min-height: 38px; } .matz .rund { width: 38px; height: 38px; }
+.reak { min-height: 36px; padding: 4px 12px; }
+.zurueck { padding: 6px 12px 6px 0; margin: -4px 0 4px; }
+.login p.klein a { display: inline-block; padding: 10px 4px; font-size: 14px; }
+.menue a { min-height: 48px; }
+/* Aufstellung */
+.spieltagwahl .icon { flex: none; width: 38px; height: 42px; padding: 0; border: 1px solid var(--linie); border-radius: 9px; background: var(--karte); }
+.spieltagwahl { gap: 6px; } .spieltagwahl .pdfknopf { flex: none; margin: 0; height: 42px; }
+.spieltagwahl select { min-width: 0; padding: 9px 6px; font-size: 14px; }
+.aufedit .zeile select { flex: 1 1 66%; padding: 10px 4px; font-size: 14px; }
+.aufedit .zeile .aufnotiz { flex: 1 1 34%; padding: 10px 8px; }
+.mitForm.einzeilig { flex-direction: row; } .mitForm.einzeilig input { flex: 1; min-width: 0; margin: 0; padding: 7px 9px; font-size: 14px; }
+.angebotForm input { flex: 1 1 200px; font-size: 14px; }
+.angebotForm select { padding: 7px 6px; }
+table.taktik { table-layout: fixed; } table.taktik th:nth-child(1) { width: 34px; } table.taktik th:nth-child(2) { width: 24%; } table.taktik th:nth-child(4) { width: 48px; }
+table.taktik th:nth-child(2), table.taktik th:nth-child(3) { text-align: left; }
+table.taktik select { max-width: none; padding: 8px 0; font-size: 12.5px; }
+.vgkopf select { font-size: 13.5px; padding: 10px 2px; }
+/* Mitglieder: Name und Mannschaft in einer Zeile */
+.mliste .mitte2 { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
+.mliste .mitte2 > .klein { flex-basis: 100%; }
+.mliste { padding-top: 6px; padding-bottom: 6px; }
+.ag.geb { padding-top: 7px; padding-bottom: 7px; }
+@media (max-width: 380px) { .chipreiter button { padding: 8px 7px; font-size: 13.5px; } table.eng { font-size: 12.5px; } table.eng th, table.eng td { padding-left: 3px; padding-right: 3px; } }
+small.unter { display: block; font-size: 11.5px; font-weight: 400; color: var(--grau); line-height: 1.3; }
+table.eng.umbr th, table.eng.umbr td { padding-left: 3px; padding-right: 3px; } table.eng.umbr td:first-child { padding-left: 7px; }
+@media (max-width: 380px) { table.ligatab { font-size: 12px; } table.ligatab th, table.ligatab td { padding-left: 2px; padding-right: 2px; } .form i { width: 9px; height: 9px; margin-right: 2px; } }
+[data-thema="dunkel"] .chips button { background: #232a35; border-color: #2b313c; } [data-thema="dunkel"] .chips button.an { background: #3b5ea8; color: #fff; }

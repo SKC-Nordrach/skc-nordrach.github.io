@@ -301,7 +301,7 @@ function zeigeLogin(modus = 'login') {
         <label>Nachname<input name="nachname" required autocomplete="family-name"></label>` : ''}
       <label>E-Mail<input name="email" type="email" required autocomplete="email"></label>
       ${modus !== 'vergessen' ? `<label>Passwort<input name="pw" type="password" minlength="8" required autocomplete="${modus === 'login' ? 'current-password' : 'new-password'}"></label>` : ''}
-      <button class="btn">${{ login: 'Anmelden', registrieren: 'Konto erstellen', vergessen: 'Link zum Zurücksetzen senden' }[modus]}</button>
+      <button class="btn voll">${{ login: 'Anmelden', registrieren: 'Konto erstellen', vergessen: 'Link zum Zurücksetzen senden' }[modus]}</button>
     </form>
     <p class="klein">
       ${modus === 'login' ? `<a href="#" data-modus="registrieren">Neues Konto</a> · <a href="#" data-modus="vergessen">Passwort vergessen</a>`
@@ -399,7 +399,7 @@ async function news() {
       <p class="text">${esc(n.text.replace(/\n\nHerzlichen Glückwunsch!$/, '')).replace(/\n/g, '<br>')}</p>${reaktionHtml(n.id, reak)}</div>`).join('')}
     ${festeHtml(true)}
     ${vorstand() ? `<div class="vorstandzeile">
-        ${pdfFeld('pdfStart', 'PDF hochladen').replace('btn zweit pdfwahl', 'chip pdfwahl').replace('📄 ', '📥 ')}
+        ${pdfFeld('pdfStart', 'PDF').replace('btn zweit pdfwahl', 'chip pdfwahl').replace('📄 ', '📥 ')}
         <button class="chip" data-panel="news">＋ Nachricht</button><button class="chip" data-panel="umfrage">＋ Abstimmung</button><button class="chip" data-zutermine="termine">＋ Termin</button></div>
       <div class="karte vpanel" data-pform="news" hidden><h3>Neue Nachricht</h3>
       <form id="newsForm"><label>Titel<input name="titel" required></label>
@@ -921,14 +921,14 @@ async function trainingErgebnisseHtml() {
         ${vorstand() ? `<label>Spieler<select name="profile_id">${waehlbar().map(m => `<option value="${m.id}" ${m.id === S.ich.id ? 'selected' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('')}</select></label>` : ''}
         <label>Datum<input type="date" name="datum" value="${letzterDienstag()}" max="${heuteIso()}" required></label>
         <div id="durchgaenge">${durchgangHtml(0)}</div>
-        <button type="button" class="btn zweit klein" id="dgPlus">+ weiterer Durchgang</button>
-        <button class="btn">Speichern</button>
+        <div class="knopfzeile"><button type="button" class="btn zweit" id="dgPlus">+ Durchgang</button>
+        <button class="btn">Speichern</button></div>
       </form></div>
     <div class="karte"><h2>Trainings-Schnittliste ${saison}</h2>
       <details class="hilfe"><summary>ℹ️ So liest du die Liste</summary><p class="klein">Eigene Wertung nur aus dem Training, Schnitt pro Durchgang (120 Wurf). Tage = Trainingstage, Dg. = Durchgänge.</p></details>
       ${liste.length ? pdfKnopf('pdfTraining') : ''}</div>
-    ${liste.length ? `<div class="tabelle"><table class="schnitt"><thead><tr><th>Pl.</th><th class="links">Name</th><th>Tage</th><th>Dg.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th>Bestes</th></tr></thead>
-      <tbody>${liste.map(z => `<tr class="${z.id === S.ich.id ? 'ich' : ''}"><td>${z.platz}</td><td class="links name">${esc(z.name)}</td><td>${z.tage}</td><td>${z.n}</td><td>${z.volle == null ? '–' : n2n(z.volle)}</td><td>${z.abr == null ? '–' : n2n(z.abr)}</td><td>${z.fw == null ? '–' : n2n(z.fw)}</td><td class="fett">${n2n(z.ges)}</td><td>${z.bestes}</td></tr>`).join('')}</tbody></table></div>`
+    ${liste.length ? `<div class="tabelle"><table class="schnitt eng trliste"><thead><tr><th>Pl.</th><th class="links">Name</th><th>Ges.</th><th>Bestes</th><th>Dg.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Tage</th></tr></thead>
+      <tbody>${liste.map(z => `<tr class="${z.id === S.ich.id ? 'ich' : ''}"><td>${z.platz}</td><td class="links name">${esc(z.name)}</td><td class="fett">${n2n(z.ges)}</td><td>${z.bestes}</td><td>${z.n}</td><td>${z.volle == null ? '–' : n2n(z.volle)}</td><td>${z.abr == null ? '–' : n2n(z.abr)}</td><td>${z.fw == null ? '–' : n2n(z.fw)}</td><td>${z.tage}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="leer">Noch keine Trainingsergebnisse in dieser Saison.</p>'}
     ${meine.length || vorstand() ? `<details class="karte"><summary>${vorstand() ? 'Alle Trainingsergebnisse' : 'Meine Trainingsergebnisse'}</summary>
       <div class="tabelle"><table><thead><tr><th class="links">Datum</th>${vorstand() ? '<th class="links">Name</th>' : ''}<th>Dg.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th></th></tr></thead>
@@ -1127,11 +1127,12 @@ async function spiele() {
   }).join('');
   inhalt(`
     ${aufstReiter()}
-    <div class="werkzeugzeile">${sw.html || '<span></span>'}${spListe.some(x => x.spieltag === st) ? pdfKnopf('pdfAufst') : ''}</div>
+    ${sw.html ? `<div class="werkzeugzeile">${sw.html}</div>` : ''}
     <div class="spieltagwahl">
       <button class="icon" data-st="-1" ${tage.indexOf(st) <= 0 ? 'disabled' : ''}>‹</button>
-      <select id="stSel">${(tage.length ? tage : [st]).map(t => `<option value="${t}" ${t === st ? 'selected' : ''}>${spieltagText(t, spListe)}</option>`).join('')}</select>
+      <select id="stSel">${(tage.length ? tage : [st]).map(t => `<option value="${t}" ${t === st ? 'selected' : ''}>${spieltagText(t, spListe).replace('Spieltag', 'ST')}</option>`).join('')}</select>
       <button class="icon" data-st="1" ${tage.indexOf(st) >= tage.length - 1 ? 'disabled' : ''}>›</button>
+      ${spListe.some(x => x.spieltag === st) ? pdfKnopf('pdfAufst').replace('📄 Als PDF', 'PDF') : ''}
     </div>
     ${spListe.length ? verfuegbarkeitKarte(sw.saison, st, rueck, rueckListe, absGruende, abwGruende) : ''}
     ${spListe.length ? karten : '<p class="leer">Noch kein Spielplan eingetragen.' + (sportleitung() ? ' Unter 👤 → Verwaltung kannst du ihn importieren.' : '') + '</p>'}
@@ -1396,7 +1397,7 @@ function verfuegbarkeitKarte(saison, st, rueck, liste, absGruende = [], abwGruen
   // alle sind eingeplant: es gibt nur „Absagen“ (mit Grund) und „Absage zurücknehmen“
   const knopf = (pid = '') => (pid ? rueck.get(pid) : meins) === 'nein'
     ? `<button class="btn klein zweit" data-melde="ja" data-pid="${pid}">${pid ? '↩' : '↩ Absage zurücknehmen'}</button>`
-    : `<button class="btn klein ${pid ? 'zweit' : 'rot'}" data-melde="nein" data-pid="${pid}">${pid ? '❌' : '❌ Ich kann nicht'}</button>`;
+    : `<button class="btn klein ${pid ? 'zweit' : 'rot'}" data-melde="nein" data-pid="${pid}">${pid ? '❌' : 'Ich kann nicht'}</button>`;
   const leute = spielend();
   const ja = leute.filter(m => rueck.get(m.id) === 'ja'), nein = leute.filter(m => rueck.get(m.id) === 'nein');
   const offen = leute.filter(m => !rueck.has(m.id));
@@ -1434,7 +1435,7 @@ function mitfahrBlock(s, angebote, mitfahrer) {
         ${mit.length ? `<ul class="mitliste">${mit.map(m => `<li>${esc(name(person(m.profile_id)))}${m.kommentar ? ` <span class="kommentar">„${esc(m.kommentar)}“</span>` : ''}</li>`).join('')}</ul>` : ''}</div>
         ${vorbei ? '' : ichHier ? `<form class="mitForm" data-spiel="${s.id}" data-aendern="1"><input name="kommentar" maxlength="120" value="${esc(fahreMit.kommentar ?? '')}" placeholder="Kommentar, z. B. warte am Sonnenparkplatz">
             <span><button class="btn klein">Kommentar speichern</button> <button type="button" class="btn klein zweit" data-mitraus="${s.id}">Aussteigen</button></span></form>`
-          : (!fahreMit && !binFahrer && frei) ? `<form class="mitForm" data-spiel="${s.id}" data-zu="${a.fahrer_id}"><input name="kommentar" maxlength="120" placeholder="Kommentar (freiwillig), z. B. warte am Sonnenparkplatz">
+          : (!fahreMit && !binFahrer && frei) ? `<form class="mitForm einzeilig" data-spiel="${s.id}" data-zu="${a.fahrer_id}"><input name="kommentar" maxlength="120" placeholder="Kommentar, z. B. Treffpunkt">
             <button class="btn klein">Mitfahren</button></form>` : ''}
         ${!vorbei && (a.fahrer_id === S.ich.id || sportleitung()) ? `<button class="link rot" data-angebotweg="${s.id}" data-zu="${a.fahrer_id}">Angebot löschen</button>` : ''}
       </div>`;
@@ -1623,7 +1624,7 @@ async function taktik() {
       <div class="tabelle"><table class="taktik"><thead><tr><th>Pos.</th><th>Gegner</th><th>Unser Spieler</th><th>Sieg</th></tr></thead><tbody>
       ${gegner.map((g, i) => `<tr><td>${i + 1}</td>
         <td>${esc(zettel[i] || 'unbekannt')}<br><span class="klein grau">Ø ${Math.round(g.mu)} ±${Math.round(g.sigma)}</span></td>
-        <td><select data-tkpos="${i}">${kader.map(p => `<option value="${p.id}" ${p.id === tk.wahl[i] ? 'selected' : ''}>${esc(p.name)} (Ø ${Math.round(p.mu)})</option>`).join('')}</select></td>
+        <td><select data-tkpos="${i}">${kader.map(p => `<option value="${p.id}" ${p.id === tk.wahl[i] ? 'selected' : ''}>${Math.round(p.mu)} · ${esc(p.name)}</option>`).join('')}</select></td>
         <td class="${klasse(bew.duelle[i])}"><strong>${pz(bew.duelle[i])}</strong></td></tr>`).join('')}
       </tbody></table></div>
       ${beste.alternativen.length ? `<details><summary class="klein">Weitere gute Aufstellungen</summary>${beste.alternativen.map((a, j) =>
@@ -1738,11 +1739,18 @@ async function schnitt() {
       : !r.platzDelta ? '' : r.platzDelta > 0
       ? `<span class="trend hoch" title="${r.platzDelta} Platz/Plätze gestiegen (vorher ${r.platzVorher}.)">▲${r.platzDelta}</span>`
       : `<span class="trend runter" title="${-r.platzDelta} Platz/Plätze gefallen (vorher ${r.platzVorher}.)">▼${-r.platzDelta}</span>`;
+    const alleWerte = S.sub.schnittAlle ??= (() => { try { return localStorage.getItem('skc-schnitt') === 'alle'; } catch { return false; } })();
+    const kurz = s => s.spiele ? n2(s.ges) : '–';
     inhalt(kopfS + `<div class="karte"><div class="kopfzeile"><div><h2>${esc(VEREIN)} ${sw.saison}</h2><p class="klein">Stand nach Spieltag ${letzter || '–'} · Tippe auf einen Namen für den Verlauf</p></div>
       ${liste.zeilen.length ? pdfKnopf('pdfSchnitt') : ''}</div>
       <details class="hilfe"><summary>ℹ️ So liest du die Liste</summary><p class="klein">Ausgewechselte Spiele zählen nicht zum Schnitt.
       <span class="trend hoch">▲</span>/<span class="trend runter">▼</span> zeigt, um wie viele Plätze sich jemand seit dem vorigen Spieltag verbessert oder verschlechtert hat. „Vorspr.“ ist der Abstand zum nächsten Platz.</p></details></div>
-    ${liste.zeilen.length ? `<div class="tabelle"><table class="schnitt">
+    ${liste.zeilen.length ? `<div class="umschalter">${[['', 'Kompakt'], ['1', 'Alle Werte']].map(([id, t]) => `<button data-schnittalle="${id}" class="${!!id === alleWerte ? 'an' : ''}">${t}</button>`).join('')}</div>` : ''}
+    ${liste.zeilen.length && !alleWerte ? `<div class="tabelle"><table class="schnitt eng">
+      <thead><tr><th>Pl.</th><th class="links">Name</th><th><span class="ha h">H</span>Heim</th><th><span class="ha a">A</span>Ausw.</th><th>Gesamt</th></tr></thead>
+      <tbody>${liste.zeilen.map(r => `<tr><td>${r.platz}</td><td class="links name"><a href="#" data-spieler="${esc(r.name)}">${esc(r.name)}</a><small class="unter">${[r.mannschaft ? MANNSCHAFTEN[r.mannschaft] : '', `${r.gesamt.spiele} Sp.`].filter(Boolean).join(' · ')} ${pfeil(r)}</small></td>
+        <td>${kurz(r.heim)}</td><td>${kurz(r.auswaerts)}</td><td class="fett">${kurz(r.gesamt)}</td></tr>`).join('')}</tbody></table></div>`
+    : liste.zeilen.length ? `<div class="tabelle"><table class="schnitt">
       <thead><tr><th rowspan="2">Pl.</th><th rowspan="2" class="links">Name</th><th rowspan="2">M.</th>
         <th colspan="5" class="gruppe heimf"><span class="ha h">H</span>Heim</th><th colspan="5" class="gruppe auswf"><span class="ha a">A</span>Auswärts</th><th colspan="6" class="gruppe">Gesamt</th></tr>
         <tr>${'<th>Sp.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th>'.repeat(3)}<th>Vorspr.</th></tr></thead>
@@ -1750,6 +1758,11 @@ async function schnitt() {
         <td class="grau">${r.vorsprung == null ? '' : '+' + n2(r.vorsprung)}</td></tr>`).join('')}</tbody>
     </table></div>` : '<p class="leer">Noch keine Spielberichte hochgeladen.</p>'}`);
     document.querySelectorAll('[data-spieler]').forEach(a => a.onclick = e => { e.preventDefault(); S.sub.spieler = a.dataset.spieler; schnitt(); scrollTo(0, 0); });
+    document.querySelectorAll('[data-schnittalle]').forEach(b => b.onclick = () => {
+      S.sub.schnittAlle = !!b.dataset.schnittalle;
+      try { localStorage.setItem('skc-schnitt', S.sub.schnittAlle ? 'alle' : 'kompakt'); } catch { /* ohne Speicher */ }
+      schnitt();
+    });
     bindePdf('pdfSchnitt', async () => {
       const doc = await neuesPdf(`Schnittliste ${VEREIN} ${sw.saison}`, `Stand nach Spieltag ${letzter || '–'} · Ausgewechselte Spiele zählen nicht zum Schnitt`, true);
       const t = s => s.spiele ? [s.spiele, pdfZahl(s.volle), pdfZahl(s.abr), pdfZahl(s.fw), pdfZahl(s.ges)] : [0, '', '', '', ''];
@@ -1776,9 +1789,9 @@ async function schnitt() {
     <div class="karte"><h2>Fehlwurf-Geld ${sw.saison}</h2><p class="klein">${euro(EINSTELLUNGEN.euroProFehlwurf)} pro Fehlwurf. Bei Auswechslungen zählen die Fehlwürfe extra. Fällig nach Saisonende.</p>
       ${kasseSumme(zeilen, status)}${zeilen.length ? pdfKnopf('pdfFw') : ''}
       ${vorstand() && zeilen.some(r => !status.has(r.name)) ? `<button class="btn zweit klein" id="fwErinnern">🔔 An offene Beträge erinnern</button>` : ''}</div>
-    ${zeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Fehlwürfe €</th><th>F. Auswechseln €</th><th>Summe</th><th>Bezahlt</th></tr></thead>
-      <tbody>${zeilen.map(r => `<tr class="${status.has(r.name) ? 'erledigt' : ''}"><td class="links name">${esc(r.name)}</td>
-        <td>${euro(r.fw)}</td><td>${r.wechsel ? euro(r.wechsel) : ''}</td><td class="fett">${euro(r.summe)}</td><td>${kasseHaken('fehlwurf', r.name, status)}</td></tr>`).join('')}</tbody></table></div>`
+    ${zeilen.length ? `<div class="tabelle"><table class="eng"><thead><tr><th class="links">Name</th><th>Betrag</th><th>Bezahlt</th></tr></thead>
+      <tbody>${zeilen.map(r => `<tr class="${status.has(r.name) ? 'erledigt' : ''}"><td class="links name">${esc(r.name)}${r.wechsel ? `<br><span class="klein">davon ${euro(r.wechsel)} bei Auswechslung</span>` : ''}</td>
+        <td class="fett">${euro(r.summe)}</td><td>${kasseHaken('fehlwurf', r.name, status)}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="leer">Noch keine Spielberichte hochgeladen.</p>'}`);
     $('#fwErinnern')?.addEventListener('click', async () => {
       const offen = zeilen.filter(r => !status.has(r.name)).map(r => ({ ...r, p: S.mitglieder.find(m => m.konto && m.freigegeben && `${m.nachname} ${m.vorname}`.trim() === r.name) }));
@@ -1823,9 +1836,9 @@ async function ergebnisAnsicht(kopf, saison, erg) {
     return `<div class="karte"><h3>${teamBadge(m)}</h3>
       <div class="kennzahlen"><div><span>Bilanz S-U-N</span><strong>${z.S}-${z.U}-${z.N}</strong></div><div><span>Punkte</span><strong>${tp}:${tpg}</strong></div>
         <div><span>Ø Holz</span><strong>${schnitt ? Math.round(schnitt) : '–'}</strong></div><div><span>Bestes</span><strong>${mitHolz.length ? Math.max(...mitHolz.map(b => b.holz_wir)) : '–'}</strong></div></div>
-      <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Gegner</th><th>Holz</th><th>MP</th><th></th></tr></thead><tbody>
+      <div class="tabelle"><table class="eng umbr"><thead><tr><th>ST</th><th class="links">Gegner</th><th>Holz</th><th>MP</th><th></th></tr></thead><tbody>
       ${l.slice().reverse().map(b => { const a = ausgang(b); return `<tr class="${b.heim ? 'zeile-heim' : 'zeile-ausw'}"><td>${b.spieltag}</td><td class="links">${b.heim ? '<span class="ha h">H</span>' : '<span class="ha a">A</span>'}${esc(b.gegner)}${b.hinweis ? `<br><span class="klein grau">${esc(b.hinweis)}</span>` : ''}</td>
-        <td>${b.holz_wir ?? '–'}${b.holz_gegner != null ? ' : ' + b.holz_gegner : ''}</td><td>${b.mp_wir != null ? zahl1(b.mp_wir) + ':' + zahl1(b.mp_gegner) : '–'}</td>
+        <td>${b.holz_wir ?? '–'}${b.holz_gegner != null ? ':' + b.holz_gegner : ''}</td><td>${b.mp_wir != null ? zahl1(b.mp_wir) + ':' + zahl1(b.mp_gegner) : '–'}</td>
         <td>${a ? `<span class="ergebnis ${a}">${a}</span>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
     </div>`;
   }).join('');
@@ -2076,7 +2089,7 @@ function vergleichAnsicht(kopf, erg, liste, hist) {
     ${zeile('Platz', za?.gesamt.spiele ? za.platz : null, zb?.gesamt.spiele ? zb.platz : null, x => x + '.', true)}`}
     ${gemeinsam.length ? `<p class="duell">Im selben Spiel: <strong>${gemeinsam.length}×</strong> zusammen gespielt · mehr Holz: ${esc(a.split(' ').slice(-1)[0])} <strong>${sa}</strong> : <strong>${sb2}</strong> ${esc(b.split(' ').slice(-1)[0])}</p>` : ''}
     </div>
-    ${saisonsAlle.length ? `<div class="karte"><h3>Saisonschnitt über die Jahre</h3><div class="tabelle"><table><thead><tr><th class="links">Saison</th><th>${esc(a)}</th><th>${esc(b)}</th></tr></thead>
+    ${saisonsAlle.length ? `<div class="karte"><h3>Saisonschnitt über die Jahre</h3><div class="tabelle"><table class="eng umbrkopf"><thead><tr><th class="links">Saison</th><th>${esc(a)}</th><th>${esc(b)}</th></tr></thead>
       <tbody>${saisonsAlle.map(sa => { const x = hs(a, sa), y = hs(b, sa); const bx = x && y ? (x.schnitt > y.schnitt ? 1 : y.schnitt > x.schnitt ? 2 : 0) : 0;
         return `<tr><td class="links">${sa}</td><td class="${bx === 1 ? 'fett gruentext' : ''}">${x ? `${n2(x.schnitt)} <span class="klein grau">(${x.sp})</span>` : '–'}</td><td class="${bx === 2 ? 'fett gruentext' : ''}">${y ? `${n2(y.schnitt)} <span class="klein grau">(${y.sp})</span>` : '–'}</td></tr>`; }).join('')}</tbody></table></div>
       <p class="klein grau">In Klammern: Anzahl Spiele. Grün: höherer Schnitt in der Saison.</p></div>` : ''}`);
@@ -2099,7 +2112,7 @@ function spielerAnsicht(kopf, nm, erg, liste, saison, hist = []) {
       ${punkte.length >= 2 ? verlaufsGrafik(punkte) : '<p class="klein">Die Kurve erscheint ab zwei gewerteten Spielen.</p>'}
     </div>
     ${fruehereSaisonsHtml(hist.filter(z => z.saison !== saison), nm)}
-    <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Datum</th><th class="links">Gegner</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th>Schnitt</th></tr></thead>
+    <div class="tabelle"><table class="eng umbr"><thead><tr><th>ST</th><th class="links">Datum</th><th class="links">Gegner</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th>Schnitt</th></tr></thead>
       <tbody>${v.slice().reverse().map(x => `<tr class="${x.gewertet ? '' : 'grau'} ${x.heim ? 'zeile-heim' : 'zeile-ausw'}"><td>${x.spieltag}</td>
         <td class="links">${new Date(x.datum).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}</td>
         <td class="links">${x.heim ? '<span class="ha h">H</span>' : '<span class="ha a">A</span>'}${esc(x.gegner)}${x.gewertet ? '' : ' <span class="badge grau">Wechsel</span>'}</td>
@@ -2260,9 +2273,9 @@ async function historieAnsicht(kopf) {
     const sa = S.sub.histSaison, zeilen = saisonListe(alle, sa), laufend = zeilen.some(z => z.laufend);
     html = `<div class="karte"><label>Saison<select id="histSaison">${liste.map(x => `<option ${x === sa ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <p class="klein">${laufend ? 'Laufende Saison aus den Spielberichten der App, ohne ausgewechselte Spiele. ' : 'Quelle: Einzelschnittliste von kegel-sport.info, Plätze nach Vereinsregel. '}In der Wertung ist, wer mindestens ${MIN_SPIELE} Spiele hat.${zeilen.some(z => z.platz) || laufend ? '' : ' <strong>In dieser Saison kam niemand auf die Mindestanzahl.</strong>'}</p></div>
-      <div class="tabelle"><table><thead><tr><th>Pl.</th><th class="links">Name</th><th>Sp.</th><th>Schnitt</th><th>Heim</th><th>Ausw.</th><th>Bestes</th></tr></thead>
-      <tbody>${zeilen.map(z => `<tr class="${z.platz ? '' : 'grau'}"><td>${z.platz ?? '–'}</td><td class="links name">${nameLink(z.name)}</td><td>${z.sp}</td><td class="fett">${nz(z.schnitt)}</td>
-        <td>${nz(z.h_schnitt)}<span class="klein"> (${z.h_sp})</span></td><td>${nz(z.a_schnitt)}<span class="klein"> (${z.a_sp})</span></td><td>${z.max ?? '–'}</td></tr>`).join('')}</tbody></table></div>`;
+      <div class="tabelle"><table class="eng klammer"><thead><tr><th>Pl.</th><th class="links">Name</th><th>Schnitt</th><th>Heim</th><th>Ausw.</th></tr></thead>
+      <tbody>${zeilen.map(z => `<tr class="${z.platz ? '' : 'grau'}"><td>${z.platz ?? '–'}</td><td class="links name">${nameLink(z.name)}<small class="unter">${z.sp} Sp. · Bestes ${z.max ?? '–'}</small></td><td class="fett">${nz(z.schnitt)}</td>
+        <td>${nz(z.h_schnitt)}<small class="unter">${z.h_sp} Sp.</small></td><td>${nz(z.a_schnitt)}<small class="unter">${z.a_sp} Sp.</small></td></tr>`).join('')}</tbody></table></div>`;
   } else if (ansicht === 'spieler') {
     const nm = S.sub.histSpieler, l = spielerSaisons(alle, nm), gew = l.filter(z => z.platz != null);
     const besteS = gew.length ? gew.reduce((a, b) => b.schnitt > a.schnitt ? b : a) : null;
@@ -2381,7 +2394,7 @@ async function fahrgeldAnsicht(kopf, saison) {
     <div class="karte"><h2>${titel}</h2><p class="klein">${euro(EINSTELLUNGEN.euroProKm)} pro km hin und zurück, je Fahrer bei Auswärtsspielen.</p>
       <details class="hilfe"><summary>ℹ️ So wird gerechnet</summary><p class="klein">Ausgezahlt wird nach der Hinrunde (Spieltag 1–9) und nach der Rückrunde (ab Spieltag 10). In der Saison 2026/2027 zählt es ab Spieltag 4, ab der nächsten Saison ab Spieltag 1. Fahrer trägt der Vorstand oder Sportwart unter „Aufstellung“ beim jeweiligen Spiel ein.</p></details>
       ${kasseSumme(zeilen, status)}<p class="klein grau">Ganze Saison bisher: ${euro(fgSaison)}</p>${zeilen.length ? pdfKnopf('pdfFahrgeld') : ''}</div>
-    ${zeilen.length ? `<div class="tabelle"><table><thead><tr><th class="links">Fahrer</th><th>Fahrten</th><th>km</th><th>€</th><th>Ausgezahlt</th></tr></thead>
+    ${zeilen.length ? `<div class="tabelle"><table class="eng"><thead><tr><th class="links">Fahrer</th><th>Fahrten</th><th>km</th><th>€</th><th>Ausgezahlt</th></tr></thead>
       <tbody>${zeilen.map(r => `<tr class="${status.has(r.name) ? 'erledigt' : ''}"><td class="links name">${esc(r.name)}</td><td>${r.fahrten}</td><td>${n2(r.km)}</td><td class="fett">${euro(r.euro)}</td><td>${kasseHaken(art, r.name, status)}</td></tr>`).join('')}</tbody></table></div>
       <details class="karte"><summary>Alle Fahrten (${fahrtenListe.length})</summary>
         <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Mannschaft</th><th class="links">Spielort</th><th class="links">Fahrer</th><th>€</th></tr></thead>
@@ -2700,7 +2713,7 @@ function einsatzEntwurfLesen(form) {
 }
 
 // ---------- Termine: Übersicht, Vereinstermine, Arbeitseinsätze, Geburtstage ----------
-const TERMIN_REITER = [['uebersicht', 'Übersicht'], ['termine', 'Vereinstermine'], ['einsaetze', 'Arbeitseinsätze'], ['geburtstage', 'Geburtstage']];
+const TERMIN_REITER = [['uebersicht', 'Übersicht'], ['termine', 'Termine'], ['einsaetze', 'Einsätze'], ['geburtstage', 'Geburtstage']];
 function terminKopf() {
   const sub = S.sub.termine ?? 'uebersicht';
   return `<div class="chipreiter">${TERMIN_REITER.map(([id, t]) => `<button data-tsub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>
@@ -2807,7 +2820,7 @@ async function termineTab() {
   }
   for (const f of anstehendeFeste(S.mitglieder.filter(m => m.freigegeben || !m.konto), 120)) {
     e.push({ datum: f.datum, art: 'geb', titel: f.art === 'geburtstag' ? `🎂 ${esc(name(f.p))} wird ${f.datum.getFullYear() - Number(f.p.geburtstag.slice(0, 4))}` : `🎉 ${esc(name(f.p))}: ${f.jahre} Jahre im Verein`,
-      info: f.art === 'geburtstag' ? 'Geburtstag' : 'Vereinsjubiläum', ziel: 'data-zuziel="geburtstage"' });
+      info: '', ziel: 'data-zuziel="geburtstage"' });
   }
   const grenze = jetzt - 6 * 3600000;
   const endeVon = x => (x.bis ?? x.datum).getTime();
@@ -2826,7 +2839,7 @@ function agendaHtml(eintraege, sortieren = true) {
     const m = x.datum.toLocaleDateString('de-DE', { ...TZ, month: 'long', year: 'numeric' });
     if (m !== monat) { html += `<div class="monat">${m}</div>`; monat = m; }
     html += `<div class="ag ${x.art} ${x.ziel ? 'klickbar' : ''}" ${x.ziel ?? ''}><div class="dat"><b>${x.datum.toLocaleDateString('de-DE', { ...TZ, day: 'numeric' })}</b><small>${x.datum.toLocaleDateString('de-DE', { ...TZ, weekday: 'short' }).replace('.', '')}</small></div>
-      <div class="t"><b>${x.titel}</b><span>${x.info}</span></div>${x.status ? `<span class="st ${x.status[0]}">${x.status[1]}</span>` : ''}</div>`;
+      <div class="t"><b>${x.titel}</b>${x.info ? `<span>${x.info}</span>` : ''}</div>${x.status ? `<span class="st ${x.status[0]}">${x.status[1]}</span>` : ''}</div>`;
   }
   return html;
 }
@@ -3004,9 +3017,9 @@ async function kalenderHtml() {
   S.cache.kalender = https;
   return `<div class="karte"><h2>Kalender-Abo</h2>
     <p class="klein">Deine Spiele (Stammmannschaft und wo du aufgestellt bist, bei Auswärtsspielen ab Abfahrt), deine Trainingszeiten und deine Arbeitseinsätze erscheinen automatisch im Handy-Kalender und aktualisieren sich selbst.</p>
-    <a class="btn" href="${webcal}">📅 Kalender abonnieren</a> <button class="btn zweit" id="kalKopie">Link kopieren</button>
+    <div class="knopfzeile"><a class="btn" href="${webcal}">📅 Abonnieren</a><button class="btn zweit" id="kalKopie">Link kopieren</button></div>
     <details><summary class="klein">Anleitung</summary><p class="klein">
-      <strong>iPhone:</strong> „Kalender abonnieren“ tippen und bestätigen.<br>
+      <strong>iPhone:</strong> „Abonnieren“ tippen und bestätigen.<br>
       <strong>Android / Google Kalender:</strong> Link kopieren, am PC calendar.google.com öffnen, links bei „Weitere Kalender“ auf + und „Per URL“ den Link einfügen. Danach erscheint er auch in der Kalender-App auf dem Handy. Google aktualisiert abonnierte Kalender nur alle paar Stunden.<br>
       <strong>Outlook:</strong> Kalender hinzufügen, „Aus dem Internet abonnieren“ und den Link einfügen.</p>
       <p class="klein">Der Link ist persönlich. Wurde er weitergegeben, kannst du ihn <button class="link" id="kalNeu">neu erzeugen</button>; der alte funktioniert dann nicht mehr.</p></details></div>`;
@@ -3394,7 +3407,7 @@ async function profilSeite(seite) {
       <p class="klein grau">Wird beim Speichern von Spielberichten berücksichtigt: Schaffst du mehr, gibt es eine Glückwunsch-Meldung auf der Startseite und der Wert wird automatisch erhöht.</p>
       ${S.ich.eintritt ? `<p class="mitgliedseit">🏅 Mitglied seit ${fDatum(S.ich.eintritt)} · <strong>${jahreImVerein(S.ich.eintritt)} Jahre</strong> im Verein</p>` : ''}
       <p class="klein">${esc(S.session.user.email)} · ${[ROLLEN[S.ich.rolle] ?? 'Aktiv', amtText(S.ich)].filter(Boolean).join(' · ')}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</p>
-      <button class="btn zweit">Speichern</button></form></div>`);
+      <button class="btn voll">Speichern</button></form></div>`);
     $('#profilForm').onsubmit = async e => {
       e.preventDefault(); const f = formDaten(e.target);
       const neu = { vorname: f.vorname.trim(), nachname: f.nachname.trim(), geburtstag: f.geburtstag || null,
@@ -3444,8 +3457,8 @@ async function profilSeite(seite) {
     inhalt(`${zurueck}<div class="karte">
       <p class="klein">Schick den Link an Spieler und Mitglieder. Sie registrieren sich mit Vor- und Nachnamen und werden vom Vorstand freigeschaltet.</p>
       <p><a href="${APP_LINK}" target="_blank" rel="noopener">${APP_LINK.replace('https://', '')}</a></p>
-      <button class="btn" id="teilen">🔗 Link teilen</button> <button class="btn zweit" id="kopieren">Kopieren</button>
-      <a class="btn zweit" href="https://wa.me/?text=${encodeURIComponent(TEILEN_TEXT + ' ' + APP_LINK)}" target="_blank" rel="noopener">WhatsApp</a></div>`);
+      <button class="btn voll" id="teilen">🔗 Link teilen</button><div class="knopfzeile ohne-abstand"><button class="btn zweit" id="kopieren">Kopieren</button>
+      <a class="btn zweit" href="https://wa.me/?text=${encodeURIComponent(TEILEN_TEXT + ' ' + APP_LINK)}" target="_blank" rel="noopener">WhatsApp</a></div></div>`);
     const kopiere = async () => {
       try { await navigator.clipboard.writeText(APP_LINK); toast('Link kopiert'); }
       catch { prompt('Link zum Kopieren:', APP_LINK); }
