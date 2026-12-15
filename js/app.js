@@ -866,7 +866,7 @@ async function training() {
   const vorbei = meine.length && (heuteIso() > tag || heuteIso() === tag && jetztStd >= Math.min(...meine.map(m => m.uhrzeit)) + 1);
   const schonDa = vorbei ? (await pruef(sb.from('training_ergebnisse').select('id').eq('datum', tag).eq('profile_id', S.ich.id))).length > 0 : false;
   const ergebnisKarte = vorbei && !schonDa ? `<div class="karte"><h2>Dein Ergebnis vom ${fTag(tag)}</h2>
-      <form id="trErgForm"><input type="hidden" name="datum" value="${tag}">
+      <form id="trErgForm"><input type="hidden" name="datum" value="${tag}"><div id="trDa"></div>
         <div id="durchgaenge">${durchgangKurz(0)}</div>
         <div class="knopfzeile"><button type="button" class="btn zweit" id="dgPlus">+ Durchgang</button><button class="btn">Speichern</button></div></form></div>` : '';
   const hinweis = tr.hinweis ? `<p class="trhinweis">ℹ️ ${esc(tr.hinweis)}</p>` : '';
@@ -1013,6 +1013,7 @@ async function trainingErgebnisseHtml() {
         ${vorstand() ? `<label>Spieler<select name="profile_id">${waehlbar().map(m => `<option value="${m.id}" ${m.id === S.ich.id ? 'selected' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('')}</select></label>` : ''}
         <label>Datum<input type="date" name="datum" value="${letztes.tag}" max="${heuteIso()}" required></label>
         ${letztes.verlegt ? `<p class="klein">↪️ Das letzte Training war verlegt auf ${fTag(letztes.tag)}</p>` : ''}
+        <div id="trDa"></div>
         <div id="durchgaenge">${durchgangHtml(0)}</div>
         <div class="knopfzeile"><button type="button" class="btn zweit" id="dgPlus">+ Durchgang</button>
         <button class="btn">Speichern</button></div>
@@ -1029,6 +1030,13 @@ async function trainingErgebnisseHtml() {
       <tbody>${(vorstand() ? daten : meine).map(e => `<tr><td class="links">${new Date(e.datum + 'T12:00:00Z').toLocaleDateString('de-DE')}</td>${vorstand() ? `<td class="links">${esc(name(person(e.profile_id)))}</td>` : ''}
         <td>${nr.get(e.id)}</td><td>${e.volle ?? '–'}</td><td>${e.abr ?? '–'}</td><td>${e.fw ?? '–'}</td><td class="fett">${e.ges}</td><td><button class="link rot" data-trdel="${e.id}">löschen</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
 }
+
+// Was für Spieler und Tag schon gespeichert ist (immer frisch geladen, damit nichts doppelt eingetragen wird)
+const trainingVomTag = (datum, pid) => pruef(sb.from('training_ergebnisse').select('*').eq('datum', datum).eq('profile_id', pid).order('id'));
+const DG_FELDER = ['volle', 'abr', 'fw'];
+// Gleiches Gesamt, aber neue Angaben zu bisher leeren Feldern: dann lässt sich der vorhandene Eintrag ergänzen
+const ergaenzbar = (alt, neu) => alt.ges === neu.ges && DG_FELDER.some(k => alt[k] == null && neu[k] != null)
+  && DG_FELDER.every(k => alt[k] == null || neu[k] == null || alt[k] === neu[k]);
 
 function bindeTrainingErgebnisse(vorlage = durchgangHtml) {
   const f = $('#trErgForm'); if (!f) return;
@@ -1047,16 +1055,48 @@ function bindeTrainingErgebnisse(vorlage = durchgangHtml) {
     box.insertAdjacentHTML('beforeend', vorlage(naechste));
     const neu = box.lastElementChild; bindeDg(neu); neu.querySelector('input').focus(); naechste++;
   };
-  f.onsubmit = async e => {
-    e.preventDefault(); const d = formDaten(f);
+  const zeigeVorhandene = async () => {
+    const d = formDaten(f), pid = d.profile_id || S.ich.id, ziel = $('#trDa');
+    if (!ziel) return;
+    const da = d.datum ? await trainingVomTag(d.datum, pid).catch(() => []) : [];
+    const jetzt = formDaten(f);
+    if (jetzt.datum !== d.datum || (jetzt.profile_id || S.ich.id) !== pid) return; // inzwischen anderer Tag oder Spieler gewählt
+    ziel.innerHTML = da.length ? `<p class="hinweis">✅ Für ${fTag(d.datum)} schon gespeichert: <b>${da.map(x => x.ges).join(', ')}</b><br>Nur eintragen, wenn es ein weiterer Durchgang ist.</p>` : '';
+  };
+  for (const n of ['datum', 'profile_id']) f[n]?.addEventListener('change', zeigeVorhandene);
+  zeigeVorhandene();
+  const speichern = async () => {
+    const d = formDaten(f);
     const opt = x => x === '' || x == null ? null : +x;
     const zeilen = [...box.querySelectorAll('.durchgang')].map(dg => dg.dataset.dg).map(i => ({
       datum: d.datum, profile_id: d.profile_id || S.ich.id,
       ges: +d[`ges${i}`], volle: opt(d[`volle${i}`]), abr: opt(d[`abr${i}`]), fw: opt(d[`fw${i}`]) }));
     for (const [k, z] of zeilen.entries())
       if (z.volle != null && z.abr != null && z.volle + z.abr !== z.ges && !confirm(`${k + 1}. Durchgang: Volle + Abräumen ergibt ${z.volle + z.abr}, eingetragen ist ${z.ges}. Trotzdem speichern?`)) return;
-    await pruef(sb.from('training_ergebnisse').insert(zeilen), zeilen.length > 1 ? `${zeilen.length} Durchgänge gespeichert` : 'Ergebnis gespeichert');
+    // Steht das gleiche Gesamt an dem Tag schon drin? Dann nachfragen, bevor es doppelt zählt
+    const da = await trainingVomTag(d.datum, d.profile_id || S.ich.id);
+    const neu = [], ergaenzen = [], tagText = d.datum === heuteIso() ? 'heute' : fTag(d.datum);
+    for (const z of zeilen) {
+      const alt = da.find(a => ergaenzbar(a, z) && !ergaenzen.some(x => x.id === a.id));
+      if (alt && confirm(`Für ${tagText} ist ${z.ges} schon eingetragen.\n\nOK: Volle, Abräumen und Fehlwürfe beim vorhandenen Ergebnis ergänzen.\nAbbrechen: nicht ergänzen.`)) {
+        ergaenzen.push({ id: alt.id, werte: Object.fromEntries(DG_FELDER.filter(k => z[k] != null).map(k => [k, z[k]])) }); continue;
+      }
+      const gleich = da.filter(a => a.ges === z.ges).length;
+      if (gleich && !confirm(`Für ${tagText} ist ${z.ges} schon ${gleich > 1 ? `${gleich}-mal ` : ''}eingetragen.\n\nWirklich noch ein Durchgang mit ${z.ges}?`)) {
+        toast(`Nichts gespeichert, ${z.ges} steht schon drin`); return;
+      }
+      neu.push(z);
+    }
+    if (neu.length) await pruef(sb.from('training_ergebnisse').insert(neu), neu.length > 1 ? `${neu.length} Durchgänge gespeichert` : 'Ergebnis gespeichert');
+    for (const x of ergaenzen) await pruef(sb.from('training_ergebnisse').update(x.werte).eq('id', x.id), 'Ergebnis ergänzt');
     training();
+  };
+  // Knopf sperren, solange gespeichert wird: ein Doppeltipp speichert nicht zweimal
+  let laeuft = false;
+  f.onsubmit = async e => {
+    e.preventDefault(); if (laeuft) return;
+    const k = f.querySelector('button.btn:not([type="button"])'); laeuft = true; k.disabled = true;
+    try { await speichern(); } finally { laeuft = false; k.disabled = false; }
   };
   document.querySelectorAll('[data-trdel]').forEach(b => b.onclick = async () => {
     if (!confirm('Trainingsergebnis löschen?')) return;
