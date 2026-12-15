@@ -113,9 +113,13 @@ revoke all on function public.training_regel() from public, anon;
 grant execute on function public.training_regel() to authenticated, service_role;
 create or replace function public.training_max4() returns trigger
 language plpgsql set search_path to 'public' as $$
-declare r jsonb := public.training_regel();
+declare r jsonb := public.training_regel(); schon smallint;
 begin
   if not (r->'zeiten' @> to_jsonb(new.uhrzeit::int)) then raise exception 'Um % Uhr ist kein Training.', new.uhrzeit; end if;
+  -- jeder nur einmal pro Trainingstag
+  perform pg_advisory_xact_lock(hashtext('training'||new.datum||new.profile_id));
+  select uhrzeit into schon from public.training where datum = new.datum and profile_id = new.profile_id limit 1;
+  if found then raise exception 'Für diesen Trainingstag schon um % Uhr eingetragen. Für eine andere Zeit bitte erst austragen.', schon; end if;
   perform pg_advisory_xact_lock(hashtext('training'||new.datum||new.uhrzeit));
   if (select count(*) from public.training where datum = new.datum and uhrzeit = new.uhrzeit) >= (r->>'max')::int then
     raise exception 'Um % Uhr sind schon % Spieler eingetragen.', new.uhrzeit, r->>'max';

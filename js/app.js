@@ -883,12 +883,12 @@ async function training() {
       const ich = da.some(e => e.profile_id === S.ich.id);
       const voll = da.length >= MAX_PRO_UHRZEIT;
       const frei = MAX_PRO_UHRZEIT - da.length, angeboten = UHRZEITEN.includes(h);
-      const knopf = !offen ? '' : ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>` : voll || !angeboten ? '' : `<button class="btn klein" data-ein="${h}">Eintragen</button>`;
+      const knopf = !offen ? '' : ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>` : meine.length || voll || !angeboten ? '' : `<button class="btn klein" data-ein="${h}">Eintragen</button>`;
       return `<div class="zeitzeile ${ich ? 'meins' : ''}">
         <div class="zeitkopf"><b>${h} Uhr</b><span class="badge ${voll ? 'rot' : 'gruen'}">${voll ? 'voll' : `${frei} frei`}</span>${knopf}</div>
         ${da.length ? `<div class="wer">${da.map(e => `<span class="nm"><span>${nameP(e.profile_id)}</span>${vorstand() && e.profile_id !== S.ich.id && offen ? `<button class="x" data-raus="${e.id}" aria-label="entfernen">×</button>` : ''}</span>`).join('')}</div>` : '<span class="grau klein">noch niemand</span>'}</div>`;
     }).join('')}</div>`}
-    ${meine.length ? `<p class="klein mitte">Du bist eingetragen um ${meine.map(m => m.uhrzeit + ':00').join(' und ')} Uhr.</p>` : ''}
+    ${meine.length ? `<p class="klein mitte">Du bist eingetragen um ${meine.map(m => m.uhrzeit + ':00').join(' und ')} Uhr.${offen ? ' Pro Trainingstag geht nur eine Uhrzeit. Zum Wechseln erst austragen.' : ''}</p>` : ''}
     ${ergebnisKarte ? '' : '<p class="klein mitte">Ergebnis nach dem Training eintragen: Reiter <button class="link" data-trsub="schnitt">Schnittliste</button></p>'}
     ${vorstand() ? trainingsplanHtml(tr, plan) : ''}
     ${await trainingStatistik()}
