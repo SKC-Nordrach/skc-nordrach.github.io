@@ -9,6 +9,7 @@ import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } fr
 const alterVon = geb => jahreImVerein(geb);
 import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js';
 import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js';
+import { symbol, symboleAn, ohneSymbol, paarung } from './design.js';
 import { neuesPdf, tabelle, ueberschrift, absatz, speichern } from './pdf.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -65,7 +66,7 @@ function wendeThemaAn() {
   const w = themaWahl();
   const dunkel = w === 'dunkel' || (w === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.thema = dunkel ? 'dunkel' : 'hell';
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dunkel ? '#0b1730' : '#1f3864');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dunkel ? '#050f24' : '#0a1f44');
 }
 // Schriftgröße pro Gerät: normal, groß, sehr groß
 const SCHRIFT_KEY = 'skc-schrift';
@@ -228,9 +229,9 @@ const pdfKnopf = id => `<button class="btn zweit klein pdfknopf" id="${id}">📄
 function bindePdf(id, erstellen) {
   const k = document.getElementById(id); if (!k) return;
   k.onclick = async () => {
-    k.disabled = true; const t = k.textContent; k.textContent = 'PDF wird erstellt …';
+    k.disabled = true; const t = k.innerHTML; k.textContent = 'PDF wird erstellt …';
     try { await erstellen(); } catch (e) { console.error(e); toast('PDF fehlgeschlagen: ' + e.message, true); }
-    k.disabled = false; k.textContent = t;
+    k.disabled = false; k.innerHTML = t;
   };
 }
 const pdfZahl = x => Number(x).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -400,26 +401,40 @@ function zeigeWarten() {
 
 // ---------- Rahmen ----------
 const TABS = [
-  ['news', 'Start', '🏠'], ['training', 'Training', '🎳'], ['spiele', 'Aufstellung', '📋'],
-  ['schnitt', 'Schnitt', '📊'], ['kasse', 'Kasse', '💶'], ['einsatz', 'Termine', '📅'],
+  ['news', 'Start', 'start'], ['training', 'Training', 'kegel'], ['spiele', 'Aufstellung', 'liste'],
+  ['schnitt', 'Schnitt', 'balken'], ['kasse', 'Kasse', 'euro'], ['einsatz', 'Termine', 'kalender'],
 ];
 
 async function render() {
   $('#app').innerHTML = `
-    <header><span class="vname">${esc(VEREIN)}</span><span class="kopfknoepfe">
+    <header><span class="vname"><img src="icons/icon-192.png" alt="" width="42" height="42"><span><b>${esc(VEREIN)}</b><small>Saison ${saisonVon().replace(/\/20/, '/')}</small></span></span><span class="kopfknoepfe">
       <a class="profilknopf" href="${SHOP_URL}" target="_blank" rel="noopener" aria-label="Vereinsshop bei JAKO" title="Vereinsshop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><span class="lbl">Shop</span></a>
       <button class="profilknopf ${S.tab === 'mitglieder' ? 'an' : ''}" data-tab="mitglieder" aria-label="Mitglieder"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.7 2.9-6 6.5-6s6.5 2.3 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2c3 .2 5 2.2 5 5.3"/></svg><span class="lbl">Mitglieder</span></button>
       <button class="profilknopf ${S.tab === 'profil' ? 'an' : ''}" data-tab="profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span class="lbl">Profil</span></button>
       ${S.ich.admin ? `<button class="profilknopf ${S.tab === 'admin' ? 'an' : ''}" data-tab="admin" aria-label="Admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 2.8v5.4c0 4.6-3 8-7.5 9.8-4.5-1.8-7.5-5.2-7.5-9.8V5.8z"/><path d="M8.8 12l2.3 2.3 4.2-4.5"/></svg><span class="lbl">Admin</span></button>` : ''}</span></header>
+    <div class="balken" id="balken"><h1></h1><b></b></div>
     ${S.ansicht ? `<div class="ansichtbanner">👁️ Ansicht: ${esc(ansichtName(S.ansicht))}<button id="ansichtEnde">Beenden</button></div>` : ''}${updateHtml()}<main id="inhalt"><p class="laden">Lädt …</p></main>
-    <nav>${TABS.map(([id, t, i]) => `<button data-tab="${id}" class="${S.tab === id ? 'an' : ''}"><span>${i}</span>${t}</button>`).join('')}</nav>`;
+    <nav>${TABS.map(([id, t, i]) => `<button data-tab="${id}" class="${S.tab === id ? 'an' : ''}"><span>${symbol(i)}</span>${t}</button>`).join('')}</nav>`;
+  zeigeBalken();
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub.profil = null; S.sub.mitglied = null; S.sub.admin = null; scrollTo(0, 0); render(); });
   bindeUpdate(); zeigeHinweis();
   const ae = $('#ansichtEnde'); if (ae) ae.onclick = () => setzeAnsicht(null);
   const views = { news, training, spiele, schnitt, kasse: schnitt, einsatz: termineTab, profil, mitglieder, ...(S.ich.admin ? { admin: adminTab } : {}) };
   try { await (views[S.tab] ?? news)(); } catch (e) { console.error(e); $('#inhalt').innerHTML = `<p class="fehlertext">Fehler: ${esc(e.message)}</p>`; }
 }
-const inhalt = html => { $('#inhalt').innerHTML = html; };
+const inhalt = html => {
+  const el = $('#inhalt'); el.innerHTML = html;
+  const t = el.querySelector('.seitentitel');   // Überschrift von Unterseiten steht im orangen Balken
+  if (t) { zeigeBalken(ohneSymbol(t.textContent), ''); t.remove(); } else zeigeBalken();
+};
+// Oranger Balken unter der Kopfzeile: links der Bereich, rechts das Datum (auf der Startseite der nächste Spieltag)
+const tagText = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }).replace('.,', '');
+function zeigeBalken(titel, rechts) {
+  const el = $('#balken'); if (!el) return;
+  const std = { ...Object.fromEntries(TABS.map(([id, t]) => [id, t])), mitglieder: 'Mitglieder', profil: 'Profil', admin: 'Admin' };
+  const [t, r] = S.tab === 'news' && S.startBalken ? S.startBalken : [std[S.tab] ?? 'Start', tagText(new Date())];
+  el.firstElementChild.textContent = titel ?? t; el.lastElementChild.textContent = rechts ?? r;
+}
 const formDaten = f => Object.fromEntries(new FormData(f));
 
 // ---------- News ----------
@@ -505,6 +520,8 @@ async function news() {
 }
 
 // ---------- Startseite: alles Wichtige auf einen Blick ----------
+const spielKopf = s => paarung({ mannschaft: MANNSCHAFTEN[s.mannschaft], heim: s.heim, verein: esc(VEREIN), gegner: esc(s.gegner), gegnerRoh: s.gegner,
+  zeit: s.anpfiff ? fZeit(s.anpfiff) : '–', tag: s.anpfiff ? `${new Date(s.anpfiff).toLocaleDateString('de-DE', { ...TZ, weekday: 'short' }).replace('.', '')} ${new Date(s.anpfiff).toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit' })}` : '' });
 const berlinIso = d => new Intl.DateTimeFormat('sv-SE', TZ).format(new Date(d));
 const tageBisDatum = d => Math.round((Date.parse(berlinIso(d)) - Date.parse(heuteIso())) / 864e5);
 // Termin-Zeitraum: „Fr., 05.12.2026, 19:00 Uhr“, gleicher Tag „… 19:00–23:00 Uhr“, mehrtägig „… bis So., 07.12.2026, 14:00 Uhr“
@@ -538,10 +555,13 @@ async function rueckblick(tage = 4) {
   return { saison: sa, spieltag: letzter.spieltag, zeilen };
 }
 function rueckblickHtml(rb) {
-  const z = x => `<div class="rbzeile"><i class="rbst ${x.st}">${x.st}</i><div class="w">${teamBadge(x.mannschaft)} <b>${x.heim ? 'gegen' : 'bei'} ${esc(x.gegner)}</b>
-    <small>${x.best ? `⭐ ${esc(schoenerName(x.best.name))} ${x.best.ges}` : esc(x.hinweis ?? '')}</small></div>
-    <div class="z"><b>${zahl1(x.mp_wir)}:${zahl1(x.mp_gegner)}</b><small>${x.holz_wir ? `${x.holz_wir}:${x.holz_gegner ?? '?'}` : ''}</small></div></div>`;
-  return `<div class="karte rueckblick klickbar" data-geh="schnitt" data-sub2="ergebnisse"><div class="stkopf"><h3>🎳 Rückblick Spieltag ${rb.spieltag}</h3><span>Ergebnisse ›</span></div>${rb.zeilen.map(z).join('')}</div>`;
+  // wie in den Ergebnisbildern: Heimmannschaft links, unsere Zahl orange, orange Kante bei Sieg
+  const paar = (x, a, b) => x.heim ? `<i>${a}</i>:${b}` : `${b}:<i>${a}</i>`;
+  const z = x => `<div class="erg ${x.st}"><div class="w"><b>${MANNSCHAFTEN[x.mannschaft]}</b><small>${x.heim ? 'gegen' : 'bei'} ${esc(x.gegner)}</small>
+      <small>${x.best ? `⭐ ${esc(schoenerName(x.best.name))} ${x.best.ges}` : esc(x.hinweis ?? '')}</small></div>
+    <div class="z"><span class="stand">${paar(x, zahl1(x.mp_wir), zahl1(x.mp_gegner))}</span><small>${x.holz_wir ? (x.heim ? `${x.holz_wir}:${x.holz_gegner ?? '?'}` : `${x.holz_gegner ?? '?'}:${x.holz_wir}`) : ''}</small></div>
+    <span class="marke">${{ S: 'Sieg', U: 'Remis', N: 'Niederlage' }[x.st]}</span></div>`;
+  return `<div class="karte rueckblick klickbar" data-geh="schnitt" data-sub2="ergebnisse"><div class="band"><span>Ergebnisse</span><small>Spieltag ${rb.spieltag} ›</small></div>${rb.zeilen.map(z).join('')}</div>`;
 }
 const rueckblickKurz = rb => rb.zeilen.map(x => `${MANNSCHAFTEN[x.mannschaft]} ${zahl1(x.mp_wir)}:${zahl1(x.mp_gegner)} ${{ S: 'Sieg', U: 'Unentschieden', N: 'Niederlage' }[x.st]}${x.best ? ` (⭐ ${schoenerName(x.best.name).split(' ')[0]} ${x.best.ges})` : ''}`).join(' · ');
 
@@ -569,10 +589,8 @@ async function startHtml(termine = [], antworten = []) {
     const a = meineAuf.find(x => x.spiel_id === sp1.id);
     const status = a.position >= 7 ? ['🔁', 'Ersatz', ''] : ['✔', `du spielst (Pos. ${a.position})`, 'gruentext'];
     const treff = sp1.heim ? [fZeit(ankunft(sp1.anpfiff)), 'Treffpunkt Kegelstüble'] : o ? [fZeit(abfahrt(sp1.anpfiff, o.minuten_einfach)), 'Abfahrt Halle'] : ['–', 'Abfahrt'];
-    return `<div class="karte spiel spiel2 t${sp1.mannschaft} klickbar" data-geh="spiele" data-st="${sp1.spieltag}">
-      <div class="z1">${teamBadge(sp1.mannschaft)}<span>${kurzTag(sp1.anpfiff)} · ${fZeit(sp1.anpfiff)} Uhr</span></div>
-      <h3>${sp1.heim ? 'gegen' : 'bei'} ${esc(sp1.gegner)}</h3>
-      <div class="meta">${sp1.heim ? 'Heimspiel' : 'Auswärts'}${o ? ` · ${esc(o.name)}` : ''}</div>
+    return `<div class="karte spiel spiel2 t${sp1.mannschaft} klickbar" data-geh="spiele" data-st="${sp1.spieltag}">${spielKopf(sp1)}
+      ${o ? `<div class="ortzeile">${esc(o.name)}</div>` : ''}
       <div class="fakten"><div><b>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : t}</b><small>${t > 1 ? 'Tage' : '&nbsp;'}</small></div>
         <div><b>${treff[0]}</b><small>${treff[1]}</small></div><div><b class="${status[2]}">${status[0]}</b><small>${status[1]}</small></div></div></div>`;
   };
@@ -582,17 +600,17 @@ async function startHtml(termine = [], antworten = []) {
     frageImSpieltag = !passiv;
     const zeile = s => {
       const o = orte.find(x => x.id === s.spielort_id);
-      const unter = s.heim ? `Heimspiel · Treffpunkt ${fZeit(ankunft(s.anpfiff))} Kegelstüble` : o ? `Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))} Halle` : 'Auswärts';
-      return `<div class="mz t${s.mannschaft} klickbar" data-geh="spiele" data-st="${s.spieltag}"><div class="w"><b>${MANNSCHAFTEN[s.mannschaft]} ${s.heim ? 'gegen' : 'bei'} ${esc(s.gegner)}</b><small>${unter}</small></div>
-        <div class="z"><b>${kurzTag(s.anpfiff).split(',')[0]} ${fZeit(s.anpfiff)}</b></div></div>`;
+      const unter = s.heim ? `Treffpunkt ${fZeit(ankunft(s.anpfiff))} Kegelstüble` : o ? `Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))} Halle` : 'Auswärts';
+      return `<div class="karte spiel spiel2 t${s.mannschaft} klickbar" data-geh="spiele" data-st="${s.spieltag}">${spielKopf(s)}<div class="ortzeile">${unter}</div></div>`;
     };
     const knopf = (st, txt) => `<button class="mini ${st === 'nein' ? 'rotrand' : ''}" data-smelde="${st}" data-sst="${naechst.spieltag}" data-ssa="${saisonVon(naechst.anpfiff)}">${txt}</button>`;
     const key = `${saisonVon(naechst.anpfiff)}|${naechst.spieltag}|${S.ich.id}`;
-    spielKarte = `<div class="karte stkarte"><div class="stkopf"><h3>Spieltag ${naechst.spieltag}</h3><span>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : `in ${t} Tagen`}</span></div>
-      ${tagSp.map(zeile).join('')}
-      ${passiv ? '' : `<div class="ststand"><span>${v === 'nein' ? '✕ Du hast abgesagt' : '✔ Du bist eingeplant'}</span>${v === 'nein' ? knopf('ja', 'Absage zurücknehmen') : knopf('nein', 'Absagen')}</div>
-        ${S.sub.absageFuer === key ? absageFormHtml(key) : ''}`}</div>`;
+    spielKarte = `${tagSp.map(zeile).join('')}
+      ${passiv ? '' : `<div class="karte standkarte"><div class="ststand"><span>${v === 'nein' ? 'Du hast abgesagt' : 'Du bist eingeplant'}<small>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : `in ${t} Tagen`}</small></span>${v === 'nein' ? knopf('ja', 'Absage zurücknehmen') : knopf('nein', 'Absagen')}</div>
+        ${S.sub.absageFuer === key ? absageFormHtml(key) : ''}</div>`}`;
   }
+  const spTage = [...new Set(tagSp.map(s => tagText(s.anpfiff)))];
+  S.startBalken = naechst ? [`Spieltag ${naechst.spieltag}`, spTage.length > 1 ? `${spTage[0].slice(0, 9)}–${spTage.at(-1).slice(0, 9)}` : spTage[0]] : ['Start', tagText(new Date())];
   // Offen für dich: Rückmeldungen der nächsten Spieltage, Tipps, Termine ohne Antwort, beim Vorstand neue Spielberichte
   const tage = [...new Map(kommend.filter(s => new Date(s.anpfiff) < jetzt + 21 * 864e5).map(s => [saisonVon(s.anpfiff) + '|' + s.spieltag, s])).values()].slice(0, 2);
   const fehlt = S.ich.rolle === 'passiv' ? [] : tage.filter(s => !verfVon(s) && !(frageImSpieltag && s.spieltag === naechst.spieltag && saisonVon(s.anpfiff) === saisonVon(naechst.anpfiff)));
@@ -645,9 +663,8 @@ async function startHtml(termine = [], antworten = []) {
     });
     bindeAbsageForm(news);
   };
-  const datum = new Date().toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: 'numeric', month: 'long' });
   const rb = await rueckblick();
-  return { html: `<div class="kopfzeile"><h2>Hallo ${esc(S.ich.vorname)}${pokal(S.ich.id)}</h2><span>${datum}</span></div>${spielKarte}${offen}${rb ? rueckblickHtml(rb) : ''}${kacheln}`, binde };
+  return { html: `${spielKarte}${offen}${rb ? rueckblickHtml(rb) : ''}${kacheln}`, binde };
 }
 
 // ---------- Geburtstage und Jubiläen ----------
@@ -1212,7 +1229,7 @@ async function spiele() {
   const statistik = spielStatistik(alleSpiele, berAlle, ergAlle);
   const karten = [1, 2, 3].map(m => {
     const s = spListe.find(x => x.spieltag === st && x.mannschaft === m);
-    if (!s) return `<div class="karte spiel frei"><div class="spielkopf">${teamBadge(m)}<span class="badge grau">Spielfrei</span></div></div>`;
+    if (!s) return `<div class="karte spiel frei"><div class="band"><span>${MANNSCHAFTEN[m]}</span><span class="marke ausw">Spielfrei</span></div></div>`;
     const o = ort(s.spielort_id);
     const leute = auf.filter(a => a.spiel_id === s.id).sort((a, b) => a.position - b.position);
     const ab = !s.heim && o ? abfahrt(s.anpfiff, o.minuten_einfach) : null;
@@ -1225,9 +1242,8 @@ async function spiele() {
     const fahrerS = fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id);
     const klapp = (key, summary, inhalt) => `<details class="statistik klapp" data-klapp="${key}" ${S.klapp?.has(key) || S.sub.fahrer === s.id && key.startsWith('fa') ? 'open' : ''}><summary>${summary}</summary>${inhalt}</details>`;
     return `<div class="karte spiel spiel2 t${m}">
-      <div class="z1">${teamBadge(m)}<span>${s.anpfiff ? `${kurzTag(s.anpfiff)} · ${fZeit(s.anpfiff)} Uhr` : ''}</span></div>
-      <h3>${s.heim ? 'gegen' : 'bei'} ${esc(s.gegner)}</h3>
-      <div class="ortzeile">${s.heim ? 'Heimspiel' : 'Auswärts'}${o ? ` · ${esc(o.name)}` : ''}${o?.adresse ? ` · <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Im Dorf 29, 77787 Nordrach')}&destination=${encodeURIComponent(o.adresse)}" target="_blank" rel="noopener">${esc(o.adresse)}</a>` : ''}${o?.telefon ? ` · <a href="tel:${esc(o.telefon.replace(/[^\d+]/g, ''))}" class="telnr">📞 ${esc(o.telefon)}</a>` : ''}</div>
+      ${spielKopf(s)}
+      <div class="ortzeile">${o ? esc(o.name) : ''}${o?.adresse ? ` · <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Im Dorf 29, 77787 Nordrach')}&destination=${encodeURIComponent(o.adresse)}" target="_blank" rel="noopener">${esc(o.adresse)}</a>` : ''}${o?.telefon ? ` · <a href="tel:${esc(o.telefon.replace(/[^\d+]/g, ''))}" class="telnr">📞 ${esc(o.telefon)}</a>` : ''}</div>
       ${s.hinweis ? `<p class="klein hinweiszeile">ℹ️ ${esc(s.hinweis)}</p>` : ''}
       <div class="fakten">${fakten.map(([w, t]) => `<div><b>${w}</b><small>${t}</small></div>`).join('')}</div>
       ${bearbeiten ? aufstellungEditor(s, leute, rueck) : `
@@ -1523,7 +1539,7 @@ function verfuegbarkeitKarte(saison, st, rueck, liste, absGruende = [], abwGruen
   const namen = (l, mitGrund) => l.map(m => esc(name(m)) + (mitGrund && sichtbar(m.id) && grundVon(m.id) ? ` <span class="grau">(${esc(grundVon(m.id))})</span>` : '')).join(', ') || '–';
   const formFuer = pid => S.sub.absageFuer === key(pid) ? absageFormHtml(key(pid), pid === S.ich.id ? '' : name(person(pid))) : '';
   return `<div class="karte verf">
-    <div class="zeile-karte"><strong>Spieltag ${st}: ${meins === 'nein' ? 'du hast abgesagt' : meins === 'ja' ? 'du bist eingeplant' : 'kannst du spielen?'}</strong></div>
+    <div class="zeile-karte"><strong>${meins === 'nein' ? 'Du hast abgesagt' : meins === 'ja' ? 'Du bist eingeplant' : 'Kannst du spielen?'}</strong></div>
     <div class="knoepfe">${knopf()}</div>
     ${formFuer(S.ich.id)}
     <p class="klein">${abwId.has(S.ich.id) ? `🏖️ Automatisch abgesagt wegen deiner Abwesenheit (${esc(grundVon(S.ich.id).replace('🏖️ ', ''))}).` : meins === 'nein' ? `Dein Grund: ${esc(absG.get(S.ich.id) ?? '–')}.` : 'Alle aktiven Spieler sind eingeplant. Wer nicht kann, sagt mit Grund ab.'} Gilt für das ganze Wochenende.</p>
@@ -3224,7 +3240,7 @@ async function mitglieder() {
   inhalt(`
     ${wartend.length ? `<div class="karte markiert"><h3>Wartet auf Freigabe (${wartend.length})</h3>${wartend.map(m => `<div class="zeile-karte"><span>${esc(m.nachname)} ${esc(m.vorname)}</span>
       <span><button class="btn klein" data-frei="${m.id}">Freigeben</button> <button class="link rot" data-loesch="${m.id}">Ablehnen</button></span></div>`).join('')}</div>` : ''}
-    <input type="search" id="mSuche" placeholder="🔍 Name suchen …" value="${esc(S.sub.mSuche ?? '')}">
+    <input type="search" id="mSuche" placeholder="Name suchen …" value="${esc(S.sub.mSuche ?? '')}">
     <div class="chips">${MFILTER.map(([id, t]) => `<button data-mfilter="${id}" class="${f === id ? 'an' : ''}">${t} (${alle.filter(m => passtFilter(m, id)).length})</button>`).join('')}</div>
     <div class="karte mliste">${alle.map(m => `<a href="#" class="liste-zeile" data-mitglied="${m.id}" data-such="${esc((m.nachname + ' ' + m.vorname).toLowerCase())}"
         data-m="${m.mannschaft ?? ''}" data-rolle="${m.rolle ?? 'spieler'}" data-konto="${m.konto ? 1 : 0}">
@@ -4204,4 +4220,5 @@ async function verwaltung() {
   };
 }
 
+symboleAn();
 start();
