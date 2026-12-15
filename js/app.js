@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, EINSTELLUNGEN } from './config.js';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf } from './logic.js';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung } from './logic.js';
 import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js';
 import { parseLigaTabelle } from './ligatabelle.js';
 import { parseLigaliste } from './ligaliste.js';
@@ -930,6 +930,7 @@ async function trainingErgebnisseHtml() {
     ${liste.length ? `<div class="tabelle"><table class="schnitt eng trliste"><thead><tr><th>Pl.</th><th class="links">Name</th><th>Ges.</th><th>Bestes</th><th>Dg.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Tage</th></tr></thead>
       <tbody>${liste.map(z => `<tr class="${z.id === S.ich.id ? 'ich' : ''}"><td>${z.platz}</td><td class="links name">${esc(z.name)}</td><td class="fett">${n2n(z.ges)}</td><td>${z.bestes}</td><td>${z.n}</td><td>${z.volle == null ? '–' : n2n(z.volle)}</td><td>${z.abr == null ? '–' : n2n(z.abr)}</td><td>${z.fw == null ? '–' : n2n(z.fw)}</td><td>${z.tage}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="leer">Noch keine Trainingsergebnisse in dieser Saison.</p>'}
+    ${trainingsAuswertungKarte()}
     ${meine.length || vorstand() ? `<details class="karte"><summary>${vorstand() ? 'Alle Trainingsergebnisse' : 'Meine Trainingsergebnisse'}</summary>
       <div class="tabelle"><table><thead><tr><th class="links">Datum</th>${vorstand() ? '<th class="links">Name</th>' : ''}<th>Dg.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th></th></tr></thead>
       <tbody>${(vorstand() ? daten : meine).map(e => `<tr><td class="links">${new Date(e.datum + 'T12:00:00Z').toLocaleDateString('de-DE')}</td>${vorstand() ? `<td class="links">${esc(name(person(e.profile_id)))}</td>` : ''}
@@ -968,6 +969,7 @@ function bindeTrainingErgebnisse() {
     if (!confirm('Trainingsergebnis löschen?')) return;
     await pruef(sb.from('training_ergebnisse').delete().eq('id', b.dataset.trdel), 'Gelöscht'); training();
   });
+  for (const phase of Object.keys(TRAININGSPHASEN)) bindePdf(`trAus_${phase}`, () => trainingsAuswertungPdf($('#trAusSaison').value, phase));
   bindePdf('pdfTraining', async () => {
     const { saison, daten } = S.cache.trainingErg;
     const liste = trainingsListe(daten);
@@ -979,6 +981,66 @@ function bindeTrainingErgebnisse() {
     });
     speichern(doc, `Trainings-Schnittliste_${saison.replace('/', '-')}_${dateiDatum()}.pdf`);
   });
+}
+
+// ----- Trainingsauswertung als PDF: vor der Runde, während der Runde, gesamt (jede Saison beginnt am 1. Juli neu) -----
+function trainingsAuswertungKarte() {
+  // Trainingsdaten gibt es erst seit der Saison 2026/2027
+  const saisons = [0, 1, 2, 3].map(i => { const y = +saisonVon().slice(0, 4) - i; return `${y}/${y + 1}`; }).filter(x => x >= '2026/2027');
+  return `<div class="karte"><h2>Trainingsauswertung</h2>
+    <p class="klein">Wer hat wie oft trainiert, wie viele Würfe und mit welchem Schnitt. Jede Auswertung gibt es einzeln als PDF.</p>
+    <label>Saison<select id="trAusSaison">${saisons.map(x => `<option>${x}</option>`).join('')}</select></label>
+    <div class="traus">${Object.entries(TRAININGSPHASEN).map(([k, t]) => `<button class="btn zweit" id="trAus_${k}">📄 ${t}</button>`).join('')}</div>
+    <p class="klein">„Vor der Runde“ ist die Vorbereitung ab 1. Juli bis zum ersten Spiel laut Spielplan. Mit jeder neuen Saison beginnt die Zählung von vorn.</p></div>`;
+}
+
+async function trainingsAuswertungPdf(saison, phase) {
+  const [y1] = saison.split('/').map(Number), von = `${y1}-07-01`, bis = `${y1 + 1}-06-30`;
+  const [umfrage, ergebnisse, spiele, ergRoh] = await Promise.all([
+    pruef(sb.from('training').select('profile_id, datum').gte('datum', von).lte('datum', bis).limit(10000)),
+    pruef(sb.from('training_ergebnisse').select('*').gte('datum', von).lte('datum', bis).order('id').limit(10000)),
+    pruef(sb.from('spiele').select('anpfiff').limit(5000)),
+    pruef(sb.from('ergebnisse').select('*, spielberichte!inner(heim, mannschaft, datum, spieltag, gegner)').gte('spielberichte.datum', von).lte('spielberichte.datum', bis).limit(10000)),
+  ]);
+  const tag = d => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date(d));
+  const datum = d => d.split('-').reverse().join('.');
+  // Rundenbeginn: erstes Spiel laut Spielplan; ist der alte Spielplan schon ersetzt, zählt der erste Spielbericht
+  const start = [...spiele.filter(x => x.anpfiff && inSaison(x.anpfiff, saison)).map(x => tag(x.anpfiff)), ...ergRoh.map(x => x.spielberichte.datum)].sort()[0] ?? null;
+  if (phase !== 'gesamt' && !start) return toast(`Für ${saison} ist noch kein Spielplan da, deshalb ist der Rundenbeginn unbekannt. „Gesamt“ geht schon.`, true);
+  const a = trainingsAuswertung(umfrage, ergebnisse, phase, start, heuteIso());
+  if (!a.spieler.length) return toast(`${TRAININGSPHASEN[phase]} ${saison}: noch kein Training eingetragen.`, true);
+  const erg = ergRoh.map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum, spieltag: e.spielberichte.spieltag, gegner: e.spielberichte.gegner }));
+  const spielSchnitt = new Map(schnittliste(erg, S.mitglieder).zeilen.filter(z => z.gesamt.spiele).map(z => [z.name, z.gesamt.ges]));
+  const nn = id => { const p = S.mitglieder.find(m => m.id === id); return p ? `${p.nachname} ${p.vorname}`.trim() : '?'; };
+  const z = x => x == null ? '–' : pdfZahl(x), ganz = x => x.toLocaleString('de-DE');
+  const zeitraum = phase === 'vor' ? `bis zum ersten Spiel am ${datum(start)}` : phase === 'waehrend' ? `ab dem ersten Spiel am ${datum(start)}` : `${datum(von)} bis ${datum(bis)}`;
+  const titel = phase === 'gesamt' ? `Trainingsauswertung ${saison} gesamt` : `Trainingsauswertung ${saison}: ${TRAININGSPHASEN[phase]}`;
+  const doc = await neuesPdf(titel, `${VEREIN} · nur Training, ohne Spiele · ${zeitraum}`, true);
+  ueberschrift(doc, '1. Überblick');
+  tabelle(doc, {
+    head: [['Trainingswochen', 'Spieler', 'Teilnahmen', 'Durchgänge', 'Würfe', 'Ø aller Durchgänge', 'Bester Durchgang']],
+    body: [[a.wochen, a.spieler.length, a.teilnahmen, a.durchgaenge, ganz(a.wuerfe), z(a.schnitt), a.beste.length ? `${a.beste[0].ges} (${nn(a.beste[0].profile_id)})` : '–']],
+    styles: { halign: 'center', fontStyle: 'bold' },
+  });
+  ueberschrift(doc, '2. Auswertung je Spieler');
+  tabelle(doc, {
+    head: [['Name', 'Trainings', 'Beteiligung', 'Durchgänge', 'Würfe', 'Ø Volle', 'Ø Abräumen', 'Ø Fehlwürfe', 'Bestes', 'Ø Training', 'Ø Spiele', 'Differenz']],
+    body: a.spieler.map(x => {
+      const n = nn(x.id), sp = spielSchnitt.get(n) ?? null, d = x.ges != null && sp != null ? x.ges - sp : null;
+      return [n, x.trainings, `${Math.round(x.beteiligung * 100)} %`, x.durchgaenge || '–', x.durchgaenge ? ganz(x.wuerfe) : '–', z(x.volle), z(x.abr), z(x.fw), x.bestes ?? '–',
+        z(x.ges), z(sp), d == null ? '–' : `${d < 0 ? '-' : '+'}${pdfZahl(Math.abs(d))}`];
+    }),
+    styles: { halign: 'center' }, columnStyles: { 0: { halign: 'left', fontStyle: 'bold', cellWidth: 40 }, 9: { fontStyle: 'bold', fillColor: [252, 228, 214] } },
+  });
+  absatz(doc, 'Trainings: Termine laut Trainingsumfrage oder mit eingetragenem Ergebnis. Beteiligung: Anteil an den Trainingswochen des Zeitraums. Ein Durchgang hat 120 Wurf; Würfe zählen nur, wenn ein Ergebnis eingetragen ist. Volle, Abräumen und Fehlwürfe sind freiwillig, der Schnitt kommt nur aus Durchgängen mit Angabe. Ø Spiele: Spielschnitt der ganzen Saison. Differenz: Trainingsschnitt gegenüber dem Spielschnitt.');
+  // Einzelne Durchgänge anderer sieht wie im Reiter Training nur der Vorstand
+  if (a.beste.length && vorstand()) {
+    doc.__y += 3; ueberschrift(doc, '3. Beste Durchgänge');
+    tabelle(doc, { head: [['', 'Name', 'Datum', 'Holz', 'Volle', 'Abr.', 'Fehlw.']],
+      body: a.beste.map((x, i) => [i + 1, nn(x.profile_id), datum(x.datum), x.ges, x.volle ?? '–', x.abr ?? '–', x.fw ?? '–']),
+      styles: { halign: 'center' }, columnStyles: { 0: { cellWidth: 8 }, 1: { halign: 'left', fontStyle: 'bold' }, 3: { fontStyle: 'bold' } } });
+  }
+  speichern(doc, `Trainingsauswertung_${saison.replace('/', '-')}_${{ vor: 'vor-der-Runde', waehrend: 'waehrend-der-Runde', gesamt: 'gesamt' }[phase]}_${dateiDatum()}.pdf`);
 }
 
 async function trainingStatistik() {

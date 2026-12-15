@@ -182,3 +182,34 @@ export function verlauf(name, ergebnisse) {
     return { ...e, schnitt: n ? summe / n : null };
   });
 }
+
+// ----- Trainingsauswertung: vor der Runde (Vorbereitung), während der Runde, gesamt -----
+export const TRAININGSPHASEN = { vor: 'Vor der Runde', waehrend: 'Während der Runde', gesamt: 'Gesamt' };
+
+// umfrage: [{profile_id, datum}], ergebnisse: [{profile_id, datum, ges, volle, abr, fw}], alle aus einer Saison.
+// start = Datum des ersten Spiels der Saison (JJJJ-MM-TT) oder null, heute = JJJJ-MM-TT.
+// Ein Training zählt, wenn es in der Umfrage stand (ab dem Folgetag) oder ein Ergebnis eingetragen ist. Weichen beide
+// Daten innerhalb einer Woche voneinander ab (Ergebnis am falschen Tag eingetragen), bleibt es ein Training.
+export function trainingsAuswertung(umfrage, ergebnisse, phase, start, heute) {
+  const passt = d => phase === 'gesamt' || (start ? (phase === 'vor' ? d < start : d >= start) : phase === 'vor');
+  const woche = d => Math.floor((Date.parse(d + 'T00:00:00Z') / 864e5 + 3) / 7);
+  const u = umfrage.filter(x => x.datum < heute && passt(x.datum)), e = ergebnisse.filter(x => passt(x.datum));
+  const pro = new Map(), wochen = new Set();
+  const hole = id => { if (!pro.has(id)) pro.set(id, { id, wochen: new Map(), erg: [] }); return pro.get(id); };
+  const merke = (x, art) => {
+    const w = woche(x.datum), m = hole(x.profile_id).wochen; wochen.add(w);
+    if (!m.has(w)) m.set(w, { u: new Set(), e: new Set() });
+    m.get(w)[art].add(x.datum);
+  };
+  u.forEach(x => merke(x, 'u'));
+  e.forEach(x => { merke(x, 'e'); hole(x.profile_id).erg.push(x); });
+  const avg = (l, f) => { const m = l.filter(x => x[f] != null); return m.length ? m.reduce((a, x) => a + x[f], 0) / m.length : null; };
+  const spieler = [...pro.values()].map(p => ({
+    id: p.id, trainings: [...p.wochen.values()].reduce((a, w) => a + Math.max(w.u.size, w.e.size), 0),
+    beteiligung: p.wochen.size / wochen.size, durchgaenge: p.erg.length, wuerfe: p.erg.length * 120,
+    volle: avg(p.erg, 'volle'), abr: avg(p.erg, 'abr'), fw: avg(p.erg, 'fw'), ges: avg(p.erg, 'ges'),
+    bestes: p.erg.length ? Math.max(...p.erg.map(x => x.ges)) : null,
+  })).sort((a, b) => b.trainings - a.trainings || b.durchgaenge - a.durchgaenge || (b.ges ?? 0) - (a.ges ?? 0));
+  return { wochen: wochen.size, spieler, teilnahmen: spieler.reduce((a, x) => a + x.trainings, 0),
+    durchgaenge: e.length, wuerfe: e.length * 120, schnitt: avg(e, 'ges'), beste: e.slice().sort((a, b) => b.ges - a.ges).slice(0, 5) };
+}
