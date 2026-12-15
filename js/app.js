@@ -9,8 +9,8 @@ import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } fr
 const alterVon = geb => jahreImVerein(geb);
 import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js';
 import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js';
-import { symbol, symboleAn, ohneSymbol, paarung } from './design.js';
-import { neuesPdf, tabelle, ueberschrift, absatz, speichern } from './pdf.js';
+import { symbol, symboleAn, ohneSymbol, paarung, gegnerLogo } from './design.js';
+import { neuesPdf, tabelle, ueberschrift, absatz, speichern, titel, bild, NAVY, BLAU, GRAU, HELL, LINIE } from './pdf.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1278,16 +1278,18 @@ async function spiele() {
     const tagSp = spListe.filter(x => x.spieltag === st);
     const datum = tagSp.map(x => x.anpfiff).filter(Boolean).sort()[0];
     const doc = await neuesPdf(`Aufstellung Spieltag ${st}`, `${VEREIN} · Saison ${sw.saison}${datum ? ' · Wochenende ' + fDatum(datum) : ''}`);
-    const ORANGE = [228, 84, 0], BLAU = [46, 85, 150], GRAU = [244, 244, 244], SCHWARZ = [0, 0, 0];
+    const WEISS = [255, 255, 255];
+    const logos = {};
+    for (const s of [null, ...tagSp]) { const pf = s ? gegnerLogo(s.gegner) : 'icons/icon-192.png'; if (pf) try { logos[s?.id ?? 'wir'] = await bild(pf); } catch { /* ohne Logo */ } }
     // Zelle mit Rahmen und Text
     const zelle = (x, y, w, h, text = '', o = {}) => {
       if (o.fill) { doc.setFillColor(...o.fill); doc.rect(x, y, w, h, 'F'); }
-      doc.setDrawColor(...SCHWARZ); doc.setLineWidth(0.25); doc.rect(x, y, w, h);
+      doc.setDrawColor(...LINIE); doc.setLineWidth(0.25); doc.rect(x, y, w, h);
       if (text === '' || text == null) return;
       doc.setFont('helvetica', o.bold ? 'bold' : 'normal'); doc.setFontSize(o.size ?? 9);
       // passen: Schrift verkleinern, bis der Text in eine Zeile passt (Namen nie umbrechen)
       if (o.passen) { let g = o.size ?? 9; while (g > 6.5 && doc.getTextWidth(String(text)) > w - 3) doc.setFontSize(g -= 0.5); o = { ...o, size: g }; }
-      doc.setTextColor(...(o.color ?? SCHWARZ));
+      doc.setTextColor(...(o.color ?? NAVY));
       const zeilen = o.passen && doc.getTextWidth(String(text)) <= w - 3 ? [String(text)] : doc.splitTextToSize(String(text), w - 2);
       const lh = (o.size ?? 9) * 0.40;
       const ty = y + h / 2 - (zeilen.length - 1) * lh / 2 + (o.size ?? 9) * 0.13;
@@ -1300,22 +1302,32 @@ async function spiele() {
       const s = tagSp.find(t => t.mannschaft === m);
       const c1 = 16, c3 = w * 0.36, c2 = w - c1 - c3;
       let yy = y;
-      zelle(x, yy, w, 9, `Mannschaft ${m} (${MANNSCHAFTEN[m]})`, { bold: true, size: 14 }); yy += 9;
-      if (!s) { zelle(x, yy, w, 14, 'spielfrei', { size: 11, color: [120, 120, 120] }); return; }
-      const farbe = s.heim ? BLAU : ORANGE, o = ort(s.spielort_id);
-      zelle(x, yy, c1, 10, 'Spiel', { fill: farbe, color: [255, 255, 255], bold: true, size: 8 });
-      zelle(x + c1, yy, c2, 10, s.heim ? 'Heim' : 'Auswärts', { fill: farbe, color: [255, 255, 255], bold: true, size: 15 });
-      zelle(x + c1 + c2, yy, c3, 10, `Spieltag ${s.spieltag}`, { fill: farbe, color: [255, 255, 255], bold: true, size: 9 }); yy += 10;
-      zelle(x, yy, c1, 10, 'Gegner', { bold: true, size: 8 });
-      zelle(x + c1, yy, c2, 10, s.gegner, { bold: true, size: 9.5 });
-      zelle(x + c1 + c2, yy, c3, 10, s.anpfiff ? `${new Date(s.anpfiff).toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit', year: 'numeric' })} ${fZeit(s.anpfiff)}` : '', { size: 12, passen: true }); yy += 10;
-      zelle(x, yy, c1, 4.5, 'Nr.', { size: 6.5 }); zelle(x + c1, yy, c2, 4.5, 'Name', { size: 6.5 }); zelle(x + c1 + c2, yy, c3, 4.5, 'info', { size: 6.5 }); yy += 4.5;
+      // Band mit Mannschaft und Heimspiel/Auswärts, darunter die Paarung wie in der App
+      doc.setFillColor(...NAVY); doc.rect(x, yy, w, 9, 'F');
+      titel(doc, `Mannschaft ${m} · ${MANNSCHAFTEN[m]}`, x + 3, yy + 6.6, { size: 14, farbe: WEISS, max: w - 32 });
+      doc.setFillColor(...(s?.heim ? BLAU : GRAU)); doc.roundedRect(x + w - 25, yy + 2, 22.5, 5, 1, 1, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...WEISS); doc.text(!s ? 'SPIELFREI' : s.heim ? 'HEIMSPIEL' : 'AUSWÄRTS', x + w - 13.75, yy + 5.45, { align: 'center' }); yy += 9;
+      if (!s) return;
+      const o = ort(s.spielort_id), m1 = 30, mb = w - 2 * m1;
+      doc.setDrawColor(...LINIE); doc.setLineWidth(0.25); doc.rect(x, yy, w, 20);
+      const seite = (sx, text, logo) => {
+        if (logo) doc.addImage(logo, 'PNG', sx + m1 / 2 - 5, yy + 1.2, 10, 10);
+        doc.setFont(doc.__titel ?? 'helvetica', doc.__titel ? 'normal' : 'bold'); doc.setFontSize(8.5);
+        const z = doc.splitTextToSize(text.toUpperCase().replace(/\//g, '/ '), m1 - 4).slice(0, 2);
+        z.forEach((t, i) => titel(doc, t, sx + m1 / 2, (logo ? yy + 14.8 : yy + (z.length > 1 ? 9.5 : 11.3)) + i * 3.7, { size: 8.5, align: 'center' }));
+      };
+      const wir = [VEREIN, logos.wir], sie = [s.gegner, logos[s.id]];
+      seite(x, ...(s.heim ? wir : sie)); seite(x + w - m1, ...(s.heim ? sie : wir));
+      doc.setFillColor(...NAVY); doc.roundedRect(x + m1, yy + 2, mb, 16, 2, 2, 'F');
+      titel(doc, s.anpfiff ? fZeit(s.anpfiff) : '–', x + w / 2, yy + 11, { size: 23, farbe: WEISS, align: 'center' });
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...WEISS); doc.text(s.anpfiff ? tagText(s.anpfiff).toUpperCase() : '', x + w / 2, yy + 15.6, { align: 'center' }); yy += 20;
+      zelle(x, yy, c1, 4.5, 'Nr.', { size: 6.5, color: GRAU }); zelle(x + c1, yy, c2, 4.5, 'Name', { size: 6.5, color: GRAU }); zelle(x + c1 + c2, yy, c3, 4.5, 'Info', { size: 6.5, color: GRAU }); yy += 4.5;
       const leute = auf.filter(a => a.spiel_id === s.id);
       const fahrerIds = new Set(fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id));
       const info = a => [a.notiz, fahrerIds.has(a.profile_id) ? 'Fahrer' : ''].filter(Boolean).join(' · ');
       const anzahl = m === 3 ? 4 : 6;   // Mixed 2 spielt mit 4 Spielern
       for (let p = 1; p <= 6; p++) {
-        const a = leute.find(l => l.position === p), fill = p % 2 === 0 ? GRAU : null;
+        const a = leute.find(l => l.position === p), fill = p % 2 === 0 ? HELL : null;
         zelle(x, yy, c1, 6.3, p <= anzahl ? p : '', { bold: true, size: 13, fill });
         zelle(x + c1, yy, c2, 6.3, a ? nn(a.profile_id) : '', { bold: true, size: 11, align: 'left', fill, passen: true });
         zelle(x + c1 + c2, yy, c3, 6.3, a ? info(a) : '', { size: 8.5, fill, passen: true }); yy += 6.3;
@@ -1327,17 +1339,18 @@ async function spiele() {
         zelle(x + c1, yy, c2, 8, a ? nn(a.profile_id) : '', { bold: true, size: 11, align: 'left', passen: true });
         zelle(x + c1 + c2, yy, c3, 8, a ? info(a) : '', { size: 8.5, passen: true }); yy += 8;
       }
+      const zeitfeld = t => { zelle(x + c1 + c2, yy, c3, 6.5, '', { fill: NAVY }); if (t) titel(doc, t, x + c1 + c2 + c3 / 2, yy + 5, { size: 13, farbe: WEISS, align: 'center' }); };
       if (s.heim) {
         zelle(x, yy, c1 + c2, 6.5, 'Treffpunkt Kegelstüble:', { size: 12, align: 'right' });
-        zelle(x + c1 + c2, yy, c3, 6.5, s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '', { bold: true, size: 9 }); yy += 6.5;
+        zeitfeld(s.anpfiff ? fZeit(ankunft(s.anpfiff)) : ''); yy += 6.5;
         zelle(x, yy, w, 6, `Heimspiel${o?.name ? ' · ' + o.name : ''}`, { size: 8 }); yy += 6;
         if (o?.adresse) zelle(x, yy, w, 7, o.adresse, { size: 7.5 });
         return;
       }
       zelle(x, yy, c1 + c2, 6.5, 'Treffpunkt / Abfahrt Halle:', { size: 12, align: 'right' });
-      zelle(x + c1 + c2, yy, c3, 6.5, o && s.anpfiff ? fZeit(abfahrt(s.anpfiff, o.minuten_einfach)) : '', { bold: true, size: 9 }); yy += 6.5;
+      zeitfeld(o && s.anpfiff ? fZeit(abfahrt(s.anpfiff, o.minuten_einfach)) : ''); yy += 6.5;
       // KM-Zeile ohne innere Linien wie im Vorbild
-      doc.setDrawColor(...SCHWARZ); doc.rect(x, yy, w, 9);
+      doc.setDrawColor(...LINIE); doc.rect(x, yy, w, 9); doc.setTextColor(...NAVY);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('KM', x + 1.5, yy + 6);
       doc.setFontSize(16); doc.text(o ? `${(o.km_einfach * 2).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km` : '–', x + c1 + c2 / 2, yy + 6.5, { align: 'center' });
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5);
@@ -1349,9 +1362,9 @@ async function spiele() {
       zelle(x, yy, w, 7, o?.adresse ?? '', { size: 7.5 });
     };
     const w = 92, links = 10, rechts = 210 - 10 - w;
-    block(1, links, 28, w);
-    block(3, rechts, 28, w);
-    block(2, links, 158, w);
+    block(1, links, 33, w);
+    block(3, rechts, 33, w);
+    block(2, links, 160, w);
     speichern(doc, `Aufstellung_Spieltag-${st}_${sw.saison.replace('/', '-')}.pdf`);
   });
   // Absagen gehen nur mit Grund (Formular); zusagen nimmt eine Absage zurück. Wer kein App-Konto hat, bekommt ein ausdrückliches „ja“.
@@ -1895,7 +1908,7 @@ async function schnitt() {
       schnitt();
     });
     bindePdf('pdfSchnitt', async () => {
-      const doc = await neuesPdf(`Schnittliste ${VEREIN} ${sw.saison}`, `Stand nach Spieltag ${letzter || '–'} · Ausgewechselte Spiele zählen nicht zum Schnitt`, true);
+      const doc = await neuesPdf(`Schnittliste ${sw.saison}`, `Stand nach Spieltag ${letzter || '–'} · Ausgewechselte Spiele zählen nicht zum Schnitt`, true);
       const t = s => s.spiele ? [s.spiele, pdfZahl(s.volle), pdfZahl(s.abr), pdfZahl(s.fw), pdfZahl(s.ges)] : [0, '', '', '', ''];
       const trend = d => d === 'neu' ? 'neu' : !d ? '' : d > 0 ? `+${d}` : `${d}`;
       tabelle(doc, {
@@ -1907,7 +1920,7 @@ async function schnitt() {
         styles: { fontSize: 7.5, cellPadding: 1.2, halign: 'right' },
         columnStyles: { 1: { halign: 'left', fontStyle: 'bold' }, 0: { halign: 'center' }, 2: { halign: 'left', fontStyle: 'bold' }, 3: { halign: 'center' }, 18: { fontStyle: 'bold' } },
         didParseCell: d => { if (d.section === 'body' && d.column.index === 2) { const v = String(d.cell.raw); if (v.startsWith('+')) d.cell.styles.textColor = [30, 130, 60]; else if (v.startsWith('-')) d.cell.styles.textColor = [200, 40, 40]; }
-          if (d.section === 'head' && d.row.index === 0) { if (d.column.index === 4) d.cell.styles.fillColor = [46, 85, 150]; if (d.column.index === 9) d.cell.styles.fillColor = [110, 116, 126]; } },
+          if (d.section === 'head' && d.row.index === 0) { if (d.column.index === 4) d.cell.styles.fillColor = BLAU; if (d.column.index === 9) d.cell.styles.fillColor = GRAU; } },
       });
       absatz(doc, '±: Plätze gewonnen (+) oder verloren (-) seit dem vorigen Spieltag. Vorspr.: Abstand im Gesamtschnitt zum nächsten Platz. M.: Stammmannschaft (1 = Männer 1, 2 = Mixed 1, 3 = Mixed 2).');
       speichern(doc, `Schnittliste_${sw.saison.replace('/', '-')}_${dateiDatum()}.pdf`);
@@ -1941,7 +1954,7 @@ async function schnitt() {
         head: [['Name', 'Fehlwürfe €', 'F. Auswechseln €', 'Summe €', 'Bezahlt']],
         body: zeilen.map(r => [r.name, pdfZahl(r.fw), r.wechsel ? pdfZahl(r.wechsel) : '', pdfZahl(r.summe), status.has(r.name) ? 'ja, ' + new Date(status.get(r.name)).toLocaleDateString('de-DE') : '']),
         foot: [['Gesamt', '', '', pdfZahl(ges), `offen: ${pdfZahl(ges - bez)} €`]],
-        footStyles: { fillColor: [232, 237, 246], textColor: 0, fontStyle: 'bold' },
+        footStyles: { fillColor: [230, 234, 242], textColor: NAVY, fontStyle: 'bold' },
         columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right', fontStyle: 'bold' }, 4: { halign: 'center' } },
       });
       speichern(doc, `Fehlwurf-Geld_${sw.saison.replace('/', '-')}_${dateiDatum()}.pdf`);
@@ -2565,7 +2578,7 @@ async function fahrgeldAnsicht(kopf, saison) {
       head: [['Fahrer', 'Fahrten', 'km', 'Betrag €', 'Ausgezahlt']],
       body: zeilen.map(r => [r.name, r.fahrten, pdfZahl(r.km), pdfZahl(r.euro), status.has(r.name) ? 'ja, ' + new Date(status.get(r.name)).toLocaleDateString('de-DE') : '']),
       foot: [['Gesamt', zeilen.reduce((a, r) => a + r.fahrten, 0), pdfZahl(zeilen.reduce((a, r) => a + r.km, 0)), pdfZahl(ges), `offen: ${pdfZahl(ges - bez)} €`]],
-      footStyles: { fillColor: [232, 237, 246], textColor: 0, fontStyle: 'bold' },
+      footStyles: { fillColor: [230, 234, 242], textColor: NAVY, fontStyle: 'bold' },
       columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'center' }, 2: { halign: 'right' }, 3: { halign: 'right', fontStyle: 'bold' }, 4: { halign: 'center' } },
     });
     ueberschrift(doc, 'Alle Fahrten');

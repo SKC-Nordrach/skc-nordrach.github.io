@@ -95,7 +95,7 @@ const LOGOS = [['Rottweil', 'esv_rottweil'], ['ESV Villingen', 'esv_villingen'],
   ['Polizei|Keglerfreunde Freiburg|Kegler-Freunde Freiburg', 'skg_polizei_freiburg'], ['Frisch Auf', 'frisch_auf_freiburg'], ['Athena', 'kc_athena_freiburg'], ['Schwarz.?Wei(ß|ss) Freiburg|SW Freiburg', 'kc_sw_freiburg'],
   ['Vollkugel', 'vollkugel_85_freiburg'], ['Olympia', 'rs_olympia_vs'], ['Bleibach', 'ksc_bleibach'], ['Konstanz', 'sg_konstanz'], ['Schapbach', 'skc_86_schapbach'], ['Goldene 7|Spaichingen', 'goldene_7_spaichingen'],
   ['Hrvatska', 'ksk_hrvatska'], ['SKC Berg\\b', 'skc_berg'], ['77 Singen|SKG Singen', 'skg_77_singen']].map(([m, d]) => [new RegExp(m, 'i'), d]);
-const gegnerLogo = n => { const l = LOGOS.find(([m]) => m.test(n ?? '')); return l ? `icons/gegner/${l[1]}.webp` : ''; };
+export const gegnerLogo = n => { const l = LOGOS.find(([m]) => m.test(n ?? '')); return l ? `icons/gegner/${l[1]}.webp` : ''; };
 
 // Kopf einer Spielkarte: dunkles Band mit Mannschaft, darunter Heim – Uhrzeit – Gast. Texte kommen bereits maskiert (esc).
 export function paarung({ mannschaft, heim, verein, gegner, gegnerRoh, zeit, tag }) {
