@@ -202,6 +202,12 @@ function rueckMitStandard(liste) {
   for (const m of spielend()) if (!r.has(m.id) && standardZusage(m)) r.set(m.id, 'ja');
   return r;
 }
+// Aufstellung und Fahrer in einem Schritt speichern (Datenbank-Funktion): entweder ganz oder gar nicht, die alte bleibt sonst stehen
+async function inEinemSchritt(name_, werte, tabelle, was) {
+  const { error } = await sb.rpc(name_, werte);
+  if (error) { toast(/fetch|network|load failed/i.test(error.message) ? `Kein Netz: ${was} nicht gespeichert. Die bisherige bleibt, bitte nochmal speichern.` : error.message, true); return false; }
+  zwischenWeg(tabelle); return true;
+}
 // Absage nur mit Grund (Datenbank-Funktion absage_melden); der Grund ist nur für den Betroffenen und Vorstände/Sportwarte sichtbar
 async function absagen(saison, spieltag, pid, grund) {
   const { error } = await sb.rpc('absage_melden', { saison_: saison, spieltag_: spieltag, pid, grund_: grund });
@@ -1426,8 +1432,7 @@ async function spiele() {
     e.preventDefault();
     const sid = S.sub.fahrer;
     const ids = [...e.target.querySelectorAll('input[name=fahrer]:checked')].map(i => i.value);
-    await pruef(sb.from('fahrten').delete().eq('spiel_id', sid));
-    if (ids.length) await pruef(sb.from('fahrten').insert(ids.map(id => ({ spiel_id: sid, profile_id: id }))));
+    if (!await inEinemSchritt('fahrten_speichern', { spiel: sid, fahrer: ids }, 'fahrten', 'Fahrer')) return;
     toast('Fahrer gespeichert'); S.sub.fahrer = null; spiele();
   });
   // Vorschlag: Zusagen der Stammmannschaft nach Saisonschnitt; Lücken mit Spielern ohne Stammmannschaft
@@ -1471,8 +1476,7 @@ async function spiele() {
       if (id) zeilen.push({ spiel_id: sid, position: p, profile_id: id, notiz: String(fd.get('n' + p) ?? '').trim().slice(0, 60) });
     }
     if (new Set(zeilen.map(z => z.profile_id)).size !== zeilen.length) return toast('Ein Spieler ist doppelt eingetragen.', true);
-    await pruef(sb.from('aufstellung').delete().eq('spiel_id', sid));
-    if (zeilen.length) await pruef(sb.from('aufstellung').insert(zeilen));
+    if (!await inEinemSchritt('aufstellung_speichern', { spiel: sid, zeilen }, 'aufstellung', 'Aufstellung')) return;
     toast('Aufstellung gespeichert');
     if (fd.get('push') === 'on' && zeilen.length) {
       const s = spListe.find(x => x.id === sid), o = ort(s.spielort_id);
@@ -1847,9 +1851,8 @@ async function taktik() {
   $('#tkUebernehmen')?.addEventListener('click', async () => {
     if (!confirm(`Aufstellung für ${MANNSCHAFTEN[s.mannschaft]} gegen ${s.gegner} überschreiben?`)) return;
     const ersatz = auf.filter(a => a.spiel_id === s.id && a.position === 7 && !tk.wahl.includes(a.profile_id));
-    await pruef(sb.from('aufstellung').delete().eq('spiel_id', s.id));
-    await pruef(sb.from('aufstellung').insert([...tk.wahl.map((id, i) => ({ spiel_id: s.id, position: i + 1, profile_id: id })),
-      ...ersatz.map(a => ({ spiel_id: s.id, position: 7, profile_id: a.profile_id }))]), 'In die Aufstellung übernommen');
+    const zeilen = [...tk.wahl.map((id, i) => ({ spiel_id: s.id, position: i + 1, profile_id: id })), ...ersatz.map(a => ({ spiel_id: s.id, position: 7, profile_id: a.profile_id }))];
+    if (await inEinemSchritt('aufstellung_speichern', { spiel: s.id, zeilen }, 'aufstellung', 'Aufstellung')) toast('In die Aufstellung übernommen');
   });
   bindePdfFeld('tkUpload');
 }

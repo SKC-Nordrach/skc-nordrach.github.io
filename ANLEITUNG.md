@@ -13,6 +13,7 @@ Was im Ordner liegt:
 | `supabase/01_schema.sql` | legt alle Tabellen und Rechte an |
 | `supabase/02_spielorte.sql` | alle 107 Kegelbahnen des Verbands mit km, Fahrtzeit und Telefon |
 | `supabase/03_cron.sql` | die Push-Nachricht am Sonntag um 12 Uhr |
+| `supabase/06_admin_funktionen.sql`, `supabase/07_speichern_in_einem_schritt.sql` | Admin-Funktionen; Aufstellung und Fahrer in einem Schritt speichern |
 | `supabase/functions/push/index.ts` | verschickt die Push-Nachrichten |
 | `supabase/functions/kalender/index.ts` | liefert das persönliche Kalender-Abo (wie `push` anlegen, „Verify JWT“ aus) |
 | `supabase/functions/training-erinnerung/index.ts` | Push 1 Stunde nach der Trainingszeit (wie `push` anlegen, „Verify JWT“ aus) |
@@ -199,6 +200,8 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 **Bahnzustand melden:** Unten im Reiter Training kann jedes Mitglied unter „🔧 Problem an der Bahn melden“ kurz beschreiben, was nicht passt (nur Text). Die Meldung landet bei den Amtsträgern unter 📋 Aufgaben (ohne Zuständigen, Titel „🔧 Bahn: …“, mit Namen des Melders) und sie bekommen einen Push. Höchstens 5 Meldungen pro Person und Tag. Darüber steht für alle die Karte „🔧 Meldungen zur Bahn“: offene Meldungen mit Datum und Melder, aufklappbar die erledigten der letzten 4 Monate mit Erledigt-Datum. Amtsträger haken direkt dort oder unter 📋 Aufgaben (Filter „🔧 Bahn“) ab; der Melder bekommt dann den Push „🔧 Erledigt“.
 
 **Material:** Unter 👤 → 📦 Material sehen alle, was im Lager liegt (Bezeichnung, Bestand, Mindestbestand, Lagerort, Notiz, wer zuletzt geändert hat). Amtsträger legen Material an, ändern den Bestand mit − und + und bearbeiten oder löschen es über ✏️. Fällt ein Bestand unter den Mindestbestand, erscheint oben der Hinweis „Knapp“ und die App legt einmalig die Aufgabe „📦 Nachkaufen: …“ an (eine neue erst, wenn die alte abgehakt ist).
+
+**Speichern bei schlechtem Netz:** Aufstellung und Fahrer werden in einem Schritt gespeichert (Datenbank-Funktionen `aufstellung_speichern` und `fahrten_speichern`, nur Vorstände und Sportwarte). Bricht das Netz ab, bleibt der bisherige Stand stehen, und die App meldet „Kein Netz“.
 
 **Aufstellungs-Vorschlag:** Beim Bearbeiten einer Aufstellung setzt „🪄 Vorschlag nach Zusagen“ die Positionen automatisch: zuerst die Zusagen der Stammmannschaft nach Saisonschnitt, dann Zusagen ohne Stammmannschaft, dann Überzählige anderer Mannschaften (deren Mannschaft an dem Spieltag nicht spielt oder mehr Zusagen als Plätze plus Ersatz hat). Wer schon in einem anderen Spiel des Spieltags steht, ohne Rückmeldung ist oder abgesagt hat, wird nicht eingeplant. Der Vorschlag wird erst mit „Speichern“ übernommen.
 
