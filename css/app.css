@@ -6,7 +6,7 @@
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 #app { max-width: 720px; margin: 0 auto; min-height: 100vh; }
 header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
-  background: var(--blau); color: #fff; padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; font-weight: 700; font-size: 18px; }
+  background: var(--blau); color: #fff; padding: calc(env(safe-area-inset-top) + 8px) 16px 6px; font-weight: 700; font-size: 18px; }
 header .icon { color: #fff; font-size: 20px; }
 main { padding: 12px 12px calc(84px + env(safe-area-inset-bottom)); }
 nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 5; display: flex; justify-content: center; background: #fff;
@@ -289,7 +289,7 @@ details.aktion[open] { background: var(--karte); border-style: solid; }
 .kopfzeile .pdfknopf { flex: none; }
 details.hilfe { margin-top: 6px; }
 details.hilfe > summary { font-size: 13px; color: var(--blau2); cursor: pointer; }
-.sprungleiste { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 12px; padding-bottom: 2px; position: sticky; top: 54px; z-index: 4; background: var(--bg); padding-top: 4px; }
+.sprungleiste { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 12px; padding-bottom: 2px; position: sticky; top: calc(64px + env(safe-area-inset-top)); z-index: 4; background: var(--bg); padding-top: 4px; }
 .sprungleiste a { flex: none; padding: 7px 14px; border-radius: 99px; background: #fff; border: 1px solid var(--linie); color: var(--blau); font-weight: 600; font-size: 14px; text-decoration: none; }
 [id^="p-"] { scroll-margin-top: 110px; }
 .abmelden { margin-top: 18px; color: var(--rot); }
@@ -331,12 +331,13 @@ details.hilfe > summary { font-size: 13px; color: var(--blau2); cursor: pointer;
 .mitglied .datumpaar label { min-width: 0; } .mitglied .datumpaar input::-webkit-date-and-time-value { text-align: left; }
 
 /* ---- Eigener Bereich Mitglieder, Profil gruppiert ---- */
-.kopfknoepfe { display: flex; gap: 6px; }
-.kopfknoepfe .profilknopf { font-size: 14px; padding: 5px 11px 5px 8px; gap: 5px; }
-.kopfknoepfe .profilknopf svg { width: 18px; height: 18px; }
+.kopfknoepfe { display: flex; gap: 2px; align-items: flex-start; flex: none; }
+.kopfknoepfe .profilknopf { flex-direction: column; justify-content: flex-start; gap: 3px; min-width: 46px; padding: 0 2px; border: 0; background: none; border-radius: 8px; color: #fff; font-family: inherit; line-height: 14px; text-decoration: none; }
+.kopfknoepfe .profilknopf svg { box-sizing: border-box; width: 34px; height: 34px; padding: 6px; border: 2px solid #fff; border-radius: 50%; background: rgba(255,255,255,.12); }
+.kopfknoepfe .profilknopf.an svg { background: #fff; stroke: var(--blau); }
+.kopfknoepfe .lbl { font-size: 11px; line-height: 14px; font-weight: 600; white-space: nowrap; }
 @media (max-width: 380px) {
   header { font-size: 16px; padding-left: 12px; padding-right: 10px; }
-  .kopfknoepfe { gap: 4px; } .kopfknoepfe .profilknopf { font-size: 13px; padding: 4px 8px 4px 6px; }
 }
 .liste-zeile { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linie); color: var(--text); text-decoration: none; }
 .mliste .liste-zeile:last-of-type { border-bottom: 0; }
@@ -394,7 +395,7 @@ i.punkt.t1 { background: var(--t1); } i.punkt.t2 { background: var(--t2); } i.pu
 .legende-form { margin: -4px 4px 12px; } .legende-form .form i { margin-left: 6px; }
 
 /* ---- Hinweis neue Version ---- */
-.updatebanner { position: sticky; top: 52px; z-index: 4; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+.updatebanner { position: sticky; top: calc(64px + env(safe-area-inset-top)); z-index: 4; display: flex; justify-content: space-between; align-items: center; gap: 8px;
   background: #fff6e0; color: #5c3b00; padding: 9px 14px; font-size: 14px; border-bottom: 1px solid #f0d9a8; }
 .updatebanner button { border: 0; background: var(--blau); color: #fff; font: inherit; font-weight: 700; padding: 6px 12px; border-radius: 8px; }
 
@@ -450,9 +451,8 @@ table.tipprang td, table.tipprang th { font-size: 14px; }
 [data-thema="dunkel"] svg.grafik .schnittlinie, [data-thema="dunkel"] .legende .l-linie { stroke: #e6e9ef; background: #e6e9ef !important; }
 [data-thema="dunkel"] svg.grafik .punkt.ausw, [data-thema="dunkel"] svg.grafik .punkt.ohne { fill: #1c2129; }
 [data-thema="dunkel"] .toast { background: #e6e9ef; color: #12151b; }
-[data-thema="dunkel"] .profilknopf.an { background: #e6e9ef; color: #0b1730; }
 [data-thema="dunkel"] .login .karte { background: var(--karte); }
-[data-thema="dunkel"] .profilknopf.an svg { stroke: #0b1730; }
+[data-thema="dunkel"] .kopfknoepfe .profilknopf.an svg { background: #e6e9ef; stroke: #0b1730; }
 [data-thema="dunkel"] .updatebanner button { background: #3b5ea8; }
 [data-thema="dunkel"] th.gruppe { border-left-color: #1c2129; }
 .tippfelder { align-items: flex-start; }
@@ -703,10 +703,7 @@ details.saisonwechsel > summary .badge { margin-left: 6px; }
 .bahnmeld textarea { width: 100%; margin: 8px 0; }
 .formtab th, .formtab td { padding-left: 6px; padding-right: 6px; }
 
-/* Shop-Symbol im Kopf */
 header .vname { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.shopknopf { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.7); flex: none; }
-.shopknopf svg { width: 17px; height: 17px; fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 
 /* Material */
 .matz { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--linie); }
@@ -723,14 +720,8 @@ header .vname { display: inline-flex; align-items: center; gap: 8px; min-width: 
 .bmst { width: 22px; text-align: center; }
 .bmerl summary { cursor: pointer; padding: 8px 0 4px; }
 
-/* Kopfzeile: Vereinsname einzeilig; auf schmalen Handys nur Symbole */
+/* Kopfzeile: Vereinsname einzeilig, Symbole rechts mit Beschriftung darunter */
 header .vname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 480px) {
-  .profilknopf .lbl { display: none; }
-  .kopfknoepfe .profilknopf { padding: 0; width: 38px; height: 38px; justify-content: center; border-radius: 50%; gap: 0; }
-  .shopknopf { width: 34px; height: 34px; }
-  .profilknopf svg { margin: 0; }
-}
 
 /* Fehlerprotokoll */
 .fehlerz { padding: 8px 0; border-top: 1px solid var(--linie); font-size: 13.5px; word-break: break-word; }
@@ -826,7 +817,7 @@ table.eng.umbr th, table.eng.umbr td { padding-left: 3px; padding-right: 3px; } 
 .autoz b { display: block; font-size: 15px; } .autoz small { display: block; font-size: 13px; color: var(--grau); } .autoz small.rottext { color: var(--rot); }
 .ampel { flex: none; width: 13px; height: 13px; margin-top: 4px; border-radius: 50%; background: #a3abb8; } .ampel.gruen { background: #2e9e4f; } .ampel.rot { background: #d93636; }
 .ansichtbanner, .hinweisbanner { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; font-size: 14.5px; }
-.ansichtbanner { position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 4; background: #ffd65a; color: #2b2200; font-weight: 700; }
+.ansichtbanner { position: sticky; top: calc(64px + env(safe-area-inset-top)); z-index: 4; background: #ffd65a; color: #2b2200; font-weight: 700; }
 .ansichtbanner button { border: 0; border-radius: 99px; padding: 6px 12px; background: #2b2200; color: #fff; font: inherit; font-size: 13px; }
 .hinweisbanner { background: #e3eaf6; color: #17305c; } .hinweisbanner.wichtig { background: #fde3c8; color: #5c2c00; font-weight: 700; }
 .hinweisbanner button { flex: none; width: 34px; height: 34px; border: 0; background: none; color: inherit; font-size: 22px; line-height: 1; }
@@ -834,3 +825,6 @@ table.eng.umbr th, table.eng.umbr td { padding-left: 3px; padding-right: 3px; } 
 .pwbox { margin-top: 12px; padding: 12px; border: 1px solid var(--linie); border-radius: 10px; } .pwbox p { margin: 4px 0; } .pwbox code { font-size: 18px; font-weight: 700; user-select: all; }
 .stunden { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 8px; }
 .zurliste { margin: 8px 0; padding: 0; list-style: none; font-size: 13.5px; } .zurliste li { padding: 3px 0; }
+
+/* Sehr schmale Handys: Vereinsname neben vier Symbolen nicht abschneiden */
+@media (max-width: 340px) { header { font-size: 14px; } }

@@ -406,7 +406,8 @@ const TABS = [
 
 async function render() {
   $('#app').innerHTML = `
-    <header><span class="vname">${esc(VEREIN)}<a class="shopknopf" href="${SHOP_URL}" target="_blank" rel="noopener" aria-label="Vereinsshop bei JAKO" title="Vereinsshop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></a></span><span class="kopfknoepfe">
+    <header><span class="vname">${esc(VEREIN)}</span><span class="kopfknoepfe">
+      <a class="profilknopf" href="${SHOP_URL}" target="_blank" rel="noopener" aria-label="Vereinsshop bei JAKO" title="Vereinsshop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><span class="lbl">Shop</span></a>
       <button class="profilknopf ${S.tab === 'mitglieder' ? 'an' : ''}" data-tab="mitglieder" aria-label="Mitglieder"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.7 2.9-6 6.5-6s6.5 2.3 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2c3 .2 5 2.2 5 5.3"/></svg><span class="lbl">Mitglieder</span></button>
       <button class="profilknopf ${S.tab === 'profil' ? 'an' : ''}" data-tab="profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span class="lbl">Profil</span></button>
       ${S.ich.admin ? `<button class="profilknopf ${S.tab === 'admin' ? 'an' : ''}" data-tab="admin" aria-label="Admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 2.8v5.4c0 4.6-3 8-7.5 9.8-4.5-1.8-7.5-5.2-7.5-9.8V5.8z"/><path d="M8.8 12l2.3 2.3 4.2-4.5"/></svg><span class="lbl">Admin</span></button>` : ''}</span></header>
