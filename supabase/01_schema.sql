@@ -1067,3 +1067,17 @@ grant all on public.abwesenheit_gruende to service_role;
 -- Die Spalten abwesenheiten.grund und verfuegbarkeit.notiz bleiben leer (für alle lesbar).
 
 -- v99: Hallen-Tipps aus der App entfernt; die (leere) Tabelle hallen_notizen bleibt bestehen.
+
+-- v108: Admin-Tab, wer hat Push eingeschaltet (nur Admin; gibt keine Endpunkte oder Schlüssel heraus)
+create or replace function public.push_uebersicht()
+returns table (profile_id uuid, geraete integer, seit timestamptz, typen text[])
+language sql stable security definer set search_path to 'public' as $$
+  select a.profile_id, count(*)::int, min(a.created_at),
+    array_agg(distinct case when a.endpoint like 'https://web.push.apple.com/%' then 'Apple'
+      when a.endpoint like 'https://fcm.googleapis.com/%' then 'Android/Chrome'
+      when a.endpoint like '%mozilla.com/%' then 'Firefox'
+      when a.endpoint like '%.notify.windows.com/%' then 'Windows' else 'Sonstiges' end)
+  from push_abos a where (select ist_admin()) group by a.profile_id;
+$$;
+revoke all on function public.push_uebersicht() from public, anon;
+grant execute on function public.push_uebersicht() to authenticated;

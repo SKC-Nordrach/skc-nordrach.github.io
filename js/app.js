@@ -132,7 +132,7 @@ async function pruef(res, ok) {
 // kat: Kategorie, die jeder unter 👤 → Push abschalten kann (ohne kat geht die Nachricht immer raus)
 const PUSH_KATEGORIEN = [['training', 'Trainingsumfrage am Sonntag'], ['training_ergebnis', 'Erinnerung, das Trainingsergebnis einzutragen'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Erinnerung zum Zu-/Absagen (Montag)'],
   ['news', 'Nachrichten und Abstimmungen'], ['ergebnisse', 'Ergebnisse und Bestleistungen'], ['termine', 'Vereinstermine'], ['geburtstag', 'Geburtstage und Jubiläen']];
-// Push-Arten, die der Admin unter Verwaltung vereinsweit abschalten kann (einstellungen.push_aus)
+// Push-Arten, die der Admin im Admin-Tab vereinsweit abschalten kann (einstellungen.push_aus)
 const PUSH_ARTEN = [
   ['Automatisch', [['training', 'Trainingsumfrage (Sonntag 12 Uhr)'], ['training_ergebnis', 'Trainingsergebnis eintragen (1 Stunde nach Trainingsbeginn)'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Montags-Erinnerung zum Zu-/Absagen'],
     ['spieltag', 'Spieltags-Ansage um 7 Uhr (Wetter, Fahrzeit)'], ['stau', 'Stau-Hinweis vor Auswärtsfahrten'], ['geburtstag', 'Geburtstage und Jubiläen'], ['aufgaben', 'Erinnerung an fällige Aufgaben']]],
@@ -145,7 +145,7 @@ const PUSH_ARTEN = [
 async function pushSchalterHtml() {
   if (!S.ich.admin) return '';
   const aus = new Set((await sb.from('einstellungen').select('wert').eq('schluessel', 'push_aus').maybeSingle()).data?.wert ?? []);
-  return `<details class="karte" id="pushSchalter"><summary>🔔 Push-Benachrichtigungen (nur Admin)${aus.size ? ` · ${aus.size} aus` : ''}</summary>
+  return `<details class="karte" id="pushSchalter"><summary>🔔 Push-Arten vereinsweit${aus.size ? ` · ${aus.size} aus` : ''}</summary>
     <p class="klein">Abgeschaltete Arten verschickt die App an niemanden mehr, egal was der Einzelne unter Profil → Push gewählt hat. Der Test-Push geht immer.</p>
     ${PUSH_ARTEN.map(([g, l]) => `<p class="klein fett">${g}</p>${l.map(([k, t]) => `<div class="pushzeile"><label class="check"><input type="checkbox" data-pushart="${k}" ${aus.has(k) ? '' : 'checked'}> ${t}</label>${PUSH_MANUELL.includes(k) ? `<button type="button" class="btn zweit klein" data-pushjetzt="${k}">Jetzt senden</button>` : ''}</div>`).join('')}`).join('')}
     <p class="klein">„Jetzt senden“ löst die automatische Nachricht sofort aus, mit dem Inhalt, den sie zur geplanten Zeit hätte, auch wenn sie oben abgeschaltet ist. Trainingsumfrage: für den nächsten Dienstag; Erinnerung: Spiele von morgen; Spieltags-Ansage: Spiele von heute.</p></details>`;
@@ -166,7 +166,7 @@ function bindePushSchalter() {
   document.querySelectorAll('[data-pushart]').forEach(c => c.onchange = async () => {
     const aus = [...document.querySelectorAll('[data-pushart]')].filter(x => !x.checked).map(x => x.dataset.pushart);
     await pruef(sb.from('einstellungen').upsert({ schluessel: 'push_aus', wert: aus, geaendert: new Date().toISOString(), geaendert_von: S.ich.id }), c.checked ? 'Eingeschaltet' : 'Abgeschaltet');
-    const sum = $('#pushSchalter summary'); if (sum) sum.textContent = `🔔 Push-Benachrichtigungen (nur Admin)${aus.length ? ` · ${aus.length} aus` : ''}`;
+    const sum = $('#pushSchalter summary'); if (sum) sum.textContent = `🔔 Push-Arten vereinsweit${aus.length ? ` · ${aus.length} aus` : ''}`;
   });
 }
 // art: Push-Art (PUSH_ARTEN)
@@ -358,12 +358,13 @@ async function render() {
   $('#app').innerHTML = `
     <header><span class="vname">${esc(VEREIN)}<a class="shopknopf" href="${SHOP_URL}" target="_blank" rel="noopener" aria-label="Vereinsshop bei JAKO" title="Vereinsshop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></a></span><span class="kopfknoepfe">
       <button class="profilknopf ${S.tab === 'mitglieder' ? 'an' : ''}" data-tab="mitglieder" aria-label="Mitglieder"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.7 2.9-6 6.5-6s6.5 2.3 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2c3 .2 5 2.2 5 5.3"/></svg><span class="lbl">Mitglieder</span></button>
-      <button class="profilknopf ${S.tab === 'profil' ? 'an' : ''}" data-tab="profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span class="lbl">Profil</span></button></span></header>
+      <button class="profilknopf ${S.tab === 'profil' ? 'an' : ''}" data-tab="profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span class="lbl">Profil</span></button>
+      ${S.ich.admin ? `<button class="profilknopf ${S.tab === 'admin' ? 'an' : ''}" data-tab="admin" aria-label="Admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 2.8v5.4c0 4.6-3 8-7.5 9.8-4.5-1.8-7.5-5.2-7.5-9.8V5.8z"/><path d="M8.8 12l2.3 2.3 4.2-4.5"/></svg><span class="lbl">Admin</span></button>` : ''}</span></header>
     ${updateHtml()}<main id="inhalt"><p class="laden">Lädt …</p></main>
     <nav>${TABS.map(([id, t, i]) => `<button data-tab="${id}" class="${S.tab === id ? 'an' : ''}"><span>${i}</span>${t}</button>`).join('')}</nav>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub.profil = null; S.sub.mitglied = null; scrollTo(0, 0); render(); });
   bindeUpdate();
-  const views = { news, training, spiele, schnitt, kasse: schnitt, einsatz: termineTab, profil, mitglieder };
+  const views = { news, training, spiele, schnitt, kasse: schnitt, einsatz: termineTab, profil, mitglieder, ...(S.ich.admin ? { admin: adminTab } : {}) };
   try { await (views[S.tab] ?? news)(); } catch (e) { console.error(e); $('#inhalt').innerHTML = `<p class="fehlertext">Fehler: ${esc(e.message)}</p>`; }
 }
 const inhalt = html => { $('#inhalt').innerHTML = html; };
@@ -3577,7 +3578,7 @@ async function saisonwechsel() {
     ['fahrgeld', `Fahrgeld Rückrunde ${alte} ausgezahlt`, null, 'Kasse → Fahrgeld → Rückrunde'],
     ['tippspiel', `Tippspiel-Sieger ${alte} steht fest`, [...S.sieger.values()].some(l => l.includes(alte)) ? 'Sieger ist eingetragen 🏆' : null, 'Wird 3 Tage nach dem letzten Spiel automatisch ermittelt'],
     ['jhv', `Saisonbericht ${alte} für die Jahreshauptversammlung erstellt`, null, 'Unten: Bericht für die Jahreshauptversammlung'],
-    ['sicherung', 'Datensicherung als Excel heruntergeladen und aufbewahrt', null, 'Daten → Aktuellen Stand als Excel'],
+    ['sicherung', 'Datensicherung als Excel heruntergeladen und aufbewahrt', null, 'Datensicherung → Aktuellen Stand als Excel'],
     ['mitglieder', 'Mitglieder geprüft: Aktiv/Passiv, Stammmannschaft, Ämter', null, '👥 Mitglieder'],
     ['training', 'Trainingszeiten und feste Trainingsplätze geprüft', null, 'Verwaltung → Mitglied → Fester Trainingsplatz'],
   ];
@@ -3714,67 +3715,25 @@ async function jhvBericht(saison) {
   speichern(doc, `Saisonbericht_${saison.replace('/', '-')}_${dateiDatum()}.pdf`);
 }
 
-async function verwaltung() {
-  const orte = await pruef(sb.from('spielorte').select('*').order('name'));
-  const pushSchalter = await pushSchalterHtml();
-  const fehler = (await sb.from('fehler_log').select('*').order('zeit', { ascending: false }).limit(50)).data ?? [];
-  inhalt(`<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">⚙️ Verwaltung</h2>
-    <div class="gruppe-titel">Spielbetrieb</div>
-    <div class="karte menue"><a href="#" id="zuBerichten"><span class="ic">📥</span><span class="t">Spielberichte<br><span class="klein">PDFs hochladen, prüfen und speichern</span></span><span class="pfeil">›</span></a></div>
-    <details class="karte"><summary>📍 Spielorte (${orte.length})</summary>
-      <input type="search" id="ortSuche" placeholder="Spielort suchen (Name oder Ort) …">
-      ${orte.map(o => `<form class="ortForm" data-ort="${o.id}" data-such="${esc((o.name + ' ' + o.adresse).toLowerCase())}"><strong>${esc(o.name)}</strong>
-        <input name="adresse" value="${esc(o.adresse)}">
-        <input name="telefon" type="tel" placeholder="Telefon" value="${esc(o.telefon ?? '')}">
-        <div class="zwei"><label>km einfach<input name="km" type="number" step="0.1" value="${o.km_einfach}"></label>
-        <label>Min. einfach<input name="min" type="number" value="${o.minuten_einfach}"></label></div>
-        <button class="btn klein zweit">Speichern</button></form>`).join('')}
-      <form id="neuOrt"><strong>Neuer Spielort</strong><input name="name" placeholder="Name" required><input name="adresse" placeholder="Adresse"><input name="telefon" type="tel" placeholder="Telefon">
-        <div class="zwei"><input name="km" type="number" step="0.1" placeholder="km einfach"><input name="min" type="number" placeholder="Min. einfach"></div>
-        <button class="btn klein">Anlegen</button></form></details>
-    ${sportleitung() ? `<details class="karte"><summary>🗓️ Spielplan importieren</summary>
-      <p class="klein">Eine Zeile pro Spiel, getrennt mit Semikolon oder Tab (direkt aus Excel kopierbar):<br>
-      <code>Spieltag;Datum;Uhrzeit;Mannschaft;Heim/Auswärts;Gegner;Spielort</code><br>
-      Mannschaft als 1, 2, 3 oder „Männer 1“, „Mixed 1“, „Mixed 2“. Spielort genau wie in der Spielort-Liste, bei Heimspielen leer lassen.</p>
-      <textarea id="csv" rows="6" placeholder="8;12.12.2026;15:30;1;Auswärts;SG Lahr 1;Ninepin Kegelcenter Lahr"></textarea>
-      <label class="check"><input type="checkbox" id="csvErsetzen"> Vorhandenen Spielplan vorher löschen (Aufstellungen gehen verloren)</label>
-      <button class="btn" id="csvImport">Importieren</button></details>` : ''}
-    <div class="gruppe-titel">Daten</div>
-    ${pushSchalter}
-    <details class="karte" id="fehlerBox"><summary>🐞 Fehlerprotokoll (${fehler.length}${fehler.length === 50 ? '+' : ''})</summary>
+// ----- Bausteine für Verwaltung (Amtsträger) und Admin-Tab -----
+const ladeFehler = async () => (await sb.from('fehler_log').select('*').order('zeit', { ascending: false }).limit(50)).data ?? [];
+const fehlerHtml = fehler => `<details class="karte" id="fehlerBox"><summary>🐞 Fehlerprotokoll (${fehler.length}${fehler.length === 50 ? '+' : ''})</summary>
       <p class="klein">Stürzt die App bei einem Mitglied ab, landet die Fehlermeldung hier, mit Version, Bereich und Gerät, ohne Inhalte. Je Sitzung höchstens 5 Meldungen; Funklöcher werden nicht gemeldet.</p>
       ${fehler.length ? fehler.map(f => `<div class="fehlerz"><b>${esc(f.meldung)}</b><small>${f.zeit ? new Date(f.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : 'gerade eben'} · v${esc(f.version)} · ${esc(f.seite || '–')} · ${esc(person(f.profile_id) ? person(f.profile_id).vorname : 'unbekannt')} · ${esc(geraetKurz(f.geraet))}</small>
-        ${f.stack ? `<details><summary class="klein">Details</summary><pre>${esc(f.stack)}</pre></details>` : ''}</div>`).join('') + '<button class="btn zweit klein" id="fehlerLeeren">Protokoll leeren</button>' : '<p class="klein">Keine Fehler gemeldet.</p>'}</details>
-    <div class="karte"><h3>Datensicherung</h3>
+        ${f.stack ? `<details><summary class="klein">Details</summary><pre>${esc(f.stack)}</pre></details>` : ''}</div>`).join('') + '<button class="btn zweit klein" id="fehlerLeeren">Protokoll leeren</button>' : '<p class="klein">Keine Fehler gemeldet.</p>'}</details>`;
+function bindeFehler(neu) {
+  $('#fehlerLeeren')?.addEventListener('click', async () => {
+    if (!confirm('Fehlerprotokoll leeren?')) return;
+    await pruef(sb.from('fehler_log').delete().gte('id', 0), 'Geleert'); neu();
+  });
+}
+const sicherungHtml = () => `<div class="karte"><h3>Datensicherung</h3>
       <p class="klein">Automatisch jeden Sonntag nachts, die letzten 12 bleiben erhalten.</p>
       <details class="hilfe"><summary>ℹ️ Was schützt die Sicherung?</summary><p class="klein">Jede Sicherung lässt sich als Excel-Datei herunterladen. Die Sicherungen liegen in derselben Datenbank; sie schützen vor versehentlichem Löschen, aber nicht vor dem Verlust des ganzen Projekts. Deshalb zusätzlich am Saisonende eine Excel-Datei herunterladen und aufheben.</p></details>
       <div id="sicherungsliste" class="klein grau">Sicherungen werden geladen …</div>
       <div class="knopfreihe"><button class="btn zweit klein" id="sicherungJetzt">Jetzt sichern</button>
-      <button class="btn zweit klein" id="backup">Aktuellen Stand als Excel</button></div></div>
-    <div class="gruppe-titel">Verein</div>
-    <div id="swBox"></div>
-    <div class="karte"><h3>📑 Bericht für die Jahreshauptversammlung</h3>
-      <p class="klein">PDF mit allem Wichtigen einer Saison: Bilanz und Tabellenplatz jeder Mannschaft, Schnittliste, Bestleistungen, Trainingsbeteiligung, Arbeitseinsätze, Kasse, Tippspiel und Jubilare.</p>
-      <label>Saison<select id="jhvSaison">${[0, 1, 2].map(i => saisonVon(new Date(Date.now() - i * 365 * 864e5))).map(x => `<option>${x}</option>`).join('')}</select></label>
-      ${pdfKnopf('jhvPdf')}</div>
-    <p class="klein">Mitglieder freigeben, anlegen und bearbeiten: oben im Bereich 👥 Mitglieder.</p>`);
-  bindePdf('jhvPdf', () => jhvBericht($('#jhvSaison').value));
-  saisonwechsel();
-  $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
-  $('#zuBerichten').onclick = e => { e.preventDefault(); S.tab = 'schnitt'; S.sub.schnitt = 'berichte'; render(); scrollTo(0, 0); };
-  document.querySelectorAll('.ortForm').forEach(f => f.onsubmit = async e => {
-    e.preventDefault(); const d = formDaten(f);
-    await pruef(sb.from('spielorte').update({ adresse: d.adresse, telefon: (d.telefon ?? '').trim(), km_einfach: +d.km || 0, minuten_einfach: +d.min || 0 }).eq('id', +f.dataset.ort), 'Gespeichert');
-  });
-  const ortSuche = $('#ortSuche');
-  if (ortSuche) ortSuche.oninput = () => {
-    const q = ortSuche.value.trim().toLowerCase();
-    document.querySelectorAll('.ortForm').forEach(f => f.classList.toggle('versteckt', !!q && !f.dataset.such.includes(q)));
-  };
-  $('#neuOrt').onsubmit = async e => {
-    e.preventDefault(); const d = formDaten(e.target);
-    await pruef(sb.from('spielorte').insert({ name: d.name.trim(), adresse: d.adresse, telefon: (d.telefon ?? '').trim(), km_einfach: +d.km || 0, minuten_einfach: +d.min || 0 }), 'Angelegt'); verwaltung();
-  };
+      <button class="btn zweit klein" id="backup">Aktuellen Stand als Excel</button></div></div>`;
+function bindeSicherung() {
   const ladeSicherungen = async () => {
     const el = $('#sicherungsliste'); if (!el) return;
     const l = await pruef(sb.from('sicherungen').select('id, am, groesse').order('am', { ascending: false })).catch(() => []);
@@ -3797,11 +3756,6 @@ async function verwaltung() {
     });
   };
   ladeSicherungen();
-  bindePushSchalter();
-  $('#fehlerLeeren')?.addEventListener('click', async () => {
-    if (!confirm('Fehlerprotokoll leeren?')) return;
-    await pruef(sb.from('fehler_log').delete().gte('id', 0), 'Geleert'); verwaltung();
-  });
   $('#sicherungJetzt')?.addEventListener('click', async e => {
     e.target.disabled = true;
     const { error } = await sb.rpc('sicherung_jetzt');
@@ -3827,6 +3781,102 @@ async function verwaltung() {
     } catch (e) { toast('Sicherung fehlgeschlagen: ' + e.message, true); }
     knopf.disabled = false; knopf.textContent = 'Aktuellen Stand als Excel';
   };
+}
+
+// ---------- Admin-Tab (nur Admin) ----------
+// Wer hat Push an? Die Funktion push_uebersicht() liefert nur dem Admin Daten und gibt keine Geräte-Adressen heraus.
+function pushWerHtml(abos, fehler) {
+  if (fehler) return `<details class="karte" open><summary>📲 Wer hat Push aktiviert?</summary><p class="fehlertext">Konnte nicht geladen werden: ${esc(fehler.message)}</p></details>`;
+  const je = new Map(abos.map(a => [a.profile_id, a]));
+  const mit = S.mitglieder.filter(m => m.konto && m.freigegeben), an = mit.filter(m => je.has(m.id)), aus = mit.filter(m => !je.has(m.id));
+  const ohne = S.mitglieder.filter(m => !m.konto).length;
+  const katAus = m => PUSH_KATEGORIEN.filter(([k]) => (m.push_aus ?? []).includes(k)).map(([, t]) => t);
+  const zeile = m => { const a = je.get(m.id), weg = katAus(m);
+    return `<a href="#" class="liste-zeile" data-zumitglied="${m.id}"><span class="mitte2"><strong>${esc(m.nachname)} ${esc(m.vorname)}</strong>
+      ${a ? `<span class="klein">${a.geraete > 1 ? `${a.geraete} Geräte · ` : ''}${a.typen.map(esc).join(', ')} · seit ${new Date(a.seit).toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
+      ${weg.length ? `<span class="klein orangetext">Selbst abgewählt: ${weg.join(', ')}</span>` : ''}` : ''}</span>
+      <span class="badge ${a ? 'gruen' : 'grau'}">${a ? 'an' : 'aus'}</span></a>`; };
+  return `<details class="karte" id="pushWer"><summary>📲 Wer hat Push aktiviert? <span class="badge gruen">${an.length} von ${mit.length}</span></summary>
+    <h4>Eingeschaltet (${an.length})</h4>${an.map(zeile).join('') || '<p class="klein">Noch niemand.</p>'}
+    <h4>Nicht eingeschaltet (${aus.length})</h4>${aus.map(zeile).join('') || '<p class="klein">Alle haben Push an.</p>'}
+    <p class="klein grau">${ohne ? `Dazu ${ohne} Spieler ohne App-Konto, die kein Push bekommen können. ` : ''}Wer die App löscht oder Push in den Handy-Einstellungen sperrt, steht hier eventuell noch kurz als „an“: Die App merkt das erst bei einer der nächsten Nachrichten.</p></details>`;
+}
+async function adminTab() {
+  const [pushWer, pushArten, fehler] = await Promise.all([sb.rpc('push_uebersicht'), pushSchalterHtml(), ladeFehler(), ladeMitglieder()]);
+  const reihe = [...Object.keys(AEMTER)], rang = m => m.admin ? -1 : m.amt ? reihe.indexOf(m.amt) : 99;
+  const rechte = S.mitglieder.filter(m => m.admin || m.amt || m.rolle === 'vorstand').sort((a, b) => rang(a) - rang(b));
+  const wartend = S.mitglieder.filter(m => m.konto && !m.freigegeben).length;
+  const punkt = (id, ic, t, unter) => `<a href="#" data-admingeh="${id}"><span class="ic">${ic}</span><span class="t">${t}<br><span class="klein">${unter}</span></span><span class="pfeil">›</span></a>`;
+  inhalt(`<h2 class="seitentitel">🛡️ Admin</h2>
+    <div class="gruppe-titel">Push</div>
+    ${pushWerHtml(pushWer.data ?? [], pushWer.error)}
+    ${pushArten}
+    <div class="gruppe-titel">Mitglieder und Rechte</div>
+    <details class="karte" id="adminRechte"><summary>🔑 Ämter und Admin-Rechte (${rechte.length})</summary>
+      ${rechte.map(m => `<a href="#" class="liste-zeile" data-zumitglied="${m.id}"><span class="mitte2"><strong>${esc(m.nachname)} ${esc(m.vorname)}</strong><span class="klein">${esc(amtText(m))}</span></span><span class="pfeil">›</span></a>`).join('')}
+      <p class="klein">Antippen, um Amt oder Admin-Haken beim Mitglied zu ändern.</p></details>
+    <div class="karte menue">${punkt('mitglieder', '👥', 'Mitglieder', wartend ? `<span class="orangetext">${wartend} ${wartend === 1 ? 'wartet' : 'warten'} auf Freigabe</span>` : 'Freigeben, anlegen, bearbeiten')}
+      ${punkt('verwaltung', '⚙️', 'Verwaltung', 'Spielberichte, Spielorte, Spielplan, Saisonwechsel')}</div>
+    <div class="gruppe-titel">Daten und Technik</div>
+    ${fehlerHtml(fehler)}
+    ${sicherungHtml()}`);
+  bindePushSchalter(); bindeFehler(adminTab); bindeSicherung();
+  document.querySelectorAll('[data-zumitglied]').forEach(a => a.onclick = e => { e.preventDefault(); S.tab = 'mitglieder'; S.sub.mitglied = a.dataset.zumitglied; scrollTo(0, 0); render(); });
+  document.querySelectorAll('[data-admingeh]').forEach(a => a.onclick = e => { e.preventDefault(); const v = a.dataset.admingeh === 'verwaltung';
+    S.tab = v ? 'profil' : 'mitglieder'; S.sub.profil = v ? 'verwaltung' : null; S.sub.mitglied = null; scrollTo(0, 0); render(); });
+}
+
+async function verwaltung() {
+  const orte = await pruef(sb.from('spielorte').select('*').order('name'));
+  const fehler = S.ich.admin ? [] : await ladeFehler();
+  inhalt(`<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">⚙️ Verwaltung</h2>
+    <div class="gruppe-titel">Spielbetrieb</div>
+    <div class="karte menue"><a href="#" id="zuBerichten"><span class="ic">📥</span><span class="t">Spielberichte<br><span class="klein">PDFs hochladen, prüfen und speichern</span></span><span class="pfeil">›</span></a></div>
+    <details class="karte"><summary>📍 Spielorte (${orte.length})</summary>
+      <input type="search" id="ortSuche" placeholder="Spielort suchen (Name oder Ort) …">
+      ${orte.map(o => `<form class="ortForm" data-ort="${o.id}" data-such="${esc((o.name + ' ' + o.adresse).toLowerCase())}"><strong>${esc(o.name)}</strong>
+        <input name="adresse" value="${esc(o.adresse)}">
+        <input name="telefon" type="tel" placeholder="Telefon" value="${esc(o.telefon ?? '')}">
+        <div class="zwei"><label>km einfach<input name="km" type="number" step="0.1" value="${o.km_einfach}"></label>
+        <label>Min. einfach<input name="min" type="number" value="${o.minuten_einfach}"></label></div>
+        <button class="btn klein zweit">Speichern</button></form>`).join('')}
+      <form id="neuOrt"><strong>Neuer Spielort</strong><input name="name" placeholder="Name" required><input name="adresse" placeholder="Adresse"><input name="telefon" type="tel" placeholder="Telefon">
+        <div class="zwei"><input name="km" type="number" step="0.1" placeholder="km einfach"><input name="min" type="number" placeholder="Min. einfach"></div>
+        <button class="btn klein">Anlegen</button></form></details>
+    ${sportleitung() ? `<details class="karte"><summary>🗓️ Spielplan importieren</summary>
+      <p class="klein">Eine Zeile pro Spiel, getrennt mit Semikolon oder Tab (direkt aus Excel kopierbar):<br>
+      <code>Spieltag;Datum;Uhrzeit;Mannschaft;Heim/Auswärts;Gegner;Spielort</code><br>
+      Mannschaft als 1, 2, 3 oder „Männer 1“, „Mixed 1“, „Mixed 2“. Spielort genau wie in der Spielort-Liste, bei Heimspielen leer lassen.</p>
+      <textarea id="csv" rows="6" placeholder="8;12.12.2026;15:30;1;Auswärts;SG Lahr 1;Ninepin Kegelcenter Lahr"></textarea>
+      <label class="check"><input type="checkbox" id="csvErsetzen"> Vorhandenen Spielplan vorher löschen (Aufstellungen gehen verloren)</label>
+      <button class="btn" id="csvImport">Importieren</button></details>` : ''}
+    ${S.ich.admin ? '<p class="klein">Push, Fehlerprotokoll und Datensicherung findest du oben unter 🛡️ Admin.</p>' : '<div class="gruppe-titel">Daten</div>'}
+    ${S.ich.admin ? '' : fehlerHtml(fehler) + sicherungHtml()}
+    <div class="gruppe-titel">Verein</div>
+    <div id="swBox"></div>
+    <div class="karte"><h3>📑 Bericht für die Jahreshauptversammlung</h3>
+      <p class="klein">PDF mit allem Wichtigen einer Saison: Bilanz und Tabellenplatz jeder Mannschaft, Schnittliste, Bestleistungen, Trainingsbeteiligung, Arbeitseinsätze, Kasse, Tippspiel und Jubilare.</p>
+      <label>Saison<select id="jhvSaison">${[0, 1, 2].map(i => saisonVon(new Date(Date.now() - i * 365 * 864e5))).map(x => `<option>${x}</option>`).join('')}</select></label>
+      ${pdfKnopf('jhvPdf')}</div>
+    <p class="klein">Mitglieder freigeben, anlegen und bearbeiten: oben im Bereich 👥 Mitglieder.</p>`);
+  bindePdf('jhvPdf', () => jhvBericht($('#jhvSaison').value));
+  saisonwechsel();
+  $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
+  $('#zuBerichten').onclick = e => { e.preventDefault(); S.tab = 'schnitt'; S.sub.schnitt = 'berichte'; render(); scrollTo(0, 0); };
+  document.querySelectorAll('.ortForm').forEach(f => f.onsubmit = async e => {
+    e.preventDefault(); const d = formDaten(f);
+    await pruef(sb.from('spielorte').update({ adresse: d.adresse, telefon: (d.telefon ?? '').trim(), km_einfach: +d.km || 0, minuten_einfach: +d.min || 0 }).eq('id', +f.dataset.ort), 'Gespeichert');
+  });
+  const ortSuche = $('#ortSuche');
+  if (ortSuche) ortSuche.oninput = () => {
+    const q = ortSuche.value.trim().toLowerCase();
+    document.querySelectorAll('.ortForm').forEach(f => f.classList.toggle('versteckt', !!q && !f.dataset.such.includes(q)));
+  };
+  $('#neuOrt').onsubmit = async e => {
+    e.preventDefault(); const d = formDaten(e.target);
+    await pruef(sb.from('spielorte').insert({ name: d.name.trim(), adresse: d.adresse, telefon: (d.telefon ?? '').trim(), km_einfach: +d.km || 0, minuten_einfach: +d.min || 0 }), 'Angelegt'); verwaltung();
+  };
+  if (!S.ich.admin) { bindeFehler(verwaltung); bindeSicherung(); }
   if ($('#csvImport')) $('#csvImport').onclick = async () => {
     const orte = await pruef(sb.from('spielorte').select('*'));
     const { zeilen, fehler } = parseSpielplanCsv($('#csv').value, orte);

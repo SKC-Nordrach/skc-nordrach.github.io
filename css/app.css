@@ -814,3 +814,6 @@ table.eng.umbr th, table.eng.umbr td { padding-left: 3px; padding-right: 3px; } 
 .jahr-abschnitt h3 { margin: 0; color: var(--blau); } .jahr-abschnitt small { color: var(--grau); font-size: 12.5px; text-align: right; }
 .jahr-abschnitt.training { border-color: var(--orange); } .jahr-abschnitt.training h3, .kacheln.training .kachel strong { color: var(--orange); }
 .traus { display: grid; gap: 8px; margin: 4px 0 10px; } .traus .btn { margin: 0; width: 100%; text-align: left; }
+
+/* Admin-Tab */
+#pushWer h4 { margin: 14px 0 2px; } #pushWer .badge { flex: none; }
