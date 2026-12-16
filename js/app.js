@@ -1,4 +1,4 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
+import { createClient } from './supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN } from './config.js';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
          schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung } from './logic.js';
@@ -13,6 +13,19 @@ import { symbol, symboleAn, ohneSymbol, paarung, gegnerLogo } from './design.js'
 import { neuesPdf, tabelle, ueberschrift, absatz, speichern, titel, bild, NAVY, BLAU, GRAU, HELL, LINIE } from './pdf.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ----- Schnellstart: erste Anzeige aus den zuletzt geladenen Daten dieses Geräts -----
+// Der Service Worker legt gelesene Daten in diesem Cache ab (Name muss zu DATEN in sw.js passen).
+// Solange SCHNELL.an gilt, kommen Abfragen nur von dort; fehlt etwas, wird normal geladen.
+const DATEN_CACHE = 'skc-daten-2', NICHT_DA = 'nicht im Gerätespeicher';
+const SCHNELL = { an: false };
+{ const normal = sb.rest.fetch;
+  sb.rest.fetch = async (url, opt) => {
+    if (!SCHNELL.an || (opt?.method ?? 'GET') !== 'GET') return normal(url, opt);
+    const r = await (await caches.open(DATEN_CACHE)).match(String(url), { ignoreVary: true });
+    if (!r) throw new Error(NICHT_DA);
+    return r;
+  }; }
 
 // ----- Fehlerprotokoll: Abstürze landen (ohne persönliche Inhalte) in der Tabelle fehler_log -----
 const FEHLER_GEMELDET = new Set();
@@ -57,7 +70,7 @@ function gesperrt() {   // verhält sich wie eine Abfrage, die mit einer Meldung
   return p;
 }
 const funktion = (n, o) => S.ansicht ? Promise.resolve({ data: null, error: { message: NUR_ANSICHT } }) : sb.functions.invoke(n, o);
-const S = { session: null, ich: null, mitglieder: [], tab: 'news', sub: {}, cache: {}, entwurf: null, sieger: new Map(), update: false, ansicht: null, echt: null, banner: null };
+const S = { session: null, ich: null, mitglieder: [], tab: 'news', sub: {}, cache: {}, entwurf: null, sieger: new Map(), update: false, ansicht: null, echt: null, banner: null, vorab: null, geladen: 0 };
 
 // ---------- Darstellung (hell/dunkel) ----------
 const THEMA_KEY = 'skc-thema';
@@ -135,7 +148,7 @@ function toast(text, fehler = false) {
 }
 async function pruef(res, ok) {
   const { error, data } = await res;
-  if (error) { toast(error.message, true); throw error; }
+  if (error) { if (!error.message?.includes(NICHT_DA)) toast(error.message, true); throw error; }
   if (ok) toast(ok);
   return data;
 }
@@ -248,25 +261,62 @@ const dateiDatum = () => new Date().toISOString().slice(0, 10);
 // ---------- Start / Login ----------
 async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
-  const { data } = await sb.auth.getSession();
-  S.session = data.session;
-  sb.auth.onAuthStateChange((ev, session) => {
-    S.session = session;
-    if (ev === 'PASSWORD_RECOVERY') return zeigePasswortNeu();
-    if (ev === 'SIGNED_OUT') navigator.serviceWorker?.controller?.postMessage('daten-leeren');   // zwischengespeicherte Daten gehören zum Konto
-    if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') starteApp();
-  });
   const q = new URLSearchParams(location.search), tab = q.get('tab'), sub = q.get('sub');
   if (tab) S.tab = tab;
   const subKey = { training: 'training', schnitt: 'schnitt', kasse: 'kasse', einsatz: 'termine' }[tab];
   if (sub && subKey) S.sub[subKey] = sub;
   if (tab === 'profil' && q.get('seite')) S.sub.profil = q.get('seite');
-  starteApp();
+  const [schnell, { data, error }] = await Promise.all([zeigeSchnell(), sb.auth.getSession()]);
+  S.session = data.session;
+  sb.auth.onAuthStateChange((ev, session) => {
+    S.session = session;
+    if (ev === 'PASSWORD_RECOVERY') return zeigePasswortNeu();
+    if (ev === 'SIGNED_OUT') {   // zwischengespeicherte Daten gehören zum Konto
+      S.ich = null; zwischenWeg();
+      navigator.serviceWorker?.controller?.postMessage('daten-leeren'); globalThis.caches?.delete(DATEN_CACHE).catch(() => {});
+      return starteApp();
+    }
+    // Supabase meldet SIGNED_IN auch jedes Mal, wenn die App wieder in den Vordergrund kommt: dann nur leise auffrischen
+    const gleich = !!session && S.ich?.id === session.user.id || !!S.ansicht;
+    if (gleich && (ev === 'SIGNED_IN' || ev === 'TOKEN_REFRESHED')) { if (Date.now() - S.geladen > 30000) starteApp(true); }
+    else if (ev === 'SIGNED_IN') starteApp();
+  });
+  // Funkloch beim Erneuern der Anmeldung: gespeicherte Startseite stehen lassen, bei Netz meldet sich TOKEN_REFRESHED
+  if (schnell && !data.session && error?.name === 'AuthRetryableFetchError') return;
+  starteApp(schnell);
 }
+// Startseite sofort aus dem Gerätespeicher zeigen; true, wenn das geklappt hat
+async function zeigeSchnell() {
+  if (S.tab !== 'news' || location.hash.includes('access_token')) return false;
+  try {
+    const u = JSON.parse(localStorage.getItem(sb.auth.storageKey))?.user;
+    if (!u?.id || u.user_metadata?.pw_neu) return false;
+    SCHNELL.an = true;
+    const { data } = await ladeProfil(u.id);
+    if (!data?.freigegeben) return false;
+    const [vorab] = await Promise.all([ladeStart(u.id), ladeMitglieder(), ladeSieger(), ladeEinstellungen()]);
+    S.ich = S.echt = data; S.vorab = vorab;
+    await render();
+    return true;
+  } catch { S.ich = S.echt = null; return false; }
+  finally { SCHNELL.an = false; S.vorab = null; zwischenWeg(); }
+}
+const ladeProfil = id => sb.from('profiles').select('*').eq('id', id).single();
 
-async function starteApp() {
+// leise: Die App ist schon zu sehen, nur die Daten werden aufgefrischt (ohne „Lädt …“)
+async function starteApp(leise = false) {
+  leise = leise === true;   // wird auch direkt als Klick-Funktion benutzt
   if (!S.session) return zeigeLogin();
-  const { data } = await sb.from('profiles').select('*').eq('id', S.session.user.id).single();
+  S.geladen = Date.now();
+  const id = S.session.user.id, tab = S.tab;
+  // Alles gleichzeitig laden statt nacheinander
+  const vorab = tab === 'news' && !S.ansicht ? ladeStart(id) : null;
+  vorab?.catch(() => {});
+  const rest = Promise.all([ladeMitglieder(), ladeSieger(), ladeEinstellungen()]);
+  rest.catch(() => {});
+  const { data } = await ladeProfil(id);
+  if (leise && !data) return;   // Funkloch: Anzeige stehen lassen
+  const rechte = p => [p?.admin, p?.rolle, p?.amt, p?.freigegeben].join('|'), vorher = rechte(S.echt);
   S.ich = data; S.echt = data;
   if (S.session.user.user_metadata?.pw_neu && data) return zeigePasswortNeu('Der Admin hat dein Passwort zurückgesetzt. Wähle jetzt ein eigenes.');
   if (!S.ich?.freigegeben) {
@@ -274,13 +324,21 @@ async function starteApp() {
     funktion('push', { body: { typ: 'registrierung' } }).catch(() => {});
     return zeigeWarten();
   }
-  await Promise.all([ladeMitglieder(), ladeSieger(), ladeEinstellungen()]);
+  try { await rest; } catch (e) { if (leise) return; throw e; }
   if (S.ansicht) S.ich = ansichtPerson(S.ansicht);   // Sitzung wurde erneuert, Ansicht beibehalten
   nutzungMelden();
-  render();
+  if (S.tab === tab) S.vorab = vorab;
+  if (!leise || vorher !== rechte(data)) render();
+  else if (S.tab === tab && !inBearbeitung()) { zeigeHinweis(); if (tab === 'news') news({ leise: true }).catch(() => {}); else zeigeAnsicht(); }
+  else S.vorab = null;
   pruefeUpdate();
   if (!S.ich.einfuehrung_gesehen && !S.ansicht) zeigeEinfuehrung();
 }
+// Hat jemand auf der Seite gerade etwas angefangen? Dann nicht neu zeichnen.
+let beruehrt = false;
+for (const ev of ['input', 'change']) document.addEventListener(ev, e => { if (e.target.closest?.('#inhalt')) beruehrt = true; }, true);
+const inBearbeitung = () => beruehrt || !!document.activeElement?.closest?.('#inhalt input, #inhalt textarea, #inhalt select')
+  || !!document.querySelector('#inhalt .vpanel:not([hidden]), #inhalt details.mehr[open]');
 // Vereinsweite Einstellungen des Admins: Regeln (Beträge, Trainingszeiten) und Hinweisbanner
 async function ladeEinstellungen() {
   const { data } = await sb.from('einstellungen').select('schluessel, wert, geaendert').in('schluessel', ['regeln', 'banner']);
@@ -341,7 +399,7 @@ function zeigeEinfuehrung(schritt = 0) {
   $('#einfPush')?.addEventListener('click', async () => { await fertig(); S.tab = 'profil'; S.sub.profil = 'push'; render(); scrollTo(0, 0); });
 }
 async function ladeSieger() {
-  const { data } = await sb.rpc('tipp_sieger');
+  const { data } = await sb.rpc('tipp_sieger', {}, { get: true });   // GET, damit der Service Worker es zwischenspeichert
   S.sieger = new Map();
   for (const r of data ?? []) { if (!S.sieger.has(r.profile_id)) S.sieger.set(r.profile_id, []); S.sieger.get(r.profile_id).push(r.saison); }
 }
@@ -425,10 +483,14 @@ async function render() {
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub.profil = null; S.sub.mitglied = null; S.sub.admin = null; scrollTo(0, 0); render(); });
   bindeUpdate(); zeigeHinweis();
   const ae = $('#ansichtEnde'); if (ae) ae.onclick = () => setzeAnsicht(null);
+  await zeigeAnsicht();
+}
+async function zeigeAnsicht() {
   const views = { news, training, spiele, schnitt, kasse: schnitt, einsatz: termineTab, profil, mitglieder, ...(S.ich.admin ? { admin: adminTab } : {}) };
   try { await (views[S.tab] ?? news)(); } catch (e) { console.error(e); $('#inhalt').innerHTML = `<p class="fehlertext">Fehler: ${esc(e.message)}</p>`; }
 }
 const inhalt = html => {
+  beruehrt = false;
   const el = $('#inhalt'); el.innerHTML = html;
   const t = el.querySelector('.seitentitel');   // Überschrift von Unterseiten steht im orangen Balken
   if (t) { zeigeBalken(ohneSymbol(t.textContent), ''); t.remove(); } else zeigeBalken();
@@ -453,16 +515,38 @@ function reaktionHtml(nid, reak) {
     return `<button class="reak ${ich ? 'an' : ''}" data-reak="${nid}" data-emoji="${e}" title="${esc(l.map(x => nameP(x.profile_id).replace(/<[^>]+>/g, '')).join(', '))}">${e}<i>${l.length || ''}</i></button>`;
   }).join('')}</div>`;
 }
-async function news() {
-  const [liste, umfragen, stimmen, termine, antworten] = await Promise.all([
-    pruef(sb.from('news').select('*').order('created_at', { ascending: false }).limit(50)),
+// Alle Daten der Startseite in einer Runde, nichts wartet aufeinander
+async function ladeStart(id) {
+  const regel = trainingstag();
+  const [liste, umfragen, stimmen, termine, antworten, trTage, sp, verf, train, tabs, tipps, aufgaben, rb] = await Promise.all([
+    pruef(sb.from('news').select('*, reaktionen(news_id, profile_id, emoji)').order('created_at', { ascending: false }).limit(50)),
     pruef(sb.from('umfragen').select('*').order('created_at', { ascending: false }).limit(20)),
     pruef(sb.from('umfrage_stimmen').select('*')),
-    pruef(sb.from('termine').select('*').gte('beginn', new Date(Date.now() - 180 * 864e5).toISOString()).order('beginn')),
+    // nur das Datum, damit die Adresse den Tag über gleich bleibt und zwischengespeichert werden kann
+    pruef(sb.from('termine').select('*').gte('beginn', new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10)).order('beginn')),
     pruef(sb.from('termin_antworten').select('*')),
+    sb.from('training_tage').select('*').eq('regeltag', regel),
+    ladeSpiele(),
+    pruef(sb.from('verfuegbarkeit').select('*').eq('profile_id', id)),
+    pruef(sb.from('training').select('uhrzeit, datum').eq('profile_id', id).gte('datum', isoPlus(regel, -1)).lte('datum', isoPlus(regel, 4))),   // verlegt wird auf Mo–Sa
+    pruef(sb.from('liga_tabellen').select('mannschaft, spieltag, daten').eq('saison', saisonVon()).order('spieltag', { ascending: false })),
+    pruef(sb.from('tipps').select('spiel_id').eq('profile_id', id)),
+    sb.from('aufgaben').select('id, titel, faellig').eq('zustaendig', id).eq('erledigt', false).order('faellig'),
+    rueckblick(),
   ]);
-  const reak = liste.length ? await pruef(sb.from('reaktionen').select('news_id, profile_id, emoji').in('news_id', liste.map(n => n.id))) : [];
-  const start = await startHtml(termine, antworten);
+  if (trTage.error?.message?.includes(NICHT_DA) || aufgaben.error?.message?.includes(NICHT_DA)) throw trTage.error ?? aufgaben.error;
+  const tr = trainingAus(regel, trTage.data?.[0]);
+  return { liste, umfragen, stimmen, termine, antworten, tr, sp, verf, train: train.filter(t => t.datum === tr.tag), tabs, tipps, aufgaben: aufgaben.data ?? [], rb };
+}
+let newsLauf = 0;
+async function news({ leise = false } = {}) {
+  const tab = S.tab, lauf = ++newsLauf, laden = S.vorab ?? ladeStart(S.ich.id);
+  S.vorab = null;
+  const d = await laden;
+  if (S.tab !== tab || lauf !== newsLauf || (leise && inBearbeitung())) return;   // inzwischen woanders oder mitten in einer Eingabe
+  const { liste, umfragen, stimmen } = d;
+  const reak = liste.flatMap(n => n.reaktionen ?? []);
+  const start = startHtml(d);
   // Neue Bestleistungen der letzten 7 Tage oben hervorheben (nicht doppelt unter „Aktuelles“)
   const bestNeu = liste.filter(n => n.art === 'bestleistung' && Date.now() - new Date(n.created_at) < 7 * 864e5);
   const ohneBest = liste.filter(n => !bestNeu.includes(n));
@@ -548,13 +632,12 @@ function spieltagText(t, liste) {
 // ----- Wochenend-Rückblick: Ergebnisse des letzten Spieltags (bis 4 Tage danach auf der Startseite) -----
 async function rueckblick(tage = 4) {
   const ab = new Date(Date.now() - tage * 864e5).toISOString().slice(0, 10);
-  const ber = (await pruef(sb.from('spielberichte').select('*').gte('datum', ab).order('datum'))).filter(b => b.spieltag);
+  const ber = (await pruef(sb.from('spielberichte').select('*, ergebnisse(bericht_id, name, ges, gewertet)').gte('datum', ab).order('datum'))).filter(b => b.spieltag);
   if (!ber.length) return null;
   const letzter = ber[ber.length - 1], sa = saisonVon(letzter.datum);
   const tag = ber.filter(b => b.spieltag === letzter.spieltag && saisonVon(b.datum) === sa).sort((a, b) => a.mannschaft - b.mannschaft);
-  const erg = await pruef(sb.from('ergebnisse').select('bericht_id, name, ges, gewertet').in('bericht_id', tag.map(b => b.id)));
-  const zeilen = tag.map(b => {
-    const best = erg.filter(e => e.bericht_id === b.id && e.gewertet).sort((x, y) => y.ges - x.ges)[0];
+  const zeilen = tag.map(({ ergebnisse: erg, ...b }) => {
+    const best = (erg ?? []).filter(e => e.gewertet).sort((x, y) => y.ges - x.ges)[0];
     const st = b.mp_wir > b.mp_gegner ? 'S' : b.mp_wir < b.mp_gegner ? 'N' : 'U';
     return { ...b, st, best };
   });
@@ -571,16 +654,8 @@ function rueckblickHtml(rb) {
 }
 const rueckblickKurz = rb => rb.zeilen.map(x => `${MANNSCHAFTEN[x.mannschaft]} ${zahl1(x.mp_wir)}:${zahl1(x.mp_gegner)} ${{ S: 'Sieg', U: 'Unentschieden', N: 'Niederlage' }[x.st]}${x.best ? ` (⭐ ${schoenerName(x.best.name).split(' ')[0]} ${x.best.ges})` : ''}`).join(' · ');
 
-async function startHtml(termine = [], antworten = []) {
+function startHtml({ termine, antworten, tr, sp: { spiele: sp, orte, auf }, verf, train, tabs, tipps, aufgaben, rb }) {
   const jetzt = Date.now();
-  const tr = await ladeTrainingstag();
-  const [{ spiele: sp, orte, auf }, verf, train, tabs, tipps] = await Promise.all([
-    ladeSpiele(),
-    pruef(sb.from('verfuegbarkeit').select('*').eq('profile_id', S.ich.id)),
-    pruef(sb.from('training').select('uhrzeit').eq('datum', tr.tag).eq('profile_id', S.ich.id)),
-    pruef(sb.from('liga_tabellen').select('mannschaft, spieltag, daten').eq('saison', saisonVon()).order('spieltag', { ascending: false })),
-    pruef(sb.from('tipps').select('spiel_id').eq('profile_id', S.ich.id)),
-  ]);
   const kommend = sp.filter(s => s.anpfiff && new Date(s.anpfiff) > jetzt - 3 * 3600e3).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff));
   const meineAuf = auf.filter(a => a.profile_id === S.ich.id);
   const verfEcht = s => verf.find(v => v.saison === saisonVon(s.anpfiff) && v.spieltag === s.spieltag)?.status;
@@ -625,7 +700,7 @@ async function startHtml(termine = [], antworten = []) {
   const termOffen = termine.filter(t => new Date(t.beginn) > jetzt && !(t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt)
     && !antworten.some(a => a.termin_id === t.id && a.profile_id === S.ich.id));
   const bis7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
-  const meineAufg = vorstand() ? (await sb.from('aufgaben').select('id, titel, faellig').eq('zustaendig', S.ich.id).eq('erledigt', false).order('faellig')).data ?? [] : [];
+  const meineAufg = vorstand() ? aufgaben : [];
   const aufgBald = meineAufg.filter(a => !a.faellig || a.faellig <= bis7);
   const zeilen = [
     ...fehlt.map(s => `<div class="z"><i class="punkt"></i><span class="t">Spieltag ${s.spieltag} (${kurzTag(s.anpfiff)}) – kannst du?</span>
@@ -669,7 +744,6 @@ async function startHtml(termine = [], antworten = []) {
     });
     bindeAbsageForm(news);
   };
-  const rb = await rueckblick();
   return { html: `${spielKarte}${offen}${rb ? rueckblickHtml(rb) : ''}${kacheln}`, binde };
 }
 
@@ -928,6 +1002,9 @@ async function training() {
 async function ladeTrainingstag() {
   const regel = trainingstag();
   const { data } = await sb.from('training_tage').select('*').eq('regeltag', regel).maybeSingle();
+  return trainingAus(regel, data);
+}
+function trainingAus(regel, data) {
   S.tr = { regel, tag: data && !data.ausfall ? data.datum : regel, ausfall: !!data?.ausfall, hinweis: data?.hinweis ?? '', verlegt: !!data && !data.ausfall && data.datum !== regel };
   return S.tr;
 }

@@ -1,7 +1,7 @@
 // Service Worker: Offline-Grundgerüst und Push-Nachrichten
-const CACHE = 'skc-v119';
+const CACHE = 'skc-v120';
 const V = CACHE.slice(5);
-const DATEIEN = ['./', './index.html', `./css/app.css?v=${V}`, `./js/app.js?v=${V}`, './css/app.css', './js/app.js', './js/logic.js', './js/design.js', './js/config.js',
+const DATEIEN = ['./', './index.html', `./css/app.css?v=${V}`, `./js/app.js?v=${V}`, './css/app.css', './js/app.js', './js/supabase.js', './js/logic.js', './js/design.js', './js/config.js',
   './js/spielbericht.js', './js/pdf.js', './js/taktik.js', './js/ligaliste.js', './js/ligatabelle.js', './js/historie.js', './js/feste.js', './manifest.webmanifest', './icons/icon-192.png', './css/fonts/anton.woff2', './css/fonts/inter.woff2'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
@@ -11,14 +11,17 @@ self.addEventListener('activate', e => {
 });
 // Netz mit Zeitlimit, sonst Cache
 const mitZeitlimit = (p, ms) => Promise.race([p, new Promise((_, nein) => setTimeout(() => nein(new Error('zeit')), ms))]);
-const DATEN = 'skc-daten';
+const DATEN = 'skc-daten-2';   // Name muss zu DATEN_CACHE in js/app.js passen
+// Adressen mit sekundengenauer Uhrzeit kommen nie wieder vor: nicht ablegen, sonst wächst der Speicher ständig
+const EINMALIG = /T\d\d(:|%3A)\d\d(:|%3A)\d\d/i;
+const aufraeumen = async () => { const c = await caches.open(DATEN), k = await c.keys(); if (k.length > 150) await Promise.all(k.slice(0, k.length - 100).map(x => c.delete(x))); };
 self.addEventListener('message', e => { if (e.data === 'daten-leeren') caches.delete(DATEN); });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
   // Supabase-Daten (nur Lesen): erst Netz, bei Funkloch oder nach 5 s die zuletzt geladenen Daten dieses Geräts
   if (url.hostname.endsWith('.supabase.co') && url.pathname.startsWith('/rest/v1/')) {
-    const netz = fetch(e.request).then(r => { if (r.ok) { const k = r.clone(); caches.open(DATEN).then(c => c.put(e.request, k)); } return r; });
+    const netz = fetch(e.request).then(r => { if (r.ok && !EINMALIG.test(url.search)) { const k = r.clone(); caches.open(DATEN).then(c => c.put(e.request, k)); } return r; });
     e.respondWith(mitZeitlimit(netz, 5000).catch(() => caches.open(DATEN).then(c => c.match(e.request)).then(r => r || netz)));
     return;
   }
@@ -29,9 +32,10 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(n => { const k = n.clone(); caches.open(CACHE).then(c => c.put(e.request, k)); return n; })));
     return;
   }
-  // Startseite: erst Netz (damit Updates ankommen), nach 4 s oder offline aus dem Cache
+  // Startseite: erst Netz (damit Updates ankommen), nach 1,5 s oder offline aus dem Cache
+  e.waitUntil(aufraeumen().catch(() => {}));
   const netz = fetch(e.request, { cache: 'no-cache' }).then(r => { const k = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', k)); return r; });
-  e.respondWith(mitZeitlimit(netz, 4000).catch(() => caches.match('./index.html').then(r => r || netz)));
+  e.respondWith(mitZeitlimit(netz, 1500).catch(() => caches.match('./index.html').then(r => r || netz)));
 });
 
 self.addEventListener('push', e => {
