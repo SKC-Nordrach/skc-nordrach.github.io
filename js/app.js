@@ -1360,10 +1360,11 @@ function verkehrLage(s, o, v) {
   const beginn = new Date(s.anpfiff).getTime();
   if (!v || s.heim || !o || !s.anpfiff || Date.now() > beginn || beginn - new Date(v.stand) > 12 * 3600e3) return null;   // alter Stand, z. B. nach einer Spielverlegung
   const mehr = v.minuten - o.minuten_einfach, plan = abfahrt(s.anpfiff, o.minuten_einfach), neu = abfahrt(s.anpfiff, v.minuten);
-  return { mehr, stau: mehr >= VERKEHR_AB, plan, neu, frueher: neu < plan, min: v.minuten, stand: v.stand };
+  const sofort = neu <= new Date(v.stand);   // die frühere Abfahrtszeit war bei der Prüfung schon vorbei
+  return { mehr, stau: mehr >= VERKEHR_AB, plan, neu, sofort, frueher: neu < plan && !sofort, min: v.minuten, stand: v.stand };
 }
 const verkehrHtml = (l, o) => !l ? '' : l.stau
-  ? `<div class="verkehr stau">${symbol('warnung')}<div><b>Stau: ${l.mehr} Minuten länger</b><span>${l.frueher ? `Abfahrt ${fZeit(l.neu)} Uhr statt ${fZeit(l.plan)} Uhr` : 'Lieber etwas früher losfahren'}</span><small>${l.min} statt ${o.minuten_einfach} Min. · Stand ${fZeit(l.stand)} · TomTom</small></div></div>`
+  ? `<div class="verkehr stau">${symbol('warnung')}<div><b>Stau: ${l.mehr} Minuten länger</b><span>${l.sofort ? 'Am besten sofort losfahren' : l.frueher ? `Abfahrt ${fZeit(l.neu)} Uhr statt ${fZeit(l.plan)} Uhr` : 'Lieber etwas früher losfahren'}</span><small>${l.min} statt ${o.minuten_einfach} Min. · Stand ${fZeit(l.stand)} · TomTom</small></div></div>`
   : `<div class="verkehr frei">${symbol('haken')}<div><b>Kein Stau</b><small>Fahrzeit ${l.min} Min. · Stand ${fZeit(l.stand)} · TomTom</small></div></div>`;
 
 async function spiele() {

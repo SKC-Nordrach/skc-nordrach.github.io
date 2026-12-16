@@ -8,7 +8,7 @@
 //   berichte_neu: an den Vorstand, wenn neue Spielberichte zum Prüfen bereitliegen
 //   abruf_fehler: an den Vorstand, wenn der automatische Tabellenabruf fehlschlägt
 //   aufgaben:   täglich 8 Uhr, an Zuständige offener Aufgaben (2 Tage vorher und am Fälligkeitstag)
-//   stau:       alle 15 Minuten; 60 und 20 Min. vor der Abfahrt zu Auswärtsspielen Fahrzeit bei TomTom prüfen, ab 10 Min. mehr Push an die Aufgestellten; Ergebnis steht in der Tabelle verkehr (Anzeige unter „Aufstellung“)
+//   stau:       alle 15 Minuten; ab 60 Min. vor bis zur Abfahrt zu Auswärtsspielen Fahrzeit bei TomTom prüfen, ab 10 Min. mehr Push an die Aufgestellten; Ergebnis steht in der Tabelle verkehr (Anzeige unter „Aufstellung“)
 //   spieltag:   täglich 7 Uhr, an die Aufgestellten der heutigen Spiele (Treffpunkt/Abfahrt, Wetter, Fahrzeit laut TomTom)
 //   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
@@ -271,7 +271,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
         return antwort({ heute: tag, ergebnis });
       }
       if (body.typ === "stau") {
-        // alle 15 Minuten: vor Auswärtsfahrten die aktuelle Fahrzeit bei TomTom abfragen (60 und 20 Minuten vor der Abfahrt)
+        // alle 15 Minuten: vor Auswärtsfahrten die aktuelle Fahrzeit bei TomTom abfragen (60, 45, 30 und 15 Minuten vorher und zur Abfahrt)
         const key = Deno.env.get("TOMTOM_KEY");
         if (!key) return antwort({ fehler: "TOMTOM_KEY fehlt" }, 500);
         const jetzt = Date.now();
@@ -285,7 +285,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           const o = s.spielorte as unknown as { id: number; name: string; adresse: string; minuten_einfach: number; lat: number | null; lon: number | null };
           const plan = abfahrt(s.anpfiff, o.minuten_einfach ?? 0).getTime();
           const bis = (plan - jetzt) / 60000;
-          const stufe = body.spiel ? "test" : bis <= 20 && bis > -10 ? "b" : bis <= 60 && bis > 20 ? "a" : null;
+          const stufe = body.spiel ? "test" : bis <= 60 && bis > -7.5 ? String(Math.abs(Math.round(bis / 15) * 15)) : null;
           if (!stufe) continue;
           const { data: schon } = await admin.from("meldungen").select("schluessel").like("schluessel", `stau-${s.id}-%`);
           const merk = (schon ?? []).map((m) => m.schluessel);
@@ -305,15 +305,17 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           // Für die Anzeige unter „Aufstellung“ (alle Mitglieder), auch wenn kein Push nötig ist
           const { error: vFehler } = await admin.from("verkehr").upsert({ spiel_id: s.id, minuten: min, stand: new Date().toISOString() });
           if (vFehler) console.error("verkehr", vFehler.message);
-          const vorher = Math.max(0, ...merk.filter((k) => k.startsWith(`stau-${s.id}-a-`)).map((k) => Number(k.split("-").pop())));
+          // höchste Verzögerung, die schon per Push gemeldet wurde
+          const vorher = Math.max(0, ...merk.filter((k) => k.startsWith(`stau-${s.id}-push-`)).map((k) => Number(k.split("-").pop())));
           if (!body.spiel) await admin.from("meldungen").insert({ schluessel: `stau-${s.id}-${stufe}-${Math.max(0, mehr)}` });
-          // Push ab 10 Minuten mehr; in der zweiten Stufe nur, wenn es seit der ersten Meldung nochmal 10 Minuten schlimmer wurde
-          const melden = mehr >= 10 && (stufe !== "b" || vorher < 10 || mehr >= vorher + 10);
+          // Push ab 10 Minuten mehr; danach nur, wenn es seit der letzten Meldung nochmal 10 Minuten schlimmer wurde
+          const melden = mehr >= 10 && (vorher < 10 || mehr >= vorher + 10);
           const neu = new Date(Math.floor((new Date(s.anpfiff).getTime() - (60 + min) * 60000) / 900000) * 900000);
           const text = `Richtung ${o.name} brauchst du gerade etwa ${min} statt ${o.minuten_einfach} Minuten (${mehr} Min. mehr, TomTom). ` +
-            (neu.getTime() < plan ? `Besser schon um ${berlin(neu).zeit} Uhr losfahren statt ${berlin(new Date(plan)).zeit} Uhr.` : "Lieber etwas früher losfahren.");
+            (neu.getTime() <= jetzt ? "Am besten sofort losfahren." : neu.getTime() < plan ? `Besser schon um ${berlin(neu).zeit} Uhr losfahren statt ${berlin(new Date(plan)).zeit} Uhr.` : "Lieber etwas früher losfahren.");
           const an = (s.aufstellung ?? []).map((a: { profile_id: string }) => a.profile_id);
           if (body.test || body.spiel || !melden || !an.length) { ergebnis.push({ spiel: s.id, stufe, min, mehr, melden, an: an.length, text }); continue; }
+          await admin.from("meldungen").insert({ schluessel: `stau-${s.id}-push-${mehr}` });
           ergebnis.push({ spiel: s.id, stufe, mehr, ...(await sende(`🚗 Stau: ${MANNSCHAFTEN[s.mannschaft]} bei ${s.gegner}`, text, "./?tab=spiele", an)) });
         }
         return antwort({ ergebnis });
