@@ -62,7 +62,8 @@ async function bearbeite(body: any, test: boolean, admin: any): Promise<Response
     const { error: e4 } = await admin.from("meldungen").insert({ schluessel: `training-ergebnis-${b.iso}-${stunde}` });
     if (e4) { if (e4.code === "23505") return antwort({ stunde, schon_gesendet: true }); throw e4; }
 
-    webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") ?? "mailto:vorstand@example.com",
+    // Absenderangabe fest eingetragen: Apple lehnt den Wert aus dem Secret VAPID_SUBJECT ab (enthält Leerraum, BadJwtToken)
+    webpush.setVapidDetails("https://skc-nordrach.github.io",
       Deno.env.get("VAPID_PUBLIC_KEY")!, Deno.env.get("VAPID_PRIVATE_KEY")!);
     const nutzlast = JSON.stringify({ titel: "🎳 Trainingsergebnis eintragen",
       text: `Wie lief dein Training um ${stunde} Uhr? Trag dein Ergebnis kurz in der App ein.`, url: "./?tab=training&sub=schnitt" });

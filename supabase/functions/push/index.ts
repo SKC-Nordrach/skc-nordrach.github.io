@@ -74,8 +74,9 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
   const regel = async () => (await admin.rpc("training_regel")).data ?? { zeiten: [17, 18, 19, 20], max: 4 };
   // für das Push-Protokoll
   const protokoll = { art: String(body.art ?? body.typ ?? ""), quelle: req.headers.get("x-cron-secret") ? "automatisch" : body.jetzt === true ? "manuell" : "app", von: null as string | null };
+  // Absenderangabe fest eingetragen: Apple lehnt den Wert aus dem Secret VAPID_SUBJECT ab (enthält Leerraum, BadJwtToken)
   webpush.setVapidDetails(
-    Deno.env.get("VAPID_SUBJECT") ?? "mailto:vorstand@example.com",
+    "https://skc-nordrach.github.io",
     Deno.env.get("VAPID_PUBLIC_KEY")!,
     Deno.env.get("VAPID_PRIVATE_KEY")!,
   );
@@ -101,6 +102,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
       } catch (e) {
         gescheitert.add(a.profile_id);
         const code = (e as { statusCode?: number }).statusCode;
+        console.error("push abgelehnt", code ?? "ohne Status", String((e as { body?: string }).body ?? "").slice(0, 200));
         if (code === 404 || code === 410) { await admin.from("push_abos").delete().eq("endpoint", a.endpoint); entfernt++; }
         else fehler++;
       }
