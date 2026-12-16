@@ -24,6 +24,8 @@ details.karte > summary { font-weight: 700; cursor: pointer; color: var(--blau);
 details.karte[open] > summary { margin-bottom: 10px; }
 .meta, .klein { font-size: 14px; color: var(--grau); }
 .text { margin: 6px 0; white-space: normal; }
+.startbild { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; }
+#inhalt.wartet { pointer-events: none; }
 .leer, .laden { text-align: center; color: var(--grau); padding: 28px 8px; }
 .mitte { text-align: center; } .grau { color: var(--grau); } .rot { color: var(--rot); } .fett { font-weight: 700; }
 .zwischen { margin: 18px 4px 8px; color: var(--blau); }
