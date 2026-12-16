@@ -979,3 +979,11 @@ table.ligatab tr.ich td { box-shadow: none; } table.ligatab tr.ich td:first-chil
 /* Nebentexte etwas größer */
 .fakten small { font-size: 13.5px; line-height: 1.35; } .erg .w small { font-size: 13.5px; } .erg .z small { font-size: 12.5px; } .pa-mitte small { font-size: 13px; } .reihe small { font-size: 13px; }
 #trErgKarte .durchgang:first-child, .karte > h2 + #trErgForm .durchgang:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+
+/* Verkehrslage zur Halle unter „Aufstellung“ */
+.verkehr { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 2px; padding: 10px 12px; border-radius: 10px; }
+.verkehr .sym { flex: none; width: 24px; height: 24px; margin-top: 1px; }
+.verkehr b { display: block; font-weight: 700; font-size: 16px; } .verkehr span { display: block; font-size: 15px; } .verkehr small { display: block; font-size: 13px; color: var(--grau); margin-top: 2px; }
+.verkehr.stau { background: var(--orangebg); } .verkehr.stau b, .verkehr.stau .sym { color: var(--orange); }
+.verkehr.frei { background: var(--gruenbg); } .verkehr.frei b, .verkehr.frei .sym { color: var(--gruen); }
+.fakten s { color: var(--grau); font-size: 16px; text-decoration-thickness: 2px; }

@@ -1261,6 +1261,18 @@ const aufstReiter = () => {
 };
 const bindeAufstReiter = () => document.querySelectorAll('[data-aufst]').forEach(b => b.onclick = () => { S.sub.aufst = b.dataset.aufst; spiele(); });
 
+// Verkehrslage zur Halle (schreibt die Stau-Prüfung in die Tabelle „verkehr“), nur am Spieltag bis Spielbeginn
+const VERKEHR_AB = 10;
+function verkehrLage(s, o, v) {
+  const beginn = new Date(s.anpfiff).getTime();
+  if (!v || s.heim || !o || !s.anpfiff || Date.now() > beginn || beginn - new Date(v.stand) > 12 * 3600e3) return null;   // alter Stand, z. B. nach einer Spielverlegung
+  const mehr = v.minuten - o.minuten_einfach, plan = abfahrt(s.anpfiff, o.minuten_einfach), neu = abfahrt(s.anpfiff, v.minuten);
+  return { mehr, stau: mehr >= VERKEHR_AB, plan, neu, frueher: neu < plan, min: v.minuten, stand: v.stand };
+}
+const verkehrHtml = (l, o) => !l ? '' : l.stau
+  ? `<div class="verkehr stau">${symbol('warnung')}<div><b>Stau: ${l.mehr} Minuten länger</b><span>${l.frueher ? `Abfahrt ${fZeit(l.neu)} Uhr statt ${fZeit(l.plan)} Uhr` : 'Lieber etwas früher losfahren'}</span><small>${l.min} statt ${o.minuten_einfach} Min. · Stand ${fZeit(l.stand)} · TomTom</small></div></div>`
+  : `<div class="verkehr frei">${symbol('haken')}<div><b>Kein Stau</b><small>Fahrzeit ${l.min} Min. · Stand ${fZeit(l.stand)} · TomTom</small></div></div>`;
+
 async function spiele() {
   if (S.sub.aufst === 'taktik') return taktik();
   if (S.sub.aufst === 'abwesenheit') { await abwesenheitAnsicht(aufstReiter(), spiele); bindeAufstReiter(); return; }
@@ -1275,13 +1287,14 @@ async function spiele() {
   const st = S.sub.spieltag;
   const ort = id => orte.find(o => o.id === id);
   const tagesSpiele = spListe.filter(x => x.spieltag === st).map(x => x.id);
-  const [rueckListe, angebote, mitfahrer, berAlle, ergAlle, trForm] = await Promise.all([
+  const [rueckListe, angebote, mitfahrer, berAlle, ergAlle, trForm, verkehr] = await Promise.all([
     pruef(sb.from('verfuegbarkeit').select('*').eq('saison', sw.saison).eq('spieltag', st)),
     tagesSpiele.length ? pruef(sb.from('mitfahrt_angebote').select('*').in('spiel_id', tagesSpiele)) : [],
     tagesSpiele.length ? pruef(sb.from('mitfahrer').select('*').in('spiel_id', tagesSpiele)) : [],
     zwischen('ber-kurz', ['spielberichte'], () => pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner')), 300000),
     zwischen('erg-gewertet', ['ergebnisse', 'spielberichte'], () => pruef(sb.from('ergebnisse').select('bericht_id, name, gewertet, ges').eq('gewertet', true).limit(10000)), 300000),
     pruef(sb.from('training_ergebnisse').select('profile_id, wurf, ges').gte('datum', new Date(Date.now() - 42 * 864e5).toISOString().slice(0, 10))),
+    tagesSpiele.length ? pruef(sb.from('verkehr').select('*').in('spiel_id', tagesSpiele)) : [],
   ]);
   formBerechnen(berAlle, ergAlle, trForm, sw.saison);
   const rueck = rueckMitStandard(rueckListe);
@@ -1296,10 +1309,11 @@ async function spiele() {
     const o = ort(s.spielort_id);
     const leute = auf.filter(a => a.spiel_id === s.id).sort((a, b) => a.position - b.position);
     const ab = !s.heim && o ? abfahrt(s.anpfiff, o.minuten_einfach) : null;
+    const lage = verkehrLage(s, o, verkehr.find(x => x.spiel_id === s.id));
     const bearbeiten = S.sub.bearbeite === s.id;
     const fakten = s.heim
       ? [[s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Treffpunkt Kegelstüble']]
-      : [[o ? fZeit(ab) : '–', 'Abfahrt Halle'], [s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Ankunft'], [o ? `${Math.round(o.km_einfach * 2)} km` : '–', 'hin und zurück']];
+      : [[lage?.stau && lage.frueher ? `<s>${fZeit(ab)}</s> ${fZeit(lage.neu)}` : o ? fZeit(ab) : '–', 'Abfahrt Halle'], [s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Ankunft'], [o ? `${Math.round(o.km_einfach * 2)} km` : '–', 'hin und zurück']];
     const angS = angebote.filter(a => a.spiel_id === s.id), mitS = mitfahrer.filter(x => x.spiel_id === s.id);
     const freiPl = angS.reduce((n, a) => n + a.plaetze - mitS.filter(x => x.fahrer_id === a.fahrer_id).length, 0);
     const fahrerS = fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id);
@@ -1309,6 +1323,7 @@ async function spiele() {
       <div class="ortzeile">${o ? esc(o.name) : ''}${o?.adresse ? ` · <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Im Dorf 29, 77787 Nordrach')}&destination=${encodeURIComponent(o.adresse)}" target="_blank" rel="noopener">${esc(o.adresse)}</a>` : ''}${o?.telefon ? ` · <a href="tel:${esc(o.telefon.replace(/[^\d+]/g, ''))}" class="telnr">📞 ${esc(o.telefon)}</a>` : ''}</div>
       ${s.hinweis ? `<p class="klein hinweiszeile">ℹ️ ${esc(s.hinweis)}</p>` : ''}
       <div class="fakten">${fakten.map(([w, t]) => `<div><b>${w}</b><small>${t}</small></div>`).join('')}</div>
+      ${verkehrHtml(lage, o)}
       ${bearbeiten ? aufstellungEditor(s, leute, rueck) : `
         <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}${a.notiz ? ` <span class="aufn">· ${esc(a.notiz)}</span>` : ''}${eigeneNotiz(s, a)}${formKurz(a.profile_id)}</li>`).join('')
           : '<li class="frei">Aufstellung noch offen</li>'}</ol>`}

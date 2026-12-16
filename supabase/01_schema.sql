@@ -935,6 +935,17 @@ grant all on public.meldungen to service_role;
 alter table public.spielorte add column if not exists lat double precision, add column if not exists lon double precision;
 -- Edge-Function-Secret TOMTOM_KEY anlegen; Cron-Job alle 15 Minuten wie oben mit body {'typ':'stau'}:
 -- select cron.schedule('stau-check', '*/15 * * * *', $$ ... jsonb_build_object('typ','stau') ... $$);
+-- Letzte Verkehrsprüfung je Auswärtsspiel (Anzeige unter „Aufstellung“); geschrieben nur von der Push-Funktion
+create table if not exists public.verkehr (
+  spiel_id bigint primary key references public.spiele(id) on delete cascade,
+  minuten int not null,
+  stand timestamptz not null default now()
+);
+alter table public.verkehr enable row level security;
+create policy "mitglieder lesen" on public.verkehr for select to authenticated using ((select ist_mitglied()));
+revoke all on public.verkehr from anon, authenticated;
+grant select on public.verkehr to authenticated;
+grant all on public.verkehr to service_role;
 
 -- ===== Bahnzustand melden (v85): Mitglieder legen über diese Funktion eine Aufgabe für den Vorstand an =====
 create or replace function public.bahn_melden(text_ text)

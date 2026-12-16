@@ -8,7 +8,7 @@
 //   berichte_neu: an den Vorstand, wenn neue Spielberichte zum Prüfen bereitliegen
 //   abruf_fehler: an den Vorstand, wenn der automatische Tabellenabruf fehlschlägt
 //   aufgaben:   täglich 8 Uhr, an Zuständige offener Aufgaben (2 Tage vorher und am Fälligkeitstag)
-//   stau:       alle 15 Minuten; 60 und 20 Min. vor der Abfahrt zu Auswärtsspielen Fahrzeit bei TomTom prüfen, ab 10 Min. mehr Push an die Aufgestellten
+//   stau:       alle 15 Minuten; 60 und 20 Min. vor der Abfahrt zu Auswärtsspielen Fahrzeit bei TomTom prüfen, ab 10 Min. mehr Push an die Aufgestellten; Ergebnis steht in der Tabelle verkehr (Anzeige unter „Aufstellung“)
 //   spieltag:   täglich 7 Uhr, an die Aufgestellten der heutigen Spiele (Treffpunkt/Abfahrt, Wetter, Fahrzeit laut TomTom)
 //   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
@@ -300,6 +300,9 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           const sum = r?.routes?.[0]?.summary;
           if (!sum) { ergebnis.push({ spiel: s.id, fehler: "keine Route" }); continue; }
           const min = Math.round(sum.travelTimeInSeconds / 60), mehr = min - (o.minuten_einfach ?? 0);
+          // Für die Anzeige unter „Aufstellung“ (alle Mitglieder), auch wenn kein Push nötig ist
+          const { error: vFehler } = await admin.from("verkehr").upsert({ spiel_id: s.id, minuten: min, stand: new Date().toISOString() });
+          if (vFehler) console.error("verkehr", vFehler.message);
           const vorher = Math.max(0, ...merk.filter((k) => k.startsWith(`stau-${s.id}-a-`)).map((k) => Number(k.split("-").pop())));
           if (!body.spiel) await admin.from("meldungen").insert({ schluessel: `stau-${s.id}-${stufe}-${Math.max(0, mehr)}` });
           // Push ab 10 Minuten mehr; in der zweiten Stufe nur, wenn es seit der ersten Meldung nochmal 10 Minuten schlimmer wurde
