@@ -989,3 +989,26 @@ table.ligatab tr.ich td { box-shadow: none; } table.ligatab tr.ich td:first-chil
 .verkehr.stau { background: var(--orangebg); } .verkehr.stau b, .verkehr.stau .sym { color: var(--orange); }
 .verkehr.frei { background: var(--gruenbg); } .verkehr.frei b, .verkehr.frei .sym { color: var(--gruen); }
 .fakten s { color: var(--grau); font-size: 16px; text-decoration-thickness: 2px; }
+
+/* ---- Kompaktere Kacheln v123 ---- */
+.karte.kspieltag { padding: 0 0 4px; overflow: hidden; }
+.kspieltag .band { margin: 0; }
+.kz { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--linie); }
+.kz .kl { width: 38px; height: 38px; flex: none; display: flex; align-items: center; justify-content: center; } .kz .kl img { max-width: 38px; max-height: 38px; }
+.reak[hidden] { display: none; }
+.kz .w { flex: 1; min-width: 0; } .kz .w b { display: block; font-size: 15px; } .kz .w span { font-size: 14px; color: var(--grau); }
+.kz .w i { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: #5b6472; border-radius: 4px; padding: 2px 6px; margin-left: 4px; text-transform: uppercase; vertical-align: 1px; } .kz .w i.h { background: #1546d8; }
+.kz .kt { text-align: right; flex: none; } .kz .kt b { display: block; font: 400 21px/1.15 var(--titel); } .kz .kt small { display: block; font-size: 12.5px; color: var(--grau); line-height: 1.3; }
+.erg.ek .w small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vorstandzeile { gap: 6px; } .vorstandzeile .chip { padding: 7px 4px; font-size: 13px; }
+.text.kurz { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.weiter { padding: 4px 0 0; font-weight: 600; } .reak.plus { color: var(--grau); font-size: 14px; }
+.zeitzeile { padding: 9px 0; } .zeitkopf { min-height: 30px; }
+.wer.platz { grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; } .wer.platz .nm { min-height: 30px; }
+.nm.leerpl { background: none; border-style: dashed; color: var(--grau); }
+.verfkopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .verfkopf .btn { margin: 0; flex: none; }
+.karte.verf > p.klein { margin: 6px 0 0; }
+ol.eng2 li { padding: 5px 0; } ol.eng2 li + li { border-top: 1px solid var(--linie); }
+ol.eng2 .az { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; }
+ol.eng2 .az .formb { margin: 0 0 0 auto; flex-wrap: nowrap; flex: none; }
+.anbieten { margin-top: 8px; } .anbieten > summary { color: var(--blau2); font-weight: 600; font-size: 14.5px; cursor: pointer; list-style: none; padding: 6px 0; }

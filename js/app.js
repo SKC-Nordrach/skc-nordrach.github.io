@@ -527,12 +527,14 @@ const formDaten = f => Object.fromEntries(new FormData(f));
 // ---------- News ----------
 // Reaktionen unter Nachrichten: wenige feste Zeichen, Zahl dahinter, wer reagiert hat beim langen Drücken (title)
 const REAKTIONEN = ['👍', '🎉', '💪', '😂'];
+// Unbenutzte Zeichen stecken hinter dem Plus
 function reaktionHtml(nid, reak) {
-  const r = reak.filter(x => x.news_id === nid);
-  return `<div class="reaktionen">${REAKTIONEN.map(e => {
+  const r = reak.filter(x => x.news_id === nid), da = e => r.some(x => x.emoji === e);
+  const leer = REAKTIONEN.filter(e => !da(e)), zu = leer.length && !S.reakAuf?.has(nid);
+  return `<div class="reaktionen">${[...REAKTIONEN.filter(da), ...leer].map(e => {
     const l = r.filter(x => x.emoji === e), ich = l.some(x => x.profile_id === S.ich.id);
-    return `<button class="reak ${ich ? 'an' : ''}" data-reak="${nid}" data-emoji="${e}" title="${esc(l.map(x => nameP(x.profile_id).replace(/<[^>]+>/g, '')).join(', '))}">${e}<i>${l.length || ''}</i></button>`;
-  }).join('')}</div>`;
+    return `<button class="reak ${ich ? 'an' : ''}" ${zu && !l.length ? 'hidden' : ''} data-reak="${nid}" data-emoji="${e}" title="${esc(l.map(x => nameP(x.profile_id).replace(/<[^>]+>/g, '')).join(', '))}">${e}<i>${l.length || ''}</i></button>`;
+  }).join('')}${zu ? `<button class="reak plus" data-reakplus="${nid}" aria-label="Reagieren">＋ 👍</button>` : ''}</div>`;
 }
 // Alle Daten der Startseite in einer Runde, nichts wartet aufeinander
 async function ladeStart(id) {
@@ -557,6 +559,8 @@ async function ladeStart(id) {
   const tr = trainingAus(regel, trTage.data?.[0]);
   return { liste, umfragen, stimmen, termine, antworten, tr, sp, verf, train: train.filter(t => t.datum === tr.tag), tabs, tipps, aufgaben: aufgaben.data ?? [], rb };
 }
+// Lange Nachrichten zeigen zwei Zeilen, bis man „Weiterlesen“ antippt (bleibt bis zum Schließen der App offen)
+const langeNews = n => (n.text.length > 130 || n.text.split('\n').length > 3) && !S.newsAuf?.has(n.id);
 let newsLauf = 0;
 async function news({ leise = false } = {}) {
   const tab = S.tab, lauf = ++newsLauf, laden = S.vorab ?? ladeStart(S.ich.id);
@@ -577,7 +581,7 @@ async function news({ leise = false } = {}) {
     ${festeHtml(true)}
     ${vorstand() ? `<div class="vorstandzeile">
         ${pdfFeld('pdfStart', 'PDF').replace('btn zweit pdfwahl', 'chip pdfwahl').replace('📄 ', '📥 ')}
-        <button class="chip" data-panel="news">＋ Nachricht</button><button class="chip" data-panel="umfrage">＋ Abstimmung</button><button class="chip" data-zutermine="termine">＋ Termin</button></div>
+        <button class="chip" data-panel="news">＋ Nachricht</button><button class="chip" data-panel="umfrage">＋ Umfrage</button><button class="chip" data-zutermine="termine">＋ Termin</button></div>
       <div class="karte vpanel" data-pform="news" hidden><h3>Neue Nachricht</h3>
       <form id="newsForm"><label>Titel<input name="titel" required></label>
       <label>Text<textarea name="text" rows="4"></textarea></label>
@@ -595,7 +599,7 @@ async function news({ leise = false } = {}) {
     ${ohneBest.length ? ohneBest.map(n => `<article class="karte feed">
       ${mehr(`<button class="link rot" data-del="${n.id}">Nachricht löschen</button>`)}
       <div class="meta">${fDatum(n.created_at)} · ${nameP(n.erstellt_von)}</div>
-      <h3>${esc(n.titel)}</h3><p class="text">${esc(n.text).replace(/\n/g, '<br>')}</p>${reaktionHtml(n.id, reak)}</article>`).join('')
+      <h3>${esc(n.titel)}</h3><p class="text ${langeNews(n) ? 'kurz' : ''}">${esc(n.text).replace(/\n/g, '<br>')}</p>${langeNews(n) ? `<button class="link weiter" data-weiter="${n.id}">Weiterlesen</button>` : ''}${reaktionHtml(n.id, reak)}</article>`).join('')
       : '<p class="leer">Noch keine Neuigkeiten.</p>'}`);
   // Vorstandsleiste: Formulare auf- und zuklappen
   document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => {
@@ -614,6 +618,8 @@ async function news({ leise = false } = {}) {
   bindePdfFeld('pdfStart');
   bindeUmfragen(umfragen, stimmen);
   document.querySelectorAll('[data-zutermine]').forEach(b => b.onclick = () => { S.tab = 'einsatz'; S.sub.termine = 'termine'; S.sub.terminNeu = true; render(); });
+  document.querySelectorAll('[data-weiter]').forEach(b => b.onclick = () => { (S.newsAuf ??= new Set()).add(+b.dataset.weiter); b.previousElementSibling.classList.remove('kurz'); b.remove(); });
+  document.querySelectorAll('[data-reakplus]').forEach(b => b.onclick = () => { (S.reakAuf ??= new Set()).add(+b.dataset.reakplus); b.parentElement.querySelectorAll('[hidden]').forEach(x => { x.hidden = false; }); b.remove(); });
   document.querySelectorAll('[data-reak]').forEach(b => b.onclick = async () => {
     const nid = +b.dataset.reak, emoji = b.dataset.emoji, an = b.classList.contains('an');
     // sofort anzeigen, dann speichern
@@ -665,10 +671,9 @@ async function rueckblick(tage = 4) {
 function rueckblickHtml(rb) {
   // wie in den Ergebnisbildern: Heimmannschaft links, unsere Zahl orange, orange Kante bei Sieg
   const paar = (x, a, b) => x.heim ? `<i>${a}</i>:${b}` : `${b}:<i>${a}</i>`;
-  const z = x => `<div class="erg ${x.st}"><div class="w"><b>${MANNSCHAFTEN[x.mannschaft]}</b><small>${x.heim ? 'gegen' : 'bei'} ${esc(x.gegner)}</small>
-      <small>${x.best ? `⭐ ${esc(schoenerName(x.best.name))} ${x.best.ges}` : esc(x.hinweis ?? '')}</small></div>
-    <div class="z"><span class="stand">${paar(x, zahl1(x.mp_wir), zahl1(x.mp_gegner))}</span><small>${x.holz_wir ? (x.heim ? `${x.holz_wir}:${x.holz_gegner ?? '?'}` : `${x.holz_gegner ?? '?'}:${x.holz_wir}`) : ''}</small></div>
-    <span class="marke">${{ S: 'Sieg', U: 'Remis', N: 'Niederlage' }[x.st]}</span></div>`;
+  const z = x => `<div class="erg ek ${x.st}"><div class="w"><b>${MANNSCHAFTEN[x.mannschaft]}</b> <small>${x.heim ? 'gegen' : 'bei'} ${esc(x.gegner)}</small>
+      <small class="best">${x.best ? `⭐ ${esc(schoenerName(x.best.name))} ${x.best.ges}` : esc(x.hinweis ?? '')}</small></div>
+    <div class="z"><span class="stand">${paar(x, zahl1(x.mp_wir), zahl1(x.mp_gegner))}</span><small>${x.holz_wir ? (x.heim ? `${x.holz_wir}:${x.holz_gegner ?? '?'}` : `${x.holz_gegner ?? '?'}:${x.holz_wir}`) : ''}</small></div></div>`;
   return `<div class="karte rueckblick klickbar" data-geh="schnitt" data-sub2="ergebnisse"><div class="band"><span>Ergebnisse</span><small>Spieltag ${rb.spieltag} ›</small></div>${rb.zeilen.map(z).join('')}</div>`;
 }
 const rueckblickKurz = rb => rb.zeilen.map(x => `${MANNSCHAFTEN[x.mannschaft]} ${zahl1(x.mp_wir)}:${zahl1(x.mp_gegner)} ${{ S: 'Sieg', U: 'Unentschieden', N: 'Niederlage' }[x.st]}${x.best ? ` (⭐ ${schoenerName(x.best.name).split(' ')[0]} ${x.best.ges})` : ''}`).join(' · ');
@@ -699,13 +704,15 @@ function startHtml({ termine, antworten, tr, sp: { spiele: sp, orte, auf }, verf
     const t = tageBisDatum(naechst.anpfiff), v = verfVon(naechst), passiv = S.ich.rolle === 'passiv';
     frageImSpieltag = !passiv;
     const zeile = s => {
-      const o = orte.find(x => x.id === s.spielort_id);
-      const unter = s.heim ? `Treffpunkt ${fZeit(ankunft(s.anpfiff))} Kegelstüble` : o ? `Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))} Halle` : 'Auswärts';
-      return `<div class="karte spiel spiel2 t${s.mannschaft} klickbar" data-geh="spiele" data-st="${s.spieltag}">${spielKopf(s)}<div class="ortzeile">${unter}</div></div>`;
+      const o = orte.find(x => x.id === s.spielort_id), lg = gegnerLogo(s.gegner);
+      const unter = s.heim ? `Treffpunkt ${fZeit(ankunft(s.anpfiff))}` : o ? `Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))}` : '';
+      return `<div class="kz klickbar" data-geh="spiele" data-st="${s.spieltag}"><span class="kl">${lg ? `<img src="${lg}" alt="">` : ''}</span>
+        <div class="w"><b>${MANNSCHAFTEN[s.mannschaft]} <i class="${s.heim ? 'h' : 'a'}">${s.heim ? 'Heim' : 'Auswärts'}</i></b><span>${s.heim ? 'gegen' : 'bei'} ${esc(s.gegner)}</span></div>
+        <div class="kt"><b>${fZeit(s.anpfiff)}</b><small>${kurzTag(s.anpfiff).replace('.,', '')}</small><small>${unter}</small></div></div>`;
     };
     const knopf = (st, txt) => `<button class="mini ${st === 'nein' ? 'rotrand' : ''}" data-smelde="${st}" data-sst="${naechst.spieltag}" data-ssa="${saisonVon(naechst.anpfiff)}">${txt}</button>`;
     const key = `${saisonVon(naechst.anpfiff)}|${naechst.spieltag}|${S.ich.id}`;
-    spielKarte = `${tagSp.map(zeile).join('')}
+    spielKarte = `<div class="karte kspieltag"><div class="band"><span>Nächste Spiele</span><small>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : `in ${t} Tagen`}</small></div>${tagSp.map(zeile).join('')}</div>
       ${passiv ? '' : `<div class="karte standkarte"><div class="ststand"><span>${v === 'nein' ? 'Du hast abgesagt' : 'Du bist eingeplant'}<small>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : `in ${t} Tagen`}</small></span>${v === 'nein' ? knopf('ja', 'Absage zurücknehmen') : knopf('nein', 'Absagen')}</div>
         ${S.sub.absageFuer === key ? absageFormHtml(key) : ''}</div>`}`;
   }
@@ -892,7 +899,7 @@ function umfragenHtml(umfragen, stimmen) {
     const max = Math.max(1, ...u.optionen.map((_, i) => st.filter(x => x.option === i).length));
     return `<div class="karte feed umfrage ${offen ? '' : 'beendet'}">
       ${vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue"><button class="link rot" data-udel="${u.id}">Abstimmung löschen</button></div></details>` : ''}
-      <div class="meta">🗳️ Abstimmung${u.mehrfach ? ' · mehrere Antworten möglich' : ''} · ${offen ? (u.ende ? 'läuft bis ' + fDatum(u.ende) + ' ' + fZeit(u.ende) + ' Uhr' : 'offen') : 'beendet'}</div>
+      <div class="meta">🗳️ Abstimmung · ${offen ? (u.ende ? 'bis ' + kurzTag(u.ende).replace('.,', '') + ' ' + fZeit(u.ende) + ' Uhr' : 'offen') : 'beendet'}</div>
       <h3>${esc(u.frage)}</h3>
       ${u.optionen.map((o, i) => {
         const wer = st.filter(x => x.option === i);
@@ -900,9 +907,10 @@ function umfragenHtml(umfragen, stimmen) {
         return `<button class="option ${ich ? 'gewaehlt' : ''}" data-u="${u.id}" data-o="${i}" ${offen ? '' : 'disabled'}>
           <span class="balken" style="width:${Math.round(wer.length / max * 100)}%"></span>
           <span class="otext">${ich ? '✔ ' : ''}${esc(o)}</span><span class="ozahl">${wer.length}</span></button>
-          ${wer.length ? `<div class="klein onamen">${wer.map(x => esc(name(person(x.profile_id)))).join(', ')}</div>` : ''}`;
+`;
       }).join('')}
-      <p class="klein grau">${teilnehmer} ${teilnehmer === 1 ? 'Stimme' : 'Stimmen'}${offen ? ' · nochmal tippen nimmt die Antwort zurück' : ''}</p>
+      <details class="hilfe wer"><summary><strong>${teilnehmer}</strong> ${teilnehmer === 1 ? 'Mitglied hat' : 'Mitglieder haben'} abgestimmt${u.mehrfach ? ' · mehrere Antworten möglich' : ''}</summary>
+        ${u.optionen.map((o, i) => `<p class="klein"><strong>${esc(o)}:</strong> ${st.filter(x => x.option === i).map(x => esc(name(person(x.profile_id)))).join(', ') || '–'}</p>`).join('')}${offen ? '<p class="klein grau">Nochmal tippen nimmt die Antwort zurück.</p>' : ''}</details>
     </div>`;
   };
   const offene = umfragen.filter(u => !u.ende || new Date(u.ende) > jetzt), alte = umfragen.filter(u => u.ende && new Date(u.ende) <= jetzt);
@@ -981,8 +989,8 @@ async function training() {
       const frei = MAX_PRO_UHRZEIT - da.length, angeboten = UHRZEITEN.includes(h);
       const knopf = !offen ? '' : ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>` : meine.length || voll || !angeboten ? '' : `<button class="btn klein" data-ein="${h}">Eintragen</button>`;
       return `<div class="zeitzeile ${ich ? 'meins' : ''}">
-        <div class="zeitkopf"><b>${h} Uhr</b><span class="badge ${voll ? 'rot' : 'gruen'}">${voll ? 'voll' : `${frei} frei`}</span>${knopf}</div>
-        ${da.length ? `<div class="wer">${da.map(e => `<span class="nm"><span>${nameP(e.profile_id)}</span>${vorstand() && e.profile_id !== S.ich.id && offen ? `<button class="x" data-raus="${e.id}" aria-label="entfernen">×</button>` : ''}</span>`).join('')}</div>` : '<span class="grau klein">noch niemand</span>'}</div>`;
+        <div class="zeitkopf"><b>${h} Uhr</b><span class="badge ${voll ? 'rot' : 'gruen'}">${da.length}/${MAX_PRO_UHRZEIT}</span>${knopf}</div>
+        ${da.length ? `<div class="wer platz">${da.map(e => `<span class="nm"><span>${nameP(e.profile_id)}</span>${vorstand() && e.profile_id !== S.ich.id && offen ? `<button class="x" data-raus="${e.id}" aria-label="entfernen">×</button>` : ''}</span>`).join('')}${'<span class="nm leerpl">frei</span>'.repeat(Math.max(0, frei))}</div>` : ''}</div>`;
     }).join('')}</div>`}
     ${meine.length ? `<p class="klein mitte">Du bist eingetragen um ${meine.map(m => m.uhrzeit + ':00').join(' und ')} Uhr.${offen ? ' Pro Trainingstag geht nur eine Uhrzeit. Zum Wechseln erst austragen.' : ''}</p>` : ''}
     ${ergebnisKarte ? '' : '<p class="klein mitte">Ergebnis nach dem Training eintragen: Reiter <button class="link" data-trsub="schnitt">Schnittliste</button></p>'}
@@ -1418,7 +1426,7 @@ async function spiele() {
       <div class="fakten">${fakten.map(([w, t]) => `<div><b>${w}</b><small>${t}</small></div>`).join('')}</div>
       ${verkehrHtml(lage, o)}
       ${bearbeiten ? aufstellungEditor(s, leute, rueck) : `
-        <ol class="namen aufst">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}">${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}${a.notiz ? ` <span class="aufn">· ${esc(a.notiz)}</span>` : ''}${eigeneNotiz(s, a)}${formKurz(a.profile_id)}</li>`).join('')
+        <ol class="namen aufst eng2">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}"><div class="az"><span>${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}${a.notiz ? ` <span class="aufn">· ${esc(a.notiz)}</span>` : ''}${eigeneNotiz(s, a)}</span>${formKurz(a.profile_id)}</div></li>`).join('')
           : '<li class="frei">Aufstellung noch offen</li>'}</ol>`}
       ${statistik(s, leute)}
       ${s.heim ? '' : `<div class="mfoffen"><div class="mfkopf">🚗 Mitfahrbörse · ${angS.length ? `${angS.length} ${angS.length === 1 ? 'Fahrt' : 'Fahrten'}, ${freiPl} ${freiPl === 1 ? 'Platz' : 'Plätze'} frei` : 'noch keine Fahrt'}</div>${mitfahrBlock(s, angS, mitS)}</div>`}
@@ -1721,10 +1729,9 @@ function verfuegbarkeitKarte(saison, st, rueck, liste, absGruende = [], abwGruen
   const namen = (l, mitGrund) => l.map(m => esc(name(m)) + (mitGrund && sichtbar(m.id) && grundVon(m.id) ? ` <span class="grau">(${esc(grundVon(m.id))})</span>` : '')).join(', ') || '–';
   const formFuer = pid => S.sub.absageFuer === key(pid) ? absageFormHtml(key(pid), pid === S.ich.id ? '' : name(person(pid))) : '';
   return `<div class="karte verf">
-    <div class="zeile-karte"><strong>${meins === 'nein' ? 'Du hast abgesagt' : meins === 'ja' ? 'Du bist eingeplant' : 'Kannst du spielen?'}</strong></div>
-    <div class="knoepfe">${knopf()}</div>
+    <div class="verfkopf"><strong>${meins === 'nein' ? 'Du hast abgesagt' : meins === 'ja' ? '✅ Du bist eingeplant' : 'Kannst du spielen?'}</strong>${knopf()}</div>
     ${formFuer(S.ich.id)}
-    <p class="klein">${abwId.has(S.ich.id) ? `🏖️ Automatisch abgesagt wegen deiner Abwesenheit (${esc(grundVon(S.ich.id).replace('🏖️ ', ''))}).` : meins === 'nein' ? `Dein Grund: ${esc(absG.get(S.ich.id) ?? '–')}.` : 'Alle aktiven Spieler sind eingeplant. Wer nicht kann, sagt mit Grund ab.'} Gilt für das ganze Wochenende.</p>
+    <p class="klein">${abwId.has(S.ich.id) ? `🏖️ Automatisch abgesagt wegen deiner Abwesenheit (${esc(grundVon(S.ich.id).replace('🏖️ ', ''))}).` : meins === 'nein' ? `Dein Grund: ${esc(absG.get(S.ich.id) ?? '–')}.` : ''} Gilt für das ganze Wochenende.</p>
     <details ${S.sub.absageFuer && S.sub.absageFuer !== key(S.ich.id) ? 'open' : ''}><summary class="klein">Eingeplant: ${ja.length} ✅ · abgesagt: ${nein.length} ❌</summary>
       <p class="klein"><strong>Eingeplant:</strong> ${namen(ja, false)}</p>
       <p class="klein"><strong>Abgesagt:</strong> ${namen(nein, true)}</p>
@@ -1753,9 +1760,9 @@ function mitfahrBlock(s, angebote, mitfahrer) {
         ${!vorbei && (a.fahrer_id === S.ich.id || sportleitung()) ? `<button class="link rot" data-angebotweg="${s.id}" data-zu="${a.fahrer_id}">Angebot löschen</button>` : ''}
       </div>`;
     }).join('') : ''}
-    ${vorbei || binFahrer || fahreMit ? '' : `<form class="angebotForm" data-spiel="${s.id}"><span>Ich fahre, freie Plätze:</span>
+    ${vorbei || binFahrer || fahreMit ? '' : `<details class="anbieten"><summary>＋ Ich biete eine Fahrt an</summary><form class="angebotForm" data-spiel="${s.id}"><span>Ich fahre, freie Plätze:</span>
       <select name="plaetze">${[1, 2, 3, 4, 5, 6].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select>
-      <input name="hinweis" placeholder="Hinweis, z. B. hole in Zell ab"><button class="btn klein">Anbieten</button></form>`}
+      <input name="hinweis" placeholder="Hinweis, z. B. hole in Zell ab"><button class="btn klein">Anbieten</button></form></details>`}
   </div>`;
 }
 
@@ -1796,8 +1803,8 @@ function formBerechnen(berAlle, ergAlle, trAlle, saison) {
 const formPfeil = f => f?.diff == null ? '' : f.diff >= 8 ? `<b class="fp hoch" title="letzte 3 Spiele ${Math.round(f.diff)} Holz über dem Saisonschnitt">▲</b>`
   : f.diff <= -8 ? `<b class="fp runter" title="letzte 3 Spiele ${Math.round(-f.diff)} Holz unter dem Saisonschnitt">▼</b>` : `<b class="fp" title="im Bereich des Saisonschnitts">►</b>`;
 function formKurz(id) {
-  const f = FORM.get(id); if (!f || (!f.letzte.length && f.tr == null)) return '';
-  return ` <span class="formb">${f.letzte.slice().reverse().map(x => `<i title="${esc((x.heim ? 'gegen ' : 'bei ') + x.gegner)}">${x.ges}</i>`).join('')}${formPfeil(f)}${f.tr != null ? `<small title="Trainingsschnitt der letzten 6 Wochen (${f.trN} Durchgänge)">${f.letzte.length ? '· ' : ''}Ø Training ${Math.round(f.tr)}</small>` : ''}</span>`;
+  const f = FORM.get(id); if (!f?.letzte.length) return '';
+  return ` <span class="formb">${f.letzte.slice().reverse().map(x => `<i title="${esc((x.heim ? 'gegen ' : 'bei ') + x.gegner)}">${x.ges}</i>`).join('')}${formPfeil(f)}</span>`;
 }
 function formTabelle(rueck) {
   const z = { ja: 0, undefined: 1, nein: 2 };
