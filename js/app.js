@@ -545,7 +545,20 @@ const TABS = [
 // Beim Wechsel bleibt die bisherige Seite stehen, bis die neue fertig ist (kein Ladetext dazwischen).
 let rahmen = '', ansichtNr = 0, wartet = false;
 const ABBRUCH = 'Ansicht gewechselt';
+// Hinweis, wenn der Service Worker bei Funkloch gespeicherte Daten geliefert hat (sw.js, Nachricht „aus-speicher“)
+function zeigeStand(stand) {
+  if (SCHNELL.an || !$('#balken')) return;   // beim Schnellstart nicht: dort wird gleich danach frisch geladen
+  const d = stand ? new Date(stand) : null, heute = d && d.toDateString() === new Date().toDateString();
+  const text = !d ? 'älterer Stand' : `Stand ${heute ? 'heute' : d.toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('de-DE', { ...TZ, hour: '2-digit', minute: '2-digit' })}`;
+  let el = $('#standbanner');
+  if (!el) { el = document.createElement('div'); el.id = 'standbanner'; el.className = 'standbanner'; $('#balken').after(el); }
+  el.innerHTML = `<span>📶 Kein Netz · ${text}</span><button type="button">Neu laden</button>`;
+  el.querySelector('button').onclick = () => { zwischenWeg(); render(); };
+}
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.typ === 'aus-speicher') zeigeStand(e.data.stand); });
+
 async function render() {
+  $('#standbanner')?.remove();
   const alt = $('#inhalt'), art = [S.ansicht, S.ich.admin, saisonVon()].join('|');
   wartet = true;
   if (alt && rahmen === art) {
