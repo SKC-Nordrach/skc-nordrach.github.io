@@ -210,8 +210,13 @@ const ROLLEN = { spieler: 'Aktiv', passiv: 'Passiv', vorstand: 'Aktiv' };
 const ZEICHEN = { ja: '✅ ', nein: '❌ ' };
 // Rückmeldungen: alle Aktiven sind eingeplant, solange sie nicht (mit Grund) abgesagt haben
 const standardZusage = m => !!m && m.rolle !== 'passiv';
-function rueckMitStandard(liste) {
-  const r = new Map(liste.map(x => [x.profile_id, x.status]));
+// Absage nur für einen Tag (nur_tag, JJJJ-MM-TT): für Spiele an anderen Tagen gilt man als eingeplant
+const statusAm = (row, tag) => row?.status === 'nein' && row.nur_tag && tag && row.nur_tag !== tag ? 'ja' : row?.status;
+// Spieltage (Kalendertage, deutsche Zeit) der Spiele eines Spieltags, sortiert
+const spieltagDaten = (spiele, saison, st) => [...new Set(spiele.filter(s => s.anpfiff && s.spieltag === st && saisonVon(s.anpfiff) === saison).map(s => berlinIso(s.anpfiff)))].sort();
+const tagKurz = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('de-DE', { timeZone: 'UTC', weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.,', '');
+function rueckMitStandard(liste, tag = null) {
+  const r = new Map(liste.map(x => [x.profile_id, statusAm(x, tag)]));
   for (const m of spielend()) if (!r.has(m.id) && standardZusage(m)) r.set(m.id, 'ja');
   return r;
 }
@@ -222,21 +227,23 @@ async function inEinemSchritt(name_, werte, tabelle, was) {
   zwischenWeg(tabelle); return true;
 }
 // Absage nur mit Grund (Datenbank-Funktion absage_melden); der Grund ist nur für den Betroffenen und Vorstände/Sportwarte sichtbar
-async function absagen(saison, spieltag, pid, grund) {
-  const { error } = await sb.rpc('absage_melden', { saison_: saison, spieltag_: spieltag, pid, grund_: grund });
+async function absagen(saison, spieltag, pid, grund, tag = null) {
+  const { error } = await sb.rpc('absage_melden', { saison_: saison, spieltag_: spieltag, pid, grund_: grund, tag_: tag || null });
   if (error) { toast(error.message, true); return false; }
   zwischenWeg('verfuegbarkeit');
   // Absage-Alarm: die Push-Funktion prüft selbst, ob er schon aufgestellt war
   funktion('push', { body: { typ: 'absage', saison, spieltag, profile_id: pid } }).catch(() => {});
-  toast('Abgesagt'); return true;
+  toast(tag ? `Für ${tagKurz(tag)} abgesagt` : 'Abgesagt'); return true;
 }
-const absageFormHtml = (key, wer = '') => `<form class="absageform" data-absage="${key}"><label class="klein">${wer ? `Grund für die Absage von ${esc(wer)}` : 'Warum kannst du nicht? (Pflicht, sehen nur Vorstände und Sportwarte)'}</label>
+// tage: Spieltage des Wochenendes; bei mehr als einem Tag wählt man, an welchem man nicht kann
+const absageFormHtml = (key, wer = '', tage = []) => `<form class="absageform" data-absage="${key}">${tage.length > 1 ? `<p class="klein">An welchem Tag ${wer ? `kann ${esc(wer)}` : 'kannst du'} nicht?</p>
+  <div class="tagwahl">${[...tage.map(t => [t, tagKurz(t)]), ['', 'Beide']].map(([w, t]) => `<label><input type="radio" name="tag" value="${w}" required><span>${t}</span></label>`).join('')}</div>` : ''}<label class="klein">${wer ? `Grund für die Absage von ${esc(wer)}` : 'Warum kannst du nicht? (Pflicht, sehen nur Vorstände und Sportwarte)'}</label>
   <div class="zeile"><input name="grund" required minlength="2" maxlength="120" placeholder="z. B. Arbeit, krank, Familienfeier"><button class="btn klein rot">Absagen</button></div>
   <button type="button" class="link klein" data-absagezu>abbrechen</button></form>`;
 function bindeAbsageForm(nachher) {
-  document.querySelectorAll('form.absageform').forEach(f => { f.querySelector('input').focus(); f.onsubmit = async e => {
+  document.querySelectorAll('form.absageform').forEach(f => { if (!f.elements.tag) f.elements.grund.focus(); f.onsubmit = async e => {
     e.preventDefault(); const [sa, st, pid] = f.dataset.absage.split('|');
-    if (await absagen(sa, +st, pid, f.elements.grund.value)) { S.sub.absageFuer = null; nachher(); }
+    if (await absagen(sa, +st, pid, f.elements.grund.value, f.elements.tag?.value || null)) { S.sub.absageFuer = null; nachher(); }
   }; });
   document.querySelectorAll('[data-absagezu]').forEach(b => b.onclick = () => { S.sub.absageFuer = null; nachher(); });
 }
@@ -682,7 +689,8 @@ function startHtml({ termine, antworten, tr, sp: { spiele: sp, orte, auf }, verf
   const jetzt = Date.now();
   const kommend = sp.filter(s => s.anpfiff && new Date(s.anpfiff) > jetzt - 3 * 3600e3).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff));
   const meineAuf = auf.filter(a => a.profile_id === S.ich.id);
-  const verfEcht = s => verf.find(v => v.saison === saisonVon(s.anpfiff) && v.spieltag === s.spieltag)?.status;
+  const verfZeile = s => verf.find(v => v.saison === saisonVon(s.anpfiff) && v.spieltag === s.spieltag);
+  const verfEcht = s => verfZeile(s)?.status;
   const verfVon = s => verfEcht(s) ?? (standardZusage(S.ich) ? 'ja' : undefined);
   // Oben: der nächste Spieltag. Nicht aufgestellt -> alle Mannschaften des Spieltags; aufgestellt -> nur deine Spiele (auch zwei)
   const naechst = kommend[0];
@@ -712,9 +720,10 @@ function startHtml({ termine, antworten, tr, sp: { spiele: sp, orte, auf }, verf
     };
     const knopf = (st, txt) => `<button class="mini ${st === 'nein' ? 'rotrand' : ''}" data-smelde="${st}" data-sst="${naechst.spieltag}" data-ssa="${saisonVon(naechst.anpfiff)}">${txt}</button>`;
     const key = `${saisonVon(naechst.anpfiff)}|${naechst.spieltag}|${S.ich.id}`;
+    const nurTag = v === 'nein' ? verfZeile(naechst)?.nur_tag : null;
     spielKarte = `<div class="karte kspieltag"><div class="band"><span>Nächste Spiele</span><small>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : `in ${t} Tagen`}</small></div>${tagSp.map(zeile).join('')}</div>
-      ${passiv ? '' : `<div class="karte standkarte"><div class="ststand"><span>${v === 'nein' ? 'Du hast abgesagt' : 'Du bist eingeplant'}<small>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : `in ${t} Tagen`}</small></span>${v === 'nein' ? knopf('ja', 'Absage zurücknehmen') : knopf('nein', 'Absagen')}</div>
-        ${S.sub.absageFuer === key ? absageFormHtml(key) : ''}</div>`}`;
+      ${passiv ? '' : `<div class="karte standkarte"><div class="ststand"><span>${v === 'nein' ? (nurTag ? `Für ${tagKurz(nurTag)} abgesagt` : 'Du hast abgesagt') : 'Du bist eingeplant'}<small>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : `in ${t} Tagen`}</small></span>${v === 'nein' ? knopf('ja', 'Absage zurücknehmen') : knopf('nein', 'Absagen')}</div>
+        ${S.sub.absageFuer === key ? absageFormHtml(key, '', [...new Set(tagSp.map(s => berlinIso(s.anpfiff)))].sort()) : ''}</div>`}`;
   }
   const spTage = [...new Set(tagSp.map(s => tagText(s.anpfiff)))];
   S.startBalken = naechst ? [`Spieltag ${naechst.spieltag}`, spTage.length > 1 ? `${spTage[0].slice(0, 9)}–${spTage.at(-1).slice(0, 9)}` : spTage[0]] : ['Start', tagText(new Date())];
@@ -1425,7 +1434,7 @@ async function spiele() {
       ${s.hinweis ? `<p class="klein hinweiszeile">ℹ️ ${esc(s.hinweis)}</p>` : ''}
       <div class="fakten">${fakten.map(([w, t]) => `<div><b>${w}</b><small>${t}</small></div>`).join('')}</div>
       ${verkehrHtml(lage, o)}
-      ${bearbeiten ? aufstellungEditor(s, leute, rueck) : `
+      ${bearbeiten ? aufstellungEditor(s, leute, rueckMitStandard(rueckListe, s.anpfiff ? berlinIso(s.anpfiff) : null)) : `
         <ol class="namen aufst eng2">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}"><div class="az"><span>${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}${a.notiz ? ` <span class="aufn">· ${esc(a.notiz)}</span>` : ''}${eigeneNotiz(s, a)}</span>${formKurz(a.profile_id)}</div></li>`).join('')
           : '<li class="frei">Aufstellung noch offen</li>'}</ol>`}
       ${statistik(s, leute)}
@@ -1444,7 +1453,7 @@ async function spiele() {
       <button class="icon" data-st="1" ${tage.indexOf(st) >= tage.length - 1 ? 'disabled' : ''}>›</button>
       ${spListe.some(x => x.spieltag === st) ? pdfKnopf('pdfAufst').replace('📄 Als PDF', 'PDF') : ''}
     </div>
-    ${spListe.length ? verfuegbarkeitKarte(sw.saison, st, rueck, rueckListe, absGruende, abwGruende) : ''}
+    ${spListe.length ? verfuegbarkeitKarte(sw.saison, st, rueck, rueckListe, absGruende, abwGruende, spieltagDaten(spListe, sw.saison, st)) : ''}
     ${spListe.length ? karten : '<p class="leer">Noch kein Spielplan eingetragen.' + (sportleitung() ? ' Unter 👤 → Verwaltung kannst du ihn importieren.' : '') + '</p>'}
     ${sportleitung() ? `<details class="karte" id="spielFormBox" ${S.sub.spielForm ? 'open' : ''}><summary>${S.sub.spielForm?.id ? 'Spiel ändern' : 'Spiel hinzufügen'}</summary>${spielFormular(S.sub.spielForm, orte, st)}</details>` : ''}`);
 
@@ -1607,7 +1616,8 @@ async function spiele() {
     const heute = spListe.filter(x => x.spieltag === st);
     const woanders = new Set(auf.filter(a => heute.some(x => x.id === a.spiel_id) && a.spiel_id !== sid).map(a => a.profile_id));
     const sn = id => FORM.get(id)?.schnitt ?? 0, nach = l => l.sort((a, b) => sn(b.id) - sn(a.id));
-    const zugesagt = spielend().filter(m => rueck.get(m.id) === 'ja' && !woanders.has(m.id));
+    const rueckTag = rueckMitStandard(rueckListe, s.anpfiff ? berlinIso(s.anpfiff) : null);
+    const zugesagt = spielend().filter(m => rueckTag.get(m.id) === 'ja' && !woanders.has(m.id));
     const stamm = nach(zugesagt.filter(m => m.mannschaft === s.mannschaft));
     const ohne = nach(zugesagt.filter(m => !m.mannschaft));
     const ueber = nach(zugesagt.filter(m => {
@@ -1689,19 +1699,24 @@ function bindeAbwesenheiten(alleSpiele, auf, neu) {
     const { data: aid, error } = await sb.rpc('abwesenheit_eintragen', { pid, von_: d.von, bis_: d.bis, grund_: d.grund });
     if (error) return toast(error.message, true);
     const a = { id: aid };
-    // alle Spieltage mit einem Spiel im Zeitraum absagen
+    // alle Spieltage mit einem Spiel im Zeitraum absagen; liegt nur ein Tag des Wochenendes im Zeitraum, nur diesen Tag
     const tage = new Map();
     for (const sp of alleSpiele) {
       if (!sp.anpfiff) continue;
-      const tag = berlinIso(sp.anpfiff);
-      if (tag >= d.von && tag <= d.bis) tage.set(saisonVon(sp.anpfiff) + '|' + sp.spieltag, { saison: saisonVon(sp.anpfiff), spieltag: sp.spieltag });
+      const tag = berlinIso(sp.anpfiff), k = saisonVon(sp.anpfiff) + '|' + sp.spieltag;
+      if (!tage.has(k)) tage.set(k, { saison: saisonVon(sp.anpfiff), spieltag: sp.spieltag, alle: new Set(), drin: new Set() });
+      tage.get(k).alle.add(tag);
+      if (tag >= d.von && tag <= d.bis) tage.get(k).drin.add(tag);
     }
-    const zeilen = [...tage.values()].map(t => ({ ...t, profile_id: pid, status: 'nein', notiz: '', abwesenheit_id: a.id, geaendert: new Date().toISOString() }));
+    for (const [k, t] of tage) if (!t.drin.size) tage.delete(k);
+    const zeilen = [...tage.values()].map(({ saison, spieltag, alle, drin }) => ({ saison, spieltag, profile_id: pid, status: 'nein', notiz: '', abwesenheit_id: a.id,
+      nur_tag: drin.size === 1 && alle.size > 1 ? [...drin][0] : null, geaendert: new Date().toISOString() }));
     if (zeilen.length) await pruef(sb.from('verfuegbarkeit').upsert(zeilen));
-    toast(zeilen.length ? `Eingetragen, ${zeilen.length} ${zeilen.length === 1 ? 'Spieltag' : 'Spieltage'} abgesagt` : 'Eingetragen (kein Spieltag im Zeitraum)');
+    const teil = zeilen.filter(z => z.nur_tag).length;
+    toast(zeilen.length ? `Eingetragen, ${zeilen.length} ${zeilen.length === 1 ? 'Spieltag' : 'Spieltage'} abgesagt${teil ? ` (${teil === 1 ? 'einer' : teil} nur für einen Tag)` : ''}` : 'Eingetragen (kein Spieltag im Zeitraum)');
     // war er schon aufgestellt: Absage-Alarm wie bei einer normalen Absage
     for (const t of tage.values()) {
-      const betroffen = alleSpiele.some(x => x.spieltag === t.spieltag && saisonVon(x.anpfiff) === t.saison && new Date(x.anpfiff) > Date.now() && auf.some(y => y.spiel_id === x.id && y.profile_id === pid));
+      const betroffen = alleSpiele.some(x => x.spieltag === t.spieltag && saisonVon(x.anpfiff) === t.saison && new Date(x.anpfiff) > Date.now() && t.drin.has(berlinIso(x.anpfiff)) && auf.some(y => y.spiel_id === x.id && y.profile_id === pid));
       if (betroffen) funktion('push', { body: { typ: 'absage', saison: t.saison, spieltag: t.spieltag, profile_id: pid } }).catch(() => {});
     }
     neu();
@@ -1712,32 +1727,43 @@ function bindeAbwesenheiten(alleSpiele, auf, neu) {
   });
 }
 
-function verfuegbarkeitKarte(saison, st, rueck, liste, absGruende = [], abwGruende = []) {
+function verfuegbarkeitKarte(saison, st, rueck, liste, absGruende = [], abwGruende = [], tage = []) {
   const meins = rueck.get(S.ich.id);
   const key = pid => `${saison}|${st}|${pid}`;
+  const zeile = id => liste.find(r => r.profile_id === id);
+  // Status an einem Tag: wer nur für einen anderen Tag abgesagt hat, ist an diesem eingeplant
+  const amTag = (id, t) => zeile(id) ? statusAm(zeile(id), t) : rueck.get(id);
+  const mehrTage = tage.length > 1;
+  const nurTag = id => rueck.get(id) === 'nein' && mehrTage ? zeile(id)?.nur_tag : null;
   // alle sind eingeplant: es gibt nur „Absagen“ (mit Grund) und „Absage zurücknehmen“
   const knopf = (pid = '') => (pid ? rueck.get(pid) : meins) === 'nein'
     ? `<button class="btn klein zweit" data-melde="ja" data-pid="${pid}">${pid ? '↩' : '↩ Absage zurücknehmen'}</button>`
     : `<button class="btn klein ${pid ? 'zweit' : 'rot'}" data-melde="nein" data-pid="${pid}">${pid ? '❌' : 'Ich kann nicht'}</button>`;
   const leute = spielend();
   const ja = leute.filter(m => rueck.get(m.id) === 'ja'), nein = leute.filter(m => rueck.get(m.id) === 'nein');
-  const offen = leute.filter(m => !rueck.has(m.id));
   const abwId = new Map(liste.filter(r => r.abwesenheit_id).map(r => [r.profile_id, r.abwesenheit_id]));
   const abwG = new Map(abwGruende.map(g => [g.abwesenheit_id, g.grund])), absG = new Map(absGruende.map(g => [g.profile_id, g.grund]));
   const grundVon = id => abwId.has(id) ? `🏖️ ${abwG.get(abwId.get(id)) ?? 'abwesend'}` : absG.get(id) ?? '';
   const sichtbar = id => id === S.ich.id || sportleitung();
-  const namen = (l, mitGrund) => l.map(m => esc(name(m)) + (mitGrund && sichtbar(m.id) && grundVon(m.id) ? ` <span class="grau">(${esc(grundVon(m.id))})</span>` : '')).join(', ') || '–';
-  const formFuer = pid => S.sub.absageFuer === key(pid) ? absageFormHtml(key(pid), pid === S.ich.id ? '' : name(person(pid))) : '';
+  const klammer = (id, mitGrund) => [nurTag(id) ? `nur ${tagKurz(nurTag(id))}` : '', mitGrund && sichtbar(id) ? grundVon(id) : ''].filter(Boolean).join(', ');
+  const namen = (l, mitGrund) => l.map(m => esc(name(m)) + (klammer(m.id, mitGrund) ? ` <span class="grau">(${esc(klammer(m.id, mitGrund))})</span>` : '')).join(', ') || '–';
+  const formFuer = pid => S.sub.absageFuer === key(pid) ? absageFormHtml(key(pid), pid === S.ich.id ? '' : name(person(pid)), tage) : '';
+  const tagMarken = id => mehrTage ? `<p class="tagmarken">${tage.map(t => amTag(id, t) === 'nein' ? `<span class="tm nein">${tagKurz(t)} ✗ abgesagt</span>` : `<span class="tm ja">${tagKurz(t)} ✓ eingeplant</span>`).join('')}</p>` : '';
+  const kopf = meins === 'nein' ? (nurTag(S.ich.id) ? 'Teilweise abgesagt' : 'Du hast abgesagt') : meins === 'ja' ? '✅ Du bist eingeplant' : 'Kannst du spielen?';
   return `<div class="karte verf">
-    <div class="verfkopf"><strong>${meins === 'nein' ? 'Du hast abgesagt' : meins === 'ja' ? '✅ Du bist eingeplant' : 'Kannst du spielen?'}</strong>${knopf()}</div>
+    <div class="verfkopf"><strong>${kopf}</strong>${knopf()}</div>
     ${formFuer(S.ich.id)}
-    <p class="klein">${abwId.has(S.ich.id) ? `🏖️ Automatisch abgesagt wegen deiner Abwesenheit (${esc(grundVon(S.ich.id).replace('🏖️ ', ''))}).` : meins === 'nein' ? `Dein Grund: ${esc(absG.get(S.ich.id) ?? '–')}.` : ''} Gilt für das ganze Wochenende.</p>
-    <details ${S.sub.absageFuer && S.sub.absageFuer !== key(S.ich.id) ? 'open' : ''}><summary class="klein">Eingeplant: ${ja.length} ✅ · abgesagt: ${nein.length} ❌</summary>
+    ${nurTag(S.ich.id) ? tagMarken(S.ich.id) : ''}
+    <p class="klein">${abwId.has(S.ich.id) ? `🏖️ Automatisch abgesagt wegen deiner Abwesenheit (${esc(grundVon(S.ich.id).replace('🏖️ ', ''))}).` : meins === 'nein' ? `Dein Grund: ${esc(absG.get(S.ich.id) ?? '–')}.` : ''}${meins !== 'nein' && mehrTage ? ' Kannst du nur an einem Tag nicht, wählst du ihn beim Absagen aus.' : mehrTage ? '' : ' Gilt für das ganze Wochenende.'}</p>
+    <details ${S.sub.absageFuer && S.sub.absageFuer !== key(S.ich.id) ? 'open' : ''}><summary class="klein">${mehrTage
+      ? tage.map(t => `${tagKurz(t).slice(0, 2)}: ${leute.filter(m => amTag(m.id, t) !== 'nein').length} ✅ ${leute.filter(m => amTag(m.id, t) === 'nein').length} ❌`).join(' · ')
+      : `Eingeplant: ${ja.length} ✅ · abgesagt: ${nein.length} ❌`}</summary>
       <p class="klein"><strong>Eingeplant:</strong> ${namen(ja, false)}</p>
       <p class="klein"><strong>Abgesagt:</strong> ${namen(nein, true)}</p>
 
       ${sportleitung() ? `<p class="klein">Als Vorstand oder Sportwart kannst du für andere absagen (❌, mit Grund) oder eine Absage zurücknehmen (↩).</p>
-        ${leute.map(m => `<div class="verfzeile"><span>${rueck.get(m.id) === 'nein' ? '❌' : '✅'} ${esc(m.nachname)} ${esc(m.vorname)}${m.konto ? '' : ' <span class="grau klein">(ohne App)</span>'}</span><span>${knopf(m.id)}</span></div>${formFuer(m.id)}`).join('')}` : ''}
+        ${mehrTage ? `<div class="verfzeile verfkopfzeile"><span>Name</span><span>${tage.map(t => tagKurz(t).slice(0, 2)).join(' · ')}</span></div>` : ''}
+        ${leute.map(m => `<div class="verfzeile"><span>${mehrTage ? '' : rueck.get(m.id) === 'nein' ? '❌ ' : '✅ '}${esc(m.nachname)} ${esc(m.vorname)}${m.konto ? '' : ' <span class="grau klein">(ohne App)</span>'}</span><span>${mehrTage ? `<span class="tagstatus">${tage.map(t => amTag(m.id, t) === 'nein' ? '❌' : '✅').join(' ')}</span>` : ''}${knopf(m.id)}</span></div>${m.id === S.ich.id ? '' : formFuer(m.id)}`).join('')}` : ''}
     </details></div>`;
 }
 
@@ -3151,7 +3177,7 @@ async function termineTab() {
     pruef(sb.from('spiele').select('*').gte('anpfiff', vor60).order('anpfiff')),
     pruef(sb.from('spielorte').select('id, name, minuten_einfach')),
     pruef(sb.from('aufstellung').select('spiel_id, position').eq('profile_id', S.ich.id)),
-    pruef(sb.from('verfuegbarkeit').select('saison, spieltag, status').eq('profile_id', S.ich.id)),
+    pruef(sb.from('verfuegbarkeit').select('saison, spieltag, status, nur_tag').eq('profile_id', S.ich.id)),
     pruef(sb.from('termine').select('*').gte('beginn', vor60).order('beginn')),
     pruef(sb.from('termin_antworten').select('termin_id, profile_id, status, personen')),
     pruef(sb.from('einsaetze').select('*').gte('datum', vor60.slice(0, 10)).order('datum')),
@@ -3162,7 +3188,7 @@ async function termineTab() {
   for (const s of spAlle) {
     if (!s.anpfiff) continue;
     const o = orte.find(x => x.id === s.spielort_id), a = aufMein.find(x => x.spiel_id === s.id);
-    const v = verfMein.find(x => x.saison === saisonVon(s.anpfiff) && x.spieltag === s.spieltag)?.status ?? (standardZusage(S.ich) ? 'ja' : undefined);
+    const v = statusAm(verfMein.find(x => x.saison === saisonVon(s.anpfiff) && x.spieltag === s.spieltag), berlinIso(s.anpfiff)) ?? (standardZusage(S.ich) ? 'ja' : undefined);
     const st = a ? (a.position >= 7 ? ['grau', 'Ersatz'] : ['ok', 'spielst']) : v === 'ja' ? ['ok', 'zugesagt'] : v === 'nein' ? ['grau', 'abgesagt'] : null;
     e.push({ datum: new Date(s.anpfiff), art: 'sp t' + s.mannschaft, titel: `🎳 ${MANNSCHAFTEN[s.mannschaft]} ${s.heim ? 'gegen' : 'bei'} ${esc(s.gegner)}`,
       info: `${fZeit(s.anpfiff)} · ${s.heim ? 'Heimspiel' : o ? `Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))}` : 'Auswärts'}`,

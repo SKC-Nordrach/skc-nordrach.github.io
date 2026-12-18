@@ -97,7 +97,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
     // deno-lint-ignore no-explicit-any
     await Promise.all((abos ?? []).map(async (a: any) => {
       try {
-        await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, nutzlast, { TTL: 86400 });
+        await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, nutzlast, { TTL: 86400, urgency: "high" });
         gesendet++; erreicht.add(a.profile_id);
       } catch (e) {
         gescheitert.add(a.profile_id);
@@ -415,7 +415,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
     if (body.typ === "absage") {
       if (!p?.freigegeben) return antwort({ fehler: "Nicht freigeschaltet" }, 403);
       const { saison, spieltag, profile_id } = body;
-      const { data: v } = await admin.from("verfuegbarkeit").select("status, abwesenheit_id")
+      const { data: v } = await admin.from("verfuegbarkeit").select("status, abwesenheit_id, nur_tag")
         .eq("saison", saison).eq("spieltag", spieltag).eq("profile_id", profile_id).maybeSingle();
       if (v?.status !== "nein") return antwort({ kein_alarm: "keine Absage" });
       const { data: spiele, error } = await admin.from("spiele")
@@ -426,18 +426,22 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
         const d = new Date(s.anpfiff), y = d.getUTCFullYear();
         return (d.getUTCMonth() >= 6 ? `${y}/${y + 1}` : `${y - 1}/${y}`) === saison;
       });
-      const betroffen = tagSpiele.filter((s) => (s.aufstellung ?? []).some((a: { profile_id: string }) => a.profile_id === profile_id));
+      // Absage nur für einen Tag (nur_tag): Alarm nur, wenn er an genau diesem Tag aufgestellt ist
+      const tagVon = (d: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date(d));
+      const anDemTag = (s: { anpfiff: string }) => !v.nur_tag || tagVon(s.anpfiff) === v.nur_tag;
+      const betroffen = tagSpiele.filter((s) => anDemTag(s) && (s.aufstellung ?? []).some((a: { profile_id: string }) => a.profile_id === profile_id));
       if (!betroffen.length) return antwort({ kein_alarm: "nicht aufgestellt" });
-      const aufgestellt = new Set(tagSpiele.flatMap((s) => (s.aufstellung ?? []).map((a: { profile_id: string }) => a.profile_id)));
+      const aufgestellt = new Set(tagSpiele.filter(anDemTag).flatMap((s) => (s.aufstellung ?? []).map((a: { profile_id: string }) => a.profile_id)));
       const [{ data: rueck }, { data: leute }, { data: gr }, { data: abwG }] = await Promise.all([
-        admin.from("verfuegbarkeit").select("profile_id, status").eq("saison", saison).eq("spieltag", spieltag),
+        admin.from("verfuegbarkeit").select("profile_id, status, nur_tag").eq("saison", saison).eq("spieltag", spieltag),
         admin.from("profiles").select("id, vorname, nachname, rolle, amt, admin, freigegeben, konto"),
         admin.from("absage_gruende").select("grund").eq("saison", saison).eq("spieltag", spieltag).eq("profile_id", profile_id).maybeSingle(),
         v.abwesenheit_id ? admin.from("abwesenheit_gruende").select("grund").eq("abwesenheit_id", v.abwesenheit_id).maybeSingle() : Promise.resolve({ data: null }),
       ]);
       const nm = (id: string) => { const x = (leute ?? []).find((l) => l.id === id); return x ? `${x.vorname} ${x.nachname}` : "?"; };
       // noch frei: alle Aktiven sind eingeplant, außer sie haben abgesagt; dazu nicht schon an dem Spieltag aufgestellt
-      const status = new Map((rueck ?? []).map((r) => [r.profile_id, r.status]));
+      // wer nur an einem anderen Tag abgesagt hat, ist an diesem Tag frei
+      const status = new Map((rueck ?? []).map((r) => [r.profile_id, r.status === "nein" && (!r.nur_tag || r.nur_tag === v.nur_tag) ? "nein" : "ja"]));
       const frei = (leute ?? []).filter((l) => (l.freigegeben || !l.konto) && l.rolle !== "passiv" && status.get(l.id) !== "nein")
         .map((l) => l.id).filter((id) => !aufgestellt.has(id)).map(nm);
       const grund = gr?.grund ?? (abwG?.grund ? `abwesend, ${abwG.grund}` : "");
@@ -447,7 +451,8 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
       }).join("; ");
       const vorstand = (leute ?? []).filter((l) => istAmt(l, AMT_S) && l.id !== u.user.id).map((l) => l.id);
       if (!vorstand.length) return antwort({ kein_alarm: "kein Vorstand" });
-      const text = `${nm(profile_id)} kann an Spieltag ${spieltag} nicht (${wo})${grund ? `. Grund: ${grund}` : ""}. ` +
+      const wann = v.nur_tag ? `am ${new Date(v.nur_tag + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" })}` : `an Spieltag ${spieltag}`;
+      const text = `${nm(profile_id)} kann ${wann} nicht (${wo})${grund ? `. Grund: ${grund}` : ""}. ` +
         (frei.length ? `Eingeplant und noch frei: ${frei.join(", ")}.` : "Niemand ist mehr frei.");
       return antwort(await sende("⚠️ Absage eines Aufgestellten", text.slice(0, 230), "./?tab=spiele", vorstand));
     }

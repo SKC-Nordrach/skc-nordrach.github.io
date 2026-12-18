@@ -1012,3 +1012,17 @@ ol.eng2 li { padding: 5px 0; } ol.eng2 li + li { border-top: 1px solid var(--lin
 ol.eng2 .az { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; }
 ol.eng2 .az .formb { margin: 0 0 0 auto; flex-wrap: nowrap; flex: none; }
 .anbieten { margin-top: 8px; } .anbieten > summary { color: var(--blau2); font-weight: 600; font-size: 14.5px; cursor: pointer; list-style: none; padding: 6px 0; }
+
+/* Absage pro Tag: Tagesauswahl und Tagesstatus */
+.tagwahl { display: flex; gap: 6px; margin: 2px 0 10px; }
+.tagwahl label { flex: 1; margin: 0; }
+.tagwahl input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tagwahl span { display: block; text-align: center; border: 1px solid #c9d1de; border-radius: 9px; padding: 8px 2px; font-size: 14px; color: var(--blau); background: var(--karte); cursor: pointer; }
+.tagwahl input:checked + span { background: var(--blau); border-color: var(--blau); color: #fff; font-weight: 600; }
+.tagwahl input:focus-visible + span { outline: 2px solid var(--blau2); outline-offset: 1px; }
+.tagmarken { margin: 8px 0 2px; display: flex; flex-wrap: wrap; gap: 6px; }
+.tm { font-size: 12px; padding: 2px 8px; border-radius: 6px; }
+.tm.ja { background: var(--gruenbg); color: var(--gruen); } .tm.nein { background: #fde3e3; color: var(--rot); }
+.verfkopfzeile { color: var(--grau); font-size: 12px; }
+.tagstatus { margin-right: 8px; letter-spacing: 2px; }
+.verfzeile > span:last-child { display: flex; align-items: center; }

@@ -1092,3 +1092,21 @@ language sql stable security definer set search_path to 'public' as $$
 $$;
 revoke all on function public.push_uebersicht() from public, anon;
 grant execute on function public.push_uebersicht() to authenticated;
+
+-- Absage pro Tag (Dezember 2026): nur_tag = Absage nur an diesem Tag, leer = ganzes Spielwochenende
+alter table public.verfuegbarkeit add column if not exists nur_tag date;
+drop function if exists public.absage_melden(text, smallint, uuid, text);
+create or replace function public.absage_melden(saison_ text, spieltag_ smallint, pid uuid, grund_ text, tag_ date default null)
+ returns void language plpgsql security definer set search_path to 'public'
+as $function$
+declare g text := btrim(coalesce(grund_, ''));
+begin
+  if not ((public.ist_mitglied() and pid = auth.uid()) or public.ist_sportleitung()) then raise exception 'Keine Berechtigung'; end if;
+  if length(g) < 2 then raise exception 'Bitte einen Grund für die Absage angeben'; end if;
+  insert into absage_gruende (saison, spieltag, profile_id, grund) values (saison_, spieltag_, pid, left(g, 120))
+    on conflict (saison, spieltag, profile_id) do update set grund = excluded.grund, geaendert = now();
+  insert into verfuegbarkeit (saison, spieltag, profile_id, status, notiz, abwesenheit_id, nur_tag, geaendert)
+    values (saison_, spieltag_, pid, 'nein', '', null, tag_, now())
+    on conflict (saison, spieltag, profile_id) do update set status = 'nein', notiz = '', abwesenheit_id = null, nur_tag = excluded.nur_tag, geaendert = now();
+end $function$;
+grant execute on function public.absage_melden(text, smallint, uuid, text, date) to authenticated;
