@@ -4,7 +4,7 @@
 //   training:   Sonntag 12 Uhr, an alle außer Passiven
 //   erinnerung: täglich 18 Uhr, an die Aufgestellten der Spiele von morgen
 //   rueckmeldung: Montag 18 Uhr, an alle Aktiven mit Konto ohne Absage: „du bist eingeplant, wer nicht kann, sagt mit Grund ab“
-//   geburtstag: täglich 8 Uhr, Geburtstage und runde Vereinsjubiläen an alle
+//   geburtstag: täglich 8 Uhr, Geburtstage (nur mit Einwilligung) und runde Vereinsjubiläen an alle
 //   berichte_neu: an den Vorstand, wenn neue Spielberichte zum Prüfen bereitliegen
 //   abruf_fehler: an den Vorstand, wenn der automatische Tabellenabruf fehlschlägt
 //   aufgaben:   täglich 8 Uhr, an Zuständige offener Aufgaben (2 Tage vorher und am Fälligkeitstag)
@@ -323,8 +323,13 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
       if (body.typ === "geburtstag") {
         // 8 Uhr deutscher Zeit: Geburtstage und runde Vereinsjubiläen (Cron 6 und 7 Uhr UTC)
         if (b.h !== 8 && !body.test && !manuell) return antwort({ uebersprungen: true, berlin: b });
-        const { data: leute, error } = await admin.from("profiles").select("id, vorname, nachname, geburtstag, eintritt, freigegeben");
+        const { data: personen, error } = await admin.from("profiles").select("id, vorname, nachname, eintritt, freigegeben");
         if (error) throw error;
+        // Geburtstage nur mit Einwilligung des Mitglieds (Tabelle geburtstage, sichtbar = true)
+        const { data: geb, error: gebFehler } = await admin.from("geburtstage").select("profile_id, datum").eq("sichtbar", true);
+        if (gebFehler) throw gebFehler;
+        const gebVon = new Map((geb ?? []).map((g) => [g.profile_id, g.datum as string]));
+        const leute = (personen ?? []).map((p) => ({ ...p, geburtstag: gebVon.get(p.id) ?? null }));
         const jahr = Number(b.jahr), md = `${b.monat}-${b.tag}`;
         const schalt = (jahr % 4 === 0 && jahr % 100 !== 0) || jahr % 400 === 0;
         // Wer am 29.2. Geburtstag hat, wird in Nicht-Schaltjahren am 28.2. erwähnt
@@ -503,3 +508,4 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
     return antwort({ fehler: String((e as Error).message ?? e) }, 500);
   }
 }
+
