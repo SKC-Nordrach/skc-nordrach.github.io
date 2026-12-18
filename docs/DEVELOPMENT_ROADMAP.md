@@ -54,6 +54,10 @@ Herkunft jeder Aufgabe: **[TE]** technische Empfehlung aus diesem Audit; **[VW]*
 | P4.5 [TE] | Ungenutzte Indizes und Tabellen | `hallen_notizen`, `bericht_pdfs`, 14 ungenutzte Indizes prüfen | klein | gering |
 | P4.6 [TE] | Veraltete Daten kennzeichnen | Hinweis „Stand von …“, wenn aus Gerätecache geladen | klein | gering |
 
+## Erledigt (Stand 18.12.2026)
+
+P1.1 Schema im Repo (PR #2). P1.3, P1.4, P1.5 Rechte und Freigabe (live, PR #2 und #4, App-Version 127). P2.1 und P2.2 Tests und automatische Prüfung (PR #3). P2.13 teilweise: `absage_melden` nicht mehr für `anon` ausführbar.
+
 ## Empfohlene Reihenfolge
 
 1. P1.1 Schema ins Repo und P1.2 externe Sicherung – kein Eingriff in die App, schafft die Grundlage für alles Weitere.
