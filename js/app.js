@@ -198,8 +198,19 @@ async function sendePush(titel, text, url = '/', an = null, kat = null, art = nu
   if (error) toast('Push konnte nicht gesendet werden: ' + error.message, true);
 }
 async function ladeMitglieder() {
-  S.mitglieder = await pruef(sb.from('profiles').select('*').order('nachname'));
+  const [leute, geb] = await Promise.all([pruef(sb.from('profiles').select('*').order('nachname')), pruef(sb.from('geburtstage').select('*'))]);
+  const g = new Map((geb ?? []).map(x => [x.profile_id, x])), ich = S.session?.user?.id;
+  // m.geb: der Eintrag, soweit man ihn lesen darf (eigener, freigegebene, als Vorstand alle)
+  // m.geburtstag: nur für Anzeigen an alle, also eigener oder mit Einwilligung
+  for (const m of leute ?? []) { m.geb = g.get(m.id) ?? null; m.geburtstag = m.geb && (m.geb.sichtbar || m.id === ich) ? m.geb.datum : null; }
+  S.mitglieder = leute ?? [];
 }
+// Geburtstag speichern oder löschen; sichtbar/gefragt kann nur das Mitglied selbst setzen (Datenbank-Trigger)
+async function gebSpeichern(pid, datum, extra = {}, ok = 'Geburtstag gespeichert') {
+  if (!datum) return pruef(sb.from('geburtstage').delete().eq('profile_id', pid), ok);
+  return pruef(sb.from('geburtstage').upsert({ profile_id: pid, datum, ...extra }, { onConflict: 'profile_id' }), ok);
+}
+const eigenerGeb = () => S.mitglieder.find(m => m.id === S.ich?.id)?.geb ?? null;
 const aktiv = () => S.mitglieder.filter(m => m.freigegeben);
 // Für Aufstellung, Fahrer und Einsätze: freigeschaltete Mitglieder und Spieler ohne App-Konto
 const waehlbar = () => S.mitglieder.filter(m => m.freigegeben || !m.konto)
@@ -239,7 +250,8 @@ async function absagen(saison, spieltag, pid, grund, tag = null, alarmTag = null
 // fest: { tag, text, grund, alarm } aus den Tagesknöpfen, dann keine Auswahl, Grund ggf. vom ersten Tag vorbelegt
 const absageFormHtml = (key, wer = '', tage = [], fest = null) => `<form class="absageform" data-absage="${key}" data-alarm="${fest?.alarm ?? ''}">${fest ? `<p class="klein"><strong>${esc(fest.text)}</strong></p><input type="hidden" name="tag" value="${fest.tag}">` : tage.length > 1 ? `<p class="klein">An welchem Tag ${wer ? `kann ${esc(wer)}` : 'kannst du'} nicht?</p>
   <div class="tagwahl">${[...tage.map(t => [t, tagKurz(t)]), ['', 'Beide']].map(([w, t]) => `<label><input type="radio" name="tag" value="${w}" required><span>${t}</span></label>`).join('')}</div>` : ''}<label class="klein">${wer ? `Grund für die Absage von ${esc(wer)}` : 'Warum kannst du nicht? (Pflicht, sehen nur Vorstände und Sportwarte)'}</label>
-  <div class="zeile"><input name="grund" required minlength="2" maxlength="120" placeholder="z. B. Arbeit, krank, Familienfeier" value="${esc(fest?.grund ?? '')}"><button class="btn klein rot">Absagen</button></div>
+  <div class="zeile"><input name="grund" required minlength="2" maxlength="120" placeholder="z. B. Arbeit, Urlaub, privat" value="${esc(fest?.grund ?? '')}"><button class="btn klein rot">Absagen</button></div>
+  <p class="klein grau">Bitte keine Angaben zur Gesundheit, „privat“ oder „verhindert“ reicht.</p>
   <button type="button" class="link klein" data-absagezu>abbrechen</button></form>`;
 function bindeAbsageForm(nachher) {
   document.querySelectorAll('form.absageform').forEach(f => { if (!f.elements.tag || f.elements.tag.type === 'hidden') f.elements.grund.focus(); f.onsubmit = async e => {
@@ -376,6 +388,22 @@ async function starteApp(leise = false) {
   else S.vorab = null;
   pruefeUpdate();
   if (!S.ich.einfuehrung_gesehen && !S.ansicht) zeigeEinfuehrung();
+  else if (!S.ansicht && eigenerGeb() && !eigenerGeb().gefragt) frageGeburtstag();
+}
+// Einmal fragen, ob andere den schon eingetragenen Geburtstag sehen dürfen
+function frageGeburtstag() {
+  if (document.querySelector('.einfuehrung')) return;
+  const g = eigenerGeb(), el = document.createElement('div'); el.className = 'einfuehrung';
+  el.innerHTML = `<div class="einf-karte"><div class="einf-ic">🎂</div><h2>Dein Geburtstag</h2>
+    <p>In der App ist dein Geburtstag eingetragen (${tTMJ(g.datum)}). Dürfen die anderen Mitglieder ihn mit Alter sehen und dir per App gratulieren?</p>
+    <p class="klein grau">Ohne Zustimmung sehen ihn nur du und der Vorstand. Ändern kannst du das jederzeit unter 👤 → Meine Daten.</p>
+    <div class="knopfzeile"><button class="btn zweit" data-gebja="0">Nein, nur Vorstand</button><button class="btn" data-gebja="1">Ja, zeigen</button></div></div>`;
+  document.body.appendChild(el);
+  el.querySelectorAll('[data-gebja]').forEach(b => b.onclick = async () => {
+    const ja = b.dataset.gebja === '1'; el.remove();
+    await gebSpeichern(S.ich.id, g.datum, { sichtbar: ja, gefragt: true }, ja ? 'Dein Geburtstag ist jetzt für alle sichtbar' : 'Dein Geburtstag bleibt beim Vorstand');
+    await ladeMitglieder(); if (!inBearbeitung()) render();
+  });
 }
 // Hat jemand auf der Seite gerade etwas angefangen? Dann nicht neu zeichnen.
 let beruehrt = false;
@@ -1717,7 +1745,7 @@ function abwesenheitenKarte(abw, gruende = new Map()) {
     <form id="abwForm" class="abwform">
       ${sportleitung() ? `<label>Wer<select name="pid">${personOptionen(S.ich.id, "– ich selbst –", null, spielend())}</select></label>` : ''}
       <div class="zwei"><label>Von<input type="date" name="von" required min="${heuteIso()}"></label><label>Bis<input type="date" name="bis" required min="${heuteIso()}"></label></div>
-      <label>Grund (Pflicht, sehen nur Vorstände und Sportwarte)<input name="grund" required minlength="2" maxlength="60" placeholder="z. B. Urlaub, Arbeit, krank"></label>
+      <label>Grund (Pflicht, sehen nur Vorstände und Sportwarte)<input name="grund" required minlength="2" maxlength="60" placeholder="z. B. Urlaub, Arbeit, privat"><span class="klein grau">Bitte keine Angaben zur Gesundheit.</span></label>
       <button class="btn klein">Abwesenheit eintragen</button></form></div>`;
 }
 async function abwesenheitAnsicht(kopf, neu) {
@@ -3624,9 +3652,10 @@ async function mitglieder() {
         const [nach, vor = ''] = nm.includes(',') ? nm.split(',').map(x => x.trim()) : [nm.split(' ')[0], nm.split(' ').slice(1).join(' ')];
         const p = S.mitglieder.find(m => norm(m.nachname) === norm(nach) && norm(m.vorname) === norm(vor));
         if (!p) { fehlt.push(nm); continue; }
-        const werte = {}; const g = datum(geb), e = datum(ein);
-        if (g) werte.geburtstag = g; if (e) werte.eintritt = e;
-        if (Object.keys(werte).length) { await pruef(sb.from('profiles').update(werte).eq('id', p.id)); ok.push(nm); }
+        const g = datum(geb), e = datum(ein);
+        if (g) await gebSpeichern(p.id, g, {}, null);
+        if (e) await pruef(sb.from('profiles').update({ eintritt: e }).eq('id', p.id));
+        if (g || e) ok.push(nm);
       }
     } catch (err) { return toast(err.message, true); }
     alert(`${ok.length} Mitglieder aktualisiert.${fehlt.length ? `\n\nNicht gefunden (bitte zuerst anlegen oder Namen prüfen):\n${fehlt.join('\n')}` : ''}`);
@@ -3667,7 +3696,7 @@ async function mitgliedDetail(id) {
           <p class="klein">Ein fester Trainingsplatz trägt das Mitglied jeden Sonntag um 12 Uhr automatisch in die Trainingsumfrage ein (wenn die Uhrzeit noch frei ist); wer nicht kann, trägt sich aus. „Passiv“ heißt: Das Mitglied sieht die App, taucht aber nicht bei Aufstellung, Zu- und Absagen, Fahrern, Taktik und den Spiel- und Trainings-Erinnerungen auf; beim Arbeitseinsatz kann es weiter eingeteilt werden.</p></div>
         <div class="gruppe-titel">Daten</div>
         <div class="karte"><div class="zwei datumpaar">
-          <label>🎂 Geburtstag<input type="date" data-geb="${m.id}" value="${m.geburtstag ?? ''}"><span class="klein grau">${m.geburtstag ? `${alterVon(m.geburtstag)} Jahre` : 'nicht eingetragen'}</span></label>
+          <label>🎂 Geburtstag<input type="date" data-geb="${m.id}" value="${m.geb?.datum ?? ''}"><span class="klein grau">${m.geb ? `${alterVon(m.geb.datum)} Jahre · ${m.geb.sichtbar ? 'für alle sichtbar' : m.geb.gefragt ? 'nur Vorstand (so gewünscht)' : 'nur Vorstand, bis das Mitglied zustimmt'}` : 'nicht eingetragen'}</span></label>
           <label>🏅 Mitglied seit<input type="date" data-eintritt="${m.id}" value="${m.eintritt ?? ''}"><span class="klein grau">${m.eintritt ? `${jahreImVerein(m.eintritt)} Jahre im Verein` : 'nicht eingetragen'}</span></label></div>
           <form id="nameForm"><div class="zwei"><label>Nachname<input name="nachname" value="${esc(m.nachname)}" required></label><label>Vorname<input name="vorname" value="${esc(m.vorname)}" required></label></div>
           <p class="klein">Wichtig für die Schnittliste: Vor- und Nachname müssen genau so geschrieben sein wie im Spielbericht.</p>
@@ -3693,7 +3722,7 @@ async function mitgliedDetail(id) {
     upd({ admin: e.target.checked }, e.target.checked ? 'Ist jetzt Admin' : 'Admin entfernt', true);
   });
   $('[data-trfest]').onchange = e => upd({ training_fest: e.target.value ? +e.target.value : null }, e.target.value ? `Wird ab jetzt jeden Sonntag um 12 Uhr für ${e.target.value} Uhr eingetragen` : 'Fester Trainingsplatz entfernt');
-  $('[data-geb]').onchange = e => upd({ geburtstag: e.target.value || null }, 'Geburtstag gespeichert', true);
+  $('[data-geb]').onchange = async e => { await gebSpeichern(m.id, e.target.value || null); await ladeMitglieder(); mitgliedDetail(id); };
   $('[data-eintritt]').onchange = e => upd({ eintritt: e.target.value || null }, 'Eintrittsdatum gespeichert', true);
   $('#nameForm').onsubmit = e => { e.preventDefault(); const d = formDaten(e.target);
     upd({ nachname: d.nachname.trim(), vorname: d.vorname.trim() }, 'Name gespeichert', true); };
@@ -3871,8 +3900,9 @@ async function profilSeite(seite) {
   if (seite === 'daten') {
     zeigeFuer('profil')(`${zurueck}<div class="karte"><form id="profilForm"><div class="zwei"><label>Vorname<input name="vorname" value="${esc(S.ich.vorname)}"></label>
       <label>Nachname<input name="nachname" value="${esc(S.ich.nachname)}"></label></div>
-      <label>Geburtstag (freiwillig)<input type="date" name="geburtstag" value="${S.ich.geburtstag ?? ''}"></label>
-      <p class="klein grau">Alle Mitglieder sehen deinen Geburtstag mit Jahrgang in der Mitgliederliste, an deinem Geburtstag gratuliert die App per Push.</p>
+      <label>Geburtstag (freiwillig)<input type="date" name="geburtstag" value="${eigenerGeb()?.datum ?? ''}"></label>
+      <label class="check"><input type="checkbox" name="gebsichtbar" ${eigenerGeb()?.sichtbar ? 'checked' : ''}> Andere Mitglieder dürfen meinen Geburtstag sehen</label>
+      <p class="klein grau">Dann erscheint er mit Alter in der Mitgliederliste und unter Termine, und die App gratuliert per Push. Ohne Haken sehen ihn nur du und der Vorstand. Jederzeit änderbar.</p>
       <div class="zwei"><label>🏆 Persönliche Bestleistung (Holz, 120 Wurf)<input type="number" name="bestleistung" min="1" max="999" inputmode="numeric" value="${S.ich.bestleistung ?? ''}" placeholder="z. B. 545"></label>
       <label>Wann / wo (optional)<input name="bestleistung_info" maxlength="60" value="${esc(S.ich.bestleistung_info ?? '')}" placeholder="z. B. 2019 in Lahr"></label></div>
       <p class="klein grau">Wird beim Speichern von Spielberichten berücksichtigt: Schaffst du mehr, gibt es eine Glückwunsch-Meldung auf der Startseite und der Wert wird automatisch erhöht.</p>
@@ -3881,11 +3911,13 @@ async function profilSeite(seite) {
       <button class="btn voll">Speichern</button></form></div>`);
     $('#profilForm').onsubmit = async e => {
       e.preventDefault(); const f = formDaten(e.target);
-      const neu = { vorname: f.vorname.trim(), nachname: f.nachname.trim(), geburtstag: f.geburtstag || null,
+      const neu = { vorname: f.vorname.trim(), nachname: f.nachname.trim(),
         bestleistung: +f.bestleistung > 0 ? Math.min(999, Math.round(+f.bestleistung)) : null, bestleistung_info: f.bestleistung_info.trim() };
       await pruef(sb.from('profiles').update(neu).eq('id', S.ich.id), 'Gespeichert');
+      await gebSpeichern(S.ich.id, f.geburtstag || null, { sichtbar: !!f.gebsichtbar, gefragt: true }, null);
       S.ich = { ...S.ich, ...neu };
       const m = S.mitglieder.find(x => x.id === S.ich.id); if (m) Object.assign(m, neu);
+      await ladeMitglieder();
     };
   } else if (seite === 'push') {
     const ps = await pushStatus(), iosHinweis = istIOS() && !installiert();
