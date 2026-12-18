@@ -1,5 +1,5 @@
 -- SKC Nordrach App: vollständiges Datenbankschema (nur Struktur, keine Daten)
--- Ausgelesen am 18.12.2026 aus dem Live-Projekt (Supabase, Postgres 17), Stand nach Migration „absage_pro_tag“.
+-- Ausgelesen am 18.12.2026 aus dem Live-Projekt (Supabase, Postgres 17), Stand nach Migration „rechte_profile_sicherungen“.
 -- Erzeugt aus den Systemkatalogen (pg_get_functiondef, pg_get_constraintdef, pg_policies usw.), nicht von Hand geschrieben.
 -- Enthält: Erweiterungen, Funktionen, Tabellen, Schlüssel, Prüfungen, Indizes, RLS, Rechte, Policies, Trigger.
 -- Nicht enthalten: Daten (Spielorte siehe 02_spielorte.sql), Cron-Jobs (siehe cron_jobs.sql), Auth-Einstellungen,
@@ -295,6 +295,28 @@ AS $function$
   on conflict (profile_id) do update set zuletzt = now(), version = excluded.version, geraet = excluded.geraet;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.profil_loeschen_pruefen()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- Löschungen aus Triggern oder ohne Anmeldung (Supabase-Dashboard, Edge Functions) nicht einschränken
+  if pg_trigger_depth() > 1 or auth.uid() is null then return old; end if;
+  if old.id = auth.uid() then raise exception 'Das eigene Profil lässt sich hier nicht löschen.'; end if;
+  if public.ist_admin() then return old; end if;
+  if old.admin then raise exception 'Den Admin darf nur ein Admin löschen.'; end if;
+  if public.darf_aemter() then return old; end if;
+  if old.amt is not null or old.rolle = 'vorstand' then
+    raise exception 'Amtsträger dürfen nur der Admin oder der 1./2. Vorstand löschen.';
+  end if;
+  if old.konto and old.freigegeben then
+    raise exception 'Freigeschaltete Mitglieder mit App-Konto dürfen nur der Admin oder der 1./2. Vorstand löschen. Zum Sperren „Sperren“ benutzen.';
+  end if;
+  return old;
+end $function$;
+
 CREATE OR REPLACE FUNCTION public.profil_schutz()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -302,6 +324,8 @@ CREATE OR REPLACE FUNCTION public.profil_schutz()
  SET search_path TO 'public'
 AS $function$
 begin
+  -- Änderungen aus anderen Triggern (Registrierung, Kontolöschung) nicht zurücksetzen
+  if pg_trigger_depth() > 1 then return new; end if;
   if not public.ist_vorstand() then
     new.rolle := old.rolle; new.freigegeben := old.freigegeben; new.mannschaft := old.mannschaft;
     new.eintritt := old.eintritt; new.training_fest := old.training_fest;
@@ -309,6 +333,13 @@ begin
   elsif not public.darf_aemter() then
     new.amt := old.amt; new.admin := old.admin;
     if new.rolle = 'vorstand' or old.rolle = 'vorstand' then new.rolle := old.rolle; end if;
+    if new.freigegeben is distinct from old.freigegeben and (old.admin or old.amt is not null or old.rolle = 'vorstand') then
+      raise exception 'Amtsträger und Admin dürfen nur der Admin oder der 1./2. Vorstand sperren oder freigeben.';
+    end if;
+  end if;
+  if old.admin and not public.ist_admin()
+     and (new.freigegeben is distinct from old.freigegeben or new.admin is distinct from old.admin) then
+    raise exception 'Den Admin darf nur ein Admin sperren oder den Admin-Haken entfernen.';
   end if;
   return new;
 end $function$;
@@ -1573,7 +1604,7 @@ grant select, usage on sequence public.umfragen_id_seq to service_role;
 
 -- ========== Funktionsrechte ==========
 revoke all on function public.absage_melden(saison_ text, spieltag_ smallint, pid uuid, grund_ text, tag_ date) from public, anon, authenticated, service_role;
-grant execute on function public.absage_melden(saison_ text, spieltag_ smallint, pid uuid, grund_ text, tag_ date) to public, authenticated;
+grant execute on function public.absage_melden(saison_ text, spieltag_ smallint, pid uuid, grund_ text, tag_ date) to authenticated, service_role;
 revoke all on function public.abwesenheit_eintragen(pid uuid, von_ date, bis_ date, grund_ text) from public, anon, authenticated, service_role;
 grant execute on function public.abwesenheit_eintragen(pid uuid, von_ date, bis_ date, grund_ text) to authenticated;
 revoke all on function public.aenderung_merken() from public, anon, authenticated, service_role;
@@ -1608,6 +1639,7 @@ grant execute on function public.name_norm(t text) to public;
 revoke all on function public.neues_profil() from public, anon, authenticated, service_role;
 revoke all on function public.nutzung_melden(version_ text, geraet_ text) from public, anon, authenticated, service_role;
 grant execute on function public.nutzung_melden(version_ text, geraet_ text) to authenticated;
+revoke all on function public.profil_loeschen_pruefen() from public, anon, authenticated, service_role;
 revoke all on function public.profil_schutz() from public, anon, authenticated, service_role;
 revoke all on function public.push_uebersicht() from public, anon, authenticated, service_role;
 grant execute on function public.push_uebersicht() to authenticated;
@@ -1845,8 +1877,8 @@ create policy "vorstand liest" on public.saisonwechsel as permissive for select 
   using (( SELECT ist_vorstand() AS ist_vorstand));
 create policy "vorstand nimmt zurueck" on public.saisonwechsel as permissive for delete to authenticated
   using (( SELECT ist_vorstand() AS ist_vorstand));
-create policy "vorstand liest" on public.sicherungen as permissive for select to authenticated
-  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "sportleitung liest" on public.sicherungen as permissive for select to authenticated
+  using (( SELECT ist_sportleitung() AS ist_sportleitung));
 create policy "mitglieder lesen" on public.spielberichte as permissive for select to authenticated
   using (( SELECT ist_mitglied() AS ist_mitglied));
 create policy "vorstand schreibt (löschen)" on public.spielberichte as permissive for delete to authenticated
@@ -1980,6 +2012,7 @@ CREATE TRIGGER fehler_log_aufraeumen AFTER INSERT ON public.fehler_log FOR EACH 
 CREATE TRIGGER aenderung_merken AFTER INSERT OR DELETE OR UPDATE ON public.kasse_status FOR EACH ROW EXECUTE FUNCTION aenderung_merken();
 CREATE TRIGGER mitfahrt_platz BEFORE INSERT ON public.mitfahrer FOR EACH ROW EXECUTE FUNCTION mitfahrt_platz();
 CREATE TRIGGER aenderung_merken AFTER INSERT OR DELETE OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION aenderung_merken();
+CREATE TRIGGER profil_loeschen_pruefen BEFORE DELETE ON public.profiles FOR EACH ROW EXECUTE FUNCTION profil_loeschen_pruefen();
 CREATE TRIGGER profil_schutz BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION profil_schutz();
 CREATE TRIGGER aenderung_merken AFTER INSERT OR DELETE OR UPDATE ON public.spiele FOR EACH ROW EXECUTE FUNCTION aenderung_merken();
 CREATE TRIGGER training_max4 BEFORE INSERT ON public.training FOR EACH ROW EXECUTE FUNCTION training_max4();
