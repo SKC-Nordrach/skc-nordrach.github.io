@@ -4,7 +4,7 @@ Stand: 18.12.2026. Supabase-Projekt „SKC Nordrach“, Postgres 17, Region eu-n
 
 ## Aktueller Stand (18.12.2026, nachmittags)
 
-Das vollständige Schema liegt jetzt in `supabase/schema.sql`, die Cron-Jobs in `supabase/cron_jobs.sql`, spätere Änderungen in `supabase/migrations/`. Seit dem Audit sind zwei Migrationen live dazugekommen: `rechte_profile_sicherungen` und `freigabe_verknuepfung` (Spalte `profiles.uebernahme_von`, Funktion `registrierung_verknuepfen`). Der folgende Abschnitt beschreibt den Zustand zum Zeitpunkt des Audits.
+Das vollständige Schema liegt jetzt in `supabase/schema.sql`, die Cron-Jobs in `supabase/cron_jobs.sql`, spätere Änderungen in `supabase/migrations/`. Seit dem Audit sind drei Migrationen live dazugekommen: `rechte_profile_sicherungen`, `freigabe_verknuepfung` (Spalte `profiles.uebernahme_von`, Funktion `registrierung_verknuepfen`) und `geburtstag_einwilligung` (Tabelle `geburtstage` ersetzt die Spalte `profiles.geburtstag`; die Push-Funktion liest nur Geburtstage mit Einwilligung). Der folgende Abschnitt beschreibt den Zustand zum Zeitpunkt des Audits.
 
 ## Befund beim Audit: Schema im Repo war nicht vollständig
 
@@ -29,7 +29,8 @@ Alle 47 Tabellen haben RLS aktiviert [L]. Spalte „Lesen/Schreiben“ beschreib
 
 | Tabelle | Zeilen | Schlüssel | Lesen / Schreiben | Inhalt |
 |---|---|---|---|---|
-| `profiles` | 28 | PK `id` (= auth.users.id, bei Spielern ohne Konto eigene UUID) | M bzw. selbst / selbst (geschützte Felder per Trigger `profil_schutz`), V, Löschen V | Name, Stammmannschaft, `rolle` (spieler/passiv/vorstand-Altbestand), `amt`, `admin`, `freigegeben`, `konto`, Geburtstag, Eintritt, `training_fest`, `push_aus`, Bestleistung, Geschlecht |
+| `profiles` | 28 | PK `id` (= auth.users.id, bei Spielern ohne Konto eigene UUID) | M bzw. selbst / selbst (geschützte Felder per Trigger `profil_schutz`), V, Löschen V | Name, Stammmannschaft, `rolle` (spieler/passiv/vorstand-Altbestand), `amt`, `admin`, `freigegeben`, `konto`, Eintritt, `training_fest`, `push_aus`, Bestleistung, Geschlecht |
+| `geburtstage` | 22 | PK `profile_id` (FK `profiles`, Löschen und ID-Wechsel kaskadierend) | selbst; andere M nur bei `sichtbar`; V alle / selbst und V (`sichtbar`, `gefragt` nur selbst, Trigger `geburtstag_einwilligung`) | Datum, Einwilligung `sichtbar`, `gefragt` (seit 18.12.2026, vorher Spalte `profiles.geburtstag`) |
 | `push_abos` | 14 | PK `endpoint` | selbst | Web-Push-Abos |
 | `kalender_token` | 16 | PK `profile_id`, unique `token` | selbst | Token für iCal-Link |
 | `app_nutzung` | 20 | PK `profile_id` | A / über `nutzung_melden()` | letzter Aufruf, Version, Gerät |
@@ -103,7 +104,7 @@ Fast alle personenbezogenen Tabellen verweisen per Fremdschlüssel auf `profiles
 | `rueckmelde-erinnerung` | Mo 16, 17 Uhr | Montags-Hinweis |
 | `spieltag-ansage` | täglich 5:30, 6:30 | Ansage 7 Uhr |
 | `stau-check` | alle 15 Minuten | TomTom-Prüfung |
-| `geburtstag-jubilaeum` | täglich 6, 7 Uhr | Geburtstage |
+| `geburtstag-jubilaeum` | täglich 6, 7 Uhr | Geburtstage (nur mit Einwilligung) und Vereinsjubiläen |
 | `aufgaben-erinnerung` | täglich 6:05, 7:05 | Aufgaben |
 | `sicherung-woechentlich` | So 2:17 | Sicherung, 12 bleiben |
 | `protokolle-aufraeumen` | So 2:37 | Push-Log 90 Tage, Änderungen 12 Monate, Cron-Log 30 Tage |

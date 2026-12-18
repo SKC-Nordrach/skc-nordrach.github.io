@@ -29,7 +29,7 @@ Herkunft jeder Aufgabe: **[TE]** technische Empfehlung aus diesem Audit; **[VW]*
 | P2.8 [TE] | Grafik-Dateien versionieren | nur im Claude-Projekt | Ordner `animation/` im Repo (ohne Logo-Rohdaten, falls Rechte unklar), `requirements.txt`, README | Repo | klein | keins | Entscheidung Daniel |
 | P2.9 [TE] | Eine Logo-Liste | App (`design.js`, 35) und Grafik (`gegnerlogos.json`, 37) getrennt | gemeinsame JSON-Datei als Quelle, Logos als Dateien im Repo; fehlende zwei Logos in der App ergänzen | `js/design.js`, `icons/gegner/`, `gegnerlogos.json` | klein | gering | P2.8 |
 | P2.10 [TE] | Dokumentation zusammenführen | ANLEITUNG im Repo und im Claude-Projekt weichen ab; Schritt 7 und Region veraltet | eine Quelle (Repo), Projektkopie ersetzen; Fehler korrigieren | `ANLEITUNG.md`, Projekt-Doc | klein | keins | – |
-| P2.11 [TE] | Datenschutzhinweis | keiner in der App | Seite „Datenschutz“ im Profil, Inhalt mit Verein abstimmen | `app.js` | klein | keins | Entscheidung Vorstand |
+| P2.11 [TE] | Datenschutzhinweis | keiner in der App (Entwurf im Claude-Projekt, zurückgestellt) | Seite „Datenschutz“ im Profil, Inhalt mit Verein abstimmen | `app.js` | klein | keins | Entscheidung Vorstand |
 | P2.12 [TE] | Unbekannte Edge Functions klären | `ks-test`, `push-diagnose` live, nicht im Repo | Code sichern oder Funktionen löschen; `tabellen-abruf` ggf. entfernen | Supabase | klein | gering | Rückfrage Daniel |
 | P2.13 [TE] | Leaked-Password-Protection, `absage_melden` für anon sperren | Advisor-Warnungen | Einstellung aktivieren (falls Tarif erlaubt), `revoke execute … from anon` | Supabase | klein | gering | – |
 
@@ -56,7 +56,9 @@ Herkunft jeder Aufgabe: **[TE]** technische Empfehlung aus diesem Audit; **[VW]*
 
 ## Erledigt (Stand 18.12.2026)
 
-P1.1 Schema im Repo (PR #2). P1.3, P1.4, P1.5 Rechte und Freigabe (live, PR #2 und #4, App-Version 127). P2.1 und P2.2 Tests und automatische Prüfung (PR #3). P2.13 teilweise: `absage_melden` nicht mehr für `anon` ausführbar.
+P1.1 Schema im Repo (PR #2). P1.3, P1.4, P1.5 Rechte und Freigabe (live, PR #2 und #4, App-Version 127). P2.1 und P2.2 Tests und automatische Prüfung (PR #3). P2.13 teilweise: `absage_melden` nicht mehr für `anon` ausführbar. P1.2 monatliche Sicherung außerhalb von Supabase als JSON-Datei in Google Drive (geplante Aufgabe, ab 18.12.2026; Speicherort vom Vorstand noch zu bestätigen). P1.6 Grafiken mit Unentschieden und spielfreier Mannschaft (Claude-Projekt). P2.3 Bibliotheken lokal in `js/vendor/` (PR #6, App-Version 128; ohne CSP). P2.4 entfällt: Die Spieltage im Spielplan sind laut Daniel vollständig, die Hinrunden-Grenze stimmt so (PR #7 geschlossen).
+
+Teil von P2.11: Geburtstage nur mit Einwilligung des Mitglieds (Tabelle `geburtstage`, einmalige Abfrage in der App) und Hinweis gegen Gesundheitsangaben bei Absagegründen (PR #8, App-Version 129). Der eigentliche Datenschutzhinweis ist zurückgestellt.
 
 ## Empfohlene Reihenfolge
 
