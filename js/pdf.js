@@ -1,6 +1,6 @@
 // PDF-Export mit jsPDF und jsPDF-AutoTable (werden erst beim ersten Export geladen)
-const JSPDF_URL = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
-const AUTOTABLE_URL = 'https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js';
+const JSPDF_URL = new URL('./vendor/jspdf.umd.min.js', import.meta.url).href;   // Version 2.5.2, siehe js/vendor/README.md
+const AUTOTABLE_URL = new URL('./vendor/jspdf.plugin.autotable.min.js', import.meta.url).href;   // Version 3.8.4
 // Farben und Titelschrift wie in der App (js/design.js, css/app.css)
 export const NAVY = [10, 31, 68], BLAU = [21, 70, 216], ORANGE = [255, 106, 19], GRAU = [91, 100, 114], HELL = [242, 244, 247], LINIE = [205, 211, 221];
 let geladen = null;
@@ -8,7 +8,7 @@ let geladen = null;
 function ladeSkript(src) {
   return new Promise((ok, fehler) => {
     const s = document.createElement('script');
-    s.src = src; s.onload = ok; s.onerror = () => fehler(new Error('PDF-Werkzeug konnte nicht geladen werden. Bist du online?'));
+    s.src = src; s.onload = ok; s.onerror = () => fehler(new Error('PDF-Werkzeug konnte nicht geladen werden. Bitte die App einmal mit Netz öffnen.'));
     document.head.append(s);
   });
 }
