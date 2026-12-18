@@ -3507,14 +3507,39 @@ function mitgliedBadges(m) {
 const MFILTER = [['alle', 'Alle'], ['1', MANNSCHAFTEN[1]], ['2', MANNSCHAFTEN[2]], ['3', MANNSCHAFTEN[3]], ['passiv', 'Passiv'], ['ohne', 'Ohne Konto']];
 const passtFilter = (m, f) => f === 'alle' || (f === 'passiv' ? m.rolle === 'passiv' : f === 'ohne' ? !m.konto : m.mannschaft === +f);
 
+// Freigabe: Gibt es einen gleichnamigen Spieler ohne App-Konto (uebernahme_von), entscheidet der Amtsträger,
+// ob das neue Konto diesen Spieler übernimmt (registrierung_verknuepfen) oder ein neues Mitglied wird.
+const kandidatVon = m => { const p = m.uebernahme_von && person(m.uebernahme_von); return p && !p.konto ? p : null; };
+const freigabeZeile = m => {
+  const p = kandidatVon(m);
+  if (!p) return `<div class="zeile-karte"><span>${esc(m.nachname)} ${esc(m.vorname)}</span>
+      <span><button class="btn klein" data-frei="${m.id}">Freigeben</button> <button class="link rot" data-loesch="${m.id}">Ablehnen</button></span></div>`;
+  return `<div class="freigabe-treffer"><div class="fett">${esc(m.nachname)} ${esc(m.vorname)}</div>
+    <div class="treffer-box">⚠️ Es gibt schon den <b>Spieler ohne App-Konto „${esc(p.nachname)} ${esc(p.vorname)}“</b><span data-verlauf="${p.id}"></span>. Ist das dieselbe Person?</div>
+    <div class="freigabe-knoepfe"><button class="btn klein" data-verkn="${m.id}">Ja: mit bestehendem Spieler verknüpfen und freigeben</button>
+      <button class="btn klein zweit" data-frei-neu="${m.id}">Nein: als neues Mitglied freigeben</button>
+      <button class="link rot" data-loesch="${m.id}">Ablehnen</button></div></div>`;
+};
+async function zeigeVerlauf(el) {
+  const p = person(el.dataset.verlauf); if (!p) return;
+  const anzahl = async q => (await q).count ?? 0;
+  const [spiele, fahrten, trainings] = await Promise.all([
+    anzahl(sb.from('ergebnisse').select('id', { count: 'exact', head: true }).eq('name', `${p.nachname} ${p.vorname}`.trim())),
+    anzahl(sb.from('fahrten').select('profile_id', { count: 'exact', head: true }).eq('profile_id', p.id)),
+    anzahl(sb.from('training').select('id', { count: 'exact', head: true }).eq('profile_id', p.id)),
+  ]);
+  const teile = [[spiele, 'Spiel', 'Spielen'], [fahrten, 'Fahrt', 'Fahrten'], [trainings, 'Training', 'Trainings']]
+    .filter(([n]) => n).map(([n, e, mz]) => `${n} ${n === 1 ? e : mz}`);
+  if (teile.length) el.textContent = ' mit ' + (teile.length > 1 ? teile.slice(0, -1).join(', ') + ' und ' + teile.at(-1) : teile[0]);
+}
+
 async function mitglieder() {
   if (S.sub.mitglied) return mitgliedDetail(S.sub.mitglied);
   await ladeMitglieder();
   const alle = waehlbar(), f = S.sub.mFilter ?? 'alle';
   const wartend = vorstand() ? S.mitglieder.filter(m => m.konto && !m.freigegeben) : [];
   zeigeFuer('mitglieder', 'profil')(`
-    ${wartend.length ? `<div class="karte markiert"><h3>Wartet auf Freigabe (${wartend.length})</h3>${wartend.map(m => `<div class="zeile-karte"><span>${esc(m.nachname)} ${esc(m.vorname)}</span>
-      <span><button class="btn klein" data-frei="${m.id}">Freigeben</button> <button class="link rot" data-loesch="${m.id}">Ablehnen</button></span></div>`).join('')}</div>` : ''}
+    ${wartend.length ? `<div class="karte markiert"><h3>Wartet auf Freigabe (${wartend.length})</h3>${wartend.map(freigabeZeile).join('<div class="freigabe-trenn"></div>')}</div>` : ''}
     <input type="search" id="mSuche" placeholder="Name suchen …" value="${esc(S.sub.mSuche ?? '')}">
     <div class="chips">${MFILTER.map(([id, t]) => `<button data-mfilter="${id}" class="${f === id ? 'an' : ''}">${t} (${alle.filter(m => passtFilter(m, id)).length})</button>`).join('')}</div>
     <div class="karte mliste">${alle.map(m => `<a href="#" class="liste-zeile" data-mitglied="${m.id}" data-such="${esc((m.nachname + ' ' + m.vorname).toLowerCase())}"
@@ -3557,6 +3582,16 @@ async function mitglieder() {
   if (!vorstand()) return;
   document.querySelectorAll('[data-frei]').forEach(b => b.onclick = async () => {
     await pruef(sb.from('profiles').update({ freigegeben: true }).eq('id', b.dataset.frei), 'Freigegeben'); mitglieder();
+  });
+  document.querySelectorAll('[data-verlauf]').forEach(el => zeigeVerlauf(el).catch(() => {}));
+  document.querySelectorAll('[data-verkn]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await pruef(sb.rpc('registrierung_verknuepfen', { neu: b.dataset.verkn }), 'Verknüpft und freigegeben'); }
+    catch { b.disabled = false; return; }
+    zwischenWeg('aufstellung'); zwischenWeg('fahrten'); mitglieder();
+  });
+  document.querySelectorAll('[data-frei-neu]').forEach(b => b.onclick = async () => {
+    await pruef(sb.from('profiles').update({ freigegeben: true, uebernahme_von: null }).eq('id', b.dataset.freiNeu), 'Als neues Mitglied freigegeben'); mitglieder();
   });
   document.querySelectorAll('[data-loesch]').forEach(b => b.onclick = async () => {
     if (!confirm('Anfrage ablehnen? Die Person bekommt keinen Zugang zur App.')) return;
