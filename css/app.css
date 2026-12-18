@@ -249,6 +249,11 @@ a.btn { text-decoration: none; text-align: center; }
 .drei > *, .zwei > * { min-width: 0; } .drei input, .zwei input { min-width: 0; width: 100%; }
 .orangetext { color: var(--orange); }
 .zeile-karte .rechts { text-align: right; }
+.freigabe-trenn { border-top: 1px solid var(--linie); margin: 10px 0; }
+.treffer-box { background: var(--orangebg); border-radius: 10px; padding: 10px; margin: 8px 0; font-size: 14px; }
+.treffer-box b { color: var(--orange); }
+.freigabe-knoepfe { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.freigabe-knoepfe .link { text-align: left; }
 .durchgang { border-top: 1px solid var(--linie); padding-top: 6px; margin-top: 6px; }
 .durchgang h4 { margin: 4px 0; display: flex; justify-content: space-between; align-items: center; }
 .trend { font-weight: 700; white-space: nowrap; }
