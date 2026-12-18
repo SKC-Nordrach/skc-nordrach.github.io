@@ -428,7 +428,9 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
       });
       // Absage nur für einen Tag (nur_tag): Alarm nur, wenn er an genau diesem Tag aufgestellt ist
       const tagVon = (d: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date(d));
-      const anDemTag = (s: { anpfiff: string }) => !v.nur_tag || tagVon(s.anpfiff) === v.nur_tag;
+      // body.tag: der gerade neu abgesagte Tag (zweiter Tag einer Absage), damit der erste Tag nicht nochmal gemeldet wird
+      const alarmTag: string | null = typeof body.tag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.tag) ? body.tag : v.nur_tag;
+      const anDemTag = (s: { anpfiff: string }) => !alarmTag || tagVon(s.anpfiff) === alarmTag;
       const betroffen = tagSpiele.filter((s) => anDemTag(s) && (s.aufstellung ?? []).some((a: { profile_id: string }) => a.profile_id === profile_id));
       if (!betroffen.length) return antwort({ kein_alarm: "nicht aufgestellt" });
       const aufgestellt = new Set(tagSpiele.filter(anDemTag).flatMap((s) => (s.aufstellung ?? []).map((a: { profile_id: string }) => a.profile_id)));
@@ -441,7 +443,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
       const nm = (id: string) => { const x = (leute ?? []).find((l) => l.id === id); return x ? `${x.vorname} ${x.nachname}` : "?"; };
       // noch frei: alle Aktiven sind eingeplant, außer sie haben abgesagt; dazu nicht schon an dem Spieltag aufgestellt
       // wer nur an einem anderen Tag abgesagt hat, ist an diesem Tag frei
-      const status = new Map((rueck ?? []).map((r) => [r.profile_id, r.status === "nein" && (!r.nur_tag || r.nur_tag === v.nur_tag) ? "nein" : "ja"]));
+      const status = new Map((rueck ?? []).map((r) => [r.profile_id, r.status === "nein" && (!r.nur_tag || r.nur_tag === alarmTag) ? "nein" : "ja"]));
       const frei = (leute ?? []).filter((l) => (l.freigegeben || !l.konto) && l.rolle !== "passiv" && status.get(l.id) !== "nein")
         .map((l) => l.id).filter((id) => !aufgestellt.has(id)).map(nm);
       const grund = gr?.grund ?? (abwG?.grund ? `abwesend, ${abwG.grund}` : "");
@@ -451,7 +453,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
       }).join("; ");
       const vorstand = (leute ?? []).filter((l) => istAmt(l, AMT_S) && l.id !== u.user.id).map((l) => l.id);
       if (!vorstand.length) return antwort({ kein_alarm: "kein Vorstand" });
-      const wann = v.nur_tag ? `am ${new Date(v.nur_tag + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" })}` : `an Spieltag ${spieltag}`;
+      const wann = alarmTag ? `am ${new Date(alarmTag + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" })}` : `an Spieltag ${spieltag}`;
       const text = `${nm(profile_id)} kann ${wann} nicht (${wo})${grund ? `. Grund: ${grund}` : ""}. ` +
         (frei.length ? `Eingeplant und noch frei: ${frei.join(", ")}.` : "Niemand ist mehr frei.");
       return antwort(await sende("⚠️ Absage eines Aufgestellten", text.slice(0, 230), "./?tab=spiele", vorstand));
