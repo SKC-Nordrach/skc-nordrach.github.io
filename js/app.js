@@ -91,6 +91,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', wendeThe
 
 // ---------- Hinweis auf neue Version ----------
 const VERSION = new URL(import.meta.url).searchParams.get('v');
+// Sanftes Scrollen nur, wenn das Gerät nicht „Bewegung reduzieren“ eingestellt hat
+const SANFT = matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 const updateHtml = () => S.update ? '<div class="updatebanner" id="updateBanner">🔄 Neue Version verfügbar <button id="updateKnopf">Jetzt aktualisieren</button></div>' : '';
 function bindeUpdate() { const k = document.getElementById('updateKnopf'); if (k) k.onclick = () => location.reload(); }
 async function pruefeUpdate() {
@@ -1655,7 +1657,7 @@ async function spiele() {
   document.querySelectorAll('[data-bearb]').forEach(b => b.onclick = () => { S.sub.bearbeite = +b.dataset.bearb; spiele(); });
   document.querySelectorAll('[data-spieledit]').forEach(b => b.onclick = async () => {
     S.sub.spielForm = spListe.find(s => s.id === +b.dataset.spieledit); await spiele();
-    $('#spielFormBox')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('#spielFormBox')?.scrollIntoView({ behavior: SANFT, block: 'start' });
   });
   $('#abbrechen')?.addEventListener('click', () => { S.sub.bearbeite = null; spiele(); });
   document.querySelectorAll('[data-fahrer]').forEach(b => b.onclick = () => { S.sub.fahrer = +b.dataset.fahrer; spiele(); });
@@ -3212,7 +3214,7 @@ function springe() {
   const sel = S.sub.springe; S.sub.springe = null;
   if (!sel) return;
   const el = document.querySelector(sel);
-  if (el) { el.style.scrollMarginTop = '72px'; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('aufleuchten'); }
+  if (el) { el.style.scrollMarginTop = '72px'; el.scrollIntoView({ behavior: SANFT, block: 'start' }); el.classList.add('aufleuchten'); }
 }
 
 async function termineTab() {

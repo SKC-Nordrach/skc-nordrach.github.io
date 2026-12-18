@@ -1,6 +1,6 @@
 :root {
   --blau: #0a1f44; --blau2: #1546d8; --bg: #f2f4f7; --karte: #fff; --text: #0a1f44; --grau: #5b6472;
-  --gruen: #2e7d32; --gruenbg: #e2f0d9; --orange: #b84300; --orangebg: #fce4d6; --rot: #c62828; --linie: #e3e7ee;
+  --gruen: #2e7d32; --gruenbg: #e2f0d9; --orange: #b03f00; --orangebg: #fce4d6; --rot: #c62828; --linie: #e3e7ee;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -840,7 +840,7 @@ table.eng.umbr th, table.eng.umbr td { padding-left: 3px; padding-right: 3px; } 
    Navy, Orange, Blau; Überschriften und Zahlen in Anton, Text in Inter. */
 @font-face { font-family: Anton; src: url(fonts/anton.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Inter; src: url(fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
-:root { --navy: #0a1f44; --orange2: #ff6a13; --akt: #1546d8; --titel: Anton, "Arial Narrow", Impact, sans-serif; --kopfh: calc(66px + env(safe-area-inset-top)); --eck: 14px; --schatten: 0 3px 12px rgba(10,31,68,.09); }
+:root { --navy: #0a1f44; --orange2: #f26010; --akt: #1546d8; --titel: Anton, "Arial Narrow", Impact, sans-serif; --kopfh: calc(66px + env(safe-area-inset-top)); --eck: 14px; --schatten: 0 3px 12px rgba(10,31,68,.09); }
 [data-thema="dunkel"] { --navy: #050f24; --schatten: none; --orange: #ff9a5c; --blau: #eef3fc; --blau2: #8fb3ff; }
 
 /* Symbole */
@@ -1040,3 +1040,6 @@ ol.eng2 .az .formb { margin: 0 0 0 auto; flex-wrap: nowrap; flex: none; }
 .tagknoepfe { margin-top: 6px; }
 .tk.gewaehlt { outline: 2px solid var(--blau2); outline-offset: 2px; }
 .standkarte .tagknoepfe { margin-right: 6px; }
+
+/* Bewegung reduzieren (Einstellung des Geräts): kein Aufleuchten, kein sanftes Scrollen */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
