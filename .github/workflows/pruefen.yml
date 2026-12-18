@@ -1,0 +1,30 @@
+# Prüft bei jedem Push und Pull Request, dass alle JavaScript-Dateien fehlerfrei geladen werden
+# und die Rechenlogik (Schnitt, Fehlwurf-Geld, Fahrgeld, Training) stimmt.
+# Ändert nichts an der App und braucht keine Zugangsdaten.
+name: Prüfen
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TZ: Europe/Berlin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax aller App-Dateien
+        run: |
+          for f in js/*.js sw.js; do
+            node --input-type=module --check < "$f" || { echo "Fehler in $f"; exit 1; }
+          done
+      - name: Tests
+        run: node --test tests/*.test.mjs
