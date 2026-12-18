@@ -1,0 +1,112 @@
+# Datenbankübersicht
+
+Stand: 18.12.2026. Supabase-Projekt „SKC Nordrach“, Postgres 17, Region eu-north-1 [L]. Zeilenzahlen sind Schätzwerte des Katalogs vom 18.12.2026 [L]. Kennzeichnung wie in PROJECT_AUDIT.md.
+
+## Wichtigster Befund: Schema im Repo ist nicht vollständig
+
+Das Live-Schema entstand aus 61 Migrationen (27.11.–18.12.2026) [L]. Die Dateien in `supabase/` bilden diesen Stand nur teilweise ab [C]:
+
+| Datei | Inhalt | Problem |
+|---|---|---|
+| `01_schema.sql` (1 112 Zeilen) | gewachsene Sammlung vieler Migrationen | verweist auf `regel_trainingstag()` und `training_faellt_aus()`, die nirgends angelegt werden; Tabelle `training_tage` fehlt; Funktionen `abwesenheit_eintragen`, `verfuegbarkeit_pruefen` (Trigger) fehlen und sind nur als Kommentar erwähnt |
+| `02_spielorte.sql` | 107 Spielorte | in Ordnung |
+| `03_cron.sql` | Cron-Jobs mit Platzhaltern | Jobs `stau-check`, `spieltag-ansage`, `aufgaben-erinnerung` fehlen (nur als Kommentar in 01); Zeitplan von `training-ergebnis` wird erst in 06 geändert |
+| `05_training_tage.sql` | nur Kommentar | Inhalt der Migration `training_verlegen` fehlt |
+| `06_admin_funktionen.sql`, `07_…sql` | vollständig | – |
+| `04_…` | fehlt | Nummerierungslücke, Inhalt unbekannt [?] |
+
+Ein Neuaufbau der Datenbank aus dem Repository würde deshalb fehlschlagen bzw. eine unvollständige Datenbank ergeben. Abhilfe ohne Risiko: ein Schema-Dump (`supabase db dump --schema public`) ins Repo legen (siehe Roadmap P1).
+
+## Tabellen
+
+Alle 47 Tabellen haben RLS aktiviert [L]. Spalte „Lesen/Schreiben“ beschreibt die Policies in Kurzform: M = freigeschaltetes Mitglied (`ist_mitglied()`), V = Amtsträger außer Kassenprüfer (`ist_vorstand()`), S = Vorstände und Sportwarte (`ist_sportleitung()`), A = Admin (`ist_admin()`), selbst = eigene Zeile, SR = nur Edge Functions (service_role).
+
+### Mitglieder und Rechte
+
+| Tabelle | Zeilen | Schlüssel | Lesen / Schreiben | Inhalt |
+|---|---|---|---|---|
+| `profiles` | 28 | PK `id` (= auth.users.id, bei Spielern ohne Konto eigene UUID) | M bzw. selbst / selbst (geschützte Felder per Trigger `profil_schutz`), V, Löschen V | Name, Stammmannschaft, `rolle` (spieler/passiv/vorstand-Altbestand), `amt`, `admin`, `freigegeben`, `konto`, Geburtstag, Eintritt, `training_fest`, `push_aus`, Bestleistung, Geschlecht |
+| `push_abos` | 14 | PK `endpoint` | selbst | Web-Push-Abos |
+| `kalender_token` | 16 | PK `profile_id`, unique `token` | selbst | Token für iCal-Link |
+| `app_nutzung` | 20 | PK `profile_id` | A / über `nutzung_melden()` | letzter Aufruf, Version, Gerät |
+
+### Spielbetrieb
+
+| Tabelle | Zeilen | Schlüssel | Lesen / Schreiben | Inhalt |
+|---|---|---|---|---|
+| `spielorte` | 107 | PK `id`, unique `name` | M / V | Adresse, km und Minuten einfach, Telefon, lat/lon |
+| `spiele` | 53 | PK `id`, FK `spielort_id` | M / S | Spielplan (M1 und M2 je 18, M3 17 Spiele) [L] |
+| `aufstellung` | 23 | PK (`spiel_id`,`position`), unique (`spiel_id`,`profile_id`) | M / S, eigene Notiz über `aufstellung_notiz()` | Position 1–6, 7 = Ersatz, Notiz |
+| `fahrten` | 9 | PK (`spiel_id`,`profile_id`) | M / S | Fahrer je Auswärtsspiel (Grundlage Fahrgeld) |
+| `verfuegbarkeit` | 18 | PK (`saison`,`spieltag`,`profile_id`) | M / selbst, S | Absagen (`status` nein), `nur_tag`, Bezug zu Abwesenheit |
+| `absage_gruende` | 4 | PK wie oben | selbst, S / nur über `absage_melden()` | Absagegrund |
+| `abwesenheiten` | 1 | PK `id` | M / selbst, S | Zeiträume |
+| `abwesenheit_gruende` | 1 | PK `abwesenheit_id` | selbst, S / über `abwesenheit_eintragen()` | Grund |
+| `mitfahrt_angebote`, `mitfahrer` | 2 / 1 | zusammengesetzte PKs, FK mit Kaskade | M / selbst, S | Mitfahrbörse, Platzgrenze per Trigger |
+| `verkehr` | 0 | PK `spiel_id` | M / SR | letzte Stauprüfung |
+| `tipps` | 41 | PK (`spiel_id`,`profile_id`) | eigene immer, fremde ab Anpfiff / selbst bis Anpfiff | Tippspiel |
+
+### Ergebnisse und Statistik
+
+| Tabelle | Zeilen | Schlüssel | Lesen / Schreiben | Inhalt |
+|---|---|---|---|---|
+| `spielberichte` | 27 | PK `id`, unique `ks_spiel_id` | M / V | Kopf, Holz, SP, MP, TP je Spiel |
+| `ergebnisse` | 140 | PK `id`, FK `bericht_id` (Kaskade) | M / V | Einzelergebnis, `name` als Text, `gewertet` (false = Auswechslung) |
+| `liga_tabellen` | 6 | PK (`saison`,`liga`,`spieltag`) | M / V | Tabellenstände als JSON |
+| `liga_spieler` | 285 | PK (`saison`,`liga`,`name`,`club`) | M / V | Liga-Schnittlisten (Taktik) |
+| `vereins_historie` | 197 | PK (`saison`,`name`) | M / V | Saisons ab 2018/19 |
+| `bericht_pdfs` | 0 | PK `ks_spiel_id` | V | Altlast des abgeschalteten automatischen Abrufs |
+
+### Training
+
+| Tabelle | Zeilen | Lesen / Schreiben | Inhalt |
+|---|---|---|---|
+| `training` | 19 | M / selbst für aktuellen Trainingstag, V | Umfrage; Trigger `training_max4` (Plätze, eine Zeit pro Tag) |
+| `training_tage` | 2 | M / über `training_tag_setzen()` (V) | Verlegung oder Ausfall |
+| `training_ergebnisse` | 19 | M / selbst (Datum ≤ heute), V | Trainingsergebnisse pro Durchgang |
+| `training_fest_lauf` | 3 | M | Merker für feste Plätze |
+
+### Verein, Kommunikation, Verwaltung
+
+`news` (2), `reaktionen` (0), `umfragen`/`umfrage_stimmen` (0), `termine` (3), `termin_antworten` (38), `einsaetze`/`einsatz_personen`/`einsatz_vorlagen` (0), `kasse_status` (0), `aufgaben` (0), `material` (0), `hallen_notizen` (0, Funktion entfernt, Tabelle bleibt), `saisonwechsel` (0), `meldungen` (6), `einstellungen` (1, Schreiben nur A), `fehler_log` (0), `sicherungen` (5, Lesen V), `push_log` (12, Lesen A), `automatik_lauf` (6, Lesen A), `aenderungen` (6, Lesen A).
+
+## Beziehungen
+
+Fast alle personenbezogenen Tabellen verweisen per Fremdschlüssel auf `profiles.id` mit `on update cascade` (für die Verknüpfung „Spieler ohne Konto → registriert sich“) und überwiegend `on delete cascade` [C]. Das Löschen eines Profils entfernt damit Aufstellungen, Fahrten, Verfügbarkeiten, Absagegründe, Abwesenheiten, Trainingseinträge und -ergebnisse, Tipps, Terminantworten, Reaktionen, Mitfahrten und App-Nutzung dieses Mitglieds. `ergebnisse` und `kasse_status` hängen nicht per Fremdschlüssel an Profilen, sondern am Namen als Text; sie bleiben erhalten, verlieren aber bei Namensänderung ihre Zuordnung.
+
+## Funktionen (Auswahl)
+
+| Funktion | Art | Zweck |
+|---|---|---|
+| `ist_mitglied`, `ist_vorstand`, `ist_sportleitung`, `darf_aemter`, `ist_admin` | SECURITY DEFINER | Rechteprüfung in Policies |
+| `neues_profil` (Trigger auf auth.users) | SECURITY DEFINER | legt Profil an; erstes Konto wird Admin; verknüpft mit Platzhalterprofil bei gleichem Namen |
+| `profil_schutz` (Trigger) | SECURITY DEFINER | verhindert, dass Mitglieder Rolle/Amt/Freigabe selbst ändern |
+| `absage_melden`, `abwesenheit_eintragen`, `verfuegbarkeit_pruefen` | SECURITY DEFINER | Absage nur mit Grund, Gründe getrennt gespeichert |
+| `aufstellung_speichern`, `fahrten_speichern` | SECURITY INVOKER | Speichern in einer Transaktion |
+| `training_max4`, `aktueller_trainingstag`, `regel_trainingstag`, `training_faellt_aus`, `training_tag_setzen`, `training_feste_eintragen`, `training_regel` | gemischt | Trainingsumfrage |
+| `sicherung_anlegen`, `sicherung_jetzt`, `sicherung_vergleich`, `sicherung_zurueck`, `sicherung_diff`, `sicherung_bereich` | SECURITY DEFINER | Sicherung und Wiederherstellung |
+| `aenderung_merken` (Trigger) | SECURITY DEFINER | Änderungsprotokoll |
+| `tipp_sieger`, `bahn_melden`, `aufstellung_notiz`, `push_uebersicht`, `automatik_status`, `nutzung_melden` | SECURITY DEFINER | Einzelfunktionen |
+
+## Cron-Jobs (live)
+
+| Job | Zeitplan (UTC) | Aktion |
+|---|---|---|
+| `trainingsumfrage` | So 10, 11 Uhr | Push Umfrage (sendet nur um 12 Uhr deutscher Zeit) |
+| `training-feste-plaetze` | So 10:01, 11:01 | `training_feste_eintragen()` |
+| `training-ergebnis` | täglich 7–21 Uhr stündlich | Edge Function `training-erinnerung` |
+| `spiel-erinnerung` | täglich 16, 17 Uhr | Vortags-Erinnerung |
+| `rueckmelde-erinnerung` | Mo 16, 17 Uhr | Montags-Hinweis |
+| `spieltag-ansage` | täglich 5:30, 6:30 | Ansage 7 Uhr |
+| `stau-check` | alle 15 Minuten | TomTom-Prüfung |
+| `geburtstag-jubilaeum` | täglich 6, 7 Uhr | Geburtstage |
+| `aufgaben-erinnerung` | täglich 6:05, 7:05 | Aufgaben |
+| `sicherung-woechentlich` | So 2:17 | Sicherung, 12 bleiben |
+| `protokolle-aufraeumen` | So 2:37 | Push-Log 90 Tage, Änderungen 12 Monate, Cron-Log 30 Tage |
+
+Laut Vorlage `03_cron.sql` steht das Cron-Geheimnis als Header im Klartext im Job-Befehl in der Datenbank [C]; die Job-Befehle wurden für diesen Bericht bewusst nicht ausgelesen. Lesbar ist `cron.job` nur für Datenbank-Administratoren, nicht über die App-API.
+
+## Advisor-Hinweise (18.12.2026) [L]
+
+Security: `pg_net` im Schema `public`; `absage_melden` für die Rolle `anon` ausführbar (prüft intern auf Anmeldung, daher nicht ausnutzbar, aber unsauber); 19 SECURITY-DEFINER-Funktionen für angemeldete Nutzer aufrufbar (gewollt, jede prüft selbst); Leaked-Password-Protection aus.
+Performance: 14 ungenutzte Indizes, 1 Tabelle mit mehreren permissiven Policies für dieselbe Aktion (unkritisch bei der Datenmenge).

@@ -1,0 +1,67 @@
+# Funktionsübersicht
+
+Stand: 18.12.2026, v126. Kennzeichnung wie in PROJECT_AUDIT.md. Status: **fertig** = im Code vollständig vorhanden und plausibel; **teilweise** = vorhanden mit Lücken; **vorbereitet** = Struktur da, Funktion nicht aktiv; **geplant** = nur dokumentiert; **fehlt** = nicht vorhanden. „Fertig“ heißt nicht „auf Geräten getestet“; Gerätetests wurden in diesem Audit nicht durchgeführt.
+
+## Vereins-App
+
+| # | Funktion | Status | Befund |
+|---|---|---|---|
+| 1 | Login und Benutzerverwaltung | fertig | E-Mail/Passwort (min. 8 Zeichen im Formular), Registrierung offen, Freischaltung durch Amtsträger, erstes Konto wird Admin, Passwort-Reset nur durch Admin über Edge Function `admin-konto` mit Zwangs-Passwortwechsel [C]. „Passwort vergessen“ ohne SMTP nicht nutzbar [D]. Spieler ohne Konto als Platzhalter, Verknüpfung bei Registrierung mit identischem Namen [C]. |
+| 2 | Spielerprofile | fertig | Name, Stammmannschaft, aktiv/passiv, Amt, Admin, Geburtstag, Eintritt, Bestleistung, fester Trainingsplatz, Push-Auswahl [C][L]. |
+| 3 | Schnittliste Heim/Auswärts/Gesamt | fertig | `logic.js: schnittliste()`; Auswechselspiele zählen nicht, außer „ab Wurf 1“; Trend und Platzveränderung zum Vorwochenende; Kompakt/Alle Werte; PDF [C][T]. Zuordnung zu Mitgliedern über Namenstext (aktuell 19/19 passend) [L]. |
+| 4 | Aufstellungen | fertig | Positionen 1–6 + Ersatz, Notiz je Position, Vorschlag nach Zusagen, Speichern atomar per RPC, PDF, Push an Aufgestellte, Taktik-Rechner für Auswärtsspiele [C]. |
+| 5 | News und Vereinsinformationen | fertig | Nachrichten, Reaktionen, Abstimmungen mit Enddatum/Mehrfachwahl, Hinweisbanner, Ergebnis- und Bestleistungs-News automatisch [C]. |
+| 6 | Arbeitseinsatz und Diensteinteilung | fertig | Einsätze mit Mitgliedern und externen Helfern, Vorlagen, PDF mit freien Zeilen, Push an Eingeteilte [C]. Live noch nie benutzt (0 Einsätze) [L]. |
+| 7 | Fahrgeld | fertig | km einfach × 2 × 0,20 €, nur Auswärtsspiele, nur eingetragene Fahrer, getrennt nach Hin-/Rückrunde mit Ausgezahlt-Haken und PDF [C][T]. Siehe Rechenhinweise unten. |
+| 8 | Fehlwurf-Geld 0,25 € | fertig | je Fehlwurf aller Spiele inkl. Auswechselspiele, getrennt ausgewiesen; Erinnerungs-Push an offene Beträge; Bezahlt-Haken [C][T]. |
+| 9 | Saisonberechnung, Fahrgeld ab Spieltag 4 | fertig | Saison 1.7.–30.6.; Regeln je Saison (`config.js` + Admin-Einstellung `regeln`): 2026/27 ab Spieltag 4, ab 2027/28 ab Spieltag 1 [C][T]. |
+| 10 | Trainingsumfrage Dienstag, 4 Plätze je Uhrzeit | fertig | 17/18/19/20 Uhr, max. 4, eine Uhrzeit pro Person, Sperre in der Datenbank (Trigger mit Advisory-Lock), Verlegen/Ausfall, feste Plätze, Push Sonntag 12 Uhr [C][L][T]. Hinweis: Umfrageschluss Dienstag 20 Uhr gilt nur in der Oberfläche; die Datenbank nimmt Einträge für den Trainingstag bis Sonntag 12 Uhr an [L]. |
+| 11 | Trainingsauswertung als PDF | fertig | vor der Runde / während der Runde / gesamt, neue Zählung ab 1. Juli, Top-5 nur für Amtsträger [C][T]. |
+| 12 | Rollen und Rechte nach Vereinsämtern | teilweise | Ämter und drei Rechtestufen wie gewünscht umgesetzt [C][L]. Nachbesserungsbedarf laut nicht öffentlichem Sicherheitsbericht (Roadmap P1.3). |
+| 13 | Mobile Darstellung | fertig, ungetestet | Mobile-first-CSS, 5 Media-Queries, Dunkelmodus, Schriftgröße wählbar [C]. Gerätetests nicht durchgeführt [?]. |
+| 14 | PWA und Installation | fertig | Manifest mit maskable Icon, Service Worker, Update-Banner, Web Push inkl. iOS-Hinweis [C]. |
+| 15 | Fehlerbehandlung und Datenaktualisierung | teilweise | globales Fehlerprotokoll, Netzabbruch-Erkennung beim Speichern, Rückfall auf zuletzt geladene Daten nach 5 s [C]. Keine Offline-Warteschlange für Schreibvorgänge; veraltete Daten werden nicht als solche gekennzeichnet [C]. |
+
+Weitere vorhandene Funktionen [C]: Abwesenheiten, Absage nur mit Grund (Grund nur für Betroffene und Sportleitung), Absage-Alarm, Mitfahrbörse, Stau-Hinweis (TomTom), Spieltags-Ansage mit Wetter, Kalender-Abo (iCal), Vereinstermine mit Zusagen, Geburtstage/Jubiläen, Tippspiel, Ligatabellen mit Formkurve und Saisonverlauf, Historie ab 2018/19, Spielervergleich, „Dein Jahr“, Saisonbericht-PDF, Aufgaben, Bahnmeldungen, Material, Saisonwechsel-Checkliste, Admin-Bereich (Push-Protokoll, Automatik-Ampel, Änderungsprotokoll, Sicherung zurückspielen, Ansicht als Mitglied), wöchentliche Datensicherung mit Excel-Export.
+
+Vorbereitet, nicht aktiv: automatischer Abruf von kegel-sport.info (Edge Function `tabellen-abruf` und Tabelle `bericht_pdfs` existieren, Cron-Jobs gelöscht) [C][L]; Tabelle `hallen_notizen` ohne Oberfläche [C].
+Nicht vorhanden: Datenschutzhinweis/Impressum in der App, Mehrvereinsfähigkeit, Excel-Import, Offline-Schreiben, automatisierte Tests.
+
+## Rechenhinweise (geprüft)
+
+Fehlwurf-Geld: Summe Fehlwürfe × Satz der jeweiligen Saison; Auswechselspiele werden bahngenau aufgeteilt, wenn der Wechsel auf einem Bahnwechsel liegt, sonst hälftig mit Warnung zur Handkorrektur [C]. Testfall 6 + 3 Fehlwürfe → 1,50 € + 0,75 € [T].
+
+Fahrgeld: Testfall 8 Auswärtsfahrten (Spieltage 1, 2, 3, 4, 5, 9, 10, 18) à 25,4 km einfach in 2026/27 → 5 zählen, 50,80 € [T]; dieselben Fahrten in 2027/28 → alle 8 [T].
+
+Auffälligkeiten:
+1. Hin-/Rückrunde wird aus dem höchsten Spieltag im importierten Spielplan berechnet (`rundeVon`). Ist der Spielplan einer Mannschaft unvollständig (z. B. nur Hinrunde importiert), verschiebt sich die Grenze; Testfall: nur Spieltage 1–9 vorhanden → Spieltag 6 wird als Rückrunde gewertet [T]. Aktuell sind alle Spielpläne vollständig (max. Spieltag 18 je Mannschaft) [L].
+2. Beträge werden bei jedem Aufruf neu berechnet; der Bezahlt-Haken speichert keinen Betrag. Nachträgliche Änderungen (Spielbericht, km eines Spielorts, Admin-Regel) verändern bereits abgehakte Beträge ohne Hinweis [C].
+3. Der Admin kann die Geldregeln in der App ändern; wird dort eine Liste ohne frühere Saison gespeichert, gilt für frühere Saisons die erste vorhandene Regel (`geldRegel`, Rückfall `GELD[0]`) [C].
+4. Abfahrt = Anpfiff − 60 min − Fahrtzeit, abgerundet auf 15 min; gleiche Formel in App, Push und Kalender (dreifach implementiert) [C].
+
+## Grafikautomatisierung
+
+Ort: ausschließlich Claude-Projekt `claude/animation/` [C]; der im Auftrag genannte Ordner „animation“ existiert im Git-Repository nicht.
+
+| Baustein | Status | Befund |
+|---|---|---|
+| Spieltagsvorschau (Story, MP4 7 s + PNG) | fertig | `vorschau_stil2_vorlage.html` + `render_vorschau.py`, Daten als JSON (Beispiel Spieltag 9) [C] |
+| Titel-Intro (Stil 2) | fertig | in allen Story-Vorlagen fest eingestellt (`STYLE=2`); Stile 1 und 3 als toter Code enthalten [C] |
+| Animierte Ergebnis-Story (ca. 19,3 s) | fertig | `ergebnis_story_stil2_vorlage.html`, Übersicht + je Mannschaft eine Seite mit allen Duellen [C] |
+| Instagram-Beitrag (4 PNG, 1080 × 1350) | fertig | `ergebnis_beitrag_vorlage.html` [C]; laut Canva-Doku ist die Canva-Post-Vorlage 1080 × 1440 [D], also ein anderes Format |
+| Übernahme aus Spielbericht-PDF | fehlt | die Vorlagen enthalten das Datenarray `M` fest im HTML (Beispiel Spieltag 8); es gibt kein Skript, das PDFs liest und `M` erzeugt. Der PDF-Parser der App (`js/spielbericht.js`) wird nicht genutzt. Heute füllt Claude die Daten von Hand [C][D]. |
+| Alle drei Mannschaften | teilweise | Vorlagen sind fest auf drei Spiele ausgelegt (`tops` mit drei Werten, `[0,1,2].forEach`, vier Bilder). Spielt eine Mannschaft nicht (z. B. Mixed 2 an Spieltag 1, live ohne Spiel [L]), bricht die Animation mit einem Skriptfehler ab bzw. es fehlen Bilder [C]. |
+| Einzelergebnisse | fertig | Duelle mit Kegel und Satzpunkten, 6er- und 4er-Mannschaft, Auswechslung als „A / B“ [C] |
+| Ergebnis „Unentschieden“ | fehlt | Ergebnis-Chip kennt nur `S` (SIEG) und sonst NIEDERLAGE; ein 4:4 würde als Niederlage gezeigt [C] |
+| Gegnerlogos | teilweise | 37 Muster in `gegnerlogos.json`, Logodateien müssen pro Lauf aus Canva geladen werden; die App pflegt eine eigene Liste in `js/design.js` (35 Muster, WebP) – Scherzheim/Helmlingen und RW Bühl fehlen in der App [C] |
+| Vereinslogo | fertig | Base64 in `nordrach_logo_b64.txt`, wird per `logos_inject.py` eingesetzt [C] |
+| Schriften, Farben, Layout | fertig, konsistent | Navy #0A1F44, Orange #FF6A13, Blau #1546D8, Grau #5B6472, Anton + Inter in allen Vorlagen und in der App [C]. Die Vorlagen binden Schriften nicht ein, sondern erwarten sie im System; fehlt Anton, fällt die Darstellung still auf eine Ersatzschrift zurück [C]. |
+| Renderverfahren | fertig | Playwright + Chrome (`/usr/bin/google-chrome` fest), Bild-für-Bild-Seek, ffmpeg H.264 CRF 18, 30 fps [C]; Voraussetzungen in der Claude-Umgebung vorhanden (Playwright, Chrome, ffmpeg, Schriften) [T] |
+| Python-Abhängigkeiten | – | `playwright`, optional `Pillow`; keine `requirements.txt` [C] |
+| Wiederverwendbarkeit | gering | Daten doppelt in Beitrag und Story, Saison/Datum fest im HTML, kein gemeinsames Datenformat mit der Vorschau, keine Fehlerprüfung der Eingaben [C] |
+
+Bewertung „ohne manuelle Nachbearbeitung“: nicht gegeben. Zuverlässig automatisch sind Layout, Logo-Einbindung und Rendern. Datenübernahme, Sonderfälle (Unentschieden, spielfreie Mannschaft, Nichtantritt, mehr als ein Wechsel) und die Logo-Beschaffung aus Canva brauchen heute Handarbeit.
+
+## Bekannte Vereinswünsche (aus Gesprächen, nicht aus dem Code)
+
+Laut den Projektunterlagen gewünscht und umgesetzt: alle Punkte 1–15 oben, Bundesliga-Design in App und PDFs, untere Leiste hell [D]. Genannte, noch offene Überlegungen: Veröffentlichung in App Store / Play Store und Angebot für andere Vereine [D]; Nachbau der animierten Storys direkt in Canva („Idee für später“) [D].
