@@ -248,12 +248,17 @@ function bindeAbsageForm(nachher) {
   }; });
   document.querySelectorAll('[data-absagezu]').forEach(b => b.onclick = () => { S.sub.absageFuer = null; S.sub.absageFest = null; nachher(); });
 }
-// Eigene Tagesknöpfe: grün = eingeplant, rot = abgesagt. Tippen auf grün sagt für den Tag ab (mit Grund), auf rot nimmt die Absage für den Tag zurück.
-function tagKnoepfeHtml(saison, st, row, tage) {
+// Eigene Tagesknöpfe unter „Absage“: roter Knopf je Tag öffnet das Grund-Feld; ein abgesagter Tag wird zu „↩ … zurücknehmen“.
+// marken: kleine Markierungen eingeplant/abgesagt über den Knöpfen (bei Teilabsage)
+function tagKnoepfeHtml(saison, st, row, tage, marken = true) {
   const key = `${saison}|${st}|${S.ich.id}`;
   const daten = `data-tage="${tage.join(',')}" data-nur="${row?.nur_tag ?? ''}" data-abg="${row?.status === 'nein' ? 1 : ''}"`;
-  return `<div class="tagknoepfe">${tage.map(t => { const weg = statusAm(row, t) === 'nein';
-    return `<button type="button" class="tk ${weg ? 'weg' : 'gut'}${S.sub.absageFuer === key && S.sub.absageFest?.geklickt === t ? ' gewaehlt' : ''}" data-tagk="${key}|${t}" data-weg="${weg ? 1 : ''}" ${daten}>${tagKurz(t)}<small>${weg ? '✗ abgesagt' : '✓ eingeplant'}</small></button>`; }).join('')}</div>
+  const wtag = t => new Date(t + 'T12:00:00Z').toLocaleDateString('de-DE', { timeZone: 'UTC', weekday: 'long' });
+  const weg = t => statusAm(row, t) === 'nein';
+  const teil = tage.length > 1 && tage.some(weg) && !tage.every(weg);
+  return `${marken && teil ? `<p class="tagmarken">${tage.map(t => weg(t) ? `<span class="tm nein">${tagKurz(t)} abgesagt</span>` : `<span class="tm ja">${tagKurz(t)} eingeplant</span>`).join('')}</p>` : ''}
+    <p class="tklabel">Absage</p>
+    <div class="tagknoepfe">${tage.map(t => `<button type="button" class="tk ${weg(t) ? 'zu' : 'weg'}${S.sub.absageFuer === key && S.sub.absageFest?.geklickt === t ? ' gewaehlt' : ''}" data-tagk="${key}|${t}" data-weg="${weg(t) ? 1 : ''}" ${daten}>${weg(t) ? `↩ ${wtag(t)} zurücknehmen` : wtag(t)}</button>`).join('')}</div>
     ${S.sub.absageFuer === key && S.sub.absageFest ? absageFormHtml(key, '', tage, S.sub.absageFest) : ''}`;
 }
 function bindeTagKnoepfe(nachher) {
@@ -754,7 +759,7 @@ function startHtml({ termine, antworten, tr, sp: { spiele: sp, orte, auf }, verf
     const nurTag = v === 'nein' ? verfZeile(naechst)?.nur_tag : null;
     spielKarte = `<div class="karte kspieltag"><div class="band"><span>Nächste Spiele</span><small>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : `in ${t} Tagen`}</small></div>${tagSp.map(zeile).join('')}</div>
       ${passiv ? '' : `<div class="karte standkarte"><div class="ststand"><span>${v === 'nein' ? (nurTag ? `Für ${tagKurz(nurTag)} abgesagt` : 'Du hast abgesagt') : 'Du bist eingeplant'}<small>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : `in ${t} Tagen`}</small></span></div>
-        ${tagKnoepfeHtml(saisonVon(naechst.anpfiff), naechst.spieltag, verfZeile(naechst) ?? (v === 'nein' ? { status: 'nein' } : null), [...new Set(tagSp.map(s => berlinIso(s.anpfiff)))].sort())}
+        ${tagKnoepfeHtml(saisonVon(naechst.anpfiff), naechst.spieltag, verfZeile(naechst) ?? (v === 'nein' ? { status: 'nein' } : null), [...new Set(tagSp.map(s => berlinIso(s.anpfiff)))].sort(), false)}
         ${S.sub.absageFuer === key && !S.sub.absageFest ? absageFormHtml(key) : ''}</div>`}`;
   }
   const spTage = [...new Set(tagSp.map(s => tagText(s.anpfiff)))];
@@ -1783,10 +1788,10 @@ function verfuegbarkeitKarte(saison, st, rueck, liste, absGruende = [], abwGruen
   const namen = (l, mitGrund) => l.map(m => esc(name(m)) + (klammer(m.id, mitGrund) ? ` <span class="grau">(${esc(klammer(m.id, mitGrund))})</span>` : '')).join(', ') || '–';
   const formFuer = pid => S.sub.absageFuer === key(pid) ? absageFormHtml(key(pid), pid === S.ich.id ? '' : name(person(pid)), tage) : '';
   return `<div class="karte verf">
-    <div class="verfkopf"><strong>Kannst du spielen?</strong></div>
+    <div class="verfkopf"><strong>${meins === 'nein' ? (nurTag(S.ich.id) ? 'Teilweise abgesagt' : 'Du hast abgesagt') : '✅ Du bist eingeplant'}</strong></div>
     ${tage.length ? tagKnoepfeHtml(saison, st, zeile(S.ich.id) ?? (meins === 'nein' ? { status: 'nein' } : null), tage) : `<p>${knopf()}</p>`}
     ${S.sub.absageFest ? '' : formFuer(S.ich.id)}
-    <p class="klein">Tippe auf ${mehrTage ? 'einen Tag' : 'den Tag'}, um abzusagen oder die Absage zurückzunehmen.${abwId.has(S.ich.id) ? ` 🏖️ Automatisch abgesagt wegen deiner Abwesenheit (${esc(grundVon(S.ich.id).replace('🏖️ ', ''))}).` : meins === 'nein' ? ` Dein Grund: ${esc(absG.get(S.ich.id) ?? '–')}.` : ''}</p>
+    ${abwId.has(S.ich.id) ? `<p class="klein">🏖️ Automatisch abgesagt wegen deiner Abwesenheit (${esc(grundVon(S.ich.id).replace('🏖️ ', ''))}).</p>` : meins === 'nein' ? `<p class="klein">Dein Grund: ${esc(absG.get(S.ich.id) ?? '–')}.</p>` : ''}
     <details ${S.sub.absageFuer && S.sub.absageFuer !== key(S.ich.id) ? 'open' : ''}><summary class="klein">${mehrTage
       ? tage.map(t => `${tagKurz(t).slice(0, 2)}: ${leute.filter(m => amTag(m.id, t) !== 'nein').length} ✅ ${leute.filter(m => amTag(m.id, t) === 'nein').length} ❌`).join(' · ')
       : `Eingeplant: ${ja.length} ✅ · abgesagt: ${nein.length} ❌`}</summary>
