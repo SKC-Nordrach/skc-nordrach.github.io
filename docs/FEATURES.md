@@ -24,7 +24,7 @@ Stand: 18.12.2026, v126. Kennzeichnung wie in PROJECT_AUDIT.md. Status: **fertig
 
 Weitere vorhandene Funktionen [C]: Abwesenheiten, Absage nur mit Grund (Grund nur für Betroffene und Sportleitung, Hinweis gegen Gesundheitsangaben), Absage-Alarm, Mitfahrbörse, Stau-Hinweis (TomTom), Spieltags-Ansage mit Wetter, Kalender-Abo (iCal), Vereinstermine mit Zusagen, Geburtstage/Jubiläen, Tippspiel, Ligatabellen mit Formkurve und Saisonverlauf, Historie ab 2018/19, Spielervergleich, „Dein Jahr“, Saisonbericht-PDF, Aufgaben, Bahnmeldungen, Material, Saisonwechsel-Checkliste, Admin-Bereich (Push-Protokoll, Automatik-Ampel, Änderungsprotokoll, Sicherung zurückspielen, Ansicht als Mitglied), wöchentliche Datensicherung mit Excel-Export.
 
-Vorbereitet, nicht aktiv: automatischer Abruf von kegel-sport.info (Edge Function `tabellen-abruf` und Tabelle `bericht_pdfs` existieren, Cron-Jobs gelöscht) [C][L]; Tabelle `hallen_notizen` ohne Oberfläche [C].
+Entfernt am 18.12.2026: der frühere automatische Abruf von kegel-sport.info (Funktion `tabellen-abruf` aus dem Repository, Tabelle `bericht_pdfs`) und die nie genutzte Tabelle `hallen_notizen`. Die Funktion `tabellen-abruf` ist in Supabase noch angelegt und wird nicht mehr aufgerufen.
 Nicht vorhanden: Datenschutzhinweis/Impressum in der App, Mehrvereinsfähigkeit, Excel-Import, Offline-Schreiben, automatisierte Tests.
 
 ## Rechenhinweise (geprüft)
