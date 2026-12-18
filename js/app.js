@@ -1,7 +1,7 @@
 import { createClient } from './supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN } from './config.js';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung } from './logic.js';
+         schnittliste, fahrgeld, rundeVon, hinrundeBis, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung } from './logic.js';
 import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js';
 import { parseLigaTabelle } from './ligatabelle.js';
 import { parseLigaliste } from './ligaliste.js';
@@ -2822,7 +2822,7 @@ async function fahrgeldAnsicht(kopf, saison) {
   zeigeFuer('schnitt', 'kasse')(kopf + `
     <div class="umschalter">${Object.entries(RUNDEN).map(([r, t]) => `<button data-fgrunde="${r}" class="${runde === r ? 'an' : ''}">${t}</button>`).join('')}</div>
     <div class="karte"><h2>${titel}</h2><p class="klein">${euro(geldRegel(saison).km)} pro km hin und zurück, je Fahrer bei Auswärtsspielen.</p>
-      <details class="hilfe"><summary>ℹ️ So wird gerechnet</summary><p class="klein">Ausgezahlt wird nach der Hinrunde (Spieltag 1–9) und nach der Rückrunde (ab Spieltag 10). In der Saison ${saison} zählt es ab Spieltag ${geldRegel(saison).abSpieltag}. Fahrer trägt der Vorstand oder Sportwart unter „Aufstellung“ beim jeweiligen Spiel ein.</p></details>
+      <details class="hilfe"><summary>ℹ️ So wird gerechnet</summary><p class="klein">${hinrundeText(sp)} In der Saison ${saison} zählt es ab Spieltag ${geldRegel(saison).abSpieltag}. Fahrer trägt der Vorstand oder Sportwart unter „Aufstellung“ beim jeweiligen Spiel ein.</p></details>
       ${kasseSumme(zeilen, status)}<p class="klein grau">Ganze Saison bisher: ${euro(fgSaison)}</p>${zeilen.length ? pdfKnopf('pdfFahrgeld') : ''}</div>
     ${zeilen.length ? `<div class="tabelle"><table class="eng"><thead><tr><th class="links">Fahrer</th><th>Fahrten</th><th>km</th><th>€</th><th>Ausgezahlt</th></tr></thead>
       <tbody>${zeilen.map(r => `<tr class="${status.has(r.name) ? 'erledigt' : ''}"><td class="links name">${esc(r.name)}</td><td>${r.fahrten}</td><td>${n2(r.km)}</td><td class="fett">${euro(r.euro)}</td><td>${kasseHaken(art, r.name, status)}</td></tr>`).join('')}</tbody></table></div>
@@ -4381,6 +4381,13 @@ async function aAnsicht() {
   $('#ansichtForm').onsubmit = e => { e.preventDefault(); setzeAnsicht(new FormData(e.target).get('a')); };
 }
 
+// Text zur Hin-/Rückrunde je Mannschaft für „So wird gerechnet“ beim Fahrgeld
+function hinrundeText(sp) {
+  const bis = hinrundeBis(sp), w = [...new Set([1, 2, 3].map(m => bis.get(m)))];
+  if (w.length === 1) return `Ausgezahlt wird nach der Hinrunde (Spieltag 1–${w[0]}) und nach der Rückrunde (ab Spieltag ${w[0] + 1}).`;
+  return `Ausgezahlt wird nach der Hinrunde und nach der Rückrunde. Die Hinrunde geht bei ${[1, 2, 3].map(m => `${MANNSCHAFTEN[m]} bis Spieltag ${bis.get(m)}`).join(', ')}.`;
+}
+
 // ----- Beträge und Regeln -----
 async function aRegeln() {
   await ladeEinstellungen();
@@ -4395,6 +4402,9 @@ async function aRegeln() {
       <div class="zwei"><label>€ je Fehlwurf<input name="fehlwurf" type="number" step="0.01" min="0" max="10" required value="${g.fehlwurf}"></label>
       <label>€ je Kilometer<input name="km" type="number" step="0.01" min="0" max="5" required value="${g.km}"></label></div>
       <label>Fahrgeld zählt ab Spieltag<input name="abSpieltag" type="number" min="1" max="40" required value="${g.abSpieltag}"></label>
+      <p class="klein fett">Spieltage in dieser Saison (für Hin- und Rückrunde)</p>
+      <div class="drei gleich">${[1, 2, 3].map(m => `<label>${MANNSCHAFTEN[m]}<input name="st${m}" type="number" min="2" max="40" placeholder="aus Spielplan" value="${g.spieltage?.[m] ?? ''}"></label>`).join('')}</div>
+      <p class="klein">Hinrunde = erste Hälfte (bei 18: Spieltag 1–9). Leer lassen = aus dem Spielplan schätzen.</p>
       ${sa === jetzt ? '<label class="check"><input type="checkbox" name="folge" checked> Beträge auch für die folgenden Saisons übernehmen</label>' : ''}
       <button class="btn voll">Beträge speichern</button></form>
       <p class="klein">Frühere Saisons bleiben unverändert. ${sa === jetzt ? 'Eine Änderung in der laufenden Saison rechnet alle Beträge dieser Saison neu, auch schon abgehakte.' : `Gilt ab Juli ${y + 1}.`}</p></div>
@@ -4406,7 +4416,10 @@ async function aRegeln() {
   $('#regelSaison').onchange = e => { S.sub.regelSaison = e.target.value; aRegeln(); };
   $('#geldForm').onsubmit = async e => {
     e.preventDefault(); const d = new FormData(e.target), neu = { ab: sa, fehlwurf: +d.get('fehlwurf'), km: +d.get('km'), abSpieltag: +d.get('abSpieltag') };
-    if (sa === jetzt && (neu.fehlwurf !== g.fehlwurf || neu.km !== g.km || neu.abSpieltag !== g.abSpieltag) && !confirm(`Die Beträge der laufenden Saison ${sa} werden damit neu berechnet. Speichern?`)) return;
+    const st = Object.fromEntries([1, 2, 3].map(m => [m, +d.get('st' + m)]).filter(([, n]) => n > 0));
+    if (Object.keys(st).length) neu.spieltage = st;
+    const stAlt = JSON.stringify(g.spieltage ?? {}) !== JSON.stringify(neu.spieltage ?? {});
+    if (sa === jetzt && (neu.fehlwurf !== g.fehlwurf || neu.km !== g.km || neu.abSpieltag !== g.abSpieltag || stAlt) && !confirm(`Die Beträge der laufenden Saison ${sa} werden damit neu berechnet. Speichern?`)) return;
     // Ändert man eine Saison mitten in einem Zeitraum, behält die folgende ihren bisherigen Stand
     const folge = `${+sa.slice(0, 4) + 1}/${+sa.slice(0, 4) + 2}`, l = GELD.filter(x => x.ab !== sa && x.ab !== folge).concat({ ...geldRegel(folge), ab: folge });
     await speichere([...l.map(x => x.ab > sa && (d.get('folge') || sa !== jetzt) ? { ...x, fehlwurf: neu.fehlwurf, km: neu.km } : x), neu].sort((a, b) => a.ab.localeCompare(b.ab)), { zeiten: UHRZEITEN, max: MAX_PRO_UHRZEIT });

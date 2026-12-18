@@ -131,11 +131,24 @@ export function schnittliste(ergebnisse, profile = []) {
 
 // Fahrgeld: jeder eingetragene Fahrer bekommt km hin und zurück x Kilometersatz bei Auswärtsspielen (Satz und erster Spieltag: geldRegel)
 // fahrten: [{spiel_id, profile_id}]
-// Hinrunde/Rückrunde: je Mannschaft die erste Hälfte der Spieltage der Saison (bei 18 Spieltagen 1–9) ist die Hinrunde
-export function rundeVon(spiele) {
-  const max = new Map();
+// Hinrunde/Rückrunde: je Mannschaft die erste Hälfte der Spieltage der Saison (bei 18 Spieltagen 1–9) ist die Hinrunde.
+// Die Zahl der Spieltage stellt der Admin je Saison und Mannschaft ein (geldRegel(saison).spieltage, z. B. {"1":18,"2":18,"3":18});
+// fehlt sie, gilt der höchste Spieltag im Spielplan, sonst 18.
+export function hinrundeBis(spiele, saison = saisonVon(spiele.find(s => s.anpfiff)?.anpfiff)) {
+  const max = new Map(), fest = geldRegel(saison).spieltage ?? {};
   for (const s of spiele) max.set(s.mannschaft, Math.max(max.get(s.mannschaft) ?? 0, s.spieltag));
-  return s => s.spieltag <= Math.ceil((max.get(s.mannschaft) || 18) / 2) ? 'hin' : 'rueck';
+  const bis = new Map();
+  for (const m of new Set([1, 2, 3, ...max.keys()])) bis.set(m, Math.ceil((+fest[m] > 0 ? +fest[m] : max.get(m) || 18) / 2));
+  return bis;
+}
+export function rundeVon(spiele) {
+  const proSaison = new Map();
+  const grenze = s => {
+    const sa = saisonVon(s.anpfiff ?? spiele.find(x => x.anpfiff)?.anpfiff);
+    if (!proSaison.has(sa)) proSaison.set(sa, hinrundeBis(spiele.filter(x => !x.anpfiff || saisonVon(x.anpfiff) === sa), sa));
+    return proSaison.get(sa).get(s.mannschaft) ?? 9;
+  };
+  return s => s.spieltag <= grenze(s) ? 'hin' : 'rueck';
 }
 export const RUNDEN = { hin: 'Hinrunde', rueck: 'Rückrunde' };
 

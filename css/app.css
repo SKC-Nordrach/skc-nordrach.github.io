@@ -36,6 +36,7 @@ label.check { display: flex; align-items: center; gap: 8px; color: var(--text); 
 label.check input { width: 20px; height: 20px; margin: 0; flex: none; }
 .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .drei { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; }
+.drei.gleich { grid-template-columns: 1fr 1fr 1fr; }
 .btn { display: inline-block; border: 0; border-radius: 9px; padding: 11px 18px; font: inherit; font-weight: 600;
   background: var(--blau); color: #fff; cursor: pointer; margin-top: 4px; }
 .btn.zweit { background: #e6eaf2; color: var(--blau); }

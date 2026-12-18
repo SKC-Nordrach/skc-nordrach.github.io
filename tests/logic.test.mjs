@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   saisonVon, geldRegel, setzeRegeln, trainingstag, umfrageOffen, abfahrt,
-  schnittliste, rundeVon, fahrgeld, parseSpielplanCsv, verlauf, trainingsAuswertung,
+  schnittliste, rundeVon, hinrundeBis, fahrgeld, parseSpielplanCsv, verlauf, trainingsAuswertung,
 } from '../js/logic.js';
 import { naechstesDatum, jahreImVerein, anstehendeFeste } from '../js/feste.js';
 
@@ -97,9 +97,15 @@ test('Fahrgeld: Hinrunde = erste Hälfte der Spieltage (bei 18 Spieltagen 1–9)
   assert.equal(fahrgeld(sp, fahrten, orte, 'rueck').get('a').fahrten, 2); // 10, 18
 });
 
-test('Hinrunde bei unvollständigem Spielplan (bekannte Schwäche, Roadmap P2.4)', { todo: 'Grenze hängt vom höchsten importierten Spieltag ab' }, () => {
+test('Hinrunde bei unvollständigem Spielplan: ohne Einstellung geschätzt, mit Einstellung richtig', () => {
   const nurHinrunde = spiele('2026-10-10T12:00:00Z', [1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  assert.equal(rundeVon(nurHinrunde)({ spieltag: 6, mannschaft: 1 }), 'hin');
+  setzeRegeln(null);
+  assert.equal(rundeVon(nurHinrunde)({ spieltag: 6, mannschaft: 1, anpfiff: '2026-10-10T12:00:00Z' }), 'rueck', 'ohne Einstellung: Grenze aus Spieltag 9 geschätzt');
+  setzeRegeln({ geld: [{ ab: '2026/2027', fehlwurf: 0.25, km: 0.2, abSpieltag: 4, spieltage: { 1: 18, 2: 18, 3: 14 } }] });
+  assert.equal(rundeVon(nurHinrunde)({ spieltag: 6, mannschaft: 1, anpfiff: '2026-10-10T12:00:00Z' }), 'hin');
+  assert.equal(rundeVon(nurHinrunde)({ spieltag: 10, mannschaft: 1, anpfiff: '2026-10-10T12:00:00Z' }), 'rueck');
+  assert.deepEqual([...hinrundeBis(nurHinrunde, '2026/2027')].sort(), [[1, 9], [2, 9], [3, 7]]);
+  setzeRegeln(null);
 });
 
 // ---------- Abfahrt ----------
