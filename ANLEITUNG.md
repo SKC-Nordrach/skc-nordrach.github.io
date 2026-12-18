@@ -10,9 +10,10 @@ Was im Ordner liegt:
 |---|---|
 | `index.html`, `css/`, `js/`, `icons/`, `sw.js`, `manifest.webmanifest` | die App selbst, kommt auf GitHub |
 | `js/config.js` | hier trägst du die Supabase-Adresse und den Schlüssel ein |
-| `supabase/01_schema.sql` | legt alle Tabellen und Rechte an |
+| `supabase/schema.sql` | legt alle Tabellen, Funktionen und Rechte an (vollständiger Stand, aus der Live-Datenbank ausgelesen) |
+| `supabase/01_schema.sql` … `07_*.sql` | älterer Verlauf, unvollständig, nicht mehr für die Einrichtung verwenden |
 | `supabase/02_spielorte.sql` | alle 107 Kegelbahnen des Verbands mit km, Fahrtzeit und Telefon |
-| `supabase/03_cron.sql` | die Push-Nachricht am Sonntag um 12 Uhr |
+| `supabase/cron_jobs.sql` | alle zeitgesteuerten Aufgaben (Pushs, Sicherung, Aufräumen) |
 | `supabase/06_admin_funktionen.sql`, `supabase/07_speichern_in_einem_schritt.sql` | Admin-Funktionen; Aufstellung und Fahrer in einem Schritt speichern |
 | `supabase/functions/push/index.ts` | verschickt die Push-Nachrichten |
 | `supabase/functions/kalender/index.ts` | liefert das persönliche Kalender-Abo (wie `push` anlegen, „Verify JWT“ aus) |
@@ -31,7 +32,7 @@ Was im Ordner liegt:
 ## 2. Datenbank einrichten
 
 1. Links auf **SQL Editor**, dann auf **New query**.
-2. Den kompletten Inhalt von `supabase/01_schema.sql` einfügen und **Run** drücken. Es sollte „Success“ erscheinen.
+2. Den kompletten Inhalt von `supabase/schema.sql` einfügen und **Run** drücken. Es sollte „Success“ erscheinen.
 3. Eine neue Abfrage öffnen, `supabase/02_spielorte.sql` einfügen und **Run** drücken.
 
 ## 3. Schlüssel in die App eintragen
@@ -60,7 +61,7 @@ Der öffentliche Schlüssel darf auf GitHub stehen. Die Rechte in der Datenbank 
 ## 6. Sonntags-Push um 12 Uhr
 
 1. **Database → Extensions**: **pg_cron** und **pg_net** suchen und aktivieren.
-2. In `supabase/03_cron.sql` `DEIN-PROJEKT` (der Teil vor `.supabase.co`) und `DEIN-ANON-KEY` ersetzen. Das Cron-Geheimnis ist schon eingetragen.
+2. In `supabase/cron_jobs.sql` `<PROJEKT>` (der Teil vor `.supabase.co`) und `<CRON_SECRET>` (derselbe Wert wie das Secret `CRON_SECRET` aus Schritt 5) ersetzen.
 3. Die Datei im **SQL Editor** ausführen.
 
 Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr automatisch den nächsten Dienstag an. Der Cron-Job verschickt nur die Push-Nachricht.
