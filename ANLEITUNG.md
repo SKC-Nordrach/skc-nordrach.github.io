@@ -10,9 +10,10 @@ Was im Ordner liegt:
 |---|---|
 | `index.html`, `css/`, `js/`, `icons/`, `sw.js`, `manifest.webmanifest` | die App selbst, kommt auf GitHub |
 | `js/config.js` | hier trägst du die Supabase-Adresse und den Schlüssel ein |
-| `supabase/01_schema.sql` | legt alle Tabellen und Rechte an |
+| `supabase/schema.sql` | legt alle Tabellen, Funktionen und Rechte an (vollständiger Stand, aus der Live-Datenbank ausgelesen) |
+| `supabase/01_schema.sql` … `07_*.sql` | älterer Verlauf, unvollständig, nicht mehr für die Einrichtung verwenden |
 | `supabase/02_spielorte.sql` | alle 107 Kegelbahnen des Verbands mit km, Fahrtzeit und Telefon |
-| `supabase/03_cron.sql` | die Push-Nachricht am Sonntag um 12 Uhr |
+| `supabase/cron_jobs.sql` | alle zeitgesteuerten Aufgaben (Pushs, Sicherung, Aufräumen) |
 | `supabase/06_admin_funktionen.sql`, `supabase/07_speichern_in_einem_schritt.sql` | Admin-Funktionen; Aufstellung und Fahrer in einem Schritt speichern |
 | `supabase/functions/push/index.ts` | verschickt die Push-Nachrichten |
 | `supabase/functions/kalender/index.ts` | liefert das persönliche Kalender-Abo (wie `push` anlegen, „Verify JWT“ aus) |
@@ -31,7 +32,7 @@ Was im Ordner liegt:
 ## 2. Datenbank einrichten
 
 1. Links auf **SQL Editor**, dann auf **New query**.
-2. Den kompletten Inhalt von `supabase/01_schema.sql` einfügen und **Run** drücken. Es sollte „Success“ erscheinen.
+2. Den kompletten Inhalt von `supabase/schema.sql` einfügen und **Run** drücken. Es sollte „Success“ erscheinen.
 3. Eine neue Abfrage öffnen, `supabase/02_spielorte.sql` einfügen und **Run** drücken.
 
 ## 3. Schlüssel in die App eintragen
@@ -60,7 +61,7 @@ Der öffentliche Schlüssel darf auf GitHub stehen. Die Rechte in der Datenbank 
 ## 6. Sonntags-Push um 12 Uhr
 
 1. **Database → Extensions**: **pg_cron** und **pg_net** suchen und aktivieren.
-2. In `supabase/03_cron.sql` `DEIN-PROJEKT` (der Teil vor `.supabase.co`) und `DEIN-ANON-KEY` ersetzen. Das Cron-Geheimnis ist schon eingetragen.
+2. In `supabase/cron_jobs.sql` `<PROJEKT>` (der Teil vor `.supabase.co`) und `<CRON_SECRET>` (derselbe Wert wie das Secret `CRON_SECRET` aus Schritt 5) ersetzen.
 3. Die Datei im **SQL Editor** ausführen.
 
 Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr automatisch den nächsten Dienstag an. Der Cron-Job verschickt nur die Push-Nachricht.
@@ -155,7 +156,7 @@ Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr auto
 
 **Taktik (auswärts):** Unter „Aufstellung → Taktik (auswärts)“ wählst du das Auswärtsspiel und trägst ein, was der Gegner auf den Zettel geschrieben hat (unbekannte Positionen bleiben „unbekannt“). Die App zeigt für jede Position die Siegchance unseres Spielers und schlägt die statistisch beste Aufstellung aus dem angehakten Kader vor, mit Chance auf Sieg, Unentschieden und Niederlage. Spieler lassen sich von Hand tauschen, die Prozente rechnen sich sofort neu. Der Vorstand kann die Aufstellung mit „In Aufstellung übernehmen“ eintragen. Grundlage sind die Einzelschnittlisten der Ligen von kegel-sport.info; der Vorstand lädt sie unten im Reiter als PDF hoch (mehrere auf einmal, die alte Liste derselben Liga wird ersetzt). Gerechnet wird mit Heimschnitt der Gegner und unserem Auswärtsschnitt, ein Duell zählt dabei nach Gesamtholz statt nach Satzpunkten, die Prozente sind also eine Näherung.
 
-**Ämter und Rechte:** „Spielt“ (Aktiv/Passiv) und das Amt sind getrennt. Ämter sind 1./2. Vorstand, 1./2. Sportwart, Kassierer, Schriftführer und 1./2. Kassenprüfer, jedes Amt gibt es nur einmal. Dazu kommt der Haken „Admin“ mit allen Rechten. Aufstellung, Spielplan, Fahrer, Mitfahrbörse und Zu- oder Absagen für andere dürfen nur Admin, Vorstände und Sportwarte; sie bekommen auch den Absage-Alarm. Alles andere (PDF-Upload, Freischalten, Verwaltung, News, Termine, Abstimmungen, Bezahlt-Haken, Arbeitseinsatz, Push) dürfen zusätzlich Kassierer und Schriftführer. Kassenprüfer haben die Rechte normaler Mitglieder; Fehlwurf-Geld und Fahrgeld sehen ohnehin alle. Ämter und Admin vergeben dürfen nur der Admin und der 1./2. Vorstand, unter 👤 → Verwaltung → Mitglied. Das Amt steht in der Mitgliederliste und im Profil; ist bei einem Mitglied unter „Im Verein“ die Anrede „weiblich“ gewählt, erscheint die weibliche Form (Sportwartin, Kassiererin, Schriftführerin, Kassenprüferin, Eventmanagerin). Wer noch die alte Rolle „Vorstand“ hat, behält vorerst alle Rechte, bis Amt bzw. Admin gesetzt und Aktiv/Passiv gewählt ist. In der Datenbank prüfen `ist_vorstand()`, `ist_sportleitung()` und `darf_aemter()` die Rechte.
+**Ämter und Rechte:** „Spielt“ (Aktiv/Passiv) und das Amt sind getrennt. Ämter sind 1./2. Vorstand, 1./2. Sportwart, Kassierer, Schriftführer und 1./2. Kassenprüfer, jedes Amt gibt es nur einmal. Dazu kommt der Haken „Admin“ mit allen Rechten. Aufstellung, Spielplan, Fahrer, Mitfahrbörse und Zu- oder Absagen für andere dürfen nur Admin, Vorstände und Sportwarte; sie bekommen auch den Absage-Alarm. Alles andere (PDF-Upload, Freischalten, Verwaltung, News, Termine, Abstimmungen, Bezahlt-Haken, Arbeitseinsatz, Push) dürfen zusätzlich Kassierer und Schriftführer. Kassenprüfer haben die Rechte normaler Mitglieder; Fehlwurf-Geld und Fahrgeld sehen ohnehin alle. Amtsträger und den Admin sperren oder löschen dürfen nur der Admin und der 1./2. Vorstand, den Admin nur ein Admin; Kassierer, Schriftführer und Eventmanager löschen nur Spieler ohne App-Konto und abgelehnte Registrierungen. Die Datensicherungen sehen nur Admin, Vorstände und Sportwarte. Ämter und Admin vergeben dürfen nur der Admin und der 1./2. Vorstand, unter 👤 → Verwaltung → Mitglied. Das Amt steht in der Mitgliederliste und im Profil; ist bei einem Mitglied unter „Im Verein“ die Anrede „weiblich“ gewählt, erscheint die weibliche Form (Sportwartin, Kassiererin, Schriftführerin, Kassenprüferin, Eventmanagerin). Wer noch die alte Rolle „Vorstand“ hat, behält vorerst alle Rechte, bis Amt bzw. Admin gesetzt und Aktiv/Passiv gewählt ist. In der Datenbank prüfen `ist_vorstand()`, `ist_sportleitung()` und `darf_aemter()` die Rechte.
 
 **Push-Einstellungen:** Unter 👤 → Push wählt jeder selbst, welche Nachrichten er bekommt: Trainingsumfrage, Erinnerung ans Trainingsergebnis, Erinnerung am Vortag eines Spiels, Montags-Erinnerung zum Zu-/Absagen, Nachrichten und Abstimmungen, Ergebnisse und Bestleistungen, Vereinstermine, Geburtstage und Jubiläen. Die Wahl gilt für alle Geräte. Immer kommen die eigene Aufstellung, die Einteilung zum Arbeitseinsatz, persönliche Erinnerungen (z. B. offenes Fehlwurf-Geld), Trainingsausfall und die Hinweise für Amtsträger.
 

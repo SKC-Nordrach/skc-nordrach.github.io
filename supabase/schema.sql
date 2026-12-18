@@ -1,0 +1,2019 @@
+-- SKC Nordrach App: vollständiges Datenbankschema (nur Struktur, keine Daten)
+-- Ausgelesen am 18.12.2026 aus dem Live-Projekt (Supabase, Postgres 17), Stand nach Migration „rechte_profile_sicherungen“.
+-- Erzeugt aus den Systemkatalogen (pg_get_functiondef, pg_get_constraintdef, pg_policies usw.), nicht von Hand geschrieben.
+-- Enthält: Erweiterungen, Funktionen, Tabellen, Schlüssel, Prüfungen, Indizes, RLS, Rechte, Policies, Trigger.
+-- Nicht enthalten: Daten (Spielorte siehe 02_spielorte.sql), Cron-Jobs (siehe cron_jobs.sql), Auth-Einstellungen,
+--   Edge-Function-Secrets und Storage. Gedacht für ein NEUES, leeres Supabase-Projekt; nicht auf das Live-Projekt anwenden.
+-- Die älteren Dateien 01_schema.sql bis 07_*.sql bleiben als Verlauf erhalten, sind aber unvollständig.
+
+set check_function_bodies = false;
+set search_path = public, extensions;
+
+-- ========== Erweiterungen ==========
+-- pgcrypto und uuid-ossp sind in Supabase-Projekten im Schema extensions vorinstalliert.
+create extension if not exists pgcrypto with schema extensions;
+create extension if not exists "uuid-ossp" with schema extensions;
+create extension if not exists pg_cron;
+-- Live liegt pg_net im Schema public (Supabase-Hinweis empfiehlt extensions); hier wie live:
+create extension if not exists pg_net with schema public;
+
+-- ========== Sequenzen (für bigserial-Spalten) ==========
+create sequence if not exists public.abwesenheiten_id_seq;
+create sequence if not exists public.aufgaben_id_seq;
+create sequence if not exists public.fehler_log_id_seq;
+create sequence if not exists public.hallen_notizen_id_seq;
+create sequence if not exists public.material_id_seq;
+
+-- ========== Funktionen ==========
+CREATE OR REPLACE FUNCTION public.absage_melden(saison_ text, spieltag_ smallint, pid uuid, grund_ text, tag_ date DEFAULT NULL::date)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare g text := btrim(coalesce(grund_, ''));
+begin
+  if not ((public.ist_mitglied() and pid = auth.uid()) or public.ist_sportleitung()) then raise exception 'Keine Berechtigung'; end if;
+  if length(g) < 2 then raise exception 'Bitte einen Grund für die Absage angeben'; end if;
+  insert into absage_gruende (saison, spieltag, profile_id, grund) values (saison_, spieltag_, pid, left(g, 120))
+    on conflict (saison, spieltag, profile_id) do update set grund = excluded.grund, geaendert = now();
+  insert into verfuegbarkeit (saison, spieltag, profile_id, status, notiz, abwesenheit_id, nur_tag, geaendert)
+    values (saison_, spieltag_, pid, 'nein', '', null, tag_, now())
+    on conflict (saison, spieltag, profile_id) do update set status = 'nein', notiz = '', abwesenheit_id = null, nur_tag = excluded.nur_tag, geaendert = now();
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.abwesenheit_eintragen(pid uuid, von_ date, bis_ date, grund_ text)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare g text := btrim(coalesce(grund_, '')); nid bigint;
+begin
+  if not ((public.ist_mitglied() and pid = auth.uid()) or public.ist_sportleitung()) then raise exception 'Keine Berechtigung'; end if;
+  if length(g) < 2 then raise exception 'Bitte einen Grund angeben'; end if;
+  if bis_ < von_ then raise exception '„Bis“ liegt vor „Von“'; end if;
+  insert into abwesenheiten (profile_id, von, bis, grund, erstellt_von) values (pid, von_, bis_, '', auth.uid()) returning id into nid;
+  insert into abwesenheit_gruende (abwesenheit_id, grund) values (nid, left(g, 60));
+  return nid;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.aenderung_merken()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare a jsonb; n jsonb; felder text[];
+begin
+  if pg_trigger_depth() > 1 or current_setting('app.kein_log', true) = '1' then return null; end if;
+  if tg_op <> 'INSERT' then a := to_jsonb(old); end if;
+  if tg_op <> 'DELETE' then n := to_jsonb(new); end if;
+  if tg_table_name = 'profiles' then
+    felder := array['id','vorname','nachname','amt','admin','rolle','freigegeben','mannschaft'];
+    select jsonb_object_agg(k, a->k) into a from unnest(felder) k where a is not null;
+    select jsonb_object_agg(k, n->k) into n from unnest(felder) k where n is not null;
+  elsif tg_table_name = 'einstellungen' then a := a - 'geaendert' - 'geaendert_von'; n := n - 'geaendert' - 'geaendert_von';
+  end if;
+  if a is not distinct from n then return null; end if;
+  insert into public.aenderungen(wer, tabelle, aktion, alt, neu)
+    values ((select id from public.profiles where id = auth.uid()), tg_table_name, lower(tg_op), a, n);
+  return null;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.aktueller_trainingstag()
+ RETURNS date
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select coalesce((select datum from public.training_tage where regeltag = public.regel_trainingstag() and not ausfall),
+                  public.regel_trainingstag()) $function$;
+
+CREATE OR REPLACE FUNCTION public.aufstellung_notiz(spiel bigint, text_ text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if not public.ist_mitglied() then raise exception 'Nur für Mitglieder'; end if;
+  if exists (select 1 from spiele where id = spiel and anpfiff < now()) then raise exception 'Das Spiel hat schon begonnen'; end if;
+  update aufstellung set notiz = left(btrim(coalesce(text_, '')), 60)
+   where spiel_id = spiel and profile_id = auth.uid();
+  if not found then raise exception 'Du bist in diesem Spiel nicht aufgestellt'; end if;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.aufstellung_speichern(spiel bigint, zeilen jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if not ist_sportleitung() then raise exception 'Nur Vorstände und Sportwarte dürfen die Aufstellung ändern.'; end if;
+  if jsonb_typeof(zeilen) is distinct from 'array' then raise exception 'Aufstellung fehlt.'; end if;
+  delete from aufstellung where spiel_id = spiel;
+  insert into aufstellung (spiel_id, position, profile_id, notiz)
+  select spiel, (z->>'position')::smallint, (z->>'profile_id')::uuid, left(btrim(coalesce(z->>'notiz', '')), 60)
+  from jsonb_array_elements(zeilen) z;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.automatik_status()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if not public.ist_admin() then raise exception 'Nur der Admin'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('name', j.jobname, 'plan', j.schedule, 'aktiv', j.active,
+      'typ', substring(j.command from '''typ'',\s*''([a-z_]+)'''), 'http', j.command like '%http_post%',
+      'start', r.start_time, 'status', r.status, 'meldung', case when r.status = 'failed' then left(r.return_message, 200) end,
+      'lauf', to_jsonb(l)) order by j.jobname), '[]'::jsonb)
+    from cron.job j
+    left join lateral (select d.start_time, d.status, d.return_message from cron.job_run_details d where d.jobid = j.jobid order by d.runid desc limit 1) r on true
+    left join public.automatik_lauf l on l.typ = substring(j.command from '''typ'',\s*''([a-z_]+)'''));
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.bahn_melden(text_ text)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  t text := btrim(coalesce(text_, ''));
+  nid bigint;
+  wer text;
+begin
+  if not public.ist_mitglied() then raise exception 'Nur für Mitglieder'; end if;
+  if length(t) < 3 then raise exception 'Bitte kurz beschreiben, was nicht passt'; end if;
+  if (select count(*) from aufgaben where erstellt_von = auth.uid() and titel like '🔧 %' and erstellt > now() - interval '1 day') >= 5 then
+    raise exception 'Heute schon 5 Meldungen, bitte morgen wieder';
+  end if;
+  select trim(vorname || ' ' || nachname) into wer from profiles where id = auth.uid();
+  insert into aufgaben (titel, notiz, erstellt_von)
+  values ('🔧 Bahn: ' || left(t, 140), 'Gemeldet von ' || coalesce(wer, '?') || case when length(t) > 140 then E'\n' || t else '' end, auth.uid())
+  returning id into nid;
+  return nid;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.darf_aemter()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce((select freigegeben and (admin or rolle = 'vorstand' or amt in ('vorstand1','vorstand2'))
+    from public.profiles where id = auth.uid()), false) $function$;
+
+CREATE OR REPLACE FUNCTION public.fahrten_speichern(spiel bigint, fahrer uuid[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if not ist_sportleitung() then raise exception 'Nur Vorstände und Sportwarte dürfen Fahrer eintragen.'; end if;
+  if fahrer is null then raise exception 'Fahrer fehlen.'; end if;
+  delete from fahrten where spiel_id = spiel;
+  insert into fahrten (spiel_id, profile_id) select spiel, f from unnest(fahrer) f;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.fehler_log_aufraeumen()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  delete from fehler_log where zeit < now() - interval '90 days';
+  return new;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.ist_admin()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (select 1 from profiles where id = auth.uid() and admin and freigegeben);
+$function$;
+
+CREATE OR REPLACE FUNCTION public.ist_mitglied()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce((select freigegeben from public.profiles where id = auth.uid()), false) $function$;
+
+CREATE OR REPLACE FUNCTION public.ist_sportleitung()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce((select freigegeben and (admin or rolle = 'vorstand'
+    or amt in ('vorstand1','vorstand2','sportwart1','sportwart2'))
+    from public.profiles where id = auth.uid()), false) $function$;
+
+CREATE OR REPLACE FUNCTION public.ist_vorstand()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce((select freigegeben and (admin or rolle = 'vorstand'
+    or amt in ('vorstand1','vorstand2','sportwart1','sportwart2','kassierer','schriftfuehrer','eventmanager'))
+    from public.profiles where id = auth.uid()), false) $function$;
+
+CREATE OR REPLACE FUNCTION public.konto_geloescht()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  delete from public.push_abos where profile_id = old.id;
+  update public.profiles set konto = false, freigegeben = false, rolle = 'spieler', amt = null, admin = false where id = old.id;
+  return old;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.mitfahrt_platz()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  perform pg_advisory_xact_lock(hashtext('mitfahrt' || new.spiel_id || new.fahrer_id));
+  if (select count(*) from public.mitfahrer where spiel_id = new.spiel_id and fahrer_id = new.fahrer_id)
+     >= (select plaetze from public.mitfahrt_angebote where spiel_id = new.spiel_id and fahrer_id = new.fahrer_id) then
+    raise exception 'Das Auto ist schon voll.';
+  end if;
+  return new;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.name_norm(t text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select replace(replace(replace(replace(lower(trim(coalesce(t,''))), 'ü','ue'), 'ö','oe'), 'ä','ae'), 'ß','ss') $function$;
+
+CREATE OR REPLACE FUNCTION public.neues_profil()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare erster boolean; v text; n text; platzhalter uuid;
+begin
+  v := trim(coalesce(new.raw_user_meta_data->>'vorname',''));
+  n := trim(coalesce(new.raw_user_meta_data->>'nachname',''));
+  select not exists(select 1 from public.profiles where konto) into erster;
+  select id into platzhalter from public.profiles
+    where not konto and name_norm(vorname) = name_norm(v) and name_norm(nachname) = name_norm(n);
+  if platzhalter is not null and (select count(*) from public.profiles where not konto and name_norm(vorname) = name_norm(v) and name_norm(nachname) = name_norm(n)) = 1 then
+    update public.profiles set id = new.id, konto = true, freigegeben = erster, admin = erster where id = platzhalter;
+  else
+    insert into public.profiles(id, vorname, nachname, rolle, freigegeben, konto, admin)
+    values (new.id, v, n, 'spieler', erster, true, erster);
+  end if;
+  return new;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.nutzung_melden(version_ text, geraet_ text)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  insert into public.app_nutzung(profile_id, zuletzt, version, geraet)
+    select id, now(), left(coalesce(version_,''), 10), left(coalesce(geraet_,''), 30) from public.profiles where id = auth.uid() and freigegeben
+  on conflict (profile_id) do update set zuletzt = now(), version = excluded.version, geraet = excluded.geraet;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.profil_loeschen_pruefen()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- Löschungen aus Triggern oder ohne Anmeldung (Supabase-Dashboard, Edge Functions) nicht einschränken
+  if pg_trigger_depth() > 1 or auth.uid() is null then return old; end if;
+  if old.id = auth.uid() then raise exception 'Das eigene Profil lässt sich hier nicht löschen.'; end if;
+  if public.ist_admin() then return old; end if;
+  if old.admin then raise exception 'Den Admin darf nur ein Admin löschen.'; end if;
+  if public.darf_aemter() then return old; end if;
+  if old.amt is not null or old.rolle = 'vorstand' then
+    raise exception 'Amtsträger dürfen nur der Admin oder der 1./2. Vorstand löschen.';
+  end if;
+  if old.konto and old.freigegeben then
+    raise exception 'Freigeschaltete Mitglieder mit App-Konto dürfen nur der Admin oder der 1./2. Vorstand löschen. Zum Sperren „Sperren“ benutzen.';
+  end if;
+  return old;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.profil_schutz()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- Änderungen aus anderen Triggern (Registrierung, Kontolöschung) nicht zurücksetzen
+  if pg_trigger_depth() > 1 then return new; end if;
+  if not public.ist_vorstand() then
+    new.rolle := old.rolle; new.freigegeben := old.freigegeben; new.mannschaft := old.mannschaft;
+    new.eintritt := old.eintritt; new.training_fest := old.training_fest;
+    new.amt := old.amt; new.admin := old.admin;
+  elsif not public.darf_aemter() then
+    new.amt := old.amt; new.admin := old.admin;
+    if new.rolle = 'vorstand' or old.rolle = 'vorstand' then new.rolle := old.rolle; end if;
+    if new.freigegeben is distinct from old.freigegeben and (old.admin or old.amt is not null or old.rolle = 'vorstand') then
+      raise exception 'Amtsträger und Admin dürfen nur der Admin oder der 1./2. Vorstand sperren oder freigeben.';
+    end if;
+  end if;
+  if old.admin and not public.ist_admin()
+     and (new.freigegeben is distinct from old.freigegeben or new.admin is distinct from old.admin) then
+    raise exception 'Den Admin darf nur ein Admin sperren oder den Admin-Haken entfernen.';
+  end if;
+  return new;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.push_uebersicht()
+ RETURNS TABLE(profile_id uuid, geraete integer, seit timestamp with time zone, typen text[])
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select a.profile_id, count(*)::int, min(a.created_at),
+    array_agg(distinct case when a.endpoint like 'https://web.push.apple.com/%' then 'Apple'
+      when a.endpoint like 'https://fcm.googleapis.com/%' then 'Android/Chrome'
+      when a.endpoint like '%mozilla.com/%' then 'Firefox'
+      when a.endpoint like '%.notify.windows.com/%' then 'Windows' else 'Sonstiges' end)
+  from push_abos a where (select ist_admin()) group by a.profile_id;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.regel_trainingstag()
+ RETURNS date
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  with n as (select (now() at time zone 'Europe/Berlin') as t)
+  select (case when extract(isodow from t) = 7 and t::time >= time '12:00'
+               then t::date else date_trunc('week', t)::date - 1 end) + 2
+  from n $function$;
+
+CREATE OR REPLACE FUNCTION public.saison_von(d date)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case when extract(month from d) >= 7 then extract(year from d)::int || '/' || (extract(year from d)::int + 1)
+              else (extract(year from d)::int - 1) || '/' || extract(year from d)::int end $function$;
+
+CREATE OR REPLACE FUNCTION public.sicherung_anlegen()
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare t text; d jsonb := '{}'::jsonb; teil jsonb; neu bigint;
+begin
+  for t in select table_name from information_schema.tables
+           where table_schema = 'public' and table_type = 'BASE TABLE'
+             and table_name not in ('sicherungen','push_abos','kalender_token','training_fest_lauf','push_log','automatik_lauf','aenderungen','app_nutzung')
+           order by table_name loop
+    execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x', t) into teil;
+    d := d || jsonb_build_object(t, teil);
+  end loop;
+  insert into public.sicherungen(daten, groesse) values (d, length(d::text)) returning id into neu;
+  delete from public.sicherungen where id not in (select id from public.sicherungen order by am desc limit 12);
+  return neu;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.sicherung_bereich(b text)
+ RETURNS text[]
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case b
+    when 'aufstellung' then array['aufstellung']
+    when 'spielplan' then array['spiele','aufstellung','fahrten','mitfahrt_angebote','mitfahrer','tipps']
+    when 'fahrten' then array['fahrten']
+    when 'kasse' then array['kasse_status']
+    when 'berichte' then array['spielberichte','ergebnisse']
+    when 'tabellen' then array['liga_tabellen']
+    when 'trainingserg' then array['training_ergebnisse']
+    when 'termine' then array['termine','termin_antworten']
+    when 'einsaetze' then array['einsaetze','einsatz_personen','einsatz_vorlagen']
+    when 'news' then array['news','reaktionen','umfragen','umfrage_stimmen']
+    when 'aufgaben' then array['aufgaben','material'] end $function$;
+
+CREATE OR REPLACE FUNCTION public.sicherung_diff(t text, alt jsonb)
+ RETURNS TABLE(z jsonb, status text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare pk text; weg text[];
+begin
+  select string_agg(format('(n.z->>%L) = (b.z->>%L)', a.attname, a.attname), ' and ') into pk
+    from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
+    where i.indrelid = format('public.%I', t)::regclass and i.indisprimary;
+  select coalesce(array_agg(k), '{}') into weg from jsonb_object_keys(coalesce(alt->0, '{}'::jsonb)) k
+    where k not in (select column_name from information_schema.columns where table_schema = 'public' and table_name = t);
+  return query execute format('with b as materialized (select value - $2 z from jsonb_array_elements($1)), n as materialized (select to_jsonb(x) z from public.%I x)
+    select b.z, case when n.z is null then ''fehlt'' else ''anders'' end from b left join n on %s where n.z is null or not n.z @> b.z', t, pk) using alt, weg;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.sicherung_jetzt()
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if not public.ist_vorstand() then raise exception 'Nur der Vorstand darf sichern'; end if;
+  if exists (select 1 from public.sicherungen where am > now() - interval '5 minutes') then
+    return (select max(id) from public.sicherungen);
+  end if;
+  return public.sicherung_anlegen();
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.sicherung_vergleich(p_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare d jsonb; b text; t text; f int; a int; l jsonb; sf int; sa int; sl jsonb; erg jsonb := '[]'::jsonb;
+begin
+  if not public.ist_admin() then raise exception 'Nur der Admin darf Sicherungen zurückspielen'; end if;
+  select daten into d from public.sicherungen where id = p_id;
+  if d is null then raise exception 'Sicherung nicht gefunden'; end if;
+  foreach b in array array['aufstellung','spielplan','fahrten','kasse','berichte','tabellen','trainingserg','termine','einsaetze','news','aufgaben'] loop
+    sf := 0; sa := 0; sl := '[]'::jsonb;
+    foreach t in array public.sicherung_bereich(b) loop
+      continue when d->t is null;
+      select count(*) filter (where y.status = 'fehlt'), count(*) filter (where y.status = 'anders'),
+        coalesce(jsonb_agg(jsonb_build_object('t', t, 's', y.status, 'z', y.z)) filter (where y.rn <= 15), '[]'::jsonb) into f, a, l
+        from (select x.z, x.status, row_number() over (order by x.status desc) rn from public.sicherung_diff(t, d->t) x) y;
+      sf := sf + f; sa := sa + a; sl := sl || l;
+    end loop;
+    erg := erg || jsonb_build_object('bereich', b, 'fehlt', sf, 'anders', sa, 'beispiele', sl);
+  end loop;
+  return erg;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.sicherung_zurueck(p_id bigint, p_bereich text, p_auch_geaendert boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare d jsonb; t text; r record; cols text; setz text; pk text; neu int := 0; geaendert int := 0; uebersprungen int := 0; vorher bigint;
+begin
+  if not public.ist_admin() then raise exception 'Nur der Admin darf Sicherungen zurückspielen'; end if;
+  if public.sicherung_bereich(p_bereich) is null then raise exception 'Unbekannter Bereich'; end if;
+  select daten into d from public.sicherungen where id = p_id;
+  if d is null then raise exception 'Sicherung nicht gefunden'; end if;
+  vorher := public.sicherung_anlegen();
+  perform set_config('app.kein_log', '1', true);
+  foreach t in array public.sicherung_bereich(p_bereich) loop
+    continue when d->t is null or jsonb_array_length(d->t) = 0;
+    select string_agg(format('%I', c.column_name), ', '),
+           string_agg(format('%I = q.%I', c.column_name, c.column_name), ', ') filter (where not p.ist),
+           string_agg(format('x.%I = q.%I', c.column_name, c.column_name), ' and ') filter (where p.ist)
+      into cols, setz, pk
+      from information_schema.columns c,
+        lateral (select exists (select 1 from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
+          where i.indrelid = format('public.%I', t)::regclass and i.indisprimary and a.attname = c.column_name) ist) p
+      where c.table_schema = 'public' and c.table_name = t and (d->t->0) ? c.column_name::text;
+    if t = 'aufstellung' and p_auch_geaendert then
+      with weg as (delete from public.aufstellung where spiel_id in
+        (select (x.z->>'spiel_id')::bigint from public.sicherung_diff(t, d->t) x where x.status = 'anders') returning 1)
+      select count(*) into geaendert from weg;
+    end if;
+    for r in select x.z, x.status from public.sicherung_diff(t, d->t) x loop
+      if r.status = 'fehlt' then
+        begin
+          execute format('insert into public.%I (%s) overriding system value select %s from jsonb_populate_record(null::public.%I, $1)', t, cols, cols, t) using r.z;
+          neu := neu + 1;
+        exception when integrity_constraint_violation or raise_exception then uebersprungen := uebersprungen + 1;
+        end;
+      elsif p_auch_geaendert and setz is not null then
+        begin
+          execute format('update public.%I x set %s from jsonb_populate_record(null::public.%I, $1) q where %s', t, setz, t, pk) using r.z;
+          geaendert := geaendert + 1;
+        exception when integrity_constraint_violation or raise_exception then uebersprungen := uebersprungen + 1;
+        end;
+      end if;
+    end loop;
+  end loop;
+  perform set_config('app.kein_log', '', true);
+  insert into public.aenderungen(wer, tabelle, aktion, neu) values (auth.uid(), 'sicherung', 'zurueckgespielt',
+    jsonb_build_object('bereich', p_bereich, 'sicherung', p_id, 'neu', neu, 'geaendert', geaendert, 'uebersprungen', uebersprungen));
+  return jsonb_build_object('neu', neu, 'geaendert', geaendert, 'uebersprungen', uebersprungen, 'vorher', vorher);
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.tipp_sieger()
+ RETURNS TABLE(saison text, profile_id uuid, punkte integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with erg as (
+    select s.id, public.saison_von((s.anpfiff at time zone 'Europe/Berlin')::date) sa, b.mp_wir, b.mp_gegner
+    from spiele s join spielberichte b on b.mannschaft = s.mannschaft and b.spieltag = s.spieltag
+      and public.saison_von(b.datum) = public.saison_von((s.anpfiff at time zone 'Europe/Berlin')::date)
+    where b.mp_wir is not null and b.mp_gegner is not null),
+  pkt as (
+    select e.sa, t.profile_id, sum(case when t.wir = e.mp_wir and t.gegner = e.mp_gegner then 3
+      when sign(t.wir - t.gegner) = sign(e.mp_wir - e.mp_gegner) then 1 else 0 end)::int p
+    from tipps t join erg e on e.id = t.spiel_id group by 1, 2),
+  fertig as (
+    select public.saison_von((anpfiff at time zone 'Europe/Berlin')::date) sa from spiele where anpfiff is not null
+    group by 1 having max(anpfiff) < now() - interval '3 days')
+  select p.sa, p.profile_id, p.p from pkt p join fertig f on f.sa = p.sa
+  where public.ist_mitglied() and p.p > 0 and p.p = (select max(p2.p) from pkt p2 where p2.sa = p.sa)
+  order by 1 $function$;
+
+CREATE OR REPLACE FUNCTION public.training_faellt_aus()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select coalesce((select ausfall from public.training_tage where regeltag = public.regel_trainingstag()), false) $function$;
+
+CREATE OR REPLACE FUNCTION public.training_feste_eintragen(erzwingen boolean DEFAULT false)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare t timestamp := now() at time zone 'Europe/Berlin'; tag date := public.aktueller_trainingstag(); p record; n integer := 0;
+begin
+  if not erzwingen and not (extract(isodow from t) = 7 and extract(hour from t) >= 12) then return 0; end if;
+  if public.training_faellt_aus() then return 0; end if;
+  if exists (select 1 from public.training_fest_lauf where datum = tag) then return 0; end if;
+  insert into public.training_fest_lauf(datum) values (tag);
+  for p in select pr.id, pr.training_fest from public.profiles pr
+           where pr.training_fest is not null and pr.rolle <> 'passiv' and (pr.freigegeben or not pr.konto)
+             and not exists (select 1 from public.training tr where tr.datum = tag and tr.profile_id = pr.id) loop
+    begin
+      insert into public.training(datum, uhrzeit, profile_id) values (tag, p.training_fest, p.id) on conflict do nothing;
+      if found then n := n + 1; end if;
+    exception when others then null;  -- Uhrzeit schon voll: überspringen
+    end;
+  end loop;
+  return n;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.training_max4()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare r jsonb := public.training_regel(); schon smallint;
+begin
+  if not (r->'zeiten' @> to_jsonb(new.uhrzeit::int)) then raise exception 'Um % Uhr ist kein Training.', new.uhrzeit; end if;
+  -- jeder nur einmal pro Trainingstag
+  perform pg_advisory_xact_lock(hashtext('training'||new.datum||new.profile_id));
+  select uhrzeit into schon from public.training where datum = new.datum and profile_id = new.profile_id limit 1;
+  if found then raise exception 'Für diesen Trainingstag schon um % Uhr eingetragen. Für eine andere Zeit bitte erst austragen.', schon; end if;
+  perform pg_advisory_xact_lock(hashtext('training'||new.datum||new.uhrzeit));
+  if (select count(*) from public.training where datum = new.datum and uhrzeit = new.uhrzeit) >= (r->>'max')::int then
+    raise exception 'Um % Uhr sind schon % Spieler eingetragen.', new.uhrzeit, r->>'max';
+  end if;
+  return new;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.training_regel()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select jsonb_build_object('zeiten', coalesce(r->'zeiten', '[17,18,19,20]'::jsonb), 'max', coalesce((r->>'max')::int, 4))
+  from (select (select wert->'training' from public.einstellungen where schluessel = 'regeln') r) x $function$;
+
+CREATE OR REPLACE FUNCTION public.training_tag_setzen(p_regeltag date, p_datum date, p_ausfall boolean, p_hinweis text DEFAULT ''::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare alt date; neu date;
+begin
+  if not public.ist_vorstand() then raise exception 'Nur der Vorstand darf Trainingstage ändern.'; end if;
+  if extract(isodow from p_regeltag) <> 2 then raise exception 'Kein Dienstag'; end if;
+  select case when ausfall then null else datum end into alt from public.training_tage where regeltag = p_regeltag;
+  alt := coalesce(alt, p_regeltag);
+  if p_ausfall then
+    insert into public.training_tage(regeltag, datum, ausfall, hinweis, geaendert_von) values (p_regeltag, null, true, coalesce(p_hinweis,''), auth.uid())
+      on conflict (regeltag) do update set datum = null, ausfall = true, hinweis = excluded.hinweis, geaendert_von = excluded.geaendert_von, geaendert_am = now();
+    delete from public.training where datum = alt;
+    return;
+  end if;
+  neu := coalesce(p_datum, p_regeltag);
+  if neu = p_regeltag and coalesce(p_hinweis,'') = '' then
+    delete from public.training_tage where regeltag = p_regeltag;
+  else
+    insert into public.training_tage(regeltag, datum, ausfall, hinweis, geaendert_von) values (p_regeltag, neu, false, coalesce(p_hinweis,''), auth.uid())
+      on conflict (regeltag) do update set datum = excluded.datum, ausfall = false, hinweis = excluded.hinweis, geaendert_von = excluded.geaendert_von, geaendert_am = now();
+  end if;
+  -- schon eingetragene Spieler ziehen mit um
+  if alt <> neu then update public.training set datum = neu where datum = alt; end if;
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.verfuegbarkeit_pruefen()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if tg_op in ('INSERT', 'UPDATE') and new.status = 'nein' and new.abwesenheit_id is null
+     and not exists (select 1 from absage_gruende g where g.saison = new.saison and g.spieltag = new.spieltag and g.profile_id = new.profile_id) then
+    raise exception 'Bitte einen Grund für die Absage angeben';
+  end if;
+  if tg_op = 'DELETE' or (tg_op = 'UPDATE' and new.status <> 'nein') then
+    delete from absage_gruende g where g.saison = old.saison and g.spieltag = old.spieltag and g.profile_id = old.profile_id;
+  end if;
+  return coalesce(new, old);
+end $function$;
+
+-- ========== Tabellen ==========
+create table public.absage_gruende (
+  saison text not null,
+  spieltag smallint not null,
+  profile_id uuid not null,
+  grund text not null,
+  geaendert timestamp with time zone default now() not null
+);
+
+create table public.abwesenheit_gruende (
+  abwesenheit_id bigint not null,
+  grund text not null
+);
+
+create table public.abwesenheiten (
+  id bigint default nextval('abwesenheiten_id_seq'::regclass) not null,
+  profile_id uuid not null,
+  von date not null,
+  bis date not null,
+  grund text default ''::text not null,
+  erstellt_von uuid,
+  erstellt timestamp with time zone default now() not null
+);
+
+create table public.aenderungen (
+  id bigint generated always as identity,
+  zeit timestamp with time zone default now() not null,
+  wer uuid,
+  tabelle text not null,
+  aktion text not null,
+  alt jsonb,
+  neu jsonb
+);
+
+create table public.app_nutzung (
+  profile_id uuid not null,
+  zuletzt timestamp with time zone default now() not null,
+  version text default ''::text not null,
+  geraet text default ''::text not null
+);
+
+create table public.aufgaben (
+  id bigint default nextval('aufgaben_id_seq'::regclass) not null,
+  titel text not null,
+  notiz text default ''::text not null,
+  zustaendig uuid,
+  faellig date,
+  erledigt boolean default false not null,
+  erledigt_am timestamp with time zone,
+  erstellt_von uuid,
+  erstellt timestamp with time zone default now() not null
+);
+
+create table public.aufstellung (
+  spiel_id bigint not null,
+  "position" smallint not null,
+  profile_id uuid not null,
+  faehrt boolean default false not null,
+  notiz text default ''::text not null
+);
+
+create table public.automatik_lauf (
+  typ text not null,
+  aufruf timestamp with time zone default now() not null,
+  ok boolean default true not null,
+  zuletzt timestamp with time zone,
+  ergebnis text default ''::text not null,
+  fehler_am timestamp with time zone,
+  fehler_text text default ''::text not null
+);
+
+create table public.bericht_pdfs (
+  ks_spiel_id text not null,
+  mannschaft smallint,
+  spieltag smallint,
+  spiel text default ''::text not null,
+  dateiname text default ''::text not null,
+  pdf_base64 text not null,
+  geholt_am timestamp with time zone default now() not null,
+  verworfen boolean default false not null
+);
+
+create table public.einsaetze (
+  id bigint generated always as identity,
+  titel text not null,
+  datum date not null,
+  von time without time zone,
+  bis time without time zone,
+  ort text default ''::text not null,
+  beschreibung text default ''::text not null
+);
+
+create table public.einsatz_personen (
+  einsatz_id bigint not null,
+  profile_id uuid,
+  aufgabe text default ''::text not null,
+  id bigint generated always as identity,
+  name_frei text default ''::text not null
+);
+
+create table public.einsatz_vorlagen (
+  id bigint generated always as identity,
+  name text not null,
+  titel text default ''::text not null,
+  von time without time zone,
+  bis time without time zone,
+  ort text default ''::text not null,
+  beschreibung text default ''::text not null,
+  personen jsonb default '[]'::jsonb not null,
+  created_at timestamp with time zone default now() not null
+);
+
+create table public.einstellungen (
+  schluessel text not null,
+  wert jsonb default '{}'::jsonb not null,
+  geaendert timestamp with time zone default now() not null,
+  geaendert_von uuid
+);
+
+create table public.ergebnisse (
+  id bigint generated always as identity,
+  bericht_id bigint not null,
+  name text not null,
+  gewertet boolean default true not null,
+  volle integer default 0 not null,
+  abr integer default 0 not null,
+  fw integer default 0 not null,
+  ges integer default 0 not null,
+  bahnen smallint default 4 not null
+);
+
+create table public.fahrten (
+  spiel_id bigint not null,
+  profile_id uuid not null
+);
+
+create table public.fehler_log (
+  id bigint default nextval('fehler_log_id_seq'::regclass) not null,
+  zeit timestamp with time zone default now() not null,
+  meldung text not null,
+  stack text default ''::text not null,
+  seite text default ''::text not null,
+  version text default ''::text not null,
+  geraet text default ''::text not null,
+  profile_id uuid
+);
+
+create table public.hallen_notizen (
+  id bigint default nextval('hallen_notizen_id_seq'::regclass) not null,
+  spielort_id integer not null,
+  text text not null,
+  profile_id uuid,
+  erstellt timestamp with time zone default now() not null
+);
+
+create table public.kalender_token (
+  profile_id uuid not null,
+  token uuid default gen_random_uuid() not null,
+  created_at timestamp with time zone default now() not null
+);
+
+create table public.kasse_status (
+  saison text not null,
+  art text not null,
+  name text not null,
+  erledigt_am timestamp with time zone default now() not null
+);
+
+create table public.liga_spieler (
+  saison text not null,
+  liga text not null,
+  name text not null,
+  club text not null,
+  sp smallint default 0 not null,
+  schnitt numeric(6,2),
+  min integer,
+  max integer,
+  l3 numeric(6,2),
+  h_sp smallint default 0 not null,
+  h_schnitt numeric(6,2),
+  h_min integer,
+  h_max integer,
+  h_l3 numeric(6,2),
+  a_sp smallint default 0 not null,
+  a_schnitt numeric(6,2),
+  a_min integer,
+  a_max integer,
+  a_l3 numeric(6,2),
+  stand timestamp with time zone default now() not null,
+  platz smallint
+);
+
+create table public.liga_tabellen (
+  saison text not null,
+  liga text not null,
+  spieltag smallint not null,
+  mannschaft smallint,
+  stand text default ''::text not null,
+  daten jsonb not null,
+  hochgeladen_von uuid,
+  hochgeladen_am timestamp with time zone default now() not null
+);
+
+create table public.material (
+  id bigint default nextval('material_id_seq'::regclass) not null,
+  name text not null,
+  bestand integer default 0 not null,
+  mindest integer default 0 not null,
+  ort text default ''::text not null,
+  notiz text default ''::text not null,
+  geaendert timestamp with time zone default now() not null,
+  geaendert_von uuid
+);
+
+create table public.meldungen (
+  schluessel text not null,
+  am timestamp with time zone default now() not null
+);
+
+create table public.mitfahrer (
+  spiel_id bigint not null,
+  fahrer_id uuid not null,
+  profile_id uuid not null,
+  kommentar text default ''::text not null
+);
+
+create table public.mitfahrt_angebote (
+  spiel_id bigint not null,
+  fahrer_id uuid not null,
+  plaetze smallint not null,
+  hinweis text default ''::text not null
+);
+
+create table public.news (
+  id bigint generated always as identity,
+  titel text not null,
+  text text default ''::text not null,
+  erstellt_von uuid,
+  created_at timestamp with time zone default now() not null,
+  art text
+);
+
+create table public.profiles (
+  id uuid default gen_random_uuid() not null,
+  vorname text default ''::text not null,
+  nachname text default ''::text not null,
+  mannschaft smallint,
+  rolle text default 'spieler'::text not null,
+  freigegeben boolean default false not null,
+  created_at timestamp with time zone default now() not null,
+  konto boolean default true not null,
+  freigabe_gemeldet timestamp with time zone,
+  training_fest smallint,
+  geburtstag date,
+  eintritt date,
+  amt text,
+  admin boolean default false not null,
+  geschlecht text,
+  push_aus text[] default '{}'::text[] not null,
+  bestleistung integer,
+  bestleistung_info text default ''::text not null,
+  einfuehrung_gesehen boolean default false not null
+);
+
+create table public.push_abos (
+  endpoint text not null,
+  profile_id uuid not null,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamp with time zone default now() not null
+);
+
+create table public.push_log (
+  id bigint generated always as identity,
+  zeit timestamp with time zone default now() not null,
+  art text default ''::text not null,
+  titel text default ''::text not null,
+  quelle text default 'app'::text not null,
+  von uuid,
+  gesendet integer default 0 not null,
+  entfernt integer default 0 not null,
+  fehler integer default 0 not null,
+  empfaenger jsonb default '{}'::jsonb not null
+);
+
+create table public.reaktionen (
+  news_id bigint not null,
+  profile_id uuid not null,
+  emoji text not null,
+  erstellt timestamp with time zone default now() not null
+);
+
+create table public.saisonwechsel (
+  saison text not null,
+  punkt text not null,
+  erledigt_von uuid,
+  erledigt_am timestamp with time zone default now() not null
+);
+
+create table public.sicherungen (
+  id bigint generated always as identity,
+  am timestamp with time zone default now() not null,
+  daten jsonb not null,
+  groesse integer not null
+);
+
+create table public.spielberichte (
+  id bigint generated always as identity,
+  ks_spiel_id text not null,
+  datum date not null,
+  spieltag smallint not null,
+  liga text default ''::text not null,
+  mannschaft smallint,
+  heim boolean not null,
+  gegner text default ''::text not null,
+  hochgeladen_von uuid,
+  created_at timestamp with time zone default now() not null,
+  holz_wir integer,
+  holz_gegner integer,
+  sp_wir numeric(4,1),
+  sp_gegner numeric(4,1),
+  mp_wir numeric(4,1),
+  mp_gegner numeric(4,1),
+  tp_wir smallint,
+  tp_gegner smallint,
+  hinweis text default ''::text not null
+);
+
+create table public.spiele (
+  id bigint generated always as identity,
+  spieltag smallint not null,
+  anpfiff timestamp with time zone,
+  mannschaft smallint not null,
+  heim boolean not null,
+  gegner text not null,
+  spielort_id bigint,
+  hinweis text default ''::text not null
+);
+
+create table public.spielorte (
+  id bigint generated always as identity,
+  name text not null,
+  adresse text default ''::text not null,
+  km_einfach numeric(6,1) default 0 not null,
+  minuten_einfach integer default 0 not null,
+  heim boolean default false not null,
+  telefon text default ''::text not null,
+  lat double precision,
+  lon double precision
+);
+
+create table public.termin_antworten (
+  termin_id bigint not null,
+  profile_id uuid not null,
+  status text not null,
+  personen smallint default 1 not null,
+  kommentar text default ''::text not null,
+  geaendert timestamp with time zone default now() not null
+);
+
+create table public.termine (
+  id bigint generated always as identity,
+  titel text not null,
+  beginn timestamp with time zone not null,
+  ort text default ''::text not null,
+  beschreibung text default ''::text not null,
+  zusage_bis date,
+  erstellt_von uuid,
+  erstellt_am timestamp with time zone default now() not null,
+  ende timestamp with time zone
+);
+
+create table public.tipps (
+  spiel_id bigint not null,
+  profile_id uuid default auth.uid() not null,
+  wir numeric(3,1) not null,
+  gegner numeric(3,1) not null,
+  geaendert timestamp with time zone default now() not null
+);
+
+create table public.training (
+  id bigint generated always as identity,
+  datum date default aktueller_trainingstag() not null,
+  uhrzeit smallint not null,
+  profile_id uuid not null,
+  created_at timestamp with time zone default now() not null
+);
+
+create table public.training_ergebnisse (
+  id bigint generated always as identity,
+  datum date not null,
+  profile_id uuid not null,
+  wurf smallint default 120 not null,
+  volle integer,
+  abr integer,
+  fw integer,
+  ges integer not null,
+  created_at timestamp with time zone default now() not null
+);
+
+create table public.training_fest_lauf (
+  datum date not null,
+  am timestamp with time zone default now() not null
+);
+
+create table public.training_tage (
+  regeltag date not null,
+  datum date,
+  ausfall boolean default false not null,
+  hinweis text default ''::text not null,
+  geaendert_von uuid,
+  geaendert_am timestamp with time zone default now() not null
+);
+
+create table public.umfrage_stimmen (
+  umfrage_id bigint not null,
+  profile_id uuid not null,
+  option smallint not null
+);
+
+create table public.umfragen (
+  id bigint generated always as identity,
+  frage text not null,
+  optionen text[] not null,
+  mehrfach boolean default false not null,
+  ende timestamp with time zone,
+  erstellt_von uuid,
+  created_at timestamp with time zone default now() not null
+);
+
+create table public.vereins_historie (
+  saison text not null,
+  name text not null,
+  platz integer,
+  sp integer default 0 not null,
+  schnitt numeric(6,2),
+  min integer,
+  max integer,
+  h_sp integer default 0 not null,
+  h_schnitt numeric(6,2),
+  h_min integer,
+  h_max integer,
+  a_sp integer default 0 not null,
+  a_schnitt numeric(6,2),
+  a_min integer,
+  a_max integer
+);
+
+create table public.verfuegbarkeit (
+  saison text not null,
+  spieltag smallint not null,
+  profile_id uuid not null,
+  status text not null,
+  notiz text default ''::text not null,
+  geaendert timestamp with time zone default now() not null,
+  abwesenheit_id bigint,
+  nur_tag date
+);
+
+create table public.verkehr (
+  spiel_id bigint not null,
+  minuten integer not null,
+  stand timestamp with time zone default now() not null
+);
+alter sequence public.abwesenheiten_id_seq owned by public.abwesenheiten.id;
+alter sequence public.aufgaben_id_seq owned by public.aufgaben.id;
+alter sequence public.fehler_log_id_seq owned by public.fehler_log.id;
+alter sequence public.hallen_notizen_id_seq owned by public.hallen_notizen.id;
+alter sequence public.material_id_seq owned by public.material.id;
+
+-- ========== Primärschlüssel ==========
+alter table public.absage_gruende add constraint absage_gruende_pkey PRIMARY KEY (saison, spieltag, profile_id);
+alter table public.abwesenheit_gruende add constraint abwesenheit_gruende_pkey PRIMARY KEY (abwesenheit_id);
+alter table public.abwesenheiten add constraint abwesenheiten_pkey PRIMARY KEY (id);
+alter table public.aenderungen add constraint aenderungen_pkey PRIMARY KEY (id);
+alter table public.app_nutzung add constraint app_nutzung_pkey PRIMARY KEY (profile_id);
+alter table public.aufgaben add constraint aufgaben_pkey PRIMARY KEY (id);
+alter table public.aufstellung add constraint aufstellung_pkey PRIMARY KEY (spiel_id, "position");
+alter table public.automatik_lauf add constraint automatik_lauf_pkey PRIMARY KEY (typ);
+alter table public.bericht_pdfs add constraint bericht_pdfs_pkey PRIMARY KEY (ks_spiel_id);
+alter table public.einsaetze add constraint einsaetze_pkey PRIMARY KEY (id);
+alter table public.einsatz_personen add constraint einsatz_personen_pkey PRIMARY KEY (id);
+alter table public.einsatz_vorlagen add constraint einsatz_vorlagen_pkey PRIMARY KEY (id);
+alter table public.einstellungen add constraint einstellungen_pkey PRIMARY KEY (schluessel);
+alter table public.ergebnisse add constraint ergebnisse_pkey PRIMARY KEY (id);
+alter table public.fahrten add constraint fahrten_pkey PRIMARY KEY (spiel_id, profile_id);
+alter table public.fehler_log add constraint fehler_log_pkey PRIMARY KEY (id);
+alter table public.hallen_notizen add constraint hallen_notizen_pkey PRIMARY KEY (id);
+alter table public.kalender_token add constraint kalender_token_pkey PRIMARY KEY (profile_id);
+alter table public.kasse_status add constraint kasse_status_pkey PRIMARY KEY (saison, art, name);
+alter table public.liga_spieler add constraint liga_spieler_pkey PRIMARY KEY (saison, liga, name, club);
+alter table public.liga_tabellen add constraint liga_tabellen_pkey PRIMARY KEY (saison, liga, spieltag);
+alter table public.material add constraint material_pkey PRIMARY KEY (id);
+alter table public.meldungen add constraint meldungen_pkey PRIMARY KEY (schluessel);
+alter table public.mitfahrer add constraint mitfahrer_pkey PRIMARY KEY (spiel_id, profile_id);
+alter table public.mitfahrt_angebote add constraint mitfahrt_angebote_pkey PRIMARY KEY (spiel_id, fahrer_id);
+alter table public.news add constraint news_pkey PRIMARY KEY (id);
+alter table public.profiles add constraint profiles_pkey PRIMARY KEY (id);
+alter table public.push_abos add constraint push_abos_pkey PRIMARY KEY (endpoint);
+alter table public.push_log add constraint push_log_pkey PRIMARY KEY (id);
+alter table public.reaktionen add constraint reaktionen_pkey PRIMARY KEY (news_id, profile_id, emoji);
+alter table public.saisonwechsel add constraint saisonwechsel_pkey PRIMARY KEY (saison, punkt);
+alter table public.sicherungen add constraint sicherungen_pkey PRIMARY KEY (id);
+alter table public.spielberichte add constraint spielberichte_pkey PRIMARY KEY (id);
+alter table public.spiele add constraint spiele_pkey PRIMARY KEY (id);
+alter table public.spielorte add constraint spielorte_pkey PRIMARY KEY (id);
+alter table public.termin_antworten add constraint termin_antworten_pkey PRIMARY KEY (termin_id, profile_id);
+alter table public.termine add constraint termine_pkey PRIMARY KEY (id);
+alter table public.tipps add constraint tipps_pkey PRIMARY KEY (spiel_id, profile_id);
+alter table public.training add constraint training_pkey PRIMARY KEY (id);
+alter table public.training_ergebnisse add constraint training_ergebnisse_pkey PRIMARY KEY (id);
+alter table public.training_fest_lauf add constraint training_fest_lauf_pkey PRIMARY KEY (datum);
+alter table public.training_tage add constraint training_tage_pkey PRIMARY KEY (regeltag);
+alter table public.umfrage_stimmen add constraint umfrage_stimmen_pkey PRIMARY KEY (umfrage_id, profile_id, option);
+alter table public.umfragen add constraint umfragen_pkey PRIMARY KEY (id);
+alter table public.vereins_historie add constraint vereins_historie_pkey PRIMARY KEY (saison, name);
+alter table public.verfuegbarkeit add constraint verfuegbarkeit_pkey PRIMARY KEY (saison, spieltag, profile_id);
+alter table public.verkehr add constraint verkehr_pkey PRIMARY KEY (spiel_id);
+
+-- ========== Eindeutigkeit ==========
+alter table public.aufstellung add constraint aufstellung_spiel_id_profile_id_key UNIQUE (spiel_id, profile_id);
+alter table public.einsatz_vorlagen add constraint einsatz_vorlagen_name_key UNIQUE (name);
+alter table public.kalender_token add constraint kalender_token_token_key UNIQUE (token);
+alter table public.spielberichte add constraint spielberichte_ks_spiel_id_key UNIQUE (ks_spiel_id);
+alter table public.spielorte add constraint spielorte_name_key UNIQUE (name);
+alter table public.training add constraint training_datum_uhrzeit_profile_id_key UNIQUE (datum, uhrzeit, profile_id);
+
+-- ========== Prüfungen ==========
+alter table public.absage_gruende add constraint absage_gruende_grund_check CHECK (((length(btrim(grund)) >= 2) AND (length(btrim(grund)) <= 120)));
+alter table public.abwesenheit_gruende add constraint abwesenheit_gruende_grund_check CHECK (((length(btrim(grund)) >= 2) AND (length(btrim(grund)) <= 60)));
+alter table public.abwesenheiten add constraint abwesenheiten_check CHECK ((bis >= von));
+alter table public.aufgaben add constraint aufgaben_titel_check CHECK (((length(titel) >= 1) AND (length(titel) <= 150)));
+alter table public.aufstellung add constraint aufstellung_notiz_check CHECK ((length(notiz) <= 60));
+alter table public.aufstellung add constraint aufstellung_position_check CHECK ((("position" >= 1) AND ("position" <= 7)));
+alter table public.einsatz_personen add constraint einsatz_person_oder_name CHECK (((profile_id IS NOT NULL) OR (name_frei <> ''::text)));
+alter table public.fehler_log add constraint fehler_log_geraet_check CHECK ((length(geraet) <= 200));
+alter table public.fehler_log add constraint fehler_log_meldung_check CHECK ((length(meldung) <= 300));
+alter table public.fehler_log add constraint fehler_log_seite_check CHECK ((length(seite) <= 80));
+alter table public.fehler_log add constraint fehler_log_stack_check CHECK ((length(stack) <= 1500));
+alter table public.fehler_log add constraint fehler_log_version_check CHECK ((length(version) <= 10));
+alter table public.hallen_notizen add constraint hallen_notizen_text_check CHECK (((length(text) >= 1) AND (length(text) <= 300)));
+alter table public.kasse_status add constraint kasse_status_art_check CHECK ((art = ANY (ARRAY['fehlwurf'::text, 'fahrgeld'::text, 'fahrgeld_hin'::text, 'fahrgeld_rueck'::text])));
+alter table public.liga_tabellen add constraint liga_tabellen_mannschaft_check CHECK ((mannschaft = ANY (ARRAY[1, 2, 3])));
+alter table public.material add constraint material_bestand_check CHECK ((bestand >= 0));
+alter table public.material add constraint material_mindest_check CHECK ((mindest >= 0));
+alter table public.material add constraint material_name_check CHECK (((length(name) >= 1) AND (length(name) <= 80)));
+alter table public.mitfahrer add constraint mitfahrer_kommentar_check CHECK ((length(kommentar) <= 120));
+alter table public.mitfahrt_angebote add constraint mitfahrt_angebote_plaetze_check CHECK (((plaetze >= 1) AND (plaetze <= 8)));
+alter table public.profiles add constraint profiles_amt_check CHECK ((amt = ANY (ARRAY['vorstand1'::text, 'vorstand2'::text, 'sportwart1'::text, 'sportwart2'::text, 'kassierer'::text, 'schriftfuehrer'::text, 'eventmanager'::text, 'kassenpruefer1'::text, 'kassenpruefer2'::text])));
+alter table public.profiles add constraint profiles_bestleistung_check CHECK (((bestleistung >= 1) AND (bestleistung <= 999)));
+alter table public.profiles add constraint profiles_geschlecht_check CHECK ((geschlecht = ANY (ARRAY['m'::text, 'w'::text])));
+alter table public.profiles add constraint profiles_mannschaft_check CHECK ((mannschaft = ANY (ARRAY[1, 2, 3])));
+alter table public.profiles add constraint profiles_rolle_check CHECK ((rolle = ANY (ARRAY['spieler'::text, 'passiv'::text, 'vorstand'::text])));
+alter table public.profiles add constraint profiles_training_fest_check CHECK (((training_fest >= 8) AND (training_fest <= 21)));
+alter table public.reaktionen add constraint reaktionen_emoji_check CHECK ((emoji = ANY (ARRAY['👍'::text, '🎉'::text, '💪'::text, '😂'::text])));
+alter table public.spielberichte add constraint spielberichte_mannschaft_check CHECK ((mannschaft = ANY (ARRAY[1, 2, 3])));
+alter table public.spiele add constraint spiele_mannschaft_check CHECK ((mannschaft = ANY (ARRAY[1, 2, 3])));
+alter table public.termin_antworten add constraint termin_antworten_kommentar_check CHECK ((length(kommentar) <= 120));
+alter table public.termin_antworten add constraint termin_antworten_personen_check CHECK (((personen >= 1) AND (personen <= 10)));
+alter table public.termin_antworten add constraint termin_antworten_status_check CHECK ((status = ANY (ARRAY['ja'::text, 'nein'::text, 'vielleicht'::text])));
+alter table public.termine add constraint termine_ende_nach_beginn CHECK (((ende IS NULL) OR (ende >= beginn)));
+alter table public.termine add constraint termine_titel_check CHECK (((length(titel) >= 1) AND (length(titel) <= 120)));
+alter table public.tipps add constraint tipps_gegner_check CHECK (((gegner >= (0)::numeric) AND (gegner <= (8)::numeric)));
+alter table public.tipps add constraint tipps_wir_check CHECK (((wir >= (0)::numeric) AND (wir <= (8)::numeric)));
+alter table public.training add constraint training_uhrzeit_check CHECK (((uhrzeit >= 8) AND (uhrzeit <= 21)));
+alter table public.training_ergebnisse add constraint training_ergebnisse_abr_check CHECK ((abr >= 0));
+alter table public.training_ergebnisse add constraint training_ergebnisse_fw_check CHECK ((fw >= 0));
+alter table public.training_ergebnisse add constraint training_ergebnisse_volle_check CHECK ((volle >= 0));
+alter table public.training_ergebnisse add constraint training_ergebnisse_wurf_check CHECK (((wurf >= 10) AND (wurf <= 400)));
+alter table public.training_ergebnisse add constraint training_ges_pos CHECK ((ges >= 0));
+alter table public.training_tage add constraint training_tage_check CHECK (((datum >= (regeltag - 1)) AND (datum <= (regeltag + 4))));
+alter table public.training_tage add constraint training_tage_check1 CHECK ((ausfall OR (datum IS NOT NULL)));
+alter table public.training_tage add constraint training_tage_regeltag_check CHECK ((EXTRACT(isodow FROM regeltag) = (2)::numeric));
+alter table public.verfuegbarkeit add constraint verfuegbarkeit_status_check CHECK ((status = ANY (ARRAY['ja'::text, 'nein'::text])));
+
+-- ========== Fremdschlüssel ==========
+alter table public.absage_gruende add constraint absage_gruende_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.abwesenheit_gruende add constraint abwesenheit_gruende_abwesenheit_id_fkey FOREIGN KEY (abwesenheit_id) REFERENCES abwesenheiten(id) ON DELETE CASCADE;
+alter table public.abwesenheiten add constraint abwesenheiten_erstellt_von_fkey FOREIGN KEY (erstellt_von) REFERENCES profiles(id) ON DELETE SET NULL;
+alter table public.abwesenheiten add constraint abwesenheiten_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.aenderungen add constraint aenderungen_wer_fkey FOREIGN KEY (wer) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
+alter table public.app_nutzung add constraint app_nutzung_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.aufgaben add constraint aufgaben_erstellt_von_fkey FOREIGN KEY (erstellt_von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
+alter table public.aufgaben add constraint aufgaben_zustaendig_fkey FOREIGN KEY (zustaendig) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
+alter table public.aufstellung add constraint aufstellung_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.aufstellung add constraint aufstellung_spiel_id_fkey FOREIGN KEY (spiel_id) REFERENCES spiele(id) ON DELETE CASCADE;
+alter table public.einsatz_personen add constraint einsatz_personen_einsatz_id_fkey FOREIGN KEY (einsatz_id) REFERENCES einsaetze(id) ON DELETE CASCADE;
+alter table public.einsatz_personen add constraint einsatz_personen_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.einstellungen add constraint einstellungen_geaendert_von_fkey FOREIGN KEY (geaendert_von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
+alter table public.ergebnisse add constraint ergebnisse_bericht_id_fkey FOREIGN KEY (bericht_id) REFERENCES spielberichte(id) ON DELETE CASCADE;
+alter table public.fahrten add constraint fahrten_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.fahrten add constraint fahrten_spiel_id_fkey FOREIGN KEY (spiel_id) REFERENCES spiele(id) ON DELETE CASCADE;
+alter table public.fehler_log add constraint fehler_log_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
+alter table public.hallen_notizen add constraint hallen_notizen_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
+alter table public.hallen_notizen add constraint hallen_notizen_spielort_id_fkey FOREIGN KEY (spielort_id) REFERENCES spielorte(id) ON DELETE CASCADE;
+alter table public.kalender_token add constraint kalender_token_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.liga_tabellen add constraint liga_tabellen_hochgeladen_von_fkey FOREIGN KEY (hochgeladen_von) REFERENCES profiles(id) ON DELETE SET NULL;
+alter table public.material add constraint material_geaendert_von_fkey FOREIGN KEY (geaendert_von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
+alter table public.mitfahrer add constraint mitfahrer_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.mitfahrer add constraint mitfahrer_spiel_id_fahrer_id_fkey FOREIGN KEY (spiel_id, fahrer_id) REFERENCES mitfahrt_angebote(spiel_id, fahrer_id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.mitfahrt_angebote add constraint mitfahrt_angebote_fahrer_id_fkey FOREIGN KEY (fahrer_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.mitfahrt_angebote add constraint mitfahrt_angebote_spiel_id_fkey FOREIGN KEY (spiel_id) REFERENCES spiele(id) ON DELETE CASCADE;
+alter table public.news add constraint news_erstellt_von_fkey FOREIGN KEY (erstellt_von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
+alter table public.push_abos add constraint push_abos_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.push_log add constraint push_log_von_fkey FOREIGN KEY (von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
+alter table public.reaktionen add constraint reaktionen_news_id_fkey FOREIGN KEY (news_id) REFERENCES news(id) ON DELETE CASCADE;
+alter table public.reaktionen add constraint reaktionen_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.saisonwechsel add constraint saisonwechsel_erledigt_von_fkey FOREIGN KEY (erledigt_von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
+alter table public.spielberichte add constraint spielberichte_hochgeladen_von_fkey FOREIGN KEY (hochgeladen_von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
+alter table public.spiele add constraint spiele_spielort_id_fkey FOREIGN KEY (spielort_id) REFERENCES spielorte(id);
+alter table public.termin_antworten add constraint termin_antworten_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.termin_antworten add constraint termin_antworten_termin_id_fkey FOREIGN KEY (termin_id) REFERENCES termine(id) ON DELETE CASCADE;
+alter table public.termine add constraint termine_erstellt_von_fkey FOREIGN KEY (erstellt_von) REFERENCES profiles(id) ON DELETE SET NULL;
+alter table public.tipps add constraint tipps_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE;
+alter table public.tipps add constraint tipps_spiel_id_fkey FOREIGN KEY (spiel_id) REFERENCES spiele(id) ON DELETE CASCADE;
+alter table public.training add constraint training_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.training_ergebnisse add constraint training_ergebnisse_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.training_tage add constraint training_tage_geaendert_von_fkey FOREIGN KEY (geaendert_von) REFERENCES profiles(id) ON DELETE SET NULL;
+alter table public.umfrage_stimmen add constraint umfrage_stimmen_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.umfrage_stimmen add constraint umfrage_stimmen_umfrage_id_fkey FOREIGN KEY (umfrage_id) REFERENCES umfragen(id) ON DELETE CASCADE;
+alter table public.umfragen add constraint umfragen_erstellt_von_fkey FOREIGN KEY (erstellt_von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
+alter table public.verfuegbarkeit add constraint verfuegbarkeit_abwesenheit_id_fkey FOREIGN KEY (abwesenheit_id) REFERENCES abwesenheiten(id) ON DELETE CASCADE;
+alter table public.verfuegbarkeit add constraint verfuegbarkeit_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table public.verkehr add constraint verkehr_spiel_id_fkey FOREIGN KEY (spiel_id) REFERENCES spiele(id) ON DELETE CASCADE;
+
+-- ========== Weitere Indizes ==========
+CREATE INDEX absage_gruende_profil_idx ON public.absage_gruende USING btree (profile_id);
+CREATE INDEX abwesenheiten_erstellt_von_fkey_idx ON public.abwesenheiten USING btree (erstellt_von);
+CREATE INDEX abwesenheiten_profile_id_fkey_idx ON public.abwesenheiten USING btree (profile_id);
+CREATE INDEX aenderungen_wer_idx ON public.aenderungen USING btree (wer);
+CREATE INDEX aenderungen_zeit_idx ON public.aenderungen USING btree (zeit DESC);
+CREATE INDEX aufgaben_erstellt_von_idx ON public.aufgaben USING btree (erstellt_von);
+CREATE INDEX aufgaben_zustaendig_idx ON public.aufgaben USING btree (zustaendig);
+CREATE INDEX aufstellung_profile_id_fkey_idx ON public.aufstellung USING btree (profile_id);
+CREATE UNIQUE INDEX einsatz_personen_einmal ON public.einsatz_personen USING btree (einsatz_id, profile_id) WHERE (profile_id IS NOT NULL);
+CREATE INDEX einsatz_personen_profile_id_fkey_idx ON public.einsatz_personen USING btree (profile_id);
+CREATE INDEX einstellungen_geaendert_von_idx ON public.einstellungen USING btree (geaendert_von);
+CREATE INDEX ergebnisse_bericht_id_fkey_idx ON public.ergebnisse USING btree (bericht_id);
+CREATE INDEX fahrten_profile_id_fkey_idx ON public.fahrten USING btree (profile_id);
+CREATE INDEX fehler_log_profil_idx ON public.fehler_log USING btree (profile_id);
+CREATE INDEX fehler_log_zeit_idx ON public.fehler_log USING btree (zeit DESC);
+CREATE INDEX hallen_notizen_ort_idx ON public.hallen_notizen USING btree (spielort_id);
+CREATE INDEX hallen_notizen_profil_idx ON public.hallen_notizen USING btree (profile_id);
+CREATE INDEX liga_tabellen_hochgeladen_von_fkey_idx ON public.liga_tabellen USING btree (hochgeladen_von);
+CREATE INDEX material_geaendert_von_idx ON public.material USING btree (geaendert_von);
+CREATE INDEX mitfahrer_profile_id_fkey_idx ON public.mitfahrer USING btree (profile_id);
+CREATE INDEX mitfahrer_spiel_id_fahrer_id_fkey_idx ON public.mitfahrer USING btree (spiel_id, fahrer_id);
+CREATE INDEX mitfahrt_angebote_fahrer_id_fkey_idx ON public.mitfahrt_angebote USING btree (fahrer_id);
+CREATE INDEX news_erstellt_von_fkey_idx ON public.news USING btree (erstellt_von);
+CREATE UNIQUE INDEX profiles_amt_einmal ON public.profiles USING btree (amt) WHERE (amt IS NOT NULL);
+CREATE INDEX push_abos_profile_id_fkey_idx ON public.push_abos USING btree (profile_id);
+CREATE INDEX push_log_von_idx ON public.push_log USING btree (von);
+CREATE INDEX push_log_zeit_idx ON public.push_log USING btree (zeit DESC);
+CREATE INDEX reaktionen_profile_idx ON public.reaktionen USING btree (profile_id);
+CREATE INDEX saisonwechsel_von_idx ON public.saisonwechsel USING btree (erledigt_von);
+CREATE INDEX spielberichte_hochgeladen_von_fkey_idx ON public.spielberichte USING btree (hochgeladen_von);
+CREATE INDEX spiele_spielort_id_fkey_idx ON public.spiele USING btree (spielort_id);
+CREATE INDEX termin_antworten_profile_id_fkey_idx ON public.termin_antworten USING btree (profile_id);
+CREATE INDEX termine_erstellt_von_fkey_idx ON public.termine USING btree (erstellt_von);
+CREATE INDEX tipps_profile_id_fkey_idx ON public.tipps USING btree (profile_id);
+CREATE INDEX training_ergebnisse_profile_id_fkey_idx ON public.training_ergebnisse USING btree (profile_id);
+CREATE INDEX training_profile_id_fkey_idx ON public.training USING btree (profile_id);
+CREATE INDEX training_tage_geaendert_von_fkey_idx ON public.training_tage USING btree (geaendert_von);
+CREATE INDEX umfrage_stimmen_profile_id_fkey_idx ON public.umfrage_stimmen USING btree (profile_id);
+CREATE INDEX umfragen_erstellt_von_fkey_idx ON public.umfragen USING btree (erstellt_von);
+CREATE INDEX verfuegbarkeit_abwesenheit_id_fkey_idx ON public.verfuegbarkeit USING btree (abwesenheit_id);
+CREATE INDEX verfuegbarkeit_profile_id_fkey_idx ON public.verfuegbarkeit USING btree (profile_id);
+
+-- ========== Row Level Security ==========
+alter table public.absage_gruende enable row level security;
+alter table public.abwesenheit_gruende enable row level security;
+alter table public.abwesenheiten enable row level security;
+alter table public.aenderungen enable row level security;
+alter table public.app_nutzung enable row level security;
+alter table public.aufgaben enable row level security;
+alter table public.aufstellung enable row level security;
+alter table public.automatik_lauf enable row level security;
+alter table public.bericht_pdfs enable row level security;
+alter table public.einsaetze enable row level security;
+alter table public.einsatz_personen enable row level security;
+alter table public.einsatz_vorlagen enable row level security;
+alter table public.einstellungen enable row level security;
+alter table public.ergebnisse enable row level security;
+alter table public.fahrten enable row level security;
+alter table public.fehler_log enable row level security;
+alter table public.hallen_notizen enable row level security;
+alter table public.kalender_token enable row level security;
+alter table public.kasse_status enable row level security;
+alter table public.liga_spieler enable row level security;
+alter table public.liga_tabellen enable row level security;
+alter table public.material enable row level security;
+alter table public.meldungen enable row level security;
+alter table public.mitfahrer enable row level security;
+alter table public.mitfahrt_angebote enable row level security;
+alter table public.news enable row level security;
+alter table public.profiles enable row level security;
+alter table public.push_abos enable row level security;
+alter table public.push_log enable row level security;
+alter table public.reaktionen enable row level security;
+alter table public.saisonwechsel enable row level security;
+alter table public.sicherungen enable row level security;
+alter table public.spielberichte enable row level security;
+alter table public.spiele enable row level security;
+alter table public.spielorte enable row level security;
+alter table public.termin_antworten enable row level security;
+alter table public.termine enable row level security;
+alter table public.tipps enable row level security;
+alter table public.training enable row level security;
+alter table public.training_ergebnisse enable row level security;
+alter table public.training_fest_lauf enable row level security;
+alter table public.training_tage enable row level security;
+alter table public.umfrage_stimmen enable row level security;
+alter table public.umfragen enable row level security;
+alter table public.vereins_historie enable row level security;
+alter table public.verfuegbarkeit enable row level security;
+alter table public.verkehr enable row level security;
+
+-- ========== Tabellenrechte (wie live; Supabase vergibt in neuen Projekten andere Vorgaben) ==========
+revoke all on table public.absage_gruende from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.absage_gruende to anon;
+grant select, truncate, references, trigger, maintain on table public.absage_gruende to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.absage_gruende to service_role;
+revoke all on table public.abwesenheit_gruende from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.abwesenheit_gruende to anon;
+grant select, truncate, references, trigger, maintain on table public.abwesenheit_gruende to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.abwesenheit_gruende to service_role;
+revoke all on table public.abwesenheiten from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.abwesenheiten to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.abwesenheiten to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.abwesenheiten to service_role;
+revoke all on table public.aenderungen from public, anon, authenticated, service_role;
+grant select on table public.aenderungen to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.aenderungen to service_role;
+revoke all on table public.app_nutzung from public, anon, authenticated, service_role;
+grant select on table public.app_nutzung to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.app_nutzung to service_role;
+revoke all on table public.aufgaben from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.aufgaben to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.aufgaben to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.aufgaben to service_role;
+revoke all on table public.aufstellung from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.aufstellung to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.aufstellung to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.aufstellung to service_role;
+revoke all on table public.automatik_lauf from public, anon, authenticated, service_role;
+grant select on table public.automatik_lauf to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.automatik_lauf to service_role;
+revoke all on table public.bericht_pdfs from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.bericht_pdfs to anon;
+grant select, delete, truncate, references, trigger, maintain on table public.bericht_pdfs to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.bericht_pdfs to service_role;
+grant update (pdf_base64) on public.bericht_pdfs to authenticated;
+grant update (verworfen) on public.bericht_pdfs to authenticated;
+revoke all on table public.einsaetze from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.einsaetze to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.einsaetze to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.einsaetze to service_role;
+revoke all on table public.einsatz_personen from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.einsatz_personen to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.einsatz_personen to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.einsatz_personen to service_role;
+revoke all on table public.einsatz_vorlagen from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.einsatz_vorlagen to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.einsatz_vorlagen to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.einsatz_vorlagen to service_role;
+revoke all on table public.einstellungen from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.einstellungen to anon;
+grant insert, select, update, truncate, references, trigger, maintain on table public.einstellungen to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.einstellungen to service_role;
+revoke all on table public.ergebnisse from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.ergebnisse to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.ergebnisse to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.ergebnisse to service_role;
+revoke all on table public.fahrten from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.fahrten to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.fahrten to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.fahrten to service_role;
+revoke all on table public.fehler_log from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.fehler_log to anon;
+grant insert, select, delete, truncate, references, trigger, maintain on table public.fehler_log to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.fehler_log to service_role;
+revoke all on table public.hallen_notizen from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.hallen_notizen to anon;
+grant insert, select, delete, truncate, references, trigger, maintain on table public.hallen_notizen to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.hallen_notizen to service_role;
+revoke all on table public.kalender_token from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.kalender_token to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.kalender_token to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.kalender_token to service_role;
+revoke all on table public.kasse_status from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.kasse_status to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.kasse_status to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.kasse_status to service_role;
+revoke all on table public.liga_spieler from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.liga_spieler to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.liga_spieler to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.liga_spieler to service_role;
+revoke all on table public.liga_tabellen from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.liga_tabellen to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.liga_tabellen to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.liga_tabellen to service_role;
+revoke all on table public.material from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.material to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.material to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.material to service_role;
+revoke all on table public.meldungen from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.meldungen to anon;
+grant insert, select, truncate, references, trigger, maintain on table public.meldungen to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.meldungen to service_role;
+revoke all on table public.mitfahrer from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.mitfahrer to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.mitfahrer to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.mitfahrer to service_role;
+revoke all on table public.mitfahrt_angebote from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.mitfahrt_angebote to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.mitfahrt_angebote to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.mitfahrt_angebote to service_role;
+revoke all on table public.news from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.news to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.news to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.news to service_role;
+revoke all on table public.profiles from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.profiles to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.profiles to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.profiles to service_role;
+revoke all on table public.push_abos from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.push_abos to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.push_abos to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.push_abos to service_role;
+revoke all on table public.push_log from public, anon, authenticated, service_role;
+grant select on table public.push_log to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.push_log to service_role;
+revoke all on table public.reaktionen from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.reaktionen to anon;
+grant insert, select, delete, truncate, references, trigger, maintain on table public.reaktionen to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.reaktionen to service_role;
+revoke all on table public.saisonwechsel from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.saisonwechsel to anon;
+grant insert, select, delete, truncate, references, trigger, maintain on table public.saisonwechsel to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.saisonwechsel to service_role;
+revoke all on table public.sicherungen from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.sicherungen to anon;
+grant select, truncate, references, trigger, maintain on table public.sicherungen to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.sicherungen to service_role;
+revoke all on table public.spielberichte from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.spielberichte to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.spielberichte to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.spielberichte to service_role;
+revoke all on table public.spiele from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.spiele to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.spiele to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.spiele to service_role;
+revoke all on table public.spielorte from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.spielorte to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.spielorte to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.spielorte to service_role;
+revoke all on table public.termin_antworten from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.termin_antworten to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.termin_antworten to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.termin_antworten to service_role;
+revoke all on table public.termine from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.termine to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.termine to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.termine to service_role;
+revoke all on table public.tipps from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.tipps to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.tipps to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.tipps to service_role;
+revoke all on table public.training from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.training to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.training to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.training to service_role;
+revoke all on table public.training_ergebnisse from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.training_ergebnisse to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.training_ergebnisse to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.training_ergebnisse to service_role;
+revoke all on table public.training_fest_lauf from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.training_fest_lauf to anon;
+grant select, truncate, references, trigger, maintain on table public.training_fest_lauf to authenticated;
+grant truncate, references, trigger, maintain on table public.training_fest_lauf to service_role;
+revoke all on table public.training_tage from public, anon, authenticated, service_role;
+grant select, truncate, references, trigger, maintain on table public.training_tage to authenticated;
+grant truncate, references, trigger, maintain on table public.training_tage to service_role;
+revoke all on table public.umfrage_stimmen from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.umfrage_stimmen to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.umfrage_stimmen to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.umfrage_stimmen to service_role;
+revoke all on table public.umfragen from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.umfragen to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.umfragen to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.umfragen to service_role;
+revoke all on table public.vereins_historie from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.vereins_historie to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.vereins_historie to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.vereins_historie to service_role;
+revoke all on table public.verfuegbarkeit from public, anon, authenticated, service_role;
+grant truncate, references, trigger, maintain on table public.verfuegbarkeit to anon;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.verfuegbarkeit to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.verfuegbarkeit to service_role;
+revoke all on table public.verkehr from public, anon, authenticated, service_role;
+grant select on table public.verkehr to authenticated;
+grant insert, select, update, delete, truncate, references, trigger, maintain on table public.verkehr to service_role;
+revoke all on sequence public.abwesenheiten_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.abwesenheiten_id_seq to authenticated;
+revoke all on sequence public.aenderungen_id_seq from public, anon, authenticated, service_role;
+revoke all on sequence public.aufgaben_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.aufgaben_id_seq to authenticated;
+revoke all on sequence public.einsaetze_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.einsaetze_id_seq to authenticated;
+grant select, usage on sequence public.einsaetze_id_seq to service_role;
+revoke all on sequence public.einsatz_personen_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.einsatz_personen_id_seq to authenticated;
+grant select, usage on sequence public.einsatz_personen_id_seq to service_role;
+revoke all on sequence public.einsatz_vorlagen_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.einsatz_vorlagen_id_seq to authenticated;
+grant select, usage on sequence public.einsatz_vorlagen_id_seq to service_role;
+revoke all on sequence public.ergebnisse_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.ergebnisse_id_seq to authenticated;
+grant select, usage on sequence public.ergebnisse_id_seq to service_role;
+revoke all on sequence public.fehler_log_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.fehler_log_id_seq to authenticated;
+revoke all on sequence public.hallen_notizen_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.hallen_notizen_id_seq to authenticated;
+revoke all on sequence public.material_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.material_id_seq to authenticated;
+revoke all on sequence public.news_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.news_id_seq to authenticated;
+grant select, usage on sequence public.news_id_seq to service_role;
+revoke all on sequence public.push_log_id_seq from public, anon, authenticated, service_role;
+revoke all on sequence public.sicherungen_id_seq from public, anon, authenticated, service_role;
+revoke all on sequence public.spielberichte_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.spielberichte_id_seq to authenticated;
+grant select, usage on sequence public.spielberichte_id_seq to service_role;
+revoke all on sequence public.spiele_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.spiele_id_seq to authenticated;
+grant select, usage on sequence public.spiele_id_seq to service_role;
+revoke all on sequence public.spielorte_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.spielorte_id_seq to authenticated;
+grant select, usage on sequence public.spielorte_id_seq to service_role;
+revoke all on sequence public.termine_id_seq from public, anon, authenticated, service_role;
+revoke all on sequence public.training_ergebnisse_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.training_ergebnisse_id_seq to authenticated;
+grant select, usage on sequence public.training_ergebnisse_id_seq to service_role;
+revoke all on sequence public.training_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.training_id_seq to authenticated;
+grant select, usage on sequence public.training_id_seq to service_role;
+revoke all on sequence public.umfragen_id_seq from public, anon, authenticated, service_role;
+grant select, usage on sequence public.umfragen_id_seq to authenticated;
+grant select, usage on sequence public.umfragen_id_seq to service_role;
+
+-- ========== Funktionsrechte ==========
+revoke all on function public.absage_melden(saison_ text, spieltag_ smallint, pid uuid, grund_ text, tag_ date) from public, anon, authenticated, service_role;
+grant execute on function public.absage_melden(saison_ text, spieltag_ smallint, pid uuid, grund_ text, tag_ date) to authenticated, service_role;
+revoke all on function public.abwesenheit_eintragen(pid uuid, von_ date, bis_ date, grund_ text) from public, anon, authenticated, service_role;
+grant execute on function public.abwesenheit_eintragen(pid uuid, von_ date, bis_ date, grund_ text) to authenticated;
+revoke all on function public.aenderung_merken() from public, anon, authenticated, service_role;
+revoke all on function public.aktueller_trainingstag() from public, anon, authenticated, service_role;
+grant execute on function public.aktueller_trainingstag() to public, authenticated;
+revoke all on function public.aufstellung_notiz(spiel bigint, text_ text) from public, anon, authenticated, service_role;
+grant execute on function public.aufstellung_notiz(spiel bigint, text_ text) to authenticated;
+revoke all on function public.aufstellung_speichern(spiel bigint, zeilen jsonb) from public, anon, authenticated, service_role;
+grant execute on function public.aufstellung_speichern(spiel bigint, zeilen jsonb) to authenticated;
+revoke all on function public.automatik_status() from public, anon, authenticated, service_role;
+grant execute on function public.automatik_status() to authenticated;
+revoke all on function public.bahn_melden(text_ text) from public, anon, authenticated, service_role;
+grant execute on function public.bahn_melden(text_ text) to authenticated;
+revoke all on function public.darf_aemter() from public, anon, authenticated, service_role;
+grant execute on function public.darf_aemter() to authenticated, service_role;
+revoke all on function public.fahrten_speichern(spiel bigint, fahrer uuid[]) from public, anon, authenticated, service_role;
+grant execute on function public.fahrten_speichern(spiel bigint, fahrer uuid[]) to authenticated;
+revoke all on function public.fehler_log_aufraeumen() from public, anon, authenticated, service_role;
+revoke all on function public.ist_admin() from public, anon, authenticated, service_role;
+grant execute on function public.ist_admin() to authenticated;
+revoke all on function public.ist_mitglied() from public, anon, authenticated, service_role;
+grant execute on function public.ist_mitglied() to authenticated, service_role;
+revoke all on function public.ist_sportleitung() from public, anon, authenticated, service_role;
+grant execute on function public.ist_sportleitung() to authenticated, service_role;
+revoke all on function public.ist_vorstand() from public, anon, authenticated, service_role;
+grant execute on function public.ist_vorstand() to authenticated, service_role;
+revoke all on function public.konto_geloescht() from public, anon, authenticated, service_role;
+revoke all on function public.mitfahrt_platz() from public, anon, authenticated, service_role;
+grant execute on function public.mitfahrt_platz() to authenticated, service_role;
+revoke all on function public.name_norm(t text) from public, anon, authenticated, service_role;
+grant execute on function public.name_norm(t text) to public;
+revoke all on function public.neues_profil() from public, anon, authenticated, service_role;
+revoke all on function public.nutzung_melden(version_ text, geraet_ text) from public, anon, authenticated, service_role;
+grant execute on function public.nutzung_melden(version_ text, geraet_ text) to authenticated;
+revoke all on function public.profil_loeschen_pruefen() from public, anon, authenticated, service_role;
+revoke all on function public.profil_schutz() from public, anon, authenticated, service_role;
+revoke all on function public.push_uebersicht() from public, anon, authenticated, service_role;
+grant execute on function public.push_uebersicht() to authenticated;
+revoke all on function public.regel_trainingstag() from public, anon, authenticated, service_role;
+grant execute on function public.regel_trainingstag() to public, authenticated;
+revoke all on function public.saison_von(d date) from public, anon, authenticated, service_role;
+grant execute on function public.saison_von(d date) to public;
+revoke all on function public.sicherung_anlegen() from public, anon, authenticated, service_role;
+revoke all on function public.sicherung_bereich(b text) from public, anon, authenticated, service_role;
+revoke all on function public.sicherung_diff(t text, alt jsonb) from public, anon, authenticated, service_role;
+revoke all on function public.sicherung_jetzt() from public, anon, authenticated, service_role;
+grant execute on function public.sicherung_jetzt() to authenticated;
+revoke all on function public.sicherung_vergleich(p_id bigint) from public, anon, authenticated, service_role;
+grant execute on function public.sicherung_vergleich(p_id bigint) to authenticated;
+revoke all on function public.sicherung_zurueck(p_id bigint, p_bereich text, p_auch_geaendert boolean) from public, anon, authenticated, service_role;
+grant execute on function public.sicherung_zurueck(p_id bigint, p_bereich text, p_auch_geaendert boolean) to authenticated;
+revoke all on function public.tipp_sieger() from public, anon, authenticated, service_role;
+grant execute on function public.tipp_sieger() to authenticated;
+revoke all on function public.training_faellt_aus() from public, anon, authenticated, service_role;
+grant execute on function public.training_faellt_aus() to public, authenticated;
+revoke all on function public.training_feste_eintragen(erzwingen boolean) from public, anon, authenticated, service_role;
+revoke all on function public.training_max4() from public, anon, authenticated, service_role;
+grant execute on function public.training_max4() to public;
+revoke all on function public.training_regel() from public, anon, authenticated, service_role;
+grant execute on function public.training_regel() to authenticated, service_role;
+revoke all on function public.training_tag_setzen(p_regeltag date, p_datum date, p_ausfall boolean, p_hinweis text) from public, anon, authenticated, service_role;
+grant execute on function public.training_tag_setzen(p_regeltag date, p_datum date, p_ausfall boolean, p_hinweis text) to authenticated;
+revoke all on function public.verfuegbarkeit_pruefen() from public, anon, authenticated, service_role;
+
+-- ========== Policies ==========
+create policy "selbst oder sportleitung lesen" on public.absage_gruende as permissive for select to authenticated
+  using (((profile_id = ( SELECT auth.uid() AS uid)) OR ( SELECT ist_sportleitung() AS ist_sportleitung)));
+create policy "selbst oder sportleitung lesen" on public.abwesenheit_gruende as permissive for select to authenticated
+  using ((( SELECT ist_sportleitung() AS ist_sportleitung) OR (EXISTS ( SELECT 1
+   FROM abwesenheiten a
+  WHERE ((a.id = abwesenheit_gruende.abwesenheit_id) AND (a.profile_id = ( SELECT auth.uid() AS uid)))))));
+create policy "mitglieder lesen" on public.abwesenheiten as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "selbst oder sportleitung (löschen)" on public.abwesenheiten as permissive for delete to authenticated
+  using (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)));
+create policy "selbst oder sportleitung (neu)" on public.abwesenheiten as permissive for insert to authenticated
+  with check (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)));
+create policy "selbst oder sportleitung (ändern)" on public.abwesenheiten as permissive for update to authenticated
+  using (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)))
+  with check (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)));
+create policy "admin liest" on public.aenderungen as permissive for select to authenticated
+  using (( SELECT ist_admin() AS ist_admin));
+create policy "admin liest" on public.app_nutzung as permissive for select to authenticated
+  using (( SELECT ist_admin() AS ist_admin));
+create policy "mitglieder lesen bahnmeldungen" on public.aufgaben as permissive for select to authenticated
+  using ((( SELECT ist_mitglied() AS ist_mitglied) AND (titel ~~ '🔧 %'::text)));
+create policy "vorstand aendert" on public.aufgaben as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand legt an" on public.aufgaben as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand liest" on public.aufgaben as permissive for select to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand loescht" on public.aufgaben as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "mitglieder lesen" on public.aufstellung as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "sportleitung schreibt (löschen)" on public.aufstellung as permissive for delete to authenticated
+  using (( SELECT ist_sportleitung() AS ist_sportleitung));
+create policy "sportleitung schreibt (neu)" on public.aufstellung as permissive for insert to authenticated
+  with check (( SELECT ist_sportleitung() AS ist_sportleitung));
+create policy "sportleitung schreibt (ändern)" on public.aufstellung as permissive for update to authenticated
+  using (( SELECT ist_sportleitung() AS ist_sportleitung))
+  with check (( SELECT ist_sportleitung() AS ist_sportleitung));
+create policy "admin liest" on public.automatik_lauf as permissive for select to authenticated
+  using (( SELECT ist_admin() AS ist_admin));
+create policy "vorstand liest" on public.bericht_pdfs as permissive for select to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand loescht" on public.bericht_pdfs as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand verwirft" on public.bericht_pdfs as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "mitglieder lesen" on public.einsaetze as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "vorstand schreibt (löschen)" on public.einsaetze as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (neu)" on public.einsaetze as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (ändern)" on public.einsaetze as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "mitglieder lesen" on public.einsatz_personen as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "vorstand schreibt (löschen)" on public.einsatz_personen as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (neu)" on public.einsatz_personen as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (ändern)" on public.einsatz_personen as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "mitglieder lesen" on public.einsatz_vorlagen as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "vorstand schreibt (löschen)" on public.einsatz_vorlagen as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (neu)" on public.einsatz_vorlagen as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (ändern)" on public.einsatz_vorlagen as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "admin aendert" on public.einstellungen as permissive for update to authenticated
+  using (( SELECT ist_admin() AS ist_admin))
+  with check (( SELECT ist_admin() AS ist_admin));
+create policy "admin legt an" on public.einstellungen as permissive for insert to authenticated
+  with check (( SELECT ist_admin() AS ist_admin));
+create policy "mitglieder lesen" on public.einstellungen as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "mitglieder lesen" on public.ergebnisse as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "vorstand schreibt (löschen)" on public.ergebnisse as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (neu)" on public.ergebnisse as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (ändern)" on public.ergebnisse as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "mitglieder lesen" on public.fahrten as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "sportleitung schreibt (löschen)" on public.fahrten as permissive for delete to authenticated
+  using (( SELECT ist_sportleitung() AS ist_sportleitung));
+create policy "sportleitung schreibt (neu)" on public.fahrten as permissive for insert to authenticated
+  with check (( SELECT ist_sportleitung() AS ist_sportleitung));
+create policy "sportleitung schreibt (ändern)" on public.fahrten as permissive for update to authenticated
+  using (( SELECT ist_sportleitung() AS ist_sportleitung))
+  with check (( SELECT ist_sportleitung() AS ist_sportleitung));
+create policy "melden" on public.fehler_log as permissive for insert to authenticated
+  with check (((profile_id IS NULL) OR (profile_id = ( SELECT auth.uid() AS uid))));
+create policy "vorstand liest" on public.fehler_log as permissive for select to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand loescht" on public.fehler_log as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "mitglieder lesen" on public.hallen_notizen as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "selbst oder vorstand loeschen" on public.hallen_notizen as permissive for delete to authenticated
+  using (((profile_id = ( SELECT auth.uid() AS uid)) OR ( SELECT ist_vorstand() AS ist_vorstand)));
+create policy "selbst schreiben" on public.hallen_notizen as permissive for insert to authenticated
+  with check ((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))));
+create policy "eigenes token" on public.kalender_token as permissive for all to authenticated
+  using ((profile_id = ( SELECT auth.uid() AS uid)))
+  with check (((profile_id = ( SELECT auth.uid() AS uid)) AND ( SELECT ist_mitglied() AS ist_mitglied)));
+create policy "mitglieder lesen" on public.kasse_status as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "vorstand schreibt (löschen)" on public.kasse_status as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (neu)" on public.kasse_status as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (ändern)" on public.kasse_status as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "mitglieder lesen" on public.liga_spieler as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "vorstand schreibt (löschen)" on public.liga_spieler as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (neu)" on public.liga_spieler as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (ändern)" on public.liga_spieler as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "mitglieder lesen" on public.liga_tabellen as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "vorstand schreibt (löschen)" on public.liga_tabellen as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (neu)" on public.liga_tabellen as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (ändern)" on public.liga_tabellen as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "mitglieder lesen" on public.material as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "vorstand aendert" on public.material as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand legt an" on public.material as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand loescht" on public.material as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand liest" on public.meldungen as permissive for select to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand merkt" on public.meldungen as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "mitglieder lesen" on public.mitfahrer as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "selbst oder sportleitung (löschen)" on public.mitfahrer as permissive for delete to authenticated
+  using (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)));
+create policy "selbst oder sportleitung (neu)" on public.mitfahrer as permissive for insert to authenticated
+  with check (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)));
+create policy "selbst oder sportleitung (ändern)" on public.mitfahrer as permissive for update to authenticated
+  using (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)))
+  with check (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)));
+create policy "mitglieder lesen" on public.mitfahrt_angebote as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "selbst oder sportleitung (löschen)" on public.mitfahrt_angebote as permissive for delete to authenticated
+  using (((( SELECT ist_mitglied() AS ist_mitglied) AND (fahrer_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)));
+create policy "selbst oder sportleitung (neu)" on public.mitfahrt_angebote as permissive for insert to authenticated
+  with check (((( SELECT ist_mitglied() AS ist_mitglied) AND (fahrer_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)));
+create policy "selbst oder sportleitung (ändern)" on public.mitfahrt_angebote as permissive for update to authenticated
+  using (((( SELECT ist_mitglied() AS ist_mitglied) AND (fahrer_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)))
+  with check (((( SELECT ist_mitglied() AS ist_mitglied) AND (fahrer_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)));
+create policy "mitglieder lesen" on public.news as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "vorstand schreibt (löschen)" on public.news as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (neu)" on public.news as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (ändern)" on public.news as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "profil lesen" on public.profiles as permissive for select to authenticated
+  using (((id = ( SELECT auth.uid() AS uid)) OR ( SELECT ist_mitglied() AS ist_mitglied)));
+create policy "profil löschen" on public.profiles as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "profil ändern" on public.profiles as permissive for update to authenticated
+  using (((id = ( SELECT auth.uid() AS uid)) OR ( SELECT ist_vorstand() AS ist_vorstand)));
+create policy "vorstand legt spieler an" on public.profiles as permissive for insert to authenticated
+  with check ((( SELECT ist_vorstand() AS ist_vorstand) AND (NOT konto)));
+create policy "push eigene" on public.push_abos as permissive for all to authenticated
+  using ((profile_id = ( SELECT auth.uid() AS uid)))
+  with check (((profile_id = ( SELECT auth.uid() AS uid)) AND ( SELECT ist_mitglied() AS ist_mitglied)));
+create policy "admin liest" on public.push_log as permissive for select to authenticated
+  using (( SELECT ist_admin() AS ist_admin));
+create policy "mitglieder lesen" on public.reaktionen as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "selbst reagieren" on public.reaktionen as permissive for insert to authenticated
+  with check ((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))));
+create policy "selbst zuruecknehmen" on public.reaktionen as permissive for delete to authenticated
+  using ((profile_id = ( SELECT auth.uid() AS uid)));
+create policy "vorstand hakt ab" on public.saisonwechsel as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand liest" on public.saisonwechsel as permissive for select to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand nimmt zurueck" on public.saisonwechsel as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "sportleitung liest" on public.sicherungen as permissive for select to authenticated
+  using (( SELECT ist_sportleitung() AS ist_sportleitung));
+create policy "mitglieder lesen" on public.spielberichte as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "vorstand schreibt (löschen)" on public.spielberichte as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (neu)" on public.spielberichte as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (ändern)" on public.spielberichte as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "mitglieder lesen" on public.spiele as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "sportleitung schreibt (löschen)" on public.spiele as permissive for delete to authenticated
+  using (( SELECT ist_sportleitung() AS ist_sportleitung));
+create policy "sportleitung schreibt (neu)" on public.spiele as permissive for insert to authenticated
+  with check (( SELECT ist_sportleitung() AS ist_sportleitung));
+create policy "sportleitung schreibt (ändern)" on public.spiele as permissive for update to authenticated
+  using (( SELECT ist_sportleitung() AS ist_sportleitung))
+  with check (( SELECT ist_sportleitung() AS ist_sportleitung));
+create policy "mitglieder lesen" on public.spielorte as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "vorstand schreibt (löschen)" on public.spielorte as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (neu)" on public.spielorte as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (ändern)" on public.spielorte as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "mitglieder lesen" on public.termin_antworten as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "selbst oder vorstand (löschen)" on public.termin_antworten as permissive for delete to authenticated
+  using ((( SELECT ist_mitglied() AS ist_mitglied) AND ((profile_id = ( SELECT auth.uid() AS uid)) OR ( SELECT ist_vorstand() AS ist_vorstand))));
+create policy "selbst oder vorstand (neu)" on public.termin_antworten as permissive for insert to authenticated
+  with check ((( SELECT ist_mitglied() AS ist_mitglied) AND ((profile_id = ( SELECT auth.uid() AS uid)) OR ( SELECT ist_vorstand() AS ist_vorstand))));
+create policy "selbst oder vorstand (ändern)" on public.termin_antworten as permissive for update to authenticated
+  using ((( SELECT ist_mitglied() AS ist_mitglied) AND ((profile_id = ( SELECT auth.uid() AS uid)) OR ( SELECT ist_vorstand() AS ist_vorstand))))
+  with check ((( SELECT ist_mitglied() AS ist_mitglied) AND ((profile_id = ( SELECT auth.uid() AS uid)) OR ( SELECT ist_vorstand() AS ist_vorstand))));
+create policy "mitglieder lesen" on public.termine as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "vorstand schreibt (löschen)" on public.termine as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (neu)" on public.termine as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (ändern)" on public.termine as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "tipp abgeben" on public.tipps as permissive for insert to authenticated
+  with check ((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1
+   FROM spiele s
+  WHERE ((s.id = tipps.spiel_id) AND (s.anpfiff > now()))))));
+create policy "tipp aendern" on public.tipps as permissive for update to authenticated
+  using (((profile_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1
+   FROM spiele s
+  WHERE ((s.id = tipps.spiel_id) AND (s.anpfiff > now()))))))
+  with check (((profile_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1
+   FROM spiele s
+  WHERE ((s.id = tipps.spiel_id) AND (s.anpfiff > now()))))));
+create policy "tipp loeschen" on public.tipps as permissive for delete to authenticated
+  using (((profile_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1
+   FROM spiele s
+  WHERE ((s.id = tipps.spiel_id) AND (s.anpfiff > now()))))));
+create policy "tipps lesen" on public.tipps as permissive for select to authenticated
+  using ((( SELECT ist_mitglied() AS ist_mitglied) AND ((profile_id = ( SELECT auth.uid() AS uid)) OR (EXISTS ( SELECT 1
+   FROM spiele s
+  WHERE ((s.id = tipps.spiel_id) AND (s.anpfiff <= now())))))));
+create policy "training austragen" on public.training as permissive for delete to authenticated
+  using ((((profile_id = ( SELECT auth.uid() AS uid)) AND (datum = aktueller_trainingstag())) OR ( SELECT ist_vorstand() AS ist_vorstand)));
+create policy "training eintragen" on public.training as permissive for insert to authenticated
+  with check ((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid)) AND (datum = aktueller_trainingstag()) AND (NOT training_faellt_aus())));
+create policy "training lesen" on public.training as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "mitglieder lesen" on public.training_ergebnisse as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "selbst oder vorstand (löschen)" on public.training_ergebnisse as permissive for delete to authenticated
+  using (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_vorstand() AS ist_vorstand)));
+create policy "selbst oder vorstand (neu)" on public.training_ergebnisse as permissive for insert to authenticated
+  with check (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid)) AND (datum <= ((now() AT TIME ZONE 'Europe/Berlin'::text))::date)) OR ( SELECT ist_vorstand() AS ist_vorstand)));
+create policy "selbst oder vorstand (ändern)" on public.training_ergebnisse as permissive for update to authenticated
+  using (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_vorstand() AS ist_vorstand)))
+  with check (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid)) AND (datum <= ((now() AT TIME ZONE 'Europe/Berlin'::text))::date)) OR ( SELECT ist_vorstand() AS ist_vorstand)));
+create policy "mitglieder lesen" on public.training_fest_lauf as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "trainingstage lesen" on public.training_tage as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "mitglieder lesen" on public.umfrage_stimmen as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "selbst abstimmen" on public.umfrage_stimmen as permissive for insert to authenticated
+  with check ((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1
+   FROM umfragen u
+  WHERE ((u.id = umfrage_stimmen.umfrage_id) AND ((u.ende IS NULL) OR (u.ende > now())))))));
+create policy "selbst zurücknehmen" on public.umfrage_stimmen as permissive for delete to authenticated
+  using ((((profile_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1
+   FROM umfragen u
+  WHERE ((u.id = umfrage_stimmen.umfrage_id) AND ((u.ende IS NULL) OR (u.ende > now())))))) OR ( SELECT ist_vorstand() AS ist_vorstand)));
+create policy "mitglieder lesen" on public.umfragen as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "vorstand schreibt (löschen)" on public.umfragen as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (neu)" on public.umfragen as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "vorstand schreibt (ändern)" on public.umfragen as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "historie_lesen" on public.vereins_historie as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "historie_schreiben (löschen)" on public.vereins_historie as permissive for delete to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "historie_schreiben (neu)" on public.vereins_historie as permissive for insert to authenticated
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "historie_schreiben (ändern)" on public.vereins_historie as permissive for update to authenticated
+  using (( SELECT ist_vorstand() AS ist_vorstand))
+  with check (( SELECT ist_vorstand() AS ist_vorstand));
+create policy "mitglieder lesen" on public.verfuegbarkeit as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+create policy "selbst oder sportleitung (löschen)" on public.verfuegbarkeit as permissive for delete to authenticated
+  using (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)));
+create policy "selbst oder sportleitung (neu)" on public.verfuegbarkeit as permissive for insert to authenticated
+  with check (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)));
+create policy "selbst oder sportleitung (ändern)" on public.verfuegbarkeit as permissive for update to authenticated
+  using (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)))
+  with check (((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)));
+create policy "mitglieder lesen" on public.verkehr as permissive for select to authenticated
+  using (( SELECT ist_mitglied() AS ist_mitglied));
+
+-- ========== Trigger ==========
+CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION neues_profil();
+CREATE TRIGGER on_auth_user_deleted AFTER DELETE ON auth.users FOR EACH ROW EXECUTE FUNCTION konto_geloescht();
+CREATE TRIGGER aenderung_merken AFTER INSERT OR DELETE OR UPDATE ON public.aufstellung FOR EACH ROW EXECUTE FUNCTION aenderung_merken();
+CREATE TRIGGER aenderung_merken AFTER INSERT OR DELETE OR UPDATE ON public.einstellungen FOR EACH ROW EXECUTE FUNCTION aenderung_merken();
+CREATE TRIGGER aenderung_merken AFTER INSERT OR DELETE OR UPDATE ON public.fahrten FOR EACH ROW EXECUTE FUNCTION aenderung_merken();
+CREATE TRIGGER fehler_log_aufraeumen AFTER INSERT ON public.fehler_log FOR EACH STATEMENT EXECUTE FUNCTION fehler_log_aufraeumen();
+CREATE TRIGGER aenderung_merken AFTER INSERT OR DELETE OR UPDATE ON public.kasse_status FOR EACH ROW EXECUTE FUNCTION aenderung_merken();
+CREATE TRIGGER mitfahrt_platz BEFORE INSERT ON public.mitfahrer FOR EACH ROW EXECUTE FUNCTION mitfahrt_platz();
+CREATE TRIGGER aenderung_merken AFTER INSERT OR DELETE OR UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION aenderung_merken();
+CREATE TRIGGER profil_loeschen_pruefen BEFORE DELETE ON public.profiles FOR EACH ROW EXECUTE FUNCTION profil_loeschen_pruefen();
+CREATE TRIGGER profil_schutz BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION profil_schutz();
+CREATE TRIGGER aenderung_merken AFTER INSERT OR DELETE OR UPDATE ON public.spiele FOR EACH ROW EXECUTE FUNCTION aenderung_merken();
+CREATE TRIGGER training_max4 BEFORE INSERT ON public.training FOR EACH ROW EXECUTE FUNCTION training_max4();
+CREATE TRIGGER verfuegbarkeit_pruefen BEFORE INSERT OR DELETE OR UPDATE ON public.verfuegbarkeit FOR EACH ROW EXECUTE FUNCTION verfuegbarkeit_pruefen();
