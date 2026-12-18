@@ -2,7 +2,11 @@
 
 Stand: 18.12.2026. Supabase-Projekt „SKC Nordrach“, Postgres 17, Region eu-north-1 [L]. Zeilenzahlen sind Schätzwerte des Katalogs vom 18.12.2026 [L]. Kennzeichnung wie in PROJECT_AUDIT.md.
 
-## Wichtigster Befund: Schema im Repo ist nicht vollständig
+## Aktueller Stand (18.12.2026, nachmittags)
+
+Das vollständige Schema liegt jetzt in `supabase/schema.sql`, die Cron-Jobs in `supabase/cron_jobs.sql`, spätere Änderungen in `supabase/migrations/`. Seit dem Audit sind zwei Migrationen live dazugekommen: `rechte_profile_sicherungen` und `freigabe_verknuepfung` (Spalte `profiles.uebernahme_von`, Funktion `registrierung_verknuepfen`). Der folgende Abschnitt beschreibt den Zustand zum Zeitpunkt des Audits.
+
+## Befund beim Audit: Schema im Repo war nicht vollständig
 
 Das Live-Schema entstand aus 61 Migrationen (27.11.–18.12.2026) [L]. Die Dateien in `supabase/` bilden diesen Stand nur teilweise ab [C]:
 
