@@ -1,5 +1,5 @@
 // Service Worker: Offline-Grundgerüst und Push-Nachrichten
-const CACHE = 'skc-v131';
+const CACHE = 'skc-v132';
 const V = CACHE.slice(5);
 const DATEIEN = ['./', './index.html', `./css/app.css?v=${V}`, `./js/app.js?v=${V}`, './css/app.css', './js/app.js', './js/supabase.js', './js/logic.js', './js/design.js', './js/config.js',
   './js/spielbericht.js', './js/pdf.js', './js/taktik.js', './js/ligaliste.js', './js/ligatabelle.js', './js/historie.js', './js/feste.js', './manifest.webmanifest', './icons/icon-192.png', './css/fonts/anton.woff2', './css/fonts/inter.woff2'];
@@ -14,6 +14,12 @@ const mitZeitlimit = (p, ms) => Promise.race([p, new Promise((_, nein) => setTim
 const DATEN = 'skc-daten-2';   // Name muss zu DATEN_CACHE in js/app.js passen
 // Adressen mit sekundengenauer Uhrzeit kommen nie wieder vor: nicht ablegen, sonst wächst der Speicher ständig
 const EINMALIG = /T\d\d(:|%3A)\d\d(:|%3A)\d\d/i;
+// Gelesene Daten mit Uhrzeit ablegen, damit die App bei Funkloch den Stand nennen kann
+const ablegen = async (req, r) => {
+  const h = new Headers(r.headers); h.set('x-skc-stand', new Date().toISOString());
+  const k = new Response(await r.blob(), { status: r.status, statusText: r.statusText, headers: h });
+  (await caches.open(DATEN)).put(req, k);
+};
 const aufraeumen = async () => { const c = await caches.open(DATEN), k = await c.keys(); if (k.length > 150) await Promise.all(k.slice(0, k.length - 100).map(x => c.delete(x))); };
 self.addEventListener('message', e => { if (e.data === 'daten-leeren') caches.delete(DATEN); });
 self.addEventListener('fetch', e => {
@@ -21,8 +27,13 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   // Supabase-Daten (nur Lesen): erst Netz, bei Funkloch oder nach 5 s die zuletzt geladenen Daten dieses Geräts
   if (url.hostname.endsWith('.supabase.co') && url.pathname.startsWith('/rest/v1/')) {
-    const netz = fetch(e.request).then(r => { if (r.ok && !EINMALIG.test(url.search)) { const k = r.clone(); caches.open(DATEN).then(c => c.put(e.request, k)); } return r; });
-    e.respondWith(mitZeitlimit(netz, 5000).catch(() => caches.open(DATEN).then(c => c.match(e.request)).then(r => r || netz)));
+    const netz = fetch(e.request).then(r => { if (r.ok && !EINMALIG.test(url.search)) { const k = r.clone(); ablegen(e.request, k); } return r; });
+    e.respondWith(mitZeitlimit(netz, 5000).catch(() => caches.open(DATEN).then(c => c.match(e.request)).then(r => {
+      if (!r) return netz;
+      // Der App sagen, dass sie gespeicherte Daten zeigt (Hinweis „Kein Netz · Stand …“)
+      self.clients.get(e.clientId).then(k => k?.postMessage({ typ: 'aus-speicher', stand: r.headers.get('x-skc-stand') })).catch(() => {});
+      return r;
+    })));
     return;
   }
   if (url.origin !== location.origin) return;
