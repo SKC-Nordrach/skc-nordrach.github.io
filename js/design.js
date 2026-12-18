@@ -94,7 +94,8 @@ const LOGOS = [['Rottweil', 'esv_rottweil'], ['ESV Villingen', 'esv_villingen'],
   ['Immendingen', 'ksc_immendingen'], ['Unterharmersbach', 'skc_unterharmersbach'], ['Önsbach|Oensbach', 'ksc_oensbach'], ['GSV', 'gsv_freiburg'], ['KSV Freiburg|KSV FR', 'ksv_freiburg'],
   ['Polizei|Keglerfreunde Freiburg|Kegler-Freunde Freiburg', 'skg_polizei_freiburg'], ['Frisch Auf', 'frisch_auf_freiburg'], ['Athena', 'kc_athena_freiburg'], ['Schwarz.?Wei(ß|ss) Freiburg|SW Freiburg', 'kc_sw_freiburg'],
   ['Vollkugel', 'vollkugel_85_freiburg'], ['Olympia', 'rs_olympia_vs'], ['Bleibach', 'ksc_bleibach'], ['Konstanz', 'sg_konstanz'], ['Schapbach', 'skc_86_schapbach'], ['Goldene 7|Spaichingen', 'goldene_7_spaichingen'],
-  ['Hrvatska', 'ksk_hrvatska'], ['SKC Berg\\b', 'skc_berg'], ['77 Singen|SKG Singen', 'skg_77_singen']].map(([m, d]) => [new RegExp(m, 'i'), d]);
+  ['Hrvatska', 'ksk_hrvatska'], ['SKC Berg\\b', 'skc_berg'], ['77 Singen|SKG Singen', 'skg_77_singen'],
+  ['Scherzheim|Helmlingen', 'skc_scherzheim_helmlingen'], ['Bühl\\b|Buehl\\b', 'skc_rw_buehl']].map(([m, d]) => [new RegExp(m, 'i'), d]);
 export const gegnerLogo = n => { const l = LOGOS.find(([m]) => m.test(n ?? '')); return l ? `icons/gegner/${l[1]}.webp` : ''; };
 
 // Kopf einer Spielkarte: dunkles Band mit Mannschaft, darunter Heim – Uhrzeit – Gast. Texte kommen bereits maskiert (esc).
