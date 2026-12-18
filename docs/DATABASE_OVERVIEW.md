@@ -4,7 +4,7 @@ Stand: 18.12.2026. Supabase-Projekt „SKC Nordrach“, Postgres 17, Region eu-n
 
 ## Aktueller Stand (18.12.2026, nachmittags)
 
-Das vollständige Schema liegt jetzt in `supabase/schema.sql`, die Cron-Jobs in `supabase/cron_jobs.sql`, spätere Änderungen in `supabase/migrations/`. Seit dem Audit sind drei Migrationen live dazugekommen: `rechte_profile_sicherungen`, `freigabe_verknuepfung` (Spalte `profiles.uebernahme_von`, Funktion `registrierung_verknuepfen`) und `geburtstag_einwilligung` (Tabelle `geburtstage` ersetzt die Spalte `profiles.geburtstag`; die Push-Funktion liest nur Geburtstage mit Einwilligung). Der folgende Abschnitt beschreibt den Zustand zum Zeitpunkt des Audits.
+Das vollständige Schema liegt jetzt in `supabase/schema.sql`, die Cron-Jobs in `supabase/cron_jobs.sql`, spätere Änderungen in `supabase/migrations/`. Seit dem Audit sind vier Migrationen live dazugekommen: `leere_tabellen_entfernen` (Tabellen `hallen_notizen` und `bericht_pdfs` gelöscht, beide leer und ungenutzt), `rechte_profile_sicherungen`, `freigabe_verknuepfung` (Spalte `profiles.uebernahme_von`, Funktion `registrierung_verknuepfen`) und `geburtstag_einwilligung` (Tabelle `geburtstage` ersetzt die Spalte `profiles.geburtstag`; die Push-Funktion liest nur Geburtstage mit Einwilligung). Der folgende Abschnitt beschreibt den Zustand zum Zeitpunkt des Audits.
 
 ## Befund beim Audit: Schema im Repo war nicht vollständig
 
@@ -60,7 +60,6 @@ Alle 47 Tabellen haben RLS aktiviert [L]. Spalte „Lesen/Schreiben“ beschreib
 | `liga_tabellen` | 6 | PK (`saison`,`liga`,`spieltag`) | M / V | Tabellenstände als JSON |
 | `liga_spieler` | 285 | PK (`saison`,`liga`,`name`,`club`) | M / V | Liga-Schnittlisten (Taktik) |
 | `vereins_historie` | 197 | PK (`saison`,`name`) | M / V | Saisons ab 2018/19 |
-| `bericht_pdfs` | 0 | PK `ks_spiel_id` | V | Altlast des abgeschalteten automatischen Abrufs |
 
 ### Training
 
@@ -73,7 +72,7 @@ Alle 47 Tabellen haben RLS aktiviert [L]. Spalte „Lesen/Schreiben“ beschreib
 
 ### Verein, Kommunikation, Verwaltung
 
-`news` (2), `reaktionen` (0), `umfragen`/`umfrage_stimmen` (0), `termine` (3), `termin_antworten` (38), `einsaetze`/`einsatz_personen`/`einsatz_vorlagen` (0), `kasse_status` (0), `aufgaben` (0), `material` (0), `hallen_notizen` (0, Funktion entfernt, Tabelle bleibt), `saisonwechsel` (0), `meldungen` (6), `einstellungen` (1, Schreiben nur A), `fehler_log` (0), `sicherungen` (5, Lesen V), `push_log` (12, Lesen A), `automatik_lauf` (6, Lesen A), `aenderungen` (6, Lesen A).
+`news` (2), `reaktionen` (0), `umfragen`/`umfrage_stimmen` (0), `termine` (3), `termin_antworten` (38), `einsaetze`/`einsatz_personen`/`einsatz_vorlagen` (0), `kasse_status` (0), `aufgaben` (0), `material` (0), `saisonwechsel` (0), `meldungen` (6), `einstellungen` (1, Schreiben nur A), `fehler_log` (0), `sicherungen` (5, Lesen V), `push_log` (12, Lesen A), `automatik_lauf` (6, Lesen A), `aenderungen` (6, Lesen A).
 
 ## Beziehungen
 

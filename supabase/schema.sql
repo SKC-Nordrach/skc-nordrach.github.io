@@ -21,7 +21,6 @@ create extension if not exists pg_net with schema public;
 create sequence if not exists public.abwesenheiten_id_seq;
 create sequence if not exists public.aufgaben_id_seq;
 create sequence if not exists public.fehler_log_id_seq;
-create sequence if not exists public.hallen_notizen_id_seq;
 create sequence if not exists public.material_id_seq;
 
 -- ========== Funktionen ==========
@@ -723,17 +722,6 @@ create table public.automatik_lauf (
   fehler_text text default ''::text not null
 );
 
-create table public.bericht_pdfs (
-  ks_spiel_id text not null,
-  mannschaft smallint,
-  spieltag smallint,
-  spiel text default ''::text not null,
-  dateiname text default ''::text not null,
-  pdf_base64 text not null,
-  geholt_am timestamp with time zone default now() not null,
-  verworfen boolean default false not null
-);
-
 create table public.einsaetze (
   id bigint generated always as identity,
   titel text not null,
@@ -797,14 +785,6 @@ create table public.fehler_log (
   version text default ''::text not null,
   geraet text default ''::text not null,
   profile_id uuid
-);
-
-create table public.hallen_notizen (
-  id bigint default nextval('hallen_notizen_id_seq'::regclass) not null,
-  spielort_id integer not null,
-  text text not null,
-  profile_id uuid,
-  erstellt timestamp with time zone default now() not null
 );
 
 create table public.kalender_token (
@@ -1118,7 +1098,6 @@ create table public.verkehr (
 alter sequence public.abwesenheiten_id_seq owned by public.abwesenheiten.id;
 alter sequence public.aufgaben_id_seq owned by public.aufgaben.id;
 alter sequence public.fehler_log_id_seq owned by public.fehler_log.id;
-alter sequence public.hallen_notizen_id_seq owned by public.hallen_notizen.id;
 alter sequence public.material_id_seq owned by public.material.id;
 
 -- ========== Primärschlüssel ==========
@@ -1130,7 +1109,6 @@ alter table public.app_nutzung add constraint app_nutzung_pkey PRIMARY KEY (prof
 alter table public.aufgaben add constraint aufgaben_pkey PRIMARY KEY (id);
 alter table public.aufstellung add constraint aufstellung_pkey PRIMARY KEY (spiel_id, "position");
 alter table public.automatik_lauf add constraint automatik_lauf_pkey PRIMARY KEY (typ);
-alter table public.bericht_pdfs add constraint bericht_pdfs_pkey PRIMARY KEY (ks_spiel_id);
 alter table public.einsaetze add constraint einsaetze_pkey PRIMARY KEY (id);
 alter table public.einsatz_personen add constraint einsatz_personen_pkey PRIMARY KEY (id);
 alter table public.einsatz_vorlagen add constraint einsatz_vorlagen_pkey PRIMARY KEY (id);
@@ -1138,7 +1116,6 @@ alter table public.einstellungen add constraint einstellungen_pkey PRIMARY KEY (
 alter table public.ergebnisse add constraint ergebnisse_pkey PRIMARY KEY (id);
 alter table public.fahrten add constraint fahrten_pkey PRIMARY KEY (spiel_id, profile_id);
 alter table public.fehler_log add constraint fehler_log_pkey PRIMARY KEY (id);
-alter table public.hallen_notizen add constraint hallen_notizen_pkey PRIMARY KEY (id);
 alter table public.kalender_token add constraint kalender_token_pkey PRIMARY KEY (profile_id);
 alter table public.kasse_status add constraint kasse_status_pkey PRIMARY KEY (saison, art, name);
 alter table public.liga_spieler add constraint liga_spieler_pkey PRIMARY KEY (saison, liga, name, club);
@@ -1191,7 +1168,6 @@ alter table public.fehler_log add constraint fehler_log_meldung_check CHECK ((le
 alter table public.fehler_log add constraint fehler_log_seite_check CHECK ((length(seite) <= 80));
 alter table public.fehler_log add constraint fehler_log_stack_check CHECK ((length(stack) <= 1500));
 alter table public.fehler_log add constraint fehler_log_version_check CHECK ((length(version) <= 10));
-alter table public.hallen_notizen add constraint hallen_notizen_text_check CHECK (((length(text) >= 1) AND (length(text) <= 300)));
 alter table public.kasse_status add constraint kasse_status_art_check CHECK ((art = ANY (ARRAY['fehlwurf'::text, 'fahrgeld'::text, 'fahrgeld_hin'::text, 'fahrgeld_rueck'::text])));
 alter table public.liga_tabellen add constraint liga_tabellen_mannschaft_check CHECK ((mannschaft = ANY (ARRAY[1, 2, 3])));
 alter table public.material add constraint material_bestand_check CHECK ((bestand >= 0));
@@ -1244,8 +1220,6 @@ alter table public.ergebnisse add constraint ergebnisse_bericht_id_fkey FOREIGN 
 alter table public.fahrten add constraint fahrten_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
 alter table public.fahrten add constraint fahrten_spiel_id_fkey FOREIGN KEY (spiel_id) REFERENCES spiele(id) ON DELETE CASCADE;
 alter table public.fehler_log add constraint fehler_log_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
-alter table public.hallen_notizen add constraint hallen_notizen_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
-alter table public.hallen_notizen add constraint hallen_notizen_spielort_id_fkey FOREIGN KEY (spielort_id) REFERENCES spielorte(id) ON DELETE CASCADE;
 alter table public.kalender_token add constraint kalender_token_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
 alter table public.liga_tabellen add constraint liga_tabellen_hochgeladen_von_fkey FOREIGN KEY (hochgeladen_von) REFERENCES profiles(id) ON DELETE SET NULL;
 alter table public.material add constraint material_geaendert_von_fkey FOREIGN KEY (geaendert_von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
@@ -1292,8 +1266,6 @@ CREATE INDEX ergebnisse_bericht_id_fkey_idx ON public.ergebnisse USING btree (be
 CREATE INDEX fahrten_profile_id_fkey_idx ON public.fahrten USING btree (profile_id);
 CREATE INDEX fehler_log_profil_idx ON public.fehler_log USING btree (profile_id);
 CREATE INDEX fehler_log_zeit_idx ON public.fehler_log USING btree (zeit DESC);
-CREATE INDEX hallen_notizen_ort_idx ON public.hallen_notizen USING btree (spielort_id);
-CREATE INDEX hallen_notizen_profil_idx ON public.hallen_notizen USING btree (profile_id);
 CREATE INDEX liga_tabellen_hochgeladen_von_fkey_idx ON public.liga_tabellen USING btree (hochgeladen_von);
 CREATE INDEX material_geaendert_von_idx ON public.material USING btree (geaendert_von);
 CREATE INDEX mitfahrer_profile_id_fkey_idx ON public.mitfahrer USING btree (profile_id);
@@ -1328,7 +1300,6 @@ alter table public.app_nutzung enable row level security;
 alter table public.aufgaben enable row level security;
 alter table public.aufstellung enable row level security;
 alter table public.automatik_lauf enable row level security;
-alter table public.bericht_pdfs enable row level security;
 alter table public.einsaetze enable row level security;
 alter table public.einsatz_personen enable row level security;
 alter table public.einsatz_vorlagen enable row level security;
@@ -1336,7 +1307,6 @@ alter table public.einstellungen enable row level security;
 alter table public.ergebnisse enable row level security;
 alter table public.fahrten enable row level security;
 alter table public.fehler_log enable row level security;
-alter table public.hallen_notizen enable row level security;
 alter table public.kalender_token enable row level security;
 alter table public.kasse_status enable row level security;
 alter table public.liga_spieler enable row level security;
@@ -1398,12 +1368,6 @@ grant insert, select, update, delete, truncate, references, trigger, maintain on
 revoke all on table public.automatik_lauf from public, anon, authenticated, service_role;
 grant select on table public.automatik_lauf to authenticated;
 grant insert, select, update, delete, truncate, references, trigger, maintain on table public.automatik_lauf to service_role;
-revoke all on table public.bericht_pdfs from public, anon, authenticated, service_role;
-grant truncate, references, trigger, maintain on table public.bericht_pdfs to anon;
-grant select, delete, truncate, references, trigger, maintain on table public.bericht_pdfs to authenticated;
-grant insert, select, update, delete, truncate, references, trigger, maintain on table public.bericht_pdfs to service_role;
-grant update (pdf_base64) on public.bericht_pdfs to authenticated;
-grant update (verworfen) on public.bericht_pdfs to authenticated;
 revoke all on table public.einsaetze from public, anon, authenticated, service_role;
 grant truncate, references, trigger, maintain on table public.einsaetze to anon;
 grant insert, select, update, delete, truncate, references, trigger, maintain on table public.einsaetze to authenticated;
@@ -1432,10 +1396,6 @@ revoke all on table public.fehler_log from public, anon, authenticated, service_
 grant truncate, references, trigger, maintain on table public.fehler_log to anon;
 grant insert, select, delete, truncate, references, trigger, maintain on table public.fehler_log to authenticated;
 grant insert, select, update, delete, truncate, references, trigger, maintain on table public.fehler_log to service_role;
-revoke all on table public.hallen_notizen from public, anon, authenticated, service_role;
-grant truncate, references, trigger, maintain on table public.hallen_notizen to anon;
-grant insert, select, delete, truncate, references, trigger, maintain on table public.hallen_notizen to authenticated;
-grant insert, select, update, delete, truncate, references, trigger, maintain on table public.hallen_notizen to service_role;
 revoke all on table public.kalender_token from public, anon, authenticated, service_role;
 grant truncate, references, trigger, maintain on table public.kalender_token to anon;
 grant insert, select, update, delete, truncate, references, trigger, maintain on table public.kalender_token to authenticated;
@@ -1572,8 +1532,6 @@ grant select, usage on sequence public.ergebnisse_id_seq to authenticated;
 grant select, usage on sequence public.ergebnisse_id_seq to service_role;
 revoke all on sequence public.fehler_log_id_seq from public, anon, authenticated, service_role;
 grant select, usage on sequence public.fehler_log_id_seq to authenticated;
-revoke all on sequence public.hallen_notizen_id_seq from public, anon, authenticated, service_role;
-grant select, usage on sequence public.hallen_notizen_id_seq to authenticated;
 revoke all on sequence public.material_id_seq from public, anon, authenticated, service_role;
 grant select, usage on sequence public.material_id_seq to authenticated;
 revoke all on sequence public.news_id_seq from public, anon, authenticated, service_role;
@@ -1710,13 +1668,6 @@ create policy "sportleitung schreibt (ändern)" on public.aufstellung as permiss
   with check (( SELECT ist_sportleitung() AS ist_sportleitung));
 create policy "admin liest" on public.automatik_lauf as permissive for select to authenticated
   using (( SELECT ist_admin() AS ist_admin));
-create policy "vorstand liest" on public.bericht_pdfs as permissive for select to authenticated
-  using (( SELECT ist_vorstand() AS ist_vorstand));
-create policy "vorstand loescht" on public.bericht_pdfs as permissive for delete to authenticated
-  using (( SELECT ist_vorstand() AS ist_vorstand));
-create policy "vorstand verwirft" on public.bericht_pdfs as permissive for update to authenticated
-  using (( SELECT ist_vorstand() AS ist_vorstand))
-  with check (( SELECT ist_vorstand() AS ist_vorstand));
 create policy "mitglieder lesen" on public.einsaetze as permissive for select to authenticated
   using (( SELECT ist_mitglied() AS ist_mitglied));
 create policy "vorstand schreibt (löschen)" on public.einsaetze as permissive for delete to authenticated
@@ -1775,12 +1726,6 @@ create policy "vorstand liest" on public.fehler_log as permissive for select to 
   using (( SELECT ist_vorstand() AS ist_vorstand));
 create policy "vorstand loescht" on public.fehler_log as permissive for delete to authenticated
   using (( SELECT ist_vorstand() AS ist_vorstand));
-create policy "mitglieder lesen" on public.hallen_notizen as permissive for select to authenticated
-  using (( SELECT ist_mitglied() AS ist_mitglied));
-create policy "selbst oder vorstand loeschen" on public.hallen_notizen as permissive for delete to authenticated
-  using (((profile_id = ( SELECT auth.uid() AS uid)) OR ( SELECT ist_vorstand() AS ist_vorstand)));
-create policy "selbst schreiben" on public.hallen_notizen as permissive for insert to authenticated
-  with check ((( SELECT ist_mitglied() AS ist_mitglied) AND (profile_id = ( SELECT auth.uid() AS uid))));
 create policy "eigenes token" on public.kalender_token as permissive for all to authenticated
   using ((profile_id = ( SELECT auth.uid() AS uid)))
   with check (((profile_id = ( SELECT auth.uid() AS uid)) AND ( SELECT ist_mitglied() AS ist_mitglied)));

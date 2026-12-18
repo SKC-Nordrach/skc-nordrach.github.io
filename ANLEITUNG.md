@@ -18,7 +18,6 @@ Was im Ordner liegt:
 | `supabase/functions/push/index.ts` | verschickt die Push-Nachrichten |
 | `supabase/functions/kalender/index.ts` | liefert das persönliche Kalender-Abo (wie `push` anlegen, „Verify JWT“ aus) |
 | `supabase/functions/training-erinnerung/index.ts` | Push 1 Stunde nach der Trainingszeit (wie `push` anlegen, „Verify JWT“ aus) |
-| `supabase/functions/tabellen-abruf/index.ts` | früherer automatischer Abruf von kegel-sport.info, seit Dezember 2026 abgeschaltet (nicht mehr nötig) |
 | `GEHEIM_Schluessel.txt` (liegt separat) | geheime Schlüssel, **nicht** auf GitHub hochladen |
 
 ---
@@ -115,7 +114,7 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Tabelle:** Unter Statistik → Tabelle steht für jede Mannschaft die aktuelle Ligatabelle (Gesamt, Heim, Auswärts), die Ergebnisse des Spieltags und der nächste Spieltag; unsere Mannschaft ist hervorgehoben, dazu der Platzverlauf. Ältere Stände bleiben auswählbar.
 
-**Tabellen und Spielberichte von kegel-sport.info:** Beides lädt der Vorstand als PDF hoch (Statistik → Tabelle bzw. Verwaltung → Spielberichte oder der gemeinsame Upload auf der Startseite). Den früheren automatischen Abruf (Edge Function `tabellen-abruf`, Cron-Jobs `tabellen-abruf-sa/-so/-mo`) gibt es seit Dezember 2026 nicht mehr; die Cron-Jobs sind gelöscht, die Funktion selbst ruft niemand mehr auf.
+**Tabellen und Spielberichte von kegel-sport.info:** Beides lädt der Vorstand als PDF hoch (Statistik → Tabelle bzw. Verwaltung → Spielberichte oder der gemeinsame Upload auf der Startseite). Den früheren automatischen Abruf (Edge Function `tabellen-abruf`, Cron-Jobs `tabellen-abruf-sa/-so/-mo`) gibt es seit Dezember 2026 nicht mehr; die Cron-Jobs sind gelöscht, der Code ist seit 18.12.2026 aus dem Repository entfernt; in Supabase kann die Funktion im Dashboard gelöscht werden.
 
 
 **Historie:** Unter Statistik → Mehr → Historie stehen alle früheren Saisons ab 2018/2019 (aus den Einzelschnittlisten des Vereins von kegel-sport.info) und die laufende Saison aus den Spielberichten. „Saisons“ zeigt die Liste einer Saison, „Spieler“ die Entwicklung eines Spielers mit Kurve und Veränderung zum Vorjahr, „Bestenliste“ die Rekorde über alle Jahre (bester Saisonschnitt, höchstes Einzelergebnis, Vereinsbester, bester Heim- und Auswärtsschnitt, meiste Spiele). In der Wertung ist, wer mindestens 10 Spiele hat (kegel-sport.info wertet schon ab 9, die Plätze werden deshalb neu vergeben); die Zahl steht in `js/historie.js` (`MIN_SPIELE`). In der Schnittliste zeigt der Verlauf eines Spielers zusätzlich seine früheren Saisons. Weitere alte Saisons lädt der Vorstand unten im Reiter als PDF hoch.
