@@ -2858,8 +2858,8 @@ async function fahrgeldAnsicht(kopf, saison) {
 let pdfjsLib = null;
 async function pdfjs() {
   if (!pdfjsLib) {
-    pdfjsLib = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+    pdfjsLib = await import('./vendor/pdf.min.mjs');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs', import.meta.url).href;
   }
   return pdfjsLib;
 }
@@ -4129,7 +4129,7 @@ function bindeSicherung() {
       b.disabled = true; b.textContent = 'Lädt …';
       try {
         const [x] = await pruef(sb.from('sicherungen').select('am, daten').eq('id', b.dataset.sicherung));
-        const XLSX = await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+        const XLSX = await import('./vendor/xlsx.mjs');
         const wb = XLSX.utils.book_new();
         for (const [t, zeilen] of Object.entries(x.daten)) {
           const flach = zeilen.map(z => Object.fromEntries(Object.entries(z).map(([k, v]) => [k, v !== null && typeof v === 'object' ? JSON.stringify(v) : v])));
@@ -4150,7 +4150,7 @@ function bindeSicherung() {
   $('#backup').onclick = async () => {
     const knopf = $('#backup'); knopf.disabled = true; knopf.textContent = 'Wird erstellt …';
     try {
-      const XLSX = await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs');
+      const XLSX = await import('./vendor/xlsx.mjs');
       const tabellen = [['Spieler', 'profiles'], ['Spielplan', 'spiele'], ['Spielorte', 'spielorte'], ['Aufstellung', 'aufstellung'],
         ['Fahrten', 'fahrten'], ['Spielberichte', 'spielberichte'], ['Ergebnisse', 'ergebnisse'], ['Rueckmeldungen', 'verfuegbarkeit'],
         ['Kasse', 'kasse_status'], ['Training', 'training'], ['News', 'news'], ['Einsaetze', 'einsaetze'], ['Einsatz_Personen', 'einsatz_personen'],
