@@ -6,7 +6,7 @@ Stand: 18.12.2026, v126. Kennzeichnung wie in PROJECT_AUDIT.md. Status: **fertig
 
 | # | Funktion | Status | Befund |
 |---|---|---|---|
-| 1 | Login und Benutzerverwaltung | fertig | E-Mail/Passwort (min. 8 Zeichen im Formular), Registrierung offen, Freischaltung durch Amtsträger, erstes Konto wird Admin, Passwort-Reset nur durch Admin über Edge Function `admin-konto` mit Zwangs-Passwortwechsel [C]. „Passwort vergessen“ ohne SMTP nicht nutzbar [D]. Spieler ohne Konto als Platzhalter, Verknüpfung bei Registrierung mit identischem Namen [C]. |
+| 1 | Login und Benutzerverwaltung | fertig | E-Mail/Passwort (min. 8 Zeichen im Formular), Registrierung offen, Freischaltung durch Amtsträger, erstes Konto wird Admin, Passwort-Reset nur durch Admin über Edge Function `admin-konto` mit Zwangs-Passwortwechsel [C]. „Passwort vergessen“ zeigt ohne SMTP nur den Kontakt (Vorstand oder `KONTAKT_MAIL`) [C]. Namensabgleich mit Spielberichten bei der Freigabe [C]. Spieler ohne Konto als Platzhalter, Verknüpfung bei Registrierung mit identischem Namen [C]. |
 | 2 | Spielerprofile | fertig | Name, Stammmannschaft, aktiv/passiv, Amt, Admin, Geburtstag (für andere nur mit Einwilligung, seit v129), Eintritt, Bestleistung, fester Trainingsplatz, Push-Auswahl [C][L]. |
 | 3 | Schnittliste Heim/Auswärts/Gesamt | fertig | `logic.js: schnittliste()`; Auswechselspiele zählen nicht, außer „ab Wurf 1“; Trend und Platzveränderung zum Vorwochenende; Kompakt/Alle Werte; PDF [C][T]. Zuordnung zu Mitgliedern über Namenstext (aktuell 19/19 passend) [L]. |
 | 4 | Aufstellungen | fertig | Positionen 1–6 + Ersatz, Notiz je Position, Vorschlag nach Zusagen, Speichern atomar per RPC, PDF, Push an Aufgestellte, Taktik-Rechner für Auswärtsspiele [C]. |
