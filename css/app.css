@@ -519,6 +519,10 @@ details.mehr > summary::-webkit-details-marker { display: none; }
 .feed .meta { padding-right: 34px; }
 .drei { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 6px; }
 .drei button { border: 1px solid var(--linie); background: var(--karte); color: var(--text); border-radius: 9px; padding: 8px 2px; font: inherit; font-size: 14px; font-weight: 600; }
+/* Zusage-Knöpfe der Termine: Symbol und Text mittig; Symbol farbig, auf dem gewählten Knopf weiß wie der Text */
+.drei button[data-status] { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.drei button[data-status="vielleicht"] .sym { color: var(--orange2); }
+.drei button.an .sym { color: inherit; }
 .drei button.an.ja { background: var(--gruen); border-color: var(--gruen); color: #fff; }
 .drei button.an.vielleicht { background: var(--orange); border-color: var(--orange); color: #fff; }
 .drei button.an.nein { background: var(--rot); border-color: var(--rot); color: #fff; }
