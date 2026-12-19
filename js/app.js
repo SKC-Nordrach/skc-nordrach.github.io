@@ -580,7 +580,7 @@ function zeichneRahmen() {
     <nav>${TABS.map(([id, t, i]) => `<button data-tab="${id}" class="${S.tab === id ? 'an' : ''}"><span>${symbol(i)}</span>${t}</button>`).join('')}</nav>`;
   zeigeBalken();
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub.profil = null; S.sub.mitglied = null; S.sub.admin = null; render(); });
-  bindeUpdate(); zeigeHinweis();
+  bindeUpdate(); zeigeHinweis(); pushPunkt();
   const ae = $('#ansichtEnde'); if (ae) ae.onclick = () => setzeAnsicht(null);
 }
 async function zeigeAnsicht() {
@@ -687,6 +687,7 @@ async function news({ leise = false } = {}) {
       <div class="meta">${fDatum(n.created_at)} · ${nameP(n.erstellt_von)}</div>
       <h3>${esc(n.titel)}</h3><p class="text ${langeNews(n) ? 'kurz' : ''}">${esc(n.text).replace(/\n/g, '<br>')}</p>${langeNews(n) ? `<button class="link weiter" data-weiter="${n.id}">Weiterlesen</button>` : ''}${reaktionHtml(n.id, reak)}</article>`).join('')
       : '<p class="leer">Noch keine Neuigkeiten.</p>'}`);
+  pushHinweis().catch(() => {});
   // Vorstandsleiste: Formulare auf- und zuklappen
   document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => {
     const p = document.querySelector(`[data-pform="${b.dataset.panel}"]`), war = !p.hidden;
@@ -3518,18 +3519,51 @@ async function pushStatus() {
   if (!reg) return 'unbekannt';
   return (await reg.pushManager.getSubscription()) ? 'an' : 'aus';
 }
+// Genauere Lage für Hinweise: an, aus, blockiert (im Handy verboten), ios (iPhone ohne Home-Bildschirm), nicht (geht hier nicht)
+async function pushLage() {
+  if (istIOS() && !installiert()) return 'ios';
+  const ps = await pushStatus();
+  if (ps !== 'aus') return ps === 'an' ? 'an' : 'nicht';
+  return typeof Notification !== 'undefined' && Notification.permission === 'denied' ? 'blockiert' : 'aus';
+}
+// Roter Punkt am Profil-Knopf oben, solange Push auf diesem Gerät nicht läuft
+function pushPunkt() {
+  if (S.ansicht) return document.querySelector('header [data-tab="profil"]')?.classList.remove('punkt');
+  pushLage().then(l => document.querySelector('header [data-tab="profil"]')?.classList.toggle('punkt', ['aus', 'blockiert', 'ios'].includes(l))).catch(() => {});
+}
+// Hinweis auf der Startseite; „×“ blendet ihn für 7 Tage aus
+const PUSH_HINWEIS_KEY = 'skc-push-hinweis-weg';
+async function pushHinweis() {
+  if (S.ansicht || S.tab !== 'news') return;
+  try { const weg = +localStorage.getItem(PUSH_HINWEIS_KEY); if (weg && Date.now() - weg < 7 * 864e5) return; } catch { /* privat */ }
+  const l = await pushLage().catch(() => 'nicht');
+  const text = { aus: ['🔕', 'Push ist aus. Du verpasst Aufstellung und Absagen.', 'Einschalten'],
+    blockiert: ['🔕', 'Push ist in den Handy-Einstellungen blockiert.', 'Anleitung'],
+    ios: ['🔕', 'Push geht auf dem iPhone nur, wenn die App auf dem Home-Bildschirm liegt.', 'So geht’s'] }[l];
+  const ziel = $('#inhalt');
+  if (!text || S.tab !== 'news' || !ziel || $('#pushHinweis')) return;
+  ziel.insertAdjacentHTML('afterbegin', `<div class="pushhinweis" id="pushHinweis"><span class="ic">${text[0]}</span><span class="t">${text[1]}</span>
+    <button class="btn klein" id="pushHinweisKnopf">${text[2]}</button><button class="weg" id="pushHinweisWeg" aria-label="Hinweis für 7 Tage ausblenden">×</button></div>`);
+  $('#pushHinweisWeg').onclick = () => { try { localStorage.setItem(PUSH_HINWEIS_KEY, String(Date.now())); } catch { /* privat */ } $('#pushHinweis')?.remove(); };
+  $('#pushHinweisKnopf').onclick = async () => {
+    if (l !== 'aus') { S.tab = 'profil'; S.sub.profil = 'push'; return render(); }
+    try { await pushAn(); } catch (e) { return toast(e.message, true); }
+    if (await pushLage() === 'an') $('#pushHinweis')?.remove();
+    pushPunkt();
+  };
+}
 function b64(s) { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); }
 async function pushAn() {
   if (await Notification.requestPermission() !== 'granted') return toast('Benachrichtigungen wurden nicht erlaubt.', true);
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID_PUBLIC_KEY) });
   const j = sub.toJSON();
-  await pruef(sb.from('push_abos').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, profile_id: S.ich.id }), 'Push ist aktiv');
+  await pruef(sb.from('push_abos').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, profile_id: S.ich.id }), 'Push ist aktiv'); pushPunkt();
 }
 async function pushAus() {
   const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
   if (sub) { await sb.from('push_abos').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
-  toast('Push ausgeschaltet');
+  toast('Push ausgeschaltet'); pushPunkt();
 }
 
 // ---------- Mitglieder (eigener Bereich, für alle sichtbar; Bearbeiten nur Vorstand) ----------
@@ -3545,10 +3579,14 @@ function mitgliedBadges(m) {
   if (amtText(m)) b.push(`<span class="badge amt">${amtText(m)}</span>`);
   if (m.rolle === 'passiv') b.push('<span class="badge orange">Passiv</span>');
   if (!m.konto) b.push('<span class="badge grau">ohne Konto</span>');
+  if (pushFehlt(m)) b.push('<span class="badge rot">🔕 Push aus</span>');
   return b.join('');
 }
 const MFILTER = [['alle', 'Alle'], ['1', MANNSCHAFTEN[1]], ['2', MANNSCHAFTEN[2]], ['3', MANNSCHAFTEN[3]], ['passiv', 'Passiv'], ['ohne', 'Ohne Konto']];
-const passtFilter = (m, f) => f === 'alle' || (f === 'passiv' ? m.rolle === 'passiv' : f === 'ohne' ? !m.konto : m.mannschaft === +f);
+// Nur für den Admin: Wer hat ein App-Konto, aber auf keinem Gerät Push? (S.pushMit kommt aus push_uebersicht)
+const pushFehlt = m => !!S.pushMit && m.konto && m.freigegeben && !S.pushMit.has(m.id);
+const mFilter = () => S.pushMit ? [...MFILTER, ['pushaus', '🔕 Push aus']] : MFILTER;
+const passtFilter = (m, f) => f === 'alle' || (f === 'passiv' ? m.rolle === 'passiv' : f === 'ohne' ? !m.konto : f === 'pushaus' ? pushFehlt(m) : m.mannschaft === +f);
 
 // Freigabe: Gibt es einen gleichnamigen Spieler ohne App-Konto (uebernahme_von), entscheidet der Amtsträger,
 // ob das neue Konto diesen Spieler übernimmt (registrierung_verknuepfen) oder ein neues Mitglied wird.
@@ -3578,13 +3616,14 @@ async function zeigeVerlauf(el) {
 
 async function mitglieder() {
   if (S.sub.mitglied) return mitgliedDetail(S.sub.mitglied);
-  await ladeMitglieder();
+  const [, pu] = await Promise.all([ladeMitglieder(), S.ich.admin && !S.ansicht ? sb.rpc('push_uebersicht') : null]);
+  S.pushMit = pu && !pu.error ? new Set((pu.data ?? []).map(a => a.profile_id)) : null;
   const alle = waehlbar(), f = S.sub.mFilter ?? 'alle';
   const wartend = vorstand() ? S.mitglieder.filter(m => m.konto && !m.freigegeben) : [];
   zeigeFuer('mitglieder', 'profil')(`
     ${wartend.length ? `<div class="karte markiert"><h3>Wartet auf Freigabe (${wartend.length})</h3>${wartend.map(freigabeZeile).join('<div class="freigabe-trenn"></div>')}</div>` : ''}
     <input type="search" id="mSuche" placeholder="Name suchen …" value="${esc(S.sub.mSuche ?? '')}">
-    <div class="chips">${MFILTER.map(([id, t]) => `<button data-mfilter="${id}" class="${f === id ? 'an' : ''}">${t} (${alle.filter(m => passtFilter(m, id)).length})</button>`).join('')}</div>
+    <div class="chips">${mFilter().map(([id, t]) => `<button data-mfilter="${id}" class="${f === id ? 'an' : ''}">${t} (${alle.filter(m => passtFilter(m, id)).length})</button>`).join('')}</div>
     <div class="karte mliste">${alle.map(m => `<a href="#" class="liste-zeile" data-mitglied="${m.id}" data-such="${esc((m.nachname + ' ' + m.vorname).toLowerCase())}"
         data-m="${m.mannschaft ?? ''}" data-rolle="${m.rolle ?? 'spieler'}" data-konto="${m.konto ? 1 : 0}">
       <span class="mitte2"><strong>${esc(m.nachname)} ${esc(m.vorname)}${pokal(m.id)}${m.id === S.ich.id ? ' <span class="klein">(du)</span>' : ''}</strong>
@@ -3787,7 +3826,7 @@ async function profil() {
     <p class="klein mitte grau">Der Admin sieht, wann und mit welcher Version du die App zuletzt geöffnet hast.</p>`);
   document.querySelectorAll('[data-pseite]').forEach(a => a.onclick = e => { e.preventDefault(); zeigeProfilSeite(a.dataset.pseite); });
   // Push-Status nachladen, ohne die Seite aufzuhalten
-  if (!S.ansicht) pushStatus().then(ps => { const el = $('#pushBadge'); if (el) el.outerHTML = ps === 'an' ? '<span class="badge gruen">an</span>' : ps === 'aus' ? '<span class="badge grau">aus</span>' : ''; }).catch(() => {});
+  if (!S.ansicht) pushStatus().then(ps => { const el = $('#pushBadge'); if (el) el.outerHTML = ps === 'an' ? '<span class="badge gruen">an</span>' : ps === 'aus' ? '<span class="badge rot">aus</span>' : ''; }).catch(() => {});
   $('#zumKonto').onclick = e => { e.preventDefault(); S.tab = 'kasse'; S.sub.kasse = 'konto'; render(); };
   $('#logout').onclick = () => S.ansicht ? toast('In der Ansicht nicht möglich.') : sb.auth.signOut();
 }
@@ -3940,6 +3979,10 @@ async function profilSeite(seite) {
       ${iosHinweis ? `<p class="warnung">Auf dem iPhone funktionieren Push-Nachrichten nur, wenn die App auf dem Home-Bildschirm liegt (ab iOS 16.4):
         In Safari unten auf <strong>Teilen</strong> tippen, dann <strong>„Zum Home-Bildschirm“</strong>. Danach die App über das neue Symbol öffnen und hier Push einschalten.</p>`
       : ps === 'nicht' ? '<p class="warnung">Dieser Browser unterstützt keine Push-Nachrichten.</p>'
+      : ps === 'aus' && typeof Notification !== 'undefined' && Notification.permission === 'denied' ? `<p class="warnung">Benachrichtigungen für die App sind auf diesem Gerät blockiert. Die App kann das nicht selbst ändern.
+        ${istIOS() ? 'iPhone: <strong>Einstellungen → Mitteilungen → SKC Nordrach</strong> → „Mitteilungen erlauben“ einschalten.'
+          : 'Android: Das App-Symbol lange drücken → <strong>App-Info → Benachrichtigungen</strong> → erlauben. Im Browser geht es über das Schloss-Symbol neben der Adresse → Berechtigungen → Benachrichtigungen.'}
+        Danach die App neu öffnen und hier Push einschalten.</p><button class="btn" id="pushAn">Erneut versuchen</button>`
       : ps === 'an' ? '<p>Push ist auf diesem Gerät eingeschaltet.</p><button class="btn zweit" id="pushAus">Ausschalten</button> <button class="link" id="pushTest">Test senden</button>'
       : '<p>Du bekommst Nachrichten zu News, Aufstellung, Arbeitseinsatz, Schnittliste und am Sonntag zur Trainingsumfrage.</p><button class="btn" id="pushAn">Push einschalten</button>'}</div>
       <div class="karte"><h3>Welche Nachrichten möchtest du?</h3>
