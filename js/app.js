@@ -490,12 +490,14 @@ function zeigeLogin(modus = 'login') {
         <label>Nachname<input name="nachname" required autocomplete="family-name"></label>` : ''}
       <label>E-Mail<input name="email" type="email" required autocomplete="email"></label>
       ${modus !== 'vergessen' ? `<label>Passwort<input name="pw" type="password" minlength="8" required autocomplete="${modus === 'login' ? 'current-password' : 'new-password'}"></label>` : ''}
+      ${modus === 'registrieren' ? `<p class="klein">Welche Daten die App speichert und wer sie sieht, steht in den <a href="datenschutz.html">Datenschutzhinweisen</a>.</p>` : ''}
       <button class="btn voll">${{ login: 'Anmelden', registrieren: 'Konto erstellen', vergessen: 'Link zum Zurücksetzen senden' }[modus]}</button>
     </form>
     <p class="klein">
       ${modus === 'login' ? `<a href="#" data-modus="registrieren">Neues Konto</a> · <a href="#" data-modus="vergessen">Passwort vergessen</a>`
                           : `<a href="#" data-modus="login">Zurück zur Anmeldung</a>`}
     </p>
+    <p class="klein"><a href="datenschutz.html">Datenschutzhinweise</a></p>
   </div>`;
   document.querySelectorAll('[data-modus]').forEach(a => a.onclick = e => { e.preventDefault(); zeigeLogin(a.dataset.modus); });
   $('#loginForm').onsubmit = async e => {
@@ -3780,6 +3782,7 @@ async function profil() {
     <div class="gruppe-titel">Verein</div>
     <div class="karte menue">${punkt('teilen', '🔗', 'App teilen')}
       ${punkt('material', '📦', 'Material', 'Ersatzkegel, Seile und was sonst im Lager liegt')}
+      <a href="datenschutz.html"><span class="ic">📄</span><span class="t">Datenschutz<br><span class="klein">Welche Daten die App speichert und wer sie sieht</span></span><span class="pfeil">›</span></a>
       ${vorstand() ? punkt('aufgaben', '📋', 'Aufgaben', 'To-dos der Vorstandschaft') : ''}
       ${vorstand() ? punkt('verwaltung', '⚙️', 'Verwaltung', 'Spielberichte, Spielorte, Spielplan, Sicherung') : ''}</div>
     ${!installiert() && !istIOS() ? '<p class="klein">Tipp: Über das Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ liegt die App wie eine normale App auf dem Handy.</p>' : ''}
