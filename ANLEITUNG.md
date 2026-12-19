@@ -133,7 +133,7 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Spielervergleich:** Unter Statistik → Mehr → „Vergleich“ stehen zwei Spieler nebeneinander (Spiele, Schnitt gesamt/Heim/Auswärts, Ø Volle, Ø Abräumen, Ø Fehlwürfe, bestes Spiel, Platz) mit Balken; der bessere Wert ist grün. Darunter: wie oft beide im selben Spiel gespielt haben und wer dabei mehr Holz hatte, und der Saisonschnitt beider über alle Jahre aus der Historie.
 
-**Bezahlt-Haken:** Bei Fehlwurf-Geld und Fahrgeld hakt der Vorstand ab, wer bezahlt hat bzw. wem ausgezahlt wurde. Oben stehen Erledigt und Offen.
+**Bezahlt-Haken:** Bei Fehlwurf-Geld und Fahrgeld hakt der Vorstand ab, wer bezahlt hat bzw. wem ausgezahlt wurde. Oben stehen Erledigt und Offen. Die Listen aller Beträge und Haken sehen nur Amtsträger und Kassenprüfer; jedes andere Mitglied sieht unter „Mein Konto“ nur seine eigenen Beträge (auch in der Datenbank so abgesichert, Funktion `ist_kassensicht()`).
 
 **Datensicherung:** Die App legt jeden Sonntag nachts automatisch eine Sicherung aller Tabellen in der Datenbank an, die letzten 12 bleiben erhalten. Unter 👤 → Verwaltung → Datensicherung (beim Admin unter 🛡️ Admin) lässt sich jede als Excel herunterladen, mit „Jetzt sichern“ legst du sofort eine an, mit „Aktuellen Stand als Excel“ lädst du den Stand direkt herunter. Die Sicherungen liegen im selben Supabase-Projekt und schützen vor versehentlichem Löschen, nicht vor dem Verlust des Projekts; deshalb am Saisonende zusätzlich eine Excel-Datei herunterladen und aufheben. Zusätzlich legt eine geplante Aufgabe von Claude am 1. jedes Monats eine Sicherung aller Tabellen (außer Zugangsschlüsseln und Push-Abos) als JSON-Datei in einem Google-Drive-Ordner ab, auf den nur Daniel Zugriff hat.
 
@@ -243,7 +243,7 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Neue Version:** Kommt ein Update, erscheint oben „Neue Version verfügbar – Jetzt aktualisieren“; ein Tipp lädt die App neu.
 
-**Kasse:** Unten im Reiter 💶 Kasse steht alles rund ums Geld: „Mein Konto“, „Fehlwurf-Geld“ und „Fahrgeld“. Unter „Mein Konto“ sieht jeder sein Fehlwurf-Geld und Fahrgeld je Saison, ob es schon erledigt ist, und den Betrag nach Gegenrechnung.
+**Kasse:** Unten im Reiter 💶 Kasse steht alles rund ums Geld: „Mein Konto“, „Fehlwurf-Geld“ und „Fahrgeld“; Mitglieder ohne Amt sehen nur „Mein Konto“. Dort sieht jeder sein Fehlwurf-Geld und Fahrgeld je Saison und ob es schon erledigt ist. Fahrgeld wird nach der Hinrunde und nach der Rückrunde ausgezahlt, Fehlwurf-Geld wird am Saisonende bei der Generalversammlung bezahlt; beides wird getrennt abgerechnet, nicht gegengerechnet.
 
 **Neue Registrierung:** Öffnet jemand nach der Registrierung die App, bekommen alle Vorstände eine Push-Nachricht zum Freischalten (höchstens einmal am Tag pro Person).
 
