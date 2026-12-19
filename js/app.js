@@ -3783,6 +3783,8 @@ async function profil() {
       ${punkt('darstellung', '🌓', 'Darstellung', { auto: 'Automatisch wie das Handy', hell: 'Immer hell', dunkel: 'Immer dunkel' }[themaWahl()])}</div>
     <div class="gruppe-titel">Verein</div>
     <div class="karte menue">${punkt('teilen', '🔗', 'App teilen')}
+      <a href="anleitung/mitglieder.pdf" target="_blank" rel="noopener"><span class="ic">❔</span><span class="t">Anleitung<br><span class="klein">So funktioniert die App (PDF)</span></span><span class="pfeil">›</span></a>
+      ${kassenSicht() ? '<a href="anleitung/vorstand.pdf" target="_blank" rel="noopener"><span class="ic">❔</span><span class="t">Anleitung für Amtsträger<br><span class="klein">Freischalten, Aufstellung, Kasse und mehr (PDF)</span></span><span class="pfeil">›</span></a>' : ''}
       ${punkt('material', '📦', 'Material', 'Ersatzkegel, Seile und was sonst im Lager liegt')}
       <a href="datenschutz.html"><span class="ic">📄</span><span class="t">Datenschutz<br><span class="klein">Welche Daten die App speichert und wer sie sieht</span></span><span class="pfeil">›</span></a>
       ${vorstand() ? punkt('aufgaben', '📋', 'Aufgaben', 'To-dos der Vorstandschaft') : ''}
