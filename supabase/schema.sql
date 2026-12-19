@@ -1729,8 +1729,9 @@ create policy "vorstand loescht" on public.fehler_log as permissive for delete t
 create policy "eigenes token" on public.kalender_token as permissive for all to authenticated
   using ((profile_id = ( SELECT auth.uid() AS uid)))
   with check (((profile_id = ( SELECT auth.uid() AS uid)) AND ( SELECT ist_mitglied() AS ist_mitglied)));
-create policy "mitglieder lesen" on public.kasse_status as permissive for select to authenticated
-  using (( SELECT ist_mitglied() AS ist_mitglied));
+-- seit 19.12.2026 (migrations/20261219_kasse_nur_eigene.sql): eigene Einträge, alle nur ist_kassensicht()
+create policy "kasse lesen" on public.kasse_status as permissive for select to authenticated
+  using ((( SELECT ist_kassensicht() AS ist_kassensicht)) OR ((( SELECT ist_mitglied() AS ist_mitglied)) AND (name = ( SELECT TRIM(BOTH FROM ((COALESCE(profiles.nachname, ''::text) || ' '::text) || COALESCE(profiles.vorname, ''::text))) FROM profiles WHERE (profiles.id = ( SELECT auth.uid() AS uid))))));
 create policy "vorstand schreibt (löschen)" on public.kasse_status as permissive for delete to authenticated
   using (( SELECT ist_vorstand() AS ist_vorstand));
 create policy "vorstand schreibt (neu)" on public.kasse_status as permissive for insert to authenticated
@@ -2102,3 +2103,12 @@ begin
 end $$;
 revoke all on function public.registrierung_verknuepfen(uuid) from public, anon;
 grant execute on function public.registrierung_verknuepfen(uuid) to authenticated;
+
+-- Ergänzt am 19.12.2026: Kassensicht (Amtsträger und Kassenprüfer)
+create or replace function public.ist_kassensicht() returns boolean
+language sql stable security definer set search_path to 'public' as $$
+  select public.ist_vorstand() or coalesce((select freigegeben and amt in ('kassenpruefer1', 'kassenpruefer2')
+    from public.profiles where id = auth.uid()), false) $$;
+revoke all on function public.ist_kassensicht() from public, anon, authenticated, service_role;
+grant execute on function public.ist_kassensicht() to authenticated, service_role;
+

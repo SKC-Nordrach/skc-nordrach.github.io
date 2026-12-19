@@ -120,6 +120,8 @@ const AEMTER = { vorstand1: '1. Vorstand', vorstand2: '2. Vorstand', sportwart1:
   kassierer: 'Kassierer', schriftfuehrer: 'Schriftführer', eventmanager: 'Eventmanager', kassenpruefer1: '1. Kassenprüfer', kassenpruefer2: '2. Kassenprüfer' };
 const hatAmt = (p, liste) => !!p && (p.admin || p.rolle === 'vorstand' || liste.includes(p.amt));
 const vorstand = () => hatAmt(S.ich, ['vorstand1', 'vorstand2', 'sportwart1', 'sportwart2', 'kassierer', 'schriftfuehrer', 'eventmanager']);
+// Alle Beträge (Fehlwurf-Geld, Fahrgeld, Bezahlt-Haken) sehen nur Amtsträger inkl. Kassenprüfer und Admin
+const kassenSicht = () => vorstand() || hatAmt(S.ich, ['kassenpruefer1', 'kassenpruefer2']);
 const sportleitung = () => hatAmt(S.ich, ['vorstand1', 'vorstand2', 'sportwart1', 'sportwart2']);
 const darfAemter = () => hatAmt(S.ich, ['vorstand1', 'vorstand2']);
 // weibliche Amtsbezeichnungen (Geschlecht pflegt der Vorstand bei „Im Verein“)
@@ -2122,14 +2124,14 @@ async function taktik() {
 async function schnitt() {
   // Der Reiter „Kasse“ nutzt dieselbe Ansicht mit den Geld-Reitern
   const kasse = S.tab === 'kasse';
-  const sub = kasse ? (S.sub.kasse ?? 'konto') : (S.sub.schnitt ?? 'liste');
-  const reiter = kasse ? [['konto', 'Mein Konto'], ['fwgeld', 'Fehlwurf-Geld'], ['fahrgeld', 'Fahrgeld']]
+  const sub = kasse ? (kassenSicht() ? S.sub.kasse ?? 'konto' : 'konto') : (S.sub.schnitt ?? 'liste');
+  const reiter = kasse ? (kassenSicht() ? [['konto', 'Mein Konto'], ['fwgeld', 'Fehlwurf-Geld'], ['fahrgeld', 'Fahrgeld']] : [])
     : [['liste', 'Schnittliste'], ['ergebnisse', 'Ergebnisse'], ['tabelle', 'Tabelle'], ['mehr', 'Mehr']];
   const MEHR = [['tipp', 'ziel', 'Tippspiel', 'Mannschaftspunkte tippen, Rangliste'], ['vergleich', 'leute', 'Vergleich', 'Zwei Spieler nebeneinander'],
     ['jahr', 'stern', 'Dein Jahr', 'Dein Rückblick auf die Saison'], ['historie', 'kurve', 'Historie', 'Alle Saisons seit 2018/2019, Bestenliste']];
   const inMehr = !kasse && MEHR.find(([id]) => id === sub);
   const kopf = sub === 'berichte' ? '<a href="#" class="zurueck" data-zurverw>‹ Verwaltung</a><h2 class="seitentitel">📥 Spielberichte</h2>'
-    : `<div class="reiter ${kasse ? '' : 'vier'}">${reiter.map(([id, t]) => `<button data-sub="${id}" class="${sub === id || id === 'mehr' && inMehr ? 'an' : ''}">${t}</button>`).join('')}</div>
+    : kasse && !reiter.length ? '' : `<div class="reiter ${kasse ? '' : 'vier'}">${reiter.map(([id, t]) => `<button data-sub="${id}" class="${sub === id || id === 'mehr' && inMehr ? 'an' : ''}">${t}</button>`).join('')}</div>
       ${inMehr ? `<h2 class="seitentitel">${inMehr[2]}</h2>` : ''}`;
   const binde = () => {
     document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.sub[kasse ? 'kasse' : 'schnitt'] = b.dataset.sub; S.sub.spieler = null; schnitt(); });
@@ -2219,7 +2221,7 @@ async function schnitt() {
     const zeilen = liste.zeilen.map(r => ({ name: r.name, fw: r.fw_euro, wechsel: r.fw_wechsel_euro, summe: r.fw_euro + r.fw_wechsel_euro }))
       .filter(r => r.summe > 0).sort((a, b) => b.summe - a.summe);
     zeigeFuer('schnitt', 'kasse')(kopfS + `
-    <div class="karte"><h2>Fehlwurf-Geld ${sw.saison}</h2><p class="klein">${euro(geldRegel(sw.saison).fehlwurf)} pro Fehlwurf. Bei Auswechslungen zählen die Fehlwürfe extra. Fällig nach Saisonende.</p>
+    <div class="karte"><h2>Fehlwurf-Geld ${sw.saison}</h2><p class="klein">${euro(geldRegel(sw.saison).fehlwurf)} pro Fehlwurf. Bei Auswechslungen zählen die Fehlwürfe extra. Wird am Saisonende bei der Generalversammlung bezahlt.</p>
       ${kasseSumme(zeilen, status)}${zeilen.length ? pdfKnopf('pdfFw') : ''}
       ${vorstand() && zeilen.some(r => !status.has(r.name)) ? `<button class="btn zweit klein" id="fwErinnern">🔔 An offene Beträge erinnern</button>` : ''}</div>
     ${zeilen.length ? `<div class="tabelle"><table class="eng"><thead><tr><th class="links">Name</th><th>Betrag</th><th>Bezahlt</th></tr></thead>
@@ -2238,7 +2240,7 @@ async function schnitt() {
     });
     bindePdf('pdfFw', async () => {
       const ges = zeilen.reduce((a, r) => a + r.summe, 0), bez = zeilen.filter(r => status.has(r.name)).reduce((a, r) => a + r.summe, 0);
-      const doc = await neuesPdf(`Fehlwurf-Geld ${sw.saison}`, `${euro(geldRegel(sw.saison).fehlwurf)} pro Fehlwurf · Stand nach Spieltag ${letzter || '–'} · fällig nach Saisonende`);
+      const doc = await neuesPdf(`Fehlwurf-Geld ${sw.saison}`, `${euro(geldRegel(sw.saison).fehlwurf)} pro Fehlwurf · Stand nach Spieltag ${letzter || '–'} · zu bezahlen bei der Generalversammlung am Saisonende`);
       tabelle(doc, {
         head: [['Name', 'Fehlwürfe €', 'F. Auswechseln €', 'Summe €', 'Bezahlt']],
         body: zeilen.map(r => [r.name, pdfZahl(r.fw), r.wechsel ? pdfZahl(r.wechsel) : '', pdfZahl(r.summe), status.has(r.name) ? 'ja, ' + new Date(status.get(r.name)).toLocaleDateString('de-DE') : '']),
@@ -2606,7 +2608,7 @@ async function deinJahr(kopf, saison, erg, sl) {
   };
   const ohneKm = auswaerts.filter(e => kmVon(e) == null).length;
   const km = auswaerts.reduce((a, e) => a + 2 * (kmVon(e) ?? 0), 0);
-  const fg = p ? fahrgeld(sp, fahrten, orte).get(p.id) : null;
+  const fg = p && (p.id === S.ich.id || kassenSicht()) ? fahrgeld(sp, fahrten, orte).get(p.id) : null;
   // Training: eigener Bereich, fließt nie in die Spielwerte ein. Volle, Abräumen und Fehlwürfe sind freiwillig
   const trMit = f => trErg.filter(x => x[f] != null);
   const trAvg = f => { const m = trMit(f); return m.length ? m.reduce((a, x) => a + x[f], 0) / m.length : null; };
@@ -3475,10 +3477,9 @@ async function meinKontoHtml() {
         <span class="rechts"><strong>${euro(z.fw)}</strong><br><span class="klein">${status(z.fwOk, 'offen, zahlst du')}</span></span></div>` : ''}
       ${z.fgR.map(({ r, fg, ok }) => `<div class="zeile-karte"><span>Fahrgeld ${RUNDEN[r]}<br><span class="klein grau">${fg.fahrten} Fahrt${fg.fahrten === 1 ? '' : 'en'}, ${n2(fg.km)} km</span></span>
         <span class="rechts"><strong>${euro(fg.euro)}</strong><br><span class="klein">${status(ok, 'offen, bekommst du')}</span></span></div>`).join('')}
-      ${(() => { const rr = z.fgR.find(x => x.r === 'rueck'); return rr && z.fw > 0 && !z.fwOk && !rr.ok
-        ? `<p class="klein">Mit dem Fahrgeld der Rückrunde gegengerechnet: ${rr.fg.euro >= z.fw ? `du bekommst ${euro(rr.fg.euro - z.fw)}` : `du zahlst ${euro(z.fw - rr.fg.euro)}`}</p>` : ''; })()}`).join('')
+`).join('')
       : '<p class="klein">Noch kein Fehlwurf-Geld und kein Fahrgeld.</p>'}
-    <p class="klein grau">Fahrgeld wird nach der Hinrunde und nach der Rückrunde ausgezahlt, Fehlwurf-Geld ist nach Saisonende fällig. Den Haken setzt der Vorstand.</p></div>`;
+    <p class="klein grau">Fahrgeld bekommst du nach der Hinrunde und nach der Rückrunde ausgezahlt. Fehlwurf-Geld zahlst du am Saisonende bei der Generalversammlung. Den Haken setzt der Vorstand.${kassenSicht() ? '' : ' Deine Beträge sehen nur du und die Amtsträger.'}</p></div>`;
 }
 
 // ----- Kalender-Abo -----
