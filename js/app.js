@@ -119,7 +119,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const AEMTER = { vorstand1: '1. Vorstand', vorstand2: '2. Vorstand', sportwart1: '1. Sportwart', sportwart2: '2. Sportwart',
   kassierer: 'Kassierer', schriftfuehrer: 'Schriftführer', eventmanager: 'Eventmanager', kassenpruefer1: '1. Kassenprüfer', kassenpruefer2: '2. Kassenprüfer' };
 const hatAmt = (p, liste) => !!p && (p.admin || p.rolle === 'vorstand' || liste.includes(p.amt));
-const vorstand = () => hatAmt(S.ich, ['vorstand1', 'vorstand2', 'sportwart1', 'sportwart2', 'kassierer', 'schriftfuehrer', 'eventmanager']);
+const AEMTER_V = ['vorstand1', 'vorstand2', 'sportwart1', 'sportwart2', 'kassierer', 'schriftfuehrer', 'eventmanager'];
+const vorstand = () => hatAmt(S.ich, AEMTER_V);
 // Alle Beträge (Fehlwurf-Geld, Fahrgeld, Bezahlt-Haken) sehen nur Amtsträger inkl. Kassenprüfer und Admin
 const kassenSicht = () => vorstand() || hatAmt(S.ich, ['kassenpruefer1', 'kassenpruefer2']);
 const sportleitung = () => hatAmt(S.ich, ['vorstand1', 'vorstand2', 'sportwart1', 'sportwart2']);
@@ -165,7 +166,7 @@ const PUSH_ARTEN = [
     ['spieltag', 'Spieltags-Ansage um 7 Uhr (Wetter, Fahrzeit)'], ['stau', 'Stau-Hinweis vor Auswärtsfahrten'], ['geburtstag', 'Geburtstage und Jubiläen'], ['aufgaben', 'Erinnerung an fällige Aufgaben']]],
   ['Vom Vorstand ausgelöst', [['aufstellung', 'Aufstellung an die Eingeteilten'], ['news', 'Nachrichten und Abstimmungen'], ['termine', 'Vereinstermine'],
     ['ergebnisse', 'Ergebnisse und Wochenend-Rückblick'], ['bestleistung', 'Bestleistungen'], ['arbeitseinsatz', 'Einteilung zum Arbeitseinsatz'],
-    ['fehlwurf', 'Erinnerung an offenes Fehlwurf-Geld'], ['aufgabe_neu', 'Neue Aufgabe an den Zuständigen'], ['bahn_erledigt', 'Bahnmeldung erledigt (an den Melder)']]],
+    ['fehlwurf', 'Erinnerung an offenes Fehlwurf-Geld'], ['aufgabe_neu', 'Neue Aufgabe an die Vorstandschaft'], ['bahn_erledigt', 'Bahnmeldung erledigt (an den Melder)']]],
   ['Von Mitgliedern ausgelöst', [['absage', 'Absage-Alarm an Vorstand und Sportwarte'], ['notiz', 'Notiz eines Aufgestellten'], ['bahnmeldung', 'Problem an der Bahn gemeldet'],
     ['registrierung', 'Neue Registrierung an den Vorstand']]],
 ];
@@ -642,7 +643,8 @@ async function ladeStart(id) {
     pruef(sb.from('training').select('uhrzeit, datum').eq('profile_id', id).gte('datum', isoPlus(regel, -1)).lte('datum', isoPlus(regel, 4))),   // verlegt wird auf Mo–Sa
     pruef(sb.from('liga_tabellen').select('mannschaft, spieltag, daten').eq('saison', saisonVon()).order('spieltag', { ascending: false })),
     pruef(sb.from('tipps').select('spiel_id').eq('profile_id', id)),
-    sb.from('aufgaben').select('id, titel, faellig').eq('zustaendig', id).eq('erledigt', false).order('faellig'),
+    // Aufgaben gehören der ganzen Vorstandschaft; Bahnmeldungen (🔧) haben eine eigene Karte
+    sb.from('aufgaben').select('id, titel, faellig').eq('erledigt', false).not('titel', 'like', '🔧 %').order('faellig'),
     rueckblick(),
   ]);
   if (trTage.error?.message?.includes(NICHT_DA) || aufgaben.error?.message?.includes(NICHT_DA)) throw trTage.error ?? aufgaben.error;
@@ -819,8 +821,8 @@ function startHtml({ termine, antworten, tr, sp: { spiele: sp, orte, auf }, verf
   const termOffen = termine.filter(t => new Date(t.beginn) > jetzt && !(t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt)
     && !antworten.some(a => a.termin_id === t.id && a.profile_id === S.ich.id));
   const bis7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
-  const meineAufg = vorstand() ? aufgaben : [];
-  const aufgBald = meineAufg.filter(a => !a.faellig || a.faellig <= bis7);
+  const offeneAufg = vorstand() ? aufgaben : [];
+  const aufgBald = offeneAufg.filter(a => !a.faellig || a.faellig <= bis7);
   const zeilen = [
     ...fehlt.map(s => `<div class="z"><i class="punkt"></i><span class="t">Spieltag ${s.spieltag} (${kurzTag(s.anpfiff)}) – kannst du?</span>
       <button class="mini gruen" data-smelde="ja" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Ja</button>
@@ -3868,23 +3870,21 @@ async function material() {
 async function aufgaben() {
   const liste = await pruef(sb.from('aufgaben').select('*').order('erledigt').order('faellig', { nullsFirst: false }));
   const heute = new Date().toISOString().slice(0, 10);
-  const traeger = S.mitglieder.filter(m => m.freigegeben && (m.amt || m.admin || m.rolle === 'vorstand'));
+  const traeger = S.mitglieder.filter(m => m.freigegeben && m.konto && hatAmt(m, AEMTER_V));
   const nur = S.sub.aufgFilter ?? 'offen';
-  const zeig = liste.filter(a => nur === 'alle' ? true : nur === 'bahn' ? a.titel.startsWith('🔧') : nur === 'meine' ? !a.erledigt && a.zustaendig === S.ich.id : !a.erledigt);
-  const wer = id => { const p = person(id); return p ? `${p.vorname} ${p.nachname}` : 'niemand'; };
+  const zeig = liste.filter(a => nur === 'alle' ? true : nur === 'bahn' ? a.titel.startsWith('🔧') : !a.erledigt);
   const zeile = a => `<div class="aufg ${a.erledigt ? 'erl' : ''}"><input type="checkbox" data-aerl="${a.id}" ${a.erledigt ? 'checked' : ''} aria-label="erledigt">
-    <div class="w"><b>${esc(a.titel)}</b><small>${esc(wer(a.zustaendig))}${a.faellig ? ` · <span class="faellig ${!a.erledigt && a.faellig < heute ? 'ueber' : ''}">fällig ${kurzDatum(a.faellig)}</span>` : ''}</small>
+    <div class="w"><b>${esc(a.titel)}</b><small>${a.titel.startsWith('🔧') ? 'Bahnmeldung' : 'Vorstandschaft'}${a.faellig ? ` · <span class="faellig ${!a.erledigt && a.faellig < heute ? 'ueber' : ''}">fällig ${kurzDatum(a.faellig)}</span>` : ''}</small>
     ${a.notiz ? `<small>${esc(a.notiz)}</small>` : ''}</div><button class="x" data-aweg="${a.id}" aria-label="löschen">✕</button></div>`;
   zeigeFuer('profil')(`<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">📋 Aufgaben</h2>
-    <div class="chipreiter">${[['offen', 'Offen'], ['meine', 'Meine'], ['bahn', '🔧 Bahn'], ['alle', 'Alle']].map(([id, t]) => `<button data-af="${id}" class="${nur === id ? 'an' : ''}">${t}</button>`).join('')}</div>
+    <div class="chipreiter">${[['offen', 'Offen'], ['bahn', '🔧 Bahn'], ['alle', 'Alle']].map(([id, t]) => `<button data-af="${id}" class="${nur === id ? 'an' : ''}">${t}</button>`).join('')}</div>
     <div class="karte">${zeig.length ? zeig.map(zeile).join('') : '<p class="klein">Nichts offen.</p>'}</div>
     <div class="karte"><h3>Neue Aufgabe</h3><form id="aufgForm">
       <label>Was ist zu tun?<input name="titel" required maxlength="120"></label>
-      <div class="zwei"><label>Zuständig<select name="zustaendig"><option value="">–</option>${traeger.map(m => `<option value="${m.id}" ${m.id === S.ich.id ? 'selected' : ''}>${esc(m.vorname)} ${esc(m.nachname)}${amtText(m) ? ` (${esc(amtText(m))})` : ''}</option>`).join('')}</select></label>
-      <label>Fällig am<input type="date" name="faellig"></label></div>
+      <label>Fällig am (optional)<input type="date" name="faellig"></label>
       <label>Notiz<textarea name="notiz" rows="2"></textarea></label>
       <button class="btn voll">Anlegen</button></form>
-      <p class="klein">Der Zuständige bekommt eine Push-Nachricht, dazu eine Erinnerung zwei Tage vorher und am Fälligkeitstag.</p></div>`);
+      <p class="klein">Die Aufgabe gehört der ganzen Vorstandschaft. Alle Amtsträger bekommen eine Push-Nachricht, mit Datum dazu eine Erinnerung zwei Tage vorher und am Fälligkeitstag.</p></div>`);
   $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
   document.querySelectorAll('[data-af]').forEach(b => b.onclick = () => { S.sub.aufgFilter = b.dataset.af; aufgaben(); });
   document.querySelectorAll('[data-aerl]').forEach(c => c.onchange = async () => {
@@ -3896,10 +3896,11 @@ async function aufgaben() {
   });
   $('#aufgForm').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
-    const neu = { titel: f.get('titel').trim(), zustaendig: f.get('zustaendig') || null, faellig: f.get('faellig') || null, notiz: f.get('notiz').trim(), erstellt_von: S.ich.id };
+    const neu = { titel: f.get('titel').trim(), zustaendig: null, faellig: f.get('faellig') || null, notiz: f.get('notiz').trim(), erstellt_von: S.ich.id };
     await pruef(sb.from('aufgaben').insert(neu), 'Aufgabe angelegt');
-    if (neu.zustaendig && neu.zustaendig !== S.ich.id)
-      sendePush('📋 Neue Aufgabe für dich', `${neu.titel}${neu.faellig ? ` (bis ${kurzDatum(neu.faellig)})` : ''} – von ${S.ich.vorname}`, '?tab=profil&seite=aufgaben', [neu.zustaendig], null, 'aufgabe_neu');
+    const an = traeger.map(m => m.id).filter(id => id !== S.ich.id);
+    if (an.length)
+      sendePush('📋 Neue Aufgabe für die Vorstandschaft', `${neu.titel}${neu.faellig ? ` (bis ${kurzDatum(neu.faellig)})` : ''} – von ${S.ich.vorname}`, '?tab=profil&seite=aufgaben', an, null, 'aufgabe_neu');
     aufgaben();
   };
 }

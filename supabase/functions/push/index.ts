@@ -7,7 +7,7 @@
 //   geburtstag: täglich 8 Uhr, Geburtstage (nur mit Einwilligung) und runde Vereinsjubiläen an alle
 //   berichte_neu: an den Vorstand, wenn neue Spielberichte zum Prüfen bereitliegen
 //   abruf_fehler: an den Vorstand, wenn der automatische Tabellenabruf fehlschlägt
-//   aufgaben:   täglich 8 Uhr, an Zuständige offener Aufgaben (2 Tage vorher und am Fälligkeitstag)
+//   aufgaben:   täglich 8 Uhr, an alle Amtsträger (Vorstandschaft) für offene Aufgaben (2 Tage vorher und am Fälligkeitstag)
 //   stau:       alle 15 Minuten; ab 60 Min. vor bis zur Abfahrt zu Auswärtsspielen Fahrzeit bei TomTom prüfen, ab 10 Min. mehr Push an die Aufgestellten; Ergebnis steht in der Tabelle verkehr (Anzeige unter „Aufstellung“)
 //   spieltag:   täglich 7 Uhr, an die Aufgestellten der heutigen Spiele (Treffpunkt/Abfahrt, Wetter, Fahrzeit laut TomTom)
 //   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
@@ -212,15 +212,19 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
         // 8 Uhr deutscher Zeit (Cron 6 und 7 Uhr UTC): Erinnerung an offene Aufgaben, 2 Tage vorher und am Fälligkeitstag
         if (b.h !== 8 && !body.test && !manuell) return antwort({ uebersprungen: true, berlin: b });
         const in2 = berlin(new Date(Date.now() + 2 * 864e5)).iso;
-        const { data: auf, error } = await admin.from("aufgaben").select("titel, zustaendig, faellig")
-          .eq("erledigt", false).not("zustaendig", "is", null).in("faellig", [b.iso, in2]);
+        const { data: auf, error } = await admin.from("aufgaben").select("titel, faellig")
+          .eq("erledigt", false).in("faellig", [b.iso, in2]);
         if (error) throw error;
+        // Aufgaben gehören der ganzen Vorstandschaft: Erinnerung an alle Amtsträger mit App-Konto
+        const { data: vs } = await admin.from("profiles").select("id, rolle, amt, admin, freigegeben, konto").eq("freigegeben", true).eq("konto", true);
+        const vorstandschaft = (vs ?? []).filter((l) => istAmt(l)).map((l) => l.id);
         const ergebnis = [];
         for (const x of auf ?? []) {
           const heute = x.faellig === b.iso;
           const text = `${x.titel} – ${heute ? "heute fällig" : "fällig in 2 Tagen"}.`;
-          if (body.test) { ergebnis.push({ an: x.zustaendig, text }); continue; }
-          ergebnis.push(await sende(heute ? "📋 Aufgabe heute fällig" : "📋 Aufgabe bald fällig", text, "./?tab=profil&seite=aufgaben", [x.zustaendig]));
+          if (body.test) { ergebnis.push({ an: vorstandschaft.length, text }); continue; }
+          if (!vorstandschaft.length) continue;
+          ergebnis.push(await sende(heute ? "📋 Aufgabe heute fällig" : "📋 Aufgabe bald fällig", text, "./?tab=profil&seite=aufgaben", vorstandschaft));
         }
         return antwort({ ergebnis });
       }
