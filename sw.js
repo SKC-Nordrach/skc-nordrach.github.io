@@ -1,5 +1,5 @@
 // Service Worker: Offline-Grundgerüst und Push-Nachrichten
-const CACHE = 'skc-v134';
+const CACHE = 'skc-v135';
 const V = CACHE.slice(5);
 const DATEIEN = ['./', './index.html', `./css/app.css?v=${V}`, `./js/app.js?v=${V}`, './css/app.css', './js/app.js', './js/supabase.js', './js/logic.js', './js/design.js', './js/config.js',
   './js/spielbericht.js', './js/pdf.js', './js/taktik.js', './js/ligaliste.js', './js/ligatabelle.js', './js/historie.js', './js/feste.js', './manifest.webmanifest', './icons/icon-192.png', './css/fonts/anton.woff2', './css/fonts/inter.woff2'];
@@ -38,8 +38,14 @@ self.addEventListener('fetch', e => {
   }
   if (url.origin !== location.origin) return;
   // Programmdateien dieser Version: sofort aus dem Cache (jede neue Version hat einen eigenen Cache)
-  const istSeite = e.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html');
-  if (!istSeite) {
+  const istStart = url.pathname.endsWith('/') || url.pathname.endsWith('index.html');
+  // Andere Seiten (z. B. datenschutz.html): erst Netz, offline aus dem Cache; nie als Startseite ablegen
+  if (e.request.mode === 'navigate' && !istStart) {
+    e.respondWith(fetch(e.request).then(n => { const k = n.clone(); caches.open(CACHE).then(c => c.put(e.request, k)); return n; })
+      .catch(() => caches.match(e.request)));
+    return;
+  }
+  if (!istStart) {
     e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(n => { const k = n.clone(); caches.open(CACHE).then(c => c.put(e.request, k)); return n; })));
     return;
   }
