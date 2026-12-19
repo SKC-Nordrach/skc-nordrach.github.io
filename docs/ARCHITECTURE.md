@@ -40,7 +40,7 @@ Aufbau von `js/app.js` [C]:
 | Teil | Inhalt |
 |---|---|
 | globaler Zustand `S` | Sitzung, eigenes Profil, Mitgliederliste, aktiver Reiter, Unterseiten, Zwischenspeicher, Admin-Ansicht |
-| Reiter `TABS` | Start (`news`), Training, Aufstellung (`spiele`), Statistik (`schnitt`), Kasse, Termine (`einsatz`); dazu Profil, Mitglieder, Admin in der Kopfzeile |
+| Reiter `TABS` | Start (`news`), Training, Aufstellung (`spiele`), Statistik (`schnitt`), Kasse, Termine (`einsatz`); dazu Profil, Mitglieder, Admin in der Kopfzeile. `meineTabs()` blendet für Mitglieder ohne Amt „Kasse“ aus und nennt „Aufstellung“ dort „Spiele“ |
 | Rendering | Funktionen erzeugen HTML-Strings und setzen `innerHTML`; Nutzereingaben laufen durch `esc()` (Stichprobe ohne Befund) |
 | Datenzugriff | direkt `sb.from(...)` bzw. `sb.rpc(...)` in den Ansichtsfunktionen, keine eigene Datenschicht; Hilfsfunktion `pruef()` für Fehlermeldungen |
 | Fehler | `window.onerror`/`unhandledrejection` → Tabelle `fehler_log` (max. 5 pro Sitzung) |

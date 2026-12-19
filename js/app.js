@@ -1,5 +1,5 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
          schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung } from './logic.js';
 import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js';
@@ -146,15 +146,18 @@ const euro = x => `${n2(x)} €`;
 const zahl1 = x => x == null ? '–' : Number(x).toLocaleString('de-DE', { maximumFractionDigits: 1 });
 const lokalInput = d => { if (!d) return ''; const x = new Date(d); return new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 
-function toast(text, fehler = false) {
+// art: true = Fehler (rot), 'ok' = große grüne Bestätigung nach dem Speichern, sonst kleiner Hinweis unten
+function toast(text, art = false) {
+  document.querySelectorAll('.toast.ok').forEach(x => x.remove());
   const t = document.createElement('div');
-  t.className = 'toast' + (fehler ? ' fehler' : ''); t.textContent = text;
-  document.body.append(t); setTimeout(() => t.remove(), 3500);
+  t.className = 'toast' + (art === true ? ' fehler' : art === 'ok' ? ' ok' : ''); t.textContent = text;
+  if (art === 'ok') t.onclick = () => t.remove();
+  document.body.append(t); setTimeout(() => t.remove(), art === 'ok' ? 2200 : 3500);
 }
 async function pruef(res, ok) {
   const { error, data } = await res;
   if (error) { if (!error.message?.includes(NICHT_DA)) toast(error.message, true); throw error; }
-  if (ok) toast(ok);
+  if (ok) toast(ok, 'ok');
   return data;
 }
 // kat: Kategorie, die jeder unter 👤 → Push abschalten kann (ohne kat geht die Nachricht immer raus)
@@ -453,19 +456,19 @@ function setzeAnsicht(a) {
   S.ansicht = a; S.ich = a ? ansichtPerson(a) : S.echt; S.sub = a ? {} : { admin: 'ansicht' }; S.tab = a ? 'news' : 'admin'; zwischenWeg(); render();
 }
 // Kurze Einführung beim ersten Öffnen nach der Freischaltung
-const EINFUEHRUNG = [
+const EINFUEHRUNG = () => [
   ['👋', 'Willkommen beim SKC Nordrach!', 'Hier findest du alles rund um Spiele, Training und Verein. Vier kurze Hinweise, dann geht es los.'],
-  ['🏠', 'Start', 'Oben siehst du den nächsten Spieltag. Mit <strong>Ja</strong> oder <strong>Nein</strong> sagst du direkt zu oder ab. Unter „Offen für dich“ steht, was noch eine Antwort braucht.'],
+  ['🏠', 'Start', 'Ganz oben unter „Offen für dich“ steht, was noch eine Antwort von dir braucht. Du antwortest direkt mit den Knöpfen. Darunter siehst du den nächsten Spieltag.'],
   ['🎳', 'Training', 'Ab Sonntag 12 Uhr trägst du dich unter „Training“ für Dienstag ein. Die Plätze je Uhrzeit sind begrenzt.'],
-  ['📅', 'Termine & Abwesenheit', 'Unter „Termine“ stehen Spiele, Vereinstermine und Arbeitseinsätze. Bist du im Urlaub, trag es unter Aufstellung → „Abwesenheit“ ein – dann bist du automatisch abgesagt.'],
+  ['📅', 'Termine & Abwesenheit', `Unter „Termine“ stehen Spiele, Vereinstermine und Arbeitseinsätze. Bist du im Urlaub, trag es unter ${kassenSicht() ? 'Aufstellung' : 'Spiele'} → „Abwesenheit“ ein – dann bist du automatisch abgesagt.`],
   ['🔔', 'Push einschalten', 'Damit du nichts verpasst: Schalte unter 👤 → Push die Benachrichtigungen ein. Welche du bekommst, kannst du dort einzeln wählen.'],
 ];
 function zeigeEinfuehrung(schritt = 0) {
   document.querySelector('.einfuehrung')?.remove();
-  const [ic, titel, text] = EINFUEHRUNG[schritt], letzter = schritt === EINFUEHRUNG.length - 1;
+  const schritte = EINFUEHRUNG(), [ic, titel, text] = schritte[schritt], letzter = schritt === schritte.length - 1;
   const el = document.createElement('div'); el.className = 'einfuehrung';
   el.innerHTML = `<div class="einf-karte"><div class="einf-ic">${ic}</div><h2>${titel}</h2><p>${text}</p>
-    <div class="einf-punkte">${EINFUEHRUNG.map((_, i) => `<i class="${i === schritt ? 'an' : ''}"></i>`).join('')}</div>
+    <div class="einf-punkte">${schritte.map((_, i) => `<i class="${i === schritt ? 'an' : ''}"></i>`).join('')}</div>
     <div class="knopfzeile">${letzter ? '<button class="btn zweit" id="einfFertig">Später</button><button class="btn" id="einfPush">Push einschalten</button>'
       : '<button class="btn zweit" id="einfFertig">Überspringen</button><button class="btn" id="einfWeiter">Weiter</button>'}</div></div>`;
   document.body.appendChild(el);
@@ -481,40 +484,50 @@ async function ladeSieger() {
 }
 
 function zeigeLogin(modus = 'login') {
+  // Passwort vergessen: ohne Mailversand nur Hinweis, an wen man sich wendet (Zurücksetzen macht der Admin)
+  const formular = modus === 'vergessen' ? `
+    <div class="karte vergessen"><div class="vg-ic">🔑</div><h2>Passwort vergessen?</h2>
+      <p>Kein Problem. Melde dich beim <b>Vorstand</b> oder per E-Mail an <a href="mailto:${KONTAKT_MAIL}">${KONTAKT_MAIL}</a>.</p>
+      <p>Du bekommst ein <b>Startpasswort</b>. Damit meldest du dich an und wählst danach in der App ein eigenes.</p>
+      <button class="btn voll" type="button" data-modus="login">Zurück zur Anmeldung</button></div>` : `
+    <form id="loginForm" class="karte">
+      ${modus === 'registrieren' ? `
+        <div class="namenshinweis">Bitte den Namen <b>genau so</b> schreiben, wie er im Spielbericht steht.<br>Beispiel: Vorname <b>Peter</b>, Nachname <b>Becker</b>.</div>
+        <label>Vorname<input name="vorname" required autocomplete="given-name"></label>
+        <label>Nachname<input name="nachname" required autocomplete="family-name"></label>` : ''}
+      <label>E-Mail<input name="email" type="email" required autocomplete="email"></label>
+      <label class="pwfeld">Passwort<input name="pw" type="password" minlength="8" required autocomplete="${modus === 'login' ? 'current-password' : 'new-password'}"><button type="button" class="pwzeigen" aria-label="Passwort anzeigen">👁 Anzeigen</button></label>
+      ${modus === 'registrieren' ? `<p class="klein pwtipp">Mindestens 8 Zeichen. <b>Tipp:</b> Passwort auf einen Zettel schreiben und gut aufheben.</p>
+        <p class="klein">Welche Daten die App speichert und wer sie sieht, steht in den <a href="datenschutz.html">Datenschutzhinweisen</a>.</p>` : ''}
+      <button class="btn voll">${modus === 'login' ? 'Anmelden' : 'Konto erstellen'}</button>
+    </form>`;
   $('#app').innerHTML = `
   <div class="login">
     <img src="icons/icon-192.png" alt="" class="logo">
     <h1>${esc(VEREIN)}</h1>
-    <form id="loginForm" class="karte">
-      ${modus === 'registrieren' ? `
-        <label>Vorname<input name="vorname" required autocomplete="given-name"></label>
-        <label>Nachname<input name="nachname" required autocomplete="family-name"></label>` : ''}
-      <label>E-Mail<input name="email" type="email" required autocomplete="email"></label>
-      ${modus !== 'vergessen' ? `<label>Passwort<input name="pw" type="password" minlength="8" required autocomplete="${modus === 'login' ? 'current-password' : 'new-password'}"></label>` : ''}
-      ${modus === 'registrieren' ? `<p class="klein">Welche Daten die App speichert und wer sie sieht, steht in den <a href="datenschutz.html">Datenschutzhinweisen</a>.</p>` : ''}
-      <button class="btn voll">${{ login: 'Anmelden', registrieren: 'Konto erstellen', vergessen: 'Link zum Zurücksetzen senden' }[modus]}</button>
-    </form>
-    <p class="klein">
-      ${modus === 'login' ? `<a href="#" data-modus="registrieren">Neues Konto</a> · <a href="#" data-modus="vergessen">Passwort vergessen</a>`
-                          : `<a href="#" data-modus="login">Zurück zur Anmeldung</a>`}
-    </p>
+    ${formular}
+    ${modus === 'login' ? `<p class="loginlinks"><a href="#" data-modus="registrieren">Neues Konto anlegen</a><a href="#" data-modus="vergessen">Passwort vergessen?</a></p>`
+      : modus === 'registrieren' ? `<p class="klein"><a href="#" data-modus="login">Zurück zur Anmeldung</a></p>` : ''}
     <p class="klein"><a href="datenschutz.html">Datenschutzhinweise</a></p>
   </div>`;
   document.querySelectorAll('[data-modus]').forEach(a => a.onclick = e => { e.preventDefault(); zeigeLogin(a.dataset.modus); });
+  document.querySelectorAll('.pwzeigen').forEach(b => b.onclick = () => {
+    const i = b.previousElementSibling, zu = i.type === 'password';
+    i.type = zu ? 'text' : 'password'; b.textContent = zu ? 'Verbergen' : '👁 Anzeigen';
+    b.setAttribute('aria-label', zu ? 'Passwort verbergen' : 'Passwort anzeigen');
+  });
+  if (modus === 'vergessen') return;
   $('#loginForm').onsubmit = async e => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
     if (modus === 'login') {
       const { error } = await sb.auth.signInWithPassword({ email: f.email, password: f.pw });
       if (error) toast('Anmeldung fehlgeschlagen: ' + error.message, true);
-    } else if (modus === 'registrieren') {
+    } else {
       const { data, error } = await sb.auth.signUp({ email: f.email, password: f.pw,
         options: { data: { vorname: f.vorname.trim(), nachname: f.nachname.trim() }, emailRedirectTo: location.origin + location.pathname } });
       if (error) return toast(error.message, true);
       if (!data.session) toast('Bitte bestätige deine E-Mail-Adresse über den Link in der Mail.');
-    } else {
-      const { error } = await sb.auth.resetPasswordForEmail(f.email, { redirectTo: location.origin + location.pathname });
-      error ? toast(error.message, true) : toast('Mail ist unterwegs.');
     }
   };
 }
@@ -546,6 +559,8 @@ const TABS = [
   ['news', 'Start', 'start'], ['training', 'Training', 'kegel'], ['spiele', 'Aufstellung', 'liste'],
   ['schnitt', 'Statistik', 'balken'], ['kasse', 'Kasse', 'euro'], ['einsatz', 'Termine', 'kalender'],
 ];
+// Mitglieder ohne Amt: fünf Reiter, „Kasse“ entfällt (eigenes Konto unter Profil → Mein Konto), „Aufstellung“ heißt „Spiele“
+const meineTabs = () => kassenSicht() ? TABS : TABS.filter(([id]) => id !== 'kasse').map(t => t[0] === 'spiele' ? ['spiele', 'Spiele', t[2]] : t);
 
 // Beim Wechsel bleibt die bisherige Seite stehen, bis die neue fertig ist (kein Ladetext dazwischen).
 let rahmen = '', ansichtNr = 0, wartet = false;
@@ -564,7 +579,7 @@ navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.typ === 
 
 async function render() {
   $('#standbanner')?.remove();
-  const alt = $('#inhalt'), art = [S.ansicht, S.ich.admin, saisonVon()].join('|');
+  const alt = $('#inhalt'), art = [S.ansicht, S.ich.admin, saisonVon(), kassenSicht()].join('|');
   wartet = true;
   if (alt && rahmen === art) {
     document.querySelectorAll('header [data-tab], nav [data-tab]').forEach(b => b.classList.toggle('an', b.dataset.tab === S.tab));
@@ -582,7 +597,7 @@ function zeichneRahmen() {
       ${S.ich.admin ? `<button class="profilknopf ${S.tab === 'admin' ? 'an' : ''}" data-tab="admin" aria-label="Admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 2.8v5.4c0 4.6-3 8-7.5 9.8-4.5-1.8-7.5-5.2-7.5-9.8V5.8z"/><path d="M8.8 12l2.3 2.3 4.2-4.5"/></svg><span class="lbl">Admin</span></button>` : ''}</span></header>
     <div class="balken" id="balken"><h1></h1><b></b></div>
     ${S.ansicht ? `<div class="ansichtbanner">👁️ Ansicht: ${esc(ansichtName(S.ansicht))}<button id="ansichtEnde">Beenden</button></div>` : ''}${updateHtml()}<main id="inhalt"></main>
-    <nav>${TABS.map(([id, t, i]) => `<button data-tab="${id}" class="${S.tab === id ? 'an' : ''}"><span>${symbol(i)}</span>${t}</button>`).join('')}</nav>`;
+    <nav>${meineTabs().map(([id, t, i]) => `<button data-tab="${id}" class="${S.tab === id ? 'an' : ''}"><span>${symbol(i)}</span>${t}</button>`).join('')}</nav>`;
   zeigeBalken();
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub.profil = null; S.sub.mitglied = null; S.sub.admin = null; render(); });
   bindeUpdate(); zeigeHinweis();
@@ -609,7 +624,7 @@ const inhalt = html => {
 const tagText = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }).replace('.,', '');
 function zeigeBalken(titel, rechts) {
   const el = $('#balken'); if (!el) return;
-  const std = { ...Object.fromEntries(TABS.map(([id, t]) => [id, t])), mitglieder: 'Mitglieder', profil: 'Profil', admin: 'Admin' };
+  const std = { ...Object.fromEntries([...TABS, ...meineTabs()].map(([id, t]) => [id, t])), mitglieder: 'Mitglieder', profil: 'Profil', admin: 'Admin' };
   const [t, r] = S.tab === 'news' && S.startBalken ? S.startBalken : [std[S.tab] ?? 'Start', tagText(new Date())];
   el.firstElementChild.textContent = titel ?? t; el.lastElementChild.textContent = rechts ?? r;
 }
@@ -630,7 +645,7 @@ function reaktionHtml(nid, reak) {
 // Alle Daten der Startseite in einer Runde, nichts wartet aufeinander
 async function ladeStart(id) {
   const regel = trainingstag();
-  const [liste, umfragen, stimmen, termine, antworten, trTage, sp, verf, train, tabs, tipps, aufgaben, rb] = await Promise.all([
+  const [liste, umfragen, stimmen, termine, antworten, trTage, sp, verf, train, tabs, tipps, aufgaben, rb, meinErg] = await Promise.all([
     pruef(sb.from('news').select('*, reaktionen(news_id, profile_id, emoji)').order('created_at', { ascending: false }).limit(50)),
     pruef(sb.from('umfragen').select('*').order('created_at', { ascending: false }).limit(20)),
     pruef(sb.from('umfrage_stimmen').select('*')),
@@ -646,10 +661,20 @@ async function ladeStart(id) {
     // Aufgaben gehören der ganzen Vorstandschaft; Bahnmeldungen (🔧) haben eine eigene Karte
     sb.from('aufgaben').select('id, titel, faellig').eq('erledigt', false).not('titel', 'like', '🔧 %').order('faellig'),
     rueckblick(),
+    // für die Kachel „Mein Schnitt“ (nur Aktive)
+    // (beim Schnellstart ist das Profil noch nicht geladen, dann parallel holen)
+    (async () => {
+      const p = S.ich?.id === id ? S.ich : (await sb.from('profiles').select('vorname, nachname, rolle').eq('id', id).maybeSingle()).data;
+      if (!p || p.rolle === 'passiv') return [];
+      return pruef(sb.from('ergebnisse').select('name, gewertet, fw, ges, volle, abr, bahnen, spielberichte(heim, mannschaft, spieltag, datum)').eq('name', `${p.nachname} ${p.vorname}`.trim()).limit(500));
+    })().catch(() => []),
   ]);
   if (trTage.error?.message?.includes(NICHT_DA) || aufgaben.error?.message?.includes(NICHT_DA)) throw trTage.error ?? aufgaben.error;
   const tr = trainingAus(regel, trTage.data?.[0]);
-  return { liste, umfragen, stimmen, termine, antworten, tr, sp, verf, train: train.filter(t => t.datum === tr.tag), tabs, tipps, aufgaben: aufgaben.data ?? [], rb };
+  const ergSaison = meinErg.filter(e => e.spielberichte && inSaison(e.spielberichte.datum, saisonVon()))
+    .map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum, spieltag: e.spielberichte.spieltag }));
+  const meinSchnitt = ergSaison.length ? schnittliste(ergSaison, S.mitglieder).zeilen[0]?.gesamt : null;
+  return { liste, umfragen, stimmen, termine, antworten, tr, sp, verf, train: train.filter(t => t.datum === tr.tag), tabs, tipps, aufgaben: aufgaben.data ?? [], rb, meinSchnitt };
 }
 // Lange Nachrichten zeigen zwei Zeilen, bis man „Weiterlesen“ antippt (bleibt bis zum Schließen der App offen)
 const langeNews = n => (n.text.length > 130 || n.text.split('\n').length > 3) && !S.newsAuf?.has(n.id);
@@ -770,7 +795,7 @@ function rueckblickHtml(rb) {
 }
 const rueckblickKurz = rb => rb.zeilen.map(x => `${MANNSCHAFTEN[x.mannschaft]} ${zahl1(x.mp_wir)}:${zahl1(x.mp_gegner)} ${{ S: 'Sieg', U: 'Unentschieden', N: 'Niederlage' }[x.st]}${x.best ? ` (⭐ ${schoenerName(x.best.name).split(' ')[0]} ${x.best.ges})` : ''}`).join(' · ');
 
-function startHtml({ termine, antworten, tr, sp: { spiele: sp, orte, auf }, verf, train, tabs, tipps, aufgaben, rb }) {
+function startHtml({ termine, antworten, tr, sp: { spiele: sp, orte, auf }, verf, train, tabs, tipps, aufgaben, rb, meinSchnitt }) {
   const jetzt = Date.now();
   const kommend = sp.filter(s => s.anpfiff && new Date(s.anpfiff) > jetzt - 3 * 3600e3).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff));
   const meineAuf = auf.filter(a => a.profile_id === S.ich.id);
@@ -823,13 +848,21 @@ function startHtml({ termine, antworten, tr, sp: { spiele: sp, orte, auf }, verf
   const bis7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
   const offeneAufg = vorstand() ? aufgaben : [];
   const aufgBald = offeneAufg.filter(a => !a.faellig || a.faellig <= bis7);
+  // Training: Umfrage offen und noch nicht eingetragen
+  const trOffen = S.ich.rolle !== 'passiv' && !tr.ausfall && !train.length && umfrageOffen(new Date(), tr.tag);
+  const trTagLang = new Date(tr.tag + 'T12:00:00Z').toLocaleDateString('de-DE', { ...TZ, weekday: 'long' });
+  const zeile = (ic, titel, unter, rechts = '', extra = '') => `<div class="zk ${extra}"><span class="t">${ic} ${titel}${unter ? `<small>${unter}</small>` : ''}</span>${rechts}</div>`;
+  const pfeil = '<span class="pfeil">›</span>';
   const zeilen = [
-    ...fehlt.map(s => `<div class="z"><i class="punkt"></i><span class="t">Spieltag ${s.spieltag} (${kurzTag(s.anpfiff)}) – kannst du?</span>
-      <button class="mini gruen" data-smelde="ja" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Ja</button>
-      <button class="mini" data-smelde="nein" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Nein</button></div>`),
-    ...(tippOffen.length ? [`<div class="z klickbar" data-geh="schnitt" data-sub2="tipp"><i class="punkt"></i><span class="t">${tippOffen.length === 1 ? '1 Tipp' : tippOffen.length + ' Tipps'} offen <span class="klein grau">bis ${kurzTag(tippOffen[0].anpfiff)}</span></span><span class="pfeil">›</span></div>`] : []),
-    ...termOffen.map(t => `<div class="z klickbar" data-zutermin="${t.id}"><i class="punkt"></i><span class="t">${esc(t.titel)}: zu- oder absagen</span><span class="pfeil">›</span></div>`),
-    ...aufgBald.map(a => `<div class="z klickbar" data-zuaufg><i class="punkt"></i><span class="t">📋 ${esc(a.titel)}${a.faellig ? ` <span class="klein grau">bis ${kurzDatum(a.faellig)}</span>` : ''}</span><span class="pfeil">›</span></div>`),
+    ...(trOffen ? [zeile('🎳', `Training am ${trTagLang}`, 'Du bist noch nicht eingetragen', '<button class="btn" data-geh="training">Eintragen</button>')] : []),
+    ...fehlt.map(s => zeile('🎳', `Spieltag ${s.spieltag}`, `${kurzTag(s.anpfiff)} · Kannst du spielen?`,
+      `<div class="kn"><button class="btn gruen" data-smelde="ja" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Ich kann</button>
+      <button class="btn rotrand" data-smelde="nein" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Ich kann nicht</button></div>`)),
+    ...termOffen.map(t => zeile('📅', esc(t.titel), `${kurzTag(t.beginn)}, ${fZeit(t.beginn)} Uhr${t.zusage_bis ? ` · Antwort bis ${kurzDatum(t.zusage_bis)}` : ''}`,
+      `<div class="kn"><button class="btn gruen" data-startantwort="${t.id}" data-status="ja">Ich komme</button>
+      <button class="btn rotrand" data-startantwort="${t.id}" data-status="nein">Ich komme nicht</button></div>`)),
+    ...(tippOffen.length ? [zeile('🎯', `${tippOffen.length === 1 ? '1 Tipp' : tippOffen.length + ' Tipps'} offen`, `bis ${kurzTag(tippOffen[0].anpfiff)}`, pfeil, 'klickbar" data-geh="schnitt" data-sub2="tipp')] : []),
+    ...aufgBald.map(a => zeile('📋', esc(a.titel), a.faellig ? `bis ${kurzDatum(a.faellig)}` : '', pfeil, 'klickbar" data-zuaufg="')),
   ];
   const offen = zeilen.length ? `<div class="karte todo"><h4>Offen für dich</h4>${zeilen.join('')}</div>` : '';
   // Kacheln
@@ -841,6 +874,7 @@ function startHtml({ termine, antworten, tr, sp: { spiele: sp, orte, auf }, verf
   const kacheln = `<div class="reihe">
     ${kachel('🎳', 'Training', tr.ausfall ? 'fällt aus' : train.length ? `${trTag} ${train.map(x => x.uhrzeit).join('+')} Uhr` : `${trTag} offen`, 'training')}
     ${wir ? kachel('📊', `Platz ${wir.pl}`, MANNSCHAFTEN[tm], 'schnitt', `data-sub2="tabelle" data-tabm="${tm}"`) : kachel('📊', '–', 'Tabelle', 'schnitt', 'data-sub2="tabelle"')}
+    ${meinSchnitt?.spiele ? kachel('📈', n2(meinSchnitt.ges), 'Mein Schnitt', 'schnitt', `data-sub2="liste" data-spieler="${esc(`${S.ich.nachname} ${S.ich.vorname}`.trim())}"`) : ''}
     ${kachel('🎯', tippOffen.length ? `${tippOffen.length} offen` : 'getippt', 'Tippspiel', 'schnitt', 'data-sub2="tipp"')}
     ${fest ? kachel(fest.art === 'geburtstag' ? '🎂' : '🎉', fest.inTagen === 0 ? 'heute' : fest.inTagen === 1 ? 'morgen' : `in ${fest.inTagen} Tg.`, esc(fest.p.vorname + ' ' + fest.p.nachname.slice(0, 1) + '.'), 'einsatz', 'data-tsub="geburtstage"') : ''}
   </div>`;
@@ -848,7 +882,7 @@ function startHtml({ termine, antworten, tr, sp: { spiele: sp, orte, auf }, verf
     document.querySelectorAll('#inhalt [data-geh]').forEach(el => el.onclick = e => {
       e.stopPropagation();
       if (el.dataset.st) S.sub.spieltag = +el.dataset.st;
-      if (el.dataset.sub2) { S.sub.schnitt = el.dataset.sub2; S.sub.spieler = null; }
+      if (el.dataset.sub2) { S.sub.schnitt = el.dataset.sub2; S.sub.spieler = el.dataset.spieler ?? null; }
       if (el.dataset.tabm) S.sub.tabM = +el.dataset.tabm;
       if (el.dataset.tsub) { S.sub.termine = el.dataset.tsub; S.sub.springe = null; }
       S.tab = el.dataset.geh; render();
@@ -863,10 +897,17 @@ function startHtml({ termine, antworten, tr, sp: { spiele: sp, orte, auf }, verf
       await pruef(sb.from('verfuegbarkeit').delete().eq('saison', saison).eq('spieltag', spieltag).eq('profile_id', S.ich.id), 'Absage zurückgenommen');
       S.sub.absageFuer = null; news();
     });
+    document.querySelectorAll('[data-startantwort]').forEach(b => b.onclick = async e => {
+      e.stopPropagation(); b.disabled = true;
+      await pruef(sb.from('termin_antworten').upsert({ termin_id: +b.dataset.startantwort, profile_id: S.ich.id, status: b.dataset.status, personen: 1,
+        kommentar: '', geaendert: new Date().toISOString() }, { onConflict: 'termin_id,profile_id' }), 'Antwort gespeichert').catch(() => { b.disabled = false; });
+      news();
+    });
     bindeAbsageForm(news);
     bindeTagKnoepfe(news);
   };
-  return { html: `${spielKarte}${offen}${rb ? rueckblickHtml(rb) : ''}${kacheln}`, binde };
+  // „Offen für dich“ steht ganz oben, damit Antworten ohne Suchen gehen
+  return { html: `${offen}${spielKarte}${rb ? rueckblickHtml(rb) : ''}${kacheln}`, binde };
 }
 
 // ---------- Geburtstage und Jubiläen ----------
@@ -2180,12 +2221,18 @@ async function schnitt() {
       : `<span class="trend runter" title="${-r.platzDelta} Platz/Plätze gefallen (vorher ${r.platzVorher}.)">▼${-r.platzDelta}</span>`;
     const alleWerte = S.sub.schnittAlle ??= (() => { try { return localStorage.getItem('skc-schnitt') === 'alle'; } catch { return false; } })();
     const kurz = s => s.spiele ? n2(s.ges) : '–';
+    // Bei großer Schrift eine Karte pro Spieler statt der engen Tabelle; die eigene Zeile ist umrandet
+    const ichSL = `${S.ich.nachname} ${S.ich.vorname}`.trim();
     zeigeFuer('schnitt', 'kasse')(kopfS + `<div class="karte"><div class="kopfzeile"><div><h2>${esc(VEREIN)} ${sw.saison}</h2><p class="klein">Stand nach Spieltag ${letzter || '–'} · Tippe auf einen Namen für den Verlauf</p></div>
       ${liste.zeilen.length ? pdfKnopf('pdfSchnitt') : ''}</div>
       <details class="hilfe"><summary>ℹ️ So liest du die Liste</summary><p class="klein">Ausgewechselte Spiele zählen nicht zum Schnitt.
       <span class="trend hoch">▲</span>/<span class="trend runter">▼</span> zeigt, um wie viele Plätze sich jemand seit dem vorigen Spieltag verbessert oder verschlechtert hat. „Vorspr.“ ist der Abstand zum nächsten Platz.</p></details></div>
     ${liste.zeilen.length ? `<div class="umschalter">${[['', 'Kompakt'], ['1', 'Alle Werte']].map(([id, t]) => `<button data-schnittalle="${id}" class="${!!id === alleWerte ? 'an' : ''}">${t}</button>`).join('')}</div>` : ''}
-    ${liste.zeilen.length && !alleWerte ? `<div class="tabelle"><table class="schnitt eng">
+    ${liste.zeilen.length && !alleWerte && schriftWahl() !== 'normal' ? `<div class="skarten">${liste.zeilen.map(r => `<div class="skarte ${r.name === ichSL ? 'ich' : ''}">
+        <span class="pl">${r.platz}</span><a href="#" class="n" data-spieler="${esc(r.name)}">${esc(r.name)}</a><span class="g">${kurz(r.gesamt)}</span>
+        <span class="u">${[r.mannschaft ? MANNSCHAFTEN[r.mannschaft] : '', `${r.gesamt.spiele} ${r.gesamt.spiele === 1 ? 'Spiel' : 'Spiele'}`].filter(Boolean).join(' · ')} ${pfeil(r)}</span>
+        <span class="ha">Heim ${kurz(r.heim)} · Auswärts ${kurz(r.auswaerts)}</span></div>`).join('')}</div>`
+    : liste.zeilen.length && !alleWerte ? `<div class="tabelle"><table class="schnitt eng">
       <thead><tr><th>Pl.</th><th class="links">Name</th><th><span class="ha h">H</span>Heim</th><th><span class="ha a">A</span>Ausw.</th><th>Gesamt</th></tr></thead>
       <tbody>${liste.zeilen.map(r => `<tr><td>${r.platz}</td><td class="links name"><a href="#" data-spieler="${esc(r.name)}">${esc(r.name)}</a><small class="unter">${[r.mannschaft ? MANNSCHAFTEN[r.mannschaft] : '', `${r.gesamt.spiele} Sp.`].filter(Boolean).join(' · ')} ${pfeil(r)}</small></td>
         <td>${kurz(r.heim)}</td><td>${kurz(r.auswaerts)}</td><td class="fett">${kurz(r.gesamt)}</td></tr>`).join('')}</tbody></table></div>`
@@ -3558,10 +3605,38 @@ const passtFilter = (m, f) => f === 'alle' || (f === 'passiv' ? m.rolle === 'pas
 // Freigabe: Gibt es einen gleichnamigen Spieler ohne App-Konto (uebernahme_von), entscheidet der Amtsträger,
 // ob das neue Konto diesen Spieler übernimmt (registrierung_verknuepfen) oder ein neues Mitglied wird.
 const kandidatVon = m => { const p = m.uebernahme_von && person(m.uebernahme_von); return p && !p.konto ? p : null; };
-const freigabeZeile = m => {
+// Abgleich mit den Namen in den Spielberichten (Nachname Vorname), damit die Ergebnisse später gefunden werden
+const normName = x => x.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
+function abstand(a, b) {
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let vor = d[0]; d[0] = i;
+    for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, vor + (a[i - 1] === b[j - 1] ? 0 : 1)); vor = t; }
+  }
+  return d[b.length];
+}
+function berichtAbgleich(m, namen) {
+  if (!namen) return null;
+  const eigen = `${m.nachname} ${m.vorname}`.trim(), n = normName(eigen), nTausch = normName(`${m.vorname} ${m.nachname}`);   // auch vertauschte Felder erkennen
+  if (namen.has(eigen)) return { ok: true, ...namen.get(eigen) };
+  // vergebene Namen (anderes Mitglied mit Konto) nicht vorschlagen
+  const vergeben = new Set(S.mitglieder.filter(x => x.id !== m.id && x.konto).map(x => `${x.nachname} ${x.vorname}`.trim()));
+  const treffer = [...namen].filter(([k]) => !vergeben.has(k)).map(([k, v]) => ({ name: k, ...v, d: Math.min(abstand(n, normName(k)), abstand(nTausch, normName(k))) }))
+    .filter(t => t.d <= Math.max(2, Math.floor(n.length / 6))).sort((a, b) => a.d - b.d || b.spiele - a.spiele)[0];
+  return treffer ? { vorschlag: treffer } : { neu: true };
+}
+const spieleText = x => `${x.spiele} ${x.spiele === 1 ? 'Spiel' : 'Spiele'}${x.mannschaft ? `, ${MANNSCHAFTEN[x.mannschaft]}` : ''}`;
+const freigabeZeile = (m, namen) => {
   const p = kandidatVon(m);
-  if (!p) return `<div class="zeile-karte"><span>${esc(m.nachname)} ${esc(m.vorname)}</span>
-      <span><button class="btn klein" data-frei="${m.id}">Freigeben</button> <button class="link rot" data-loesch="${m.id}">Ablehnen</button></span></div>`;
+  if (!p) {
+    const a = berichtAbgleich(m, namen);
+    const info = !a ? '' : a.ok ? `<span class="freiname ok">✓ Im Spielbericht gefunden · ${spieleText(a)}</span>`
+      : a.vorschlag ? `<span class="freiname warn">⚠️ So in keinem Spielbericht gefunden. Gemeint ist wohl:</span>
+        <div class="freivorschlag"><span>${esc(a.vorschlag.name)}<small>${spieleText(a.vorschlag)}</small></span><button class="btn klein" data-namevorschlag="${m.id}" data-name="${esc(a.vorschlag.name)}">Übernehmen</button></div>`
+      : `<span class="freiname">Noch in keinem Spielbericht, also wohl neu im Verein.</span>`;
+    return `<div class="freieintrag"><div class="zeile-karte"><span class="fett">${esc(m.nachname)} ${esc(m.vorname)}</span>
+      <span><button class="btn klein" data-frei="${m.id}">Freigeben</button> <button class="link rot" data-loesch="${m.id}">Ablehnen</button></span></div>${info}</div>`;
+  }
   return `<div class="freigabe-treffer"><div class="fett">${esc(m.nachname)} ${esc(m.vorname)}</div>
     <div class="treffer-box">⚠️ Es gibt schon den <b>Spieler ohne App-Konto „${esc(p.nachname)} ${esc(p.vorname)}“</b><span data-verlauf="${p.id}"></span>. Ist das dieselbe Person?</div>
     <div class="freigabe-knoepfe"><button class="btn klein" data-verkn="${m.id}">Ja: mit bestehendem Spieler verknüpfen und freigeben</button>
@@ -3586,8 +3661,18 @@ async function mitglieder() {
   await ladeMitglieder();
   const alle = waehlbar(), f = S.sub.mFilter ?? 'alle';
   const wartend = vorstand() ? S.mitglieder.filter(m => m.konto && !m.freigegeben) : [];
+  let namen = null;
+  if (wartend.some(m => !kandidatVon(m))) {
+    try {
+      namen = new Map();
+      for (const r of await pruef(sb.from('ergebnisse').select('name, spielberichte(mannschaft)').limit(20000))) {
+        const n = namen.get(r.name) ?? { spiele: 0, mannschaft: null };
+        n.spiele++; n.mannschaft ??= r.spielberichte?.mannschaft ?? null; namen.set(r.name, n);
+      }
+    } catch { namen = null; }
+  }
   zeigeFuer('mitglieder', 'profil')(`
-    ${wartend.length ? `<div class="karte markiert"><h3>Wartet auf Freigabe (${wartend.length})</h3>${wartend.map(freigabeZeile).join('<div class="freigabe-trenn"></div>')}</div>` : ''}
+    ${wartend.length ? `<div class="karte markiert"><h3>Wartet auf Freigabe (${wartend.length})</h3>${wartend.map(m => freigabeZeile(m, namen)).join('<div class="freigabe-trenn"></div>')}</div>` : ''}
     <input type="search" id="mSuche" placeholder="Name suchen …" value="${esc(S.sub.mSuche ?? '')}">
     <div class="chips">${MFILTER.map(([id, t]) => `<button data-mfilter="${id}" class="${f === id ? 'an' : ''}">${t} (${alle.filter(m => passtFilter(m, id)).length})</button>`).join('')}</div>
     <div class="karte mliste">${alle.map(m => `<a href="#" class="liste-zeile" data-mitglied="${m.id}" data-such="${esc((m.nachname + ' ' + m.vorname).toLowerCase())}"
@@ -3630,6 +3715,15 @@ async function mitglieder() {
   if (!vorstand()) return;
   document.querySelectorAll('[data-frei]').forEach(b => b.onclick = async () => {
     await pruef(sb.from('profiles').update({ freigegeben: true }).eq('id', b.dataset.frei), 'Freigegeben'); mitglieder();
+  });
+  document.querySelectorAll('[data-namevorschlag]').forEach(b => b.onclick = async () => {
+    const m = person(b.dataset.namevorschlag); if (!m) return;
+    // Name im Spielbericht ist „Nachname Vorname“; der Vorname hat so viele Wörter wie beim Registrieren angegeben
+    const teile = b.dataset.name.split(' '), nv = Math.min(Math.max(1, (m.vorname || '').trim().split(/\s+/).length), teile.length - 1);
+    const neu = { nachname: teile.slice(0, teile.length - nv).join(' '), vorname: teile.slice(-nv).join(' ') };
+    if (!confirm(`Namen von „${m.nachname} ${m.vorname}“ in „${neu.nachname} ${neu.vorname}“ ändern?`)) return;
+    await pruef(sb.from('profiles').update(neu).eq('id', m.id), 'Name übernommen');
+    await ladeMitglieder(); mitglieder();
   });
   document.querySelectorAll('[data-verlauf]').forEach(el => zeigeVerlauf(el).catch(() => {}));
   document.querySelectorAll('[data-verkn]').forEach(b => b.onclick = async () => {

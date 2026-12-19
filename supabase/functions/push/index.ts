@@ -206,7 +206,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
         if (body.test) return antwort({ saison, spieltag, eingeplant: an.length });
         if (!an.length) return antwort({ saison, spieltag, eingeplant: 0 });
         return antwort({ saison, spieltag, ...(await sende(`Spieltag ${spieltag}: Du bist eingeplant`,
-          "Du bist für das kommende Wochenende automatisch zugesagt. Kannst du nicht, sag bitte in der App unter „Aufstellung“ mit Grund ab.", "./?tab=spiele", an, "rueckmeldung")) });
+          "Du bist für das kommende Wochenende automatisch zugesagt. Kannst du nicht, tippe hier und sag in der App mit Grund ab.", "./?tab=spiele", an, "rueckmeldung")) });
       }
       if (body.typ === "aufgaben") {
         // 8 Uhr deutscher Zeit (Cron 6 und 7 Uhr UTC): Erinnerung an offene Aufgaben, 2 Tage vorher und am Fälligkeitstag
