@@ -1,5 +1,6 @@
 // Supabase Edge Function "push": verschickt Web-Push-Nachrichten an die App.
 // Aufruf 1: aus der App durch den Vorstand  -> { titel, text, url, an?: [profile_id] }
+// Der Admin bekommt zusätzlich jede Push, die an mehrere Personen geht (auch als passives Mitglied), nicht aber Einzelnachrichten
 // Aufruf 2: per Cron                        -> { typ: "training" | "erinnerung" } mit Header x-cron-secret
 //   training:   Sonntag 12 Uhr, an alle außer Passiven
 //   erinnerung: täglich 18 Uhr, an die Aufgestellten der Spiele von morgen
@@ -85,6 +86,11 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
   // kat: Kategorie, die Mitglieder unter Profil → Push abschalten können (profiles.push_aus)
   const KATEGORIEN = ["training", "erinnerung", "rueckmeldung", "news", "ergebnisse", "termine", "geburtstag"];
   async function sende(titel: string, text: string, url: string, an: string[] | null, kat: string | null = null) {
+    // Der Admin bekommt jede Push, die an mehrere geht (auch als Passiver); Einzelnachrichten an eine Person nicht
+    if (an && an.length > 1) {
+      const { data: adm } = await admin.from("profiles").select("id").eq("admin", true).eq("freigegeben", true);
+      an = [...new Set([...an, ...(adm ?? []).map((x: { id: string }) => x.id)])];
+    }
     let q = admin.from("push_abos").select("endpoint, profile_id, p256dh, auth, profiles!inner(freigegeben, push_aus)").eq("profiles.freigegeben", true);
     if (an) q = q.in("profile_id", an);
     const { data: alleAbos, error } = await q;
