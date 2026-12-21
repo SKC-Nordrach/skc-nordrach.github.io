@@ -2115,3 +2115,8 @@ language sql stable security definer set search_path to 'public' as $$
 revoke all on function public.ist_kassensicht() from public, anon, authenticated, service_role;
 grant execute on function public.ist_kassensicht() to authenticated, service_role;
 
+
+-- Ergänzt am 21.12.2026: Rechte der Edge Functions (live seit 19.12.2026, siehe migrations/20261219_*_service_role_*.sql)
+grant select, insert, update, delete on public.geburtstage to service_role;
+grant select on public.training_tage to service_role;
+grant select on public.training_fest_lauf to service_role;
