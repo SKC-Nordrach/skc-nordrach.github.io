@@ -4014,8 +4014,9 @@ async function profilSeite(seite) {
     return;
   }
   if (seite === 'daten') {
-    zeigeFuer('profil')(`${zurueck}<div class="karte"><form id="profilForm"><div class="zwei"><label>Vorname<input name="vorname" value="${esc(S.ich.vorname)}"></label>
-      <label>Nachname<input name="nachname" value="${esc(S.ich.nachname)}"></label></div>
+    zeigeFuer('profil')(`${zurueck}<div class="karte"><form id="profilForm">${vorstand() ? `<div class="zwei"><label>Vorname<input name="vorname" value="${esc(S.ich.vorname)}" required></label>
+      <label>Nachname<input name="nachname" value="${esc(S.ich.nachname)}" required></label></div>`
+      : `<p><strong>${esc(name(S.ich))}</strong><br><span class="klein grau">Dein Name ist mit deinen Ergebnissen verknüpft. Stimmt er nicht, melde dich beim Vorstand.</span></p>`}
       <label>Geburtstag (freiwillig)<input type="date" name="geburtstag" value="${eigenerGeb()?.datum ?? ''}"></label>
       <label class="check"><input type="checkbox" name="gebsichtbar" ${eigenerGeb()?.sichtbar ? 'checked' : ''}> Andere Mitglieder dürfen meinen Geburtstag sehen</label>
       <p class="klein grau">Dann erscheint er mit Alter in der Mitgliederliste und unter Termine, und die App gratuliert per Push. Ohne Haken sehen ihn nur du und der Vorstand. Jederzeit änderbar.</p>
@@ -4027,7 +4028,7 @@ async function profilSeite(seite) {
       <button class="btn voll">Speichern</button></form></div>`);
     $('#profilForm').onsubmit = async e => {
       e.preventDefault(); const f = formDaten(e.target);
-      const neu = { vorname: f.vorname.trim(), nachname: f.nachname.trim(),
+      const neu = { ...(vorstand() ? { vorname: f.vorname.trim(), nachname: f.nachname.trim() } : {}),
         bestleistung: +f.bestleistung > 0 ? Math.min(999, Math.round(+f.bestleistung)) : null, bestleistung_info: f.bestleistung_info.trim() };
       await pruef(sb.from('profiles').update(neu).eq('id', S.ich.id), 'Gespeichert');
       await gebSpeichern(S.ich.id, f.geburtstag || null, { sichtbar: !!f.gebsichtbar, gefragt: true }, null);

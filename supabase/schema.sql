@@ -2066,6 +2066,9 @@ begin
     new.rolle := old.rolle; new.freigegeben := old.freigegeben; new.mannschaft := old.mannschaft;
     new.eintritt := old.eintritt; new.training_fest := old.training_fest;
     new.amt := old.amt; new.admin := old.admin; new.uebernahme_von := old.uebernahme_von;
+    if old.freigegeben then
+      new.vorname := old.vorname; new.nachname := old.nachname;
+    end if;
   elsif not public.darf_aemter() then
     new.amt := old.amt; new.admin := old.admin;
     if new.rolle = 'vorstand' or old.rolle = 'vorstand' then new.rolle := old.rolle; end if;
