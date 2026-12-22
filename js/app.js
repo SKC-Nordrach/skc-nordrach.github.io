@@ -1,16 +1,16 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=145';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=146';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, erinnerungStandard } from './logic.js?v=145';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=145';
-import { parseLigaTabelle } from './ligatabelle.js?v=145';
-import { parseLigaliste } from './ligaliste.js?v=145';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=145';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, erinnerungStandard } from './logic.js?v=146';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=146';
+import { parseLigaTabelle } from './ligatabelle.js?v=146';
+import { parseLigaliste } from './ligaliste.js?v=146';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=146';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=145';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=145';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=145';
-import { neuesPdf, tabelle, ueberschrift, absatz, speichern, titel, bild, NAVY, BLAU, GRAU, HELL, LINIE } from './pdf.js?v=145';
+import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=146';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=146';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=146';
+import { neuesPdf, tabelle, ueberschrift, absatz, speichern, titel, bild, NAVY, BLAU, GRAU, HELL, LINIE } from './pdf.js?v=146';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -710,16 +710,38 @@ function zeigeKopf(el) {
 const formDaten = f => Object.fromEntries(new FormData(f));
 
 // ---------- News ----------
-// Reaktionen unter Nachrichten: wenige feste Zeichen, Zahl dahinter, wer reagiert hat beim langen Drücken (title)
+// Reaktionen unter Nachrichten: wenige feste Zeichen mit Anzahl, darunter für alle sichtbar, wer reagiert hat
 const REAKTIONEN = ['👍', '🎉', '💪', '😂'];
-// Unbenutzte Zeichen stecken hinter dem Plus
+// du zuerst, dann nach Nachnamen
+const reakNamen = l => l.map(x => x.profile_id === S.ich.id ? ['', 'du'] : [person(x.profile_id)?.nachname ?? '', name(person(x.profile_id))])
+  .sort((a, b) => a[0].localeCompare(b[0], 'de')).map(x => esc(x[1]));
+// Unbenutzte Zeichen stecken hinter dem Plus, ab fünf Namen stehen erst einmal nur drei da
 function reaktionHtml(nid, reak) {
   const r = reak.filter(x => x.news_id === nid), da = e => r.some(x => x.emoji === e);
   const leer = REAKTIONEN.filter(e => !da(e)), zu = leer.length && !S.reakAuf?.has(nid);
-  return `<div class="reaktionen">${[...REAKTIONEN.filter(da), ...leer].map(e => {
+  const wer = e => {
+    const n = reakNamen(r.filter(x => x.emoji === e)), kurz = n.length > 4 && !S.reakAlle?.has(nid + e);
+    return `<p class="reakwer">${e} ${(kurz ? n.slice(0, 3) : n).join(', ')}${kurz ? ` <button class="link" data-reakalle="${e}">und ${n.length - 3} weitere</button>` : ''}</p>`;
+  };
+  return `<div data-reakbox="${nid}"><div class="reaktionen">${[...REAKTIONEN.filter(da), ...leer].map(e => {
     const l = r.filter(x => x.emoji === e), ich = l.some(x => x.profile_id === S.ich.id);
-    return `<button class="reak ${ich ? 'an' : ''}" ${zu && !l.length ? 'hidden' : ''} data-reak="${nid}" data-emoji="${e}" title="${esc(l.map(x => nameP(x.profile_id).replace(/<[^>]+>/g, '')).join(', '))}">${e}<i>${l.length || ''}</i></button>`;
-  }).join('')}${zu ? `<button class="reak plus" data-reakplus="${nid}" aria-label="Reagieren">＋ 👍</button>` : ''}</div>`;
+    return `<button class="reak ${ich ? 'an' : ''}" ${zu && !l.length ? 'hidden' : ''} data-reak="${e}" aria-pressed="${ich}">${e}<i>${l.length || ''}</i></button>`;
+  }).join('')}${zu ? '<button class="reak plus" data-reakplus aria-label="Reagieren">＋ 👍</button>' : ''}</div>${REAKTIONEN.filter(da).map(wer).join('')}</div>`;
+}
+// Antippen ändert die Anzeige sofort und speichert danach; reak ist die Liste aller Reaktionen der Startseite
+function bindeReaktionen(box, reak) {
+  const nid = +box.dataset.reakbox;
+  const neu = () => { box.insertAdjacentHTML('afterend', reaktionHtml(nid, reak)); const n = box.nextElementSibling; box.remove(); bindeReaktionen(n, reak); };
+  box.querySelectorAll('[data-reakplus]').forEach(b => b.onclick = () => { (S.reakAuf ??= new Set()).add(nid); neu(); });
+  box.querySelectorAll('[data-reakalle]').forEach(b => b.onclick = () => { (S.reakAlle ??= new Set()).add(nid + b.dataset.reakalle); neu(); });
+  box.querySelectorAll('[data-reak]').forEach(b => b.onclick = async () => {
+    const emoji = b.dataset.reak, i = reak.findIndex(x => x.news_id === nid && x.profile_id === S.ich.id && x.emoji === emoji);
+    if (i < 0) reak.push({ news_id: nid, profile_id: S.ich.id, emoji }); else reak.splice(i, 1);
+    neu();
+    const { error } = await (i < 0 ? sb.from('reaktionen').insert({ news_id: nid, profile_id: S.ich.id, emoji })
+      : sb.from('reaktionen').delete().eq('news_id', nid).eq('profile_id', S.ich.id).eq('emoji', emoji));
+    if (error) { toast('Konnte nicht gespeichert werden.', true); news(); }
+  });
 }
 // Alle Daten der Startseite in einer Runde, nichts wartet aufeinander
 async function ladeStart(id) {
@@ -788,15 +810,7 @@ async function news({ leise = false } = {}) {
   bindePushHinweis();
   bindeUmfragen(umfragen, stimmen);
   document.querySelectorAll('[data-weiter]').forEach(b => b.onclick = () => { (S.newsAuf ??= new Set()).add(+b.dataset.weiter); b.previousElementSibling.classList.remove('kurz'); b.remove(); });
-  document.querySelectorAll('[data-reakplus]').forEach(b => b.onclick = () => { (S.reakAuf ??= new Set()).add(+b.dataset.reakplus); b.parentElement.querySelectorAll('[hidden]').forEach(x => { x.hidden = false; }); b.remove(); });
-  document.querySelectorAll('[data-reak]').forEach(b => b.onclick = async () => {
-    const nid = +b.dataset.reak, emoji = b.dataset.emoji, an = b.classList.contains('an');
-    // sofort anzeigen, dann speichern
-    b.classList.toggle('an'); const z = b.querySelector('i'); const n = (+z.textContent || 0) + (an ? -1 : 1); z.textContent = n || '';
-    const q = an ? sb.from('reaktionen').delete().eq('news_id', nid).eq('profile_id', S.ich.id).eq('emoji', emoji)
-      : sb.from('reaktionen').insert({ news_id: nid, profile_id: S.ich.id, emoji });
-    const { error } = await q; if (error) { toast('Konnte nicht gespeichert werden.', true); news(); }
-  });
+  document.querySelectorAll('[data-reakbox]').forEach(b => bindeReaktionen(b, reak));
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('Nachricht löschen?')) return;
     await pruef(sb.from('news').delete().eq('id', b.dataset.del), 'Gelöscht'); news();
