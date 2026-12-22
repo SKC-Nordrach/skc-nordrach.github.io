@@ -8,7 +8,7 @@ export const VEREIN = 'SKC Nordrach';
 export const KONTAKT_MAIL = 'skcnordrach@gmail.com';
 
 
-// Vorgaben, solange der Admin unter 🛡️ Admin → Beträge und Regeln nichts anderes gespeichert hat.
+// Vorgaben, solange der Admin unter Vorstand → Admin → Beträge und Regeln nichts anderes gespeichert hat.
 // Fahrgeld zählt ab „abSpieltag“: Saison 2026/2027 erst ab Spieltag 4 beschlossen, danach ab Spieltag 1.
 export const EINSTELLUNGEN = {
   geld: [
