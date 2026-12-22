@@ -1,8 +1,9 @@
 // Service Worker: Offline-Grundgerüst und Push-Nachrichten
-const CACHE = 'skc-v144';
+const CACHE = 'skc-v145';
 const V = CACHE.slice(5);
-const DATEIEN = ['./', './index.html', `./css/app.css?v=${V}`, `./js/app.js?v=${V}`, './css/app.css', './js/app.js', './js/supabase.js', './js/logic.js', './js/design.js', './js/config.js',
-  './js/spielbericht.js', './js/pdf.js', './js/taktik.js', './js/ligaliste.js', './js/ligatabelle.js', './js/historie.js', './js/feste.js', './manifest.webmanifest', './icons/icon-192.png', './css/fonts/anton.woff2', './css/fonts/inter.woff2'];
+// Module mit Versionsnummer: Sonst liefert der Service Worker der alten Version beim ersten Öffnen nach einem Update alte Module zur neuen js/app.js, und die App startet nicht
+const MODULE = ['app', 'logic', 'design', 'config', 'spielbericht', 'pdf', 'taktik', 'ligaliste', 'ligatabelle', 'historie', 'feste'].map(m => `./js/${m}.js?v=${V}`);
+const DATEIEN = ['./', './index.html', `./css/app.css?v=${V}`, './css/app.css', './js/supabase.js', ...MODULE, './manifest.webmanifest', './icons/icon-192.png', './css/fonts/anton.woff2', './css/fonts/inter.woff2'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

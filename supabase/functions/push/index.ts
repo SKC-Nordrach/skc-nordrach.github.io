@@ -9,7 +9,7 @@
 //   berichte_neu: an den Vorstand, wenn neue Spielberichte zum Prüfen bereitliegen
 //   abruf_fehler: an den Vorstand, wenn der automatische Tabellenabruf fehlschlägt
 //   aufgaben:   täglich 8 Uhr, an alle Amtsträger (Vorstandschaft) für offene Aufgaben (2 Tage vorher und am Fälligkeitstag)
-//   stau:       alle 15 Minuten; ab 60 Min. vor bis zur Abfahrt zu Auswärtsspielen Fahrzeit bei TomTom prüfen, ab 10 Min. mehr Push an die Aufgestellten; Ergebnis steht in der Tabelle verkehr (Anzeige unter „Aufstellung“)
+//   stau:       alle 15 Minuten; ab 60 Min. vor bis zur Abfahrt zu Auswärtsspielen Fahrzeit bei TomTom prüfen, ab 10 Min. mehr Push an die Aufgestellten; Ergebnis steht in der Tabelle verkehr (Anzeige auf der Seite des Spiels)
 //   termin_erinnerung: alle 15 Minuten; fällige Erinnerungen (erinnerung_am) an Termine ohne Antwort und einzeln an die Eingeteilten eines Arbeitseinsatzes
 //   spieltag:   täglich 7 Uhr, an die Aufgestellten der heutigen Spiele (Treffpunkt/Abfahrt, Wetter, Fahrzeit laut TomTom)
 //   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
@@ -357,7 +357,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           const sum = r?.routes?.[0]?.summary;
           if (!sum) { ergebnis.push({ spiel: s.id, fehler: "keine Route" }); continue; }
           const min = Math.round(sum.travelTimeInSeconds / 60), mehr = min - (o.minuten_einfach ?? 0);
-          // Für die Anzeige unter „Aufstellung“ (alle Mitglieder), auch wenn kein Push nötig ist
+          // Für die Anzeige auf der Seite des Spiels und der Startseite (alle Mitglieder), auch wenn kein Push nötig ist
           const { error: vFehler } = await admin.from("verkehr").upsert({ spiel_id: s.id, minuten: min, stand: new Date().toISOString() });
           if (vFehler) console.error("verkehr", vFehler.message);
           // höchste Verzögerung, die schon per Push gemeldet wurde
@@ -414,7 +414,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
         const { data: vsAlle } = await admin.from("profiles").select("id, rolle, amt, admin, freigegeben").eq("freigegeben", true);
         const vs = (vsAlle ?? []).filter((l) => istAmt(l));
         return antwort(await sende("📥 Neue Spielberichte",
-          `${String(body.text ?? "").slice(0, 120)} von kegel-sport.info geholt. Unter Verwaltung → Spielberichte prüfen und speichern.`,
+          `${String(body.text ?? "").slice(0, 120)} von kegel-sport.info geholt. Unter Verein → Vorstand prüfen und speichern.`,
           "./?tab=schnitt&sub=berichte", (vs ?? []).map((v) => v.id)));
       }
       if (body.typ === "abruf_fehler") {
@@ -422,8 +422,8 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
         const { data: vsAlle } = await admin.from("profiles").select("id, rolle, amt, admin, freigegeben").eq("freigegeben", true);
         const vs = (vsAlle ?? []).filter((l) => istAmt(l));
         return antwort(await sende("Tabellenabruf fehlgeschlagen",
-          `Automatischer Abruf von kegel-sport.info hat nicht geklappt (${String(body.text ?? "").slice(0, 120)}). Bitte unter Schnitt → Tabelle das PDF hochladen.`,
-          "./?tab=schnitt", (vs ?? []).map((v) => v.id)));
+          `Automatischer Abruf von kegel-sport.info hat nicht geklappt (${String(body.text ?? "").slice(0, 120)}). Bitte unter Verein → Vorstand das PDF hochladen.`,
+          "./?tab=profil", (vs ?? []).map((v) => v.id)));
       }
       if (body.typ === "tabellen") {
         // Sonntag 19 Uhr: Vorstand erinnern, wenn für eine Mannschaft vom Wochenende noch keine Tabelle hochgeladen ist
@@ -446,7 +446,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
         const vs = (vsAlle ?? []).filter((l) => istAmt(l));
         const namen = fehlt.map((m) => MANNSCHAFTEN[m]).join(", ");
         return antwort({ saison, fehlt, ...(await sende("Tabellen hochladen",
-          `Für ${namen} fehlt noch die aktuelle Tabelle. Unter Schnitt → Tabelle das PDF hochladen.`, "./?tab=schnitt", (vs ?? []).map((v) => v.id))) });
+          `Für ${namen} fehlt noch die aktuelle Tabelle. Unter Verein → Vorstand das PDF hochladen.`, "./?tab=profil", (vs ?? []).map((v) => v.id))) });
       }
       return antwort({ fehler: "Unbekannter Typ" }, 400);
     }
@@ -468,7 +468,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
       const an = (vs ?? []).map((v) => v.id);
       if (!an.length) return antwort({ kein_alarm: "kein Vorstand" });
       const wer = `${p.vorname ?? ""} ${p.nachname ?? ""}`.trim() || u.user.email || "Jemand";
-      return antwort(await sende("Neue Registrierung", `${wer} hat sich registriert und wartet auf Freischaltung. Unter 👤 → Verwaltung freigeben.`, "./?tab=profil", an));
+      return antwort(await sende("Neue Registrierung", `${wer} hat sich registriert und wartet auf Freischaltung. Unter Verein → Vorstand freigeben.`, "./?tab=profil", an));
     }
 
     // Absage-Alarm: darf jedes Mitglied auslösen, die Daten werden hier selbst geprüft

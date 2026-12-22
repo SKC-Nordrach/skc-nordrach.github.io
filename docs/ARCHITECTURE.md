@@ -33,19 +33,20 @@ Stand: 18.12.2026, Commit `0f89920` (v126). Kennzeichnung [C]/[L]/[T]/[D]/[?] wi
 
 ## Frontend
 
-Technik [C]: Vanilla JavaScript als ES-Module, kein Framework, kein Bundler, kein TypeScript. Versionierung über Query-Parameter `?v=126` in `index.html` und Cache-Name `skc-v126` in `sw.js`; beide müssen bei jedem Release von Hand hochgezählt werden.
+Technik [C]: Vanilla JavaScript als ES-Module, kein Framework, kein Bundler, kein TypeScript. Versionierung über den Query-Parameter `?v=…` in `index.html` und (seit v145) an allen Importen eigener Module sowie über den Cache-Namen `skc-v…` in `sw.js`; `node tools/version.mjs` erhöht alle Stellen gemeinsam, ein Test prüft sie. Ohne Versionsnummer an den Importen lieferte der alte Service Worker beim ersten Öffnen nach einem Update alte Module zur neuen `app.js`.
 
 Aufbau von `js/app.js` [C]:
 
 | Teil | Inhalt |
 |---|---|
 | globaler Zustand `S` | Sitzung, eigenes Profil, Mitgliederliste, aktiver Reiter, Unterseiten, Zwischenspeicher, Admin-Ansicht |
-| Reiter `TABS` | Start (`news`), Training, Aufstellung (`spiele`), Statistik (`schnitt`), Kasse, Termine (`einsatz`); dazu Profil, Mitglieder, Admin in der Kopfzeile. `meineTabs()` blendet für Mitglieder ohne Amt „Kasse“ aus und nennt „Aufstellung“ dort „Spiele“ |
+| Gliederung `MENUE`, `REITER` (seit v145) | fünf Punkte für alle: Start, Spiele, Training, Statistik, Verein. Die Ansichten behalten ihre alten Schlüssel in `S.tab` (`news`, `spiele`, `training`, `schnitt`, `kasse`, `einsatz`, `profil`, `mitglieder`, `admin`, neu `absage`, `verein`, `vorstand`) und Unterseiten in `S.sub`; `haupt()` ordnet sie einem Punkt zu. Dadurch gelten alte Push-Links (`?tab=…`) weiter. Jedes Element mit `data-zu` (Helfer `zu()` in `design.js`) öffnet über `geheZu()` eine Ansicht |
+| Kopf | `zeigeKopf()` verschiebt `.kopfteil`, `.zurueck` und `.seitentitel` der gezeichneten Seite in `<header id="kopf">` |
 | Rendering | Funktionen erzeugen HTML-Strings und setzen `innerHTML`; Nutzereingaben laufen durch `esc()` (Stichprobe ohne Befund) |
 | Datenzugriff | direkt `sb.from(...)` bzw. `sb.rpc(...)` in den Ansichtsfunktionen, keine eigene Datenschicht; Hilfsfunktion `pruef()` für Fehlermeldungen |
 | Fehler | `window.onerror`/`unhandledrejection` → Tabelle `fehler_log` (max. 5 pro Sitzung) |
 
-Ausgelagerte Module [C]: `logic.js` (reine Rechenlogik, testbar), `spielbericht.js`, `ligatabelle.js`, `ligaliste.js`, `historie.js` (PDF-Parser und Auswertung), `taktik.js` (Siegwahrscheinlichkeit Auswärts), `pdf.js` (PDF-Layout), `design.js` (Emoji→Symbol, Gegnerlogo-Zuordnung), `feste.js` (Geburtstage, Jubiläen), `config.js` (Supabase-URL, anon-Schlüssel, VAPID-Public-Key, Geldregeln als Vorgabe).
+Ausgelagerte Module [C]: `logic.js` (reine Rechenlogik, testbar), `spielbericht.js`, `ligatabelle.js`, `ligaliste.js`, `historie.js` (PDF-Parser und Auswertung), `taktik.js` (Siegwahrscheinlichkeit Auswärts), `pdf.js` (PDF-Layout), `design.js` (Emoji→Symbol, Gegnerlogo-Zuordnung, Bausteine der Oberfläche: `ab`, `rz`, `seitenkopf`, `standBalken`, `kegelBild`), `feste.js` (Geburtstage, Jubiläen), `config.js` (Supabase-URL, anon-Schlüssel, VAPID-Public-Key, Geldregeln als Vorgabe).
 
 Offline-Verhalten [C]: Programmdateien „cache first“ je Version; Startseite „network first“ mit 1,5 s Zeitlimit; Supabase-Lesezugriffe (`/rest/v1/`, GET) „network first“ mit 5 s Zeitlimit und Rückfall auf den Gerätecache `skc-daten-2` (max. 150 Einträge). Schreibzugriffe gehen nur online. Beim Abmelden wird der Datencache gelöscht.
 
