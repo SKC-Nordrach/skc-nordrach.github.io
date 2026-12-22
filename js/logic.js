@@ -223,3 +223,11 @@ export function trainingsAuswertung(umfrage, ergebnisse, phase, start, heute) {
   return { wochen: wochen.size, spieler, teilnahmen: spieler.reduce((a, x) => a + x.trainings, 0),
     durchgaenge: e.length, wuerfe: e.length * 120, schnitt: avg(e, 'ges'), beste: e.slice().sort((a, b) => b.ges - a.ges).slice(0, 5) };
 }
+
+// Standard-Zeitpunkt der Erinnerung (deutsche Ortszeit, JJJJ-MM-TTTHH:MM), immer 18 Uhr:
+// Termin zwei Tage vor „Zusagen bis“, ohne Frist drei Tage vor dem Termin; Arbeitseinsatz am Vorabend
+export function erinnerungStandard({ tag, frist = null, einsatz = false }) {
+  if (!tag) return null;
+  const [basis, tage] = einsatz ? [tag, 1] : frist ? [frist, 2] : [tag, 3];
+  return new Date(Date.parse(basis + 'T12:00:00Z') - tage * 864e5).toISOString().slice(0, 10) + 'T18:00';
+}

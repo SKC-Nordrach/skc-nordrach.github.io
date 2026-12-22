@@ -1,4 +1,4 @@
--- SKC Nordrach App: Cron-Jobs (Stand 18.12.2026, aus cron.job ausgelesen)
+-- SKC Nordrach App: Cron-Jobs (Stand 22.12.2026, aus cron.job ausgelesen)
 -- Vor dem Ausführen ersetzen: <PROJEKT> (Teil vor .supabase.co) und <CRON_SECRET> (gleicher Wert wie das Edge-Function-Secret CRON_SECRET).
 -- Voraussetzung: Erweiterungen pg_cron und pg_net (siehe schema.sql). Zeiten in UTC; die Funktionen prüfen selbst die deutsche Uhrzeit.
 -- Ersetzt 03_cron.sql, dem mehrere dieser Jobs fehlen.
@@ -57,6 +57,14 @@ select net.http_post(
     url := 'https://<PROJEKT>.supabase.co/functions/v1/push',
     headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','<CRON_SECRET>'),
     body := jsonb_build_object('typ','stau')
+  );
+$cron$);
+
+select cron.schedule('termin-erinnerung', '*/15 * * * *', $cron$
+select net.http_post(
+    url := 'https://<PROJEKT>.supabase.co/functions/v1/push',
+    headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','<CRON_SECRET>'),
+    body := jsonb_build_object('typ','termin_erinnerung')
   );
 $cron$);
 

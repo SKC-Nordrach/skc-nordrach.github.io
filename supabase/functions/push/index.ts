@@ -10,6 +10,7 @@
 //   abruf_fehler: an den Vorstand, wenn der automatische Tabellenabruf fehlschlägt
 //   aufgaben:   täglich 8 Uhr, an alle Amtsträger (Vorstandschaft) für offene Aufgaben (2 Tage vorher und am Fälligkeitstag)
 //   stau:       alle 15 Minuten; ab 60 Min. vor bis zur Abfahrt zu Auswärtsspielen Fahrzeit bei TomTom prüfen, ab 10 Min. mehr Push an die Aufgestellten; Ergebnis steht in der Tabelle verkehr (Anzeige unter „Aufstellung“)
+//   termin_erinnerung: alle 15 Minuten; fällige Erinnerungen (erinnerung_am) an Termine ohne Antwort und einzeln an die Eingeteilten eines Arbeitseinsatzes
 //   spieltag:   täglich 7 Uhr, an die Aufgestellten der heutigen Spiele (Treffpunkt/Abfahrt, Wetter, Fahrzeit laut TomTom)
 //   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
@@ -279,6 +280,50 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           ergebnis.push({ spiel: s.id, ...(await sende(`🎳 Heute: ${MANNSCHAFTEN[s.mannschaft]}`, text, "./?tab=spiele", an, "erinnerung")) });
         }
         return antwort({ heute: tag, ergebnis });
+      }
+      if (body.typ === "termin_erinnerung") {
+        // alle 15 Minuten: fällige Erinnerungen an Termine (wer noch nicht geantwortet hat) und Arbeitseinsätze (Eingeteilte).
+        // erinnerung_am legt der Vorstand in der App fest, erinnert_am verhindert doppelten Versand
+        const jetzt = new Date().toISOString(), morgen = berlin(new Date(Date.now() + 864e5)).iso;
+        const TAGE: Record<string, string> = { Mon: "Mo.", Tue: "Di.", Wed: "Mi.", Thu: "Do.", Fri: "Fr.", Sat: "Sa.", Sun: "So." };
+        const tagText = (iso: string) => { const d = berlin(new Date(iso + "T12:00:00Z")); return iso === b.iso ? "Heute" : iso === morgen ? "Morgen" : `${TAGE[d.wd]}, ${d.tag}.${d.monat}.`; };
+        type Faellig = { id: number; erinnerung_am: string; erinnert_am: string | null };
+        const offen = (x: Faellig) => !x.erinnert_am || new Date(x.erinnert_am) < new Date(x.erinnerung_am);
+        // erst als erinnert vermerken, dann senden: überschneiden sich zwei Läufe, sendet nur einer
+        const reserviert = async (tabelle: string, x: Faellig) => {
+          const q = admin.from(tabelle).update({ erinnert_am: jetzt }).eq("id", x.id).eq("erinnerung_am", x.erinnerung_am);
+          const { data, error } = await (x.erinnert_am ? q.eq("erinnert_am", x.erinnert_am) : q.is("erinnert_am", null)).select("id");
+          if (error) throw error;
+          return !!data?.length;
+        };
+        const [te, ei] = await Promise.all([
+          admin.from("termine").select("id, titel, beginn, ort, zusage_bis, erinnerung_am, erinnert_am, termin_antworten(profile_id)").lte("erinnerung_am", jetzt).gt("beginn", jetzt),
+          admin.from("einsaetze").select("id, titel, datum, von, bis, ort, erinnerung_am, erinnert_am, einsatz_personen(profile_id, aufgabe)").lte("erinnerung_am", jetzt).gte("datum", b.iso),
+        ]);
+        if (te.error ?? ei.error) throw te.error ?? ei.error;
+        const ergebnis = [];
+        for (const t of (te.data ?? []).filter(offen)) {
+          if (t.zusage_bis && t.zusage_bis < b.iso) continue;   // Antworten sind nicht mehr möglich
+          const { data: leute, error } = await admin.from("profiles").select("id").eq("konto", true).eq("freigegeben", true);
+          if (error) throw error;
+          const da = new Set((t.termin_antworten ?? []).map((a: { profile_id: string }) => a.profile_id));
+          const an = (leute ?? []).map((p: { id: string }) => p.id).filter((id: string) => !da.has(id));
+          const d = berlin(new Date(t.beginn)), frist = t.zusage_bis ? ` bis ${t.zusage_bis.slice(8, 10)}.${t.zusage_bis.slice(5, 7)}.` : "";
+          const text = `${tagText(d.iso)}, ${d.zeit} Uhr${t.ort ? `, ${t.ort}` : ""}. Deine Antwort fehlt noch. Bitte${frist} in der App zu- oder absagen.`;
+          if (body.test) { ergebnis.push({ termin: t.id, an: an.length, text }); continue; }
+          if (!(await reserviert("termine", t)) || !an.length) continue;
+          ergebnis.push({ termin: t.id, ...(await sende(`📅 Kommst du? ${t.titel}`, text, "./?tab=einsatz&sub=termine", an, "termine")) });
+        }
+        for (const e of (ei.data ?? []).filter(offen)) {
+          const leute = (e.einsatz_personen ?? []).filter((p: { profile_id: string | null }) => p.profile_id);
+          const zeit = e.von ? `${e.von.slice(0, 5)}${e.bis ? `–${e.bis.slice(0, 5)}` : ""} Uhr` : "", wo = [zeit, e.ort].filter(Boolean).join(", ");
+          const text = (aufgabe: string) => [wo ? `${wo}.` : "", aufgabe ? `Deine Aufgabe: ${aufgabe}.` : "Du bist eingeteilt."].filter(Boolean).join(" ");
+          if (body.test) { ergebnis.push({ einsatz: e.id, an: leute.length, text: text(leute[0]?.aufgabe ?? "") }); continue; }
+          if (!(await reserviert("einsaetze", e))) continue;
+          // jeder bekommt seine eigene Aufgabe, deshalb einzeln
+          for (const p of leute) ergebnis.push({ einsatz: e.id, ...(await sende(`${tagText(e.datum)}: ${e.titel}`, text(p.aufgabe ?? ""), "./?tab=einsatz&sub=einsaetze", [p.profile_id])) });
+        }
+        return antwort({ ergebnis });
       }
       if (body.typ === "stau") {
         // alle 15 Minuten: vor Auswärtsfahrten die aktuelle Fahrzeit bei TomTom abfragen (60, 45, 30 und 15 Minuten vorher und zur Abfahrt)

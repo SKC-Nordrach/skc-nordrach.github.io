@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   saisonVon, geldRegel, setzeRegeln, trainingstag, umfrageOffen, abfahrt,
-  schnittliste, rundeVon, fahrgeld, parseSpielplanCsv, verlauf, trainingsAuswertung,
+  schnittliste, rundeVon, fahrgeld, parseSpielplanCsv, verlauf, trainingsAuswertung, erinnerungStandard,
 } from '../js/logic.js';
 import { naechstesDatum, jahreImVerein, anstehendeFeste } from '../js/feste.js';
 
@@ -172,4 +172,13 @@ test('Anstehende Feste: nur runde Jubiläen, sortiert nach Tagen', () => {
     { nachname: 'B', eintritt: '2013-12-21' },
   ], 30, heute);
   assert.deepEqual(l.map(x => [x.art, x.p.nachname, x.inTagen]), [['geburtstag', 'A', 2], ['jubilaeum', 'A', 7]]);
+});
+
+// ---------- Erinnerung an Termine und Arbeitseinsätze ----------
+test('Standard-Zeitpunkt der Erinnerung', () => {
+  assert.equal(erinnerungStandard({ tag: '2027-01-22', frist: '2027-01-20' }), '2027-01-18T18:00');   // zwei Tage vor der Frist
+  assert.equal(erinnerungStandard({ tag: '2027-01-22' }), '2027-01-19T18:00');                          // ohne Frist: drei Tage vorher
+  assert.equal(erinnerungStandard({ tag: '2027-03-01', einsatz: true }), '2027-02-28T18:00');           // Einsatz: Vorabend
+  assert.equal(erinnerungStandard({ tag: '2027-03-29' }), '2027-03-26T18:00');                          // über die Zeitumstellung
+  assert.equal(erinnerungStandard({ tag: '' }), null);
 });

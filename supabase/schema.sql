@@ -729,7 +729,9 @@ create table public.einsaetze (
   von time without time zone,
   bis time without time zone,
   ort text default ''::text not null,
-  beschreibung text default ''::text not null
+  beschreibung text default ''::text not null,
+  erinnerung_am timestamp with time zone,
+  erinnert_am timestamp with time zone
 );
 
 create table public.einsatz_personen (
@@ -1000,7 +1002,9 @@ create table public.termine (
   zusage_bis date,
   erstellt_von uuid,
   erstellt_am timestamp with time zone default now() not null,
-  ende timestamp with time zone
+  ende timestamp with time zone,
+  erinnerung_am timestamp with time zone,
+  erinnert_am timestamp with time zone
 );
 
 create table public.tipps (

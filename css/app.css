@@ -1119,3 +1119,8 @@ nav button span svg { width: 26px; height: 26px; }
 .tk { font-size: 16px; padding: 11px 4px; min-height: 46px; }
 .zeitkopf .btn { padding: 9px 12px; font-size: 15px; min-height: 42px; }
 [data-schrift="sehrgross"] .zeitkopf { gap: 7px; } [data-schrift="sehrgross"] .zeitkopf .btn { padding: 9px 8px; min-width: 0; }
+
+/* Erinnerung im Termin- und Einsatzformular */
+.erinnerung { border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); padding: 10px 0 2px; margin: 12px 0; }
+.erinnerung [hidden] { display: none; }
+.erinhinweis { margin: 4px 0 8px; }
