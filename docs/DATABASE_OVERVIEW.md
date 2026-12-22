@@ -105,6 +105,7 @@ Fast alle personenbezogenen Tabellen verweisen per Fremdschlüssel auf `profiles
 | `stau-check` | alle 15 Minuten | TomTom-Prüfung |
 | `geburtstag-jubilaeum` | täglich 6, 7 Uhr | Geburtstage (nur mit Einwilligung) und Vereinsjubiläen |
 | `aufgaben-erinnerung` | täglich 6:05, 7:05 | Aufgaben |
+| `termin-erinnerung` | alle 15 Minuten | Erinnerung an Termine ohne Antwort und an Arbeitseinsätze |
 | `sicherung-woechentlich` | So 2:17 | Sicherung, 12 bleiben |
 | `protokolle-aufraeumen` | So 2:37 | Push-Log 90 Tage, Änderungen 12 Monate, Cron-Log 30 Tage |
 

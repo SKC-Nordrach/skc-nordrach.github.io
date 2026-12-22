@@ -1,7 +1,7 @@
 import { createClient } from './supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung } from './logic.js';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, erinnerungStandard } from './logic.js';
 import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js';
 import { parseLigaTabelle } from './ligatabelle.js';
 import { parseLigaliste } from './ligaliste.js';
@@ -169,7 +169,8 @@ const PUSH_KATEGORIEN = [['training', 'Trainingsumfrage am Sonntag'], ['training
 // Push-Arten, die der Admin im Admin-Tab vereinsweit abschalten kann (einstellungen.push_aus)
 const PUSH_ARTEN = [
   ['Automatisch', [['training', 'Trainingsumfrage (Sonntag 12 Uhr)'], ['training_ergebnis', 'Trainingsergebnis eintragen (1 Stunde nach Trainingsbeginn)'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Montags-Erinnerung zum Zu-/Absagen'],
-    ['spieltag', 'Spieltags-Ansage um 7 Uhr (Wetter, Fahrzeit)'], ['stau', 'Stau-Hinweis vor Auswärtsfahrten'], ['geburtstag', 'Geburtstage und Jubiläen'], ['aufgaben', 'Erinnerung an fällige Aufgaben']]],
+    ['spieltag', 'Spieltags-Ansage um 7 Uhr (Wetter, Fahrzeit)'], ['stau', 'Stau-Hinweis vor Auswärtsfahrten'], ['geburtstag', 'Geburtstage und Jubiläen'], ['aufgaben', 'Erinnerung an fällige Aufgaben'],
+    ['termin_erinnerung', 'Erinnerung an Termine ohne Antwort und an Arbeitseinsätze']]],
   ['Vom Vorstand ausgelöst', [['aufstellung', 'Aufstellung an die Eingeteilten'], ['news', 'Nachrichten und Abstimmungen'], ['termine', 'Vereinstermine'],
     ['ergebnisse', 'Ergebnisse und Wochenend-Rückblick'], ['bestleistung', 'Bestleistungen'], ['arbeitseinsatz', 'Einteilung zum Arbeitseinsatz'],
     ['fehlwurf', 'Erinnerung an offenes Fehlwurf-Geld'], ['aufgabe_neu', 'Neue Aufgabe an die Vorstandschaft'], ['bahn_erledigt', 'Bahnmeldung erledigt (an den Melder)']]],
@@ -967,6 +968,51 @@ function festeHtml(nurHeute = false) {
       <ul class="festliste">${bald.map(f => `<li><span>${fTagMonat(f.datum)}</span><span>${zeile(f)}${f.inTagen === 1 ? ' (morgen)' : ''}</span></li>`).join('')}</ul></details>` : ''}`;
 }
 
+// ---------- Erinnerung an Termine und Arbeitseinsätze ----------
+// erinnerung_am: Zeitpunkt der Push (null = keine), erinnert_am: zuletzt verschickt. Versand: Push-Funktion, Typ „termin_erinnerung“, alle 15 Minuten
+const lokal = d => new Intl.DateTimeFormat('sv-SE', { ...TZ, dateStyle: 'short', timeStyle: 'short' }).format(new Date(d)).replace(' ', 'T');
+const erinnerungText = d => `${kurzTag(d)}, ${fZeit(d)} Uhr`;
+// x: gespeicherter Eintrag oder Entwurf (erin/erin_zeit aus dem Formular); std: Standard-Zeitpunkt als Ortszeit
+function erinnerungWahl(x, std) {
+  if (x?.erin) return [x.erin, x.erin_zeit ?? ''];
+  if (!x?.id) return ['standard', ''];
+  if (!x.erinnerung_am) return [std && new Date(std) <= new Date() ? 'standard' : 'keine', ''];
+  return lokal(x.erinnerung_am) === std ? ['standard', ''] : ['eigen', lokal(x.erinnerung_am)];
+}
+function erinnerungHtml(x, std) {
+  const [wahl, zeit] = erinnerungWahl(x, std);
+  return `<div class="erinnerung"><label>Erinnerung per Push<select name="erin">${[['standard', 'Standard'], ['eigen', 'Eigener Zeitpunkt'], ['keine', 'Keine Erinnerung']].map(([w, t]) => `<option value="${w}" ${w === wahl ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+    <label class="erinzeit" ${wahl === 'eigen' ? '' : 'hidden'}>Erinnern am<input type="datetime-local" name="erin_zeit" value="${zeit}"></label>
+    <p class="klein grau erinhinweis"></p></div>`;
+}
+// std(): Standard-Zeitpunkt aus den aktuellen Formularfeldern; an: wer die Erinnerung bekommt
+function bindeErinnerung(form, std, an, regel) {
+  if (!form) return;
+  const zeige = () => {
+    const w = form.erin.value, s = std(), feld = form.erin_zeit;
+    if (w === 'eigen' && !feld.value && s && new Date(s) > new Date()) feld.value = s;   // mit dem Vorschlag beginnen
+    feld.closest('label').hidden = w !== 'eigen'; feld.required = w === 'eigen';
+    form.querySelector('.erinhinweis').textContent = w === 'keine' ? 'Es wird keine Erinnerung verschickt.'
+      : w === 'eigen' ? `Geht an ${an}. Auf etwa 15 Minuten genau.`
+      : !s ? `${regel} Geht an ${an}.`
+      : new Date(s) <= new Date() ? 'Der Standard-Zeitpunkt ist schon vorbei, es wird keine Erinnerung verschickt. Bei Bedarf „Eigener Zeitpunkt“ wählen.'
+      : `${erinnerungText(new Date(s))} an ${an}.`;
+  };
+  form.addEventListener('input', zeige); form.addEventListener('change', zeige); zeige();
+}
+// Zeitpunkt zum Speichern; undefined = Eingabe passt nicht (Meldung ist schon gezeigt)
+function erinnerungAus(form, std, beginn, alt) {
+  const w = form.erin.value;
+  if (w === 'keine') return null;
+  const d = new Date(w === 'eigen' ? form.erin_zeit.value : std), bleibt = alt?.erinnerung_am && +new Date(alt.erinnerung_am) === +d;
+  if (w === 'standard') return d > new Date() || bleibt ? d.toISOString() : null;
+  if (!bleibt && d <= new Date()) { toast('Der Zeitpunkt für die Erinnerung liegt in der Vergangenheit.', true); return undefined; }
+  if (d >= beginn) { toast('Die Erinnerung muss vor dem Beginn liegen.', true); return undefined; }
+  return d.toISOString();
+}
+const schonErinnert = x => !!x.erinnert_am && !!x.erinnerung_am && new Date(x.erinnert_am) >= new Date(x.erinnerung_am);
+const erinnerungZeile = x => vorstand() && x.erinnerung_am ? `<p class="klein grau">🔔 ${schonErinnert(x) ? `Erinnert am ${erinnerungText(x.erinnert_am)}` : `Erinnerung ${erinnerungText(x.erinnerung_am)}`}</p>` : '';
+
 // ---------- Vereinstermine ----------
 const STATUS_TERMIN = { ja: ['✅', 'Ich komme'], vielleicht: ['🤔', 'Vielleicht'], nein: ['❌', 'Ich kann nicht'] };
 function termineHtml(termine, antworten) {
@@ -994,6 +1040,7 @@ function termineHtml(termine, antworten) {
         ${meine && meine.status !== 'nein' ? `<form class="terminExtra" data-termin="${t.id}"><label>Personen inkl. dir<input type="number" name="personen" min="1" max="10" value="${meine.personen}"></label>
           <label>Kommentar<input name="kommentar" maxlength="120" value="${esc(meine.kommentar)}" placeholder="z. B. komme später"></label><button class="btn zweit klein">Speichern</button></form>` : ''}`
         : meine ? `<p class="klein">Deine Antwort: ${STATUS_TERMIN[meine.status][0]} ${STATUS_TERMIN[meine.status][1]}</p>` : ''}
+      ${aktiv ? erinnerungZeile(t) : ''}
       <details class="hilfe wer"><summary><strong>${personen}</strong> ${personen === 1 ? 'kommt' : 'kommen'}${vl.length ? ` · ${vl.length} vielleicht` : ''}${nein.length ? ` · ${nein.length} nein` : ''} · ${offen.length} offen</summary>
         ${ja.length ? `<p class="klein"><strong>✅ Zusagen:</strong> ${ja.map(nameMit).join(', ')}</p>` : ''}
         ${vl.length ? `<p class="klein"><strong>🤔 Vielleicht:</strong> ${vl.map(nameMit).join(', ')}</p>` : ''}
@@ -1029,14 +1076,17 @@ async function terminPdf(t, antworten) {
 
 function bindeTermine(termine, antworten, neu = termineTab) {
   document.querySelectorAll('[data-tpdf]').forEach(b => bindePdf(b.id = 'tpdf' + b.dataset.tpdf, () => terminPdf(termine.find(x => x.id === +b.dataset.tpdf), antworten)));
-  $('#terminForm')?.addEventListener('submit', async e => {
+  const tf = $('#terminForm'), tStd = () => erinnerungStandard({ tag: tf.datum.value, frist: tf.zusage_bis.value || null });
+  bindeErinnerung(tf, tStd, 'alle, die noch nicht geantwortet haben', '2 Tage vor „Zusagen bis“ um 18 Uhr, ohne Frist 3 Tage vor dem Termin.');
+  tf?.addEventListener('submit', async e => {
     e.preventDefault(); const f = formDaten(e.target);
     const beginn = new Date(`${f.datum}T${f.zeit}`);
     const ende = f.ende_datum ? new Date(`${f.ende_datum}T${f.ende_zeit || '23:59'}`) : f.ende_zeit ? new Date(`${f.datum}T${f.ende_zeit}`) : null;
     if (ende && ende < beginn) return toast('Das Ende liegt vor dem Beginn.', true);
     const t = { beginn: beginn.toISOString(), ende: ende?.toISOString() ?? null };
-    const felder = { titel: f.titel.trim(), ...t, ort: f.ort.trim(), beschreibung: f.beschreibung.trim(), zusage_bis: f.zusage_bis || null };
-    const alt = S.sub.terminEdit;
+    const alt = S.sub.terminEdit, erinnerung_am = erinnerungAus(tf, tStd(), beginn, alt);
+    if (erinnerung_am === undefined) return;
+    const felder = { titel: f.titel.trim(), ...t, ort: f.ort.trim(), beschreibung: f.beschreibung.trim(), zusage_bis: f.zusage_bis || null, erinnerung_am };
     if (alt) await pruef(sb.from('termine').update(felder).eq('id', alt.id), 'Termin gespeichert');
     else await pruef(sb.from('termine').insert({ ...felder, erstellt_von: S.ich.id }), 'Termin angelegt');
     if (f.push) await sendePush(`📅 ${alt ? 'Geändert: ' : ''}${f.titel.trim()}`, `${terminZeit(t)}${f.ort ? ', ' + f.ort.trim() : ''}. ${alt ? 'Bitte die neuen Angaben in der App ansehen.' : 'Bitte in der App zu- oder absagen.'}`, '?tab=einsatz&sub=termine', null, 'termine', 'termine');
@@ -3292,7 +3342,7 @@ function einsatzEntwurfLesen(form) {
     const v = fd.get('p' + i), frei = (fd.get('f' + i) ?? '').trim();
     personen.push({ profile_id: v && v !== FREI ? v : null, name_frei: v === FREI ? frei : '', aufgabe: (fd.get('a' + i) ?? '').trim(), frei: v === FREI });
   }
-  return { id: d.id ? +d.id : null, titel: d.titel, datum: d.datum, von: d.von || null, bis: d.bis || null, ort: d.ort, beschreibung: d.beschreibung,
+  return { id: d.id ? +d.id : null, titel: d.titel, datum: d.datum, von: d.von || null, bis: d.bis || null, ort: d.ort, beschreibung: d.beschreibung, erin: d.erin, erin_zeit: d.erin_zeit,
     personen, vorlage: d.vorlage === 'on', vorlageName: d.vorlageName ?? '' };
 }
 
@@ -3317,6 +3367,7 @@ function terminFormHtml(sub) {
       <label>Ort<input name="ort" placeholder="z. B. Kegelstüble" value="${t ? esc(t.ort ?? '') : ''}"></label>
       <label>Beschreibung (optional)<textarea name="beschreibung" rows="3">${t ? esc(t.beschreibung ?? '') : ''}</textarea></label>
       <label>Zusagen bis (optional)<input type="date" name="zusage_bis" value="${t?.zusage_bis ?? ''}"></label>
+      ${erinnerungHtml(t, t ? erinnerungStandard({ tag: berlinIso(t.beginn), frist: t.zusage_bis }) : null)}
       <label class="check"><input type="checkbox" name="push" ${t ? '' : 'checked'}> ${t ? 'Push an alle: Termin geändert' : 'Push an alle senden'}</label>
       <div class="knopfzeile"><button class="btn">${t ? 'Speichern' : 'Termin anlegen'}</button>${t ? '<button type="button" class="btn zweit" id="terminAbbruch">Abbrechen</button>' : ''}</div></form></div>`;
 }
@@ -3444,6 +3495,7 @@ async function einsatz() {
       <div class="meta">${fDatum(e.datum + 'T12:00:00Z')}${e.von ? ' · ' + zeitText(e) : ''}${e.ort ? ' · ' + esc(e.ort) : ''}</div>
       <h3>${esc(e.titel)}</h3>${e.beschreibung ? `<p class="text">${esc(e.beschreibung).replace(/\n/g, '<br>')}</p>` : ''}
       <ul class="namen">${leute.map(p => `<li>${esc(helferName(p))}${p.profile_id ? '' : ' <span class="badge grau">Helfer</span>'}${p.aufgabe ? ` <span class="grau">– ${esc(p.aufgabe)}</span>` : ''}</li>`).join('') || '<li class="frei">Noch niemand eingeteilt</li>'}</ul>
+      ${e.datum >= heute ? erinnerungZeile(e) : ''}
       <div class="einsatzfuss"><button class="btn zweit klein" data-epdf="${e.id}">📄 PDF</button>${ich ? '<span class="badge gruen">Du bist eingeteilt</span>' : ''}</div>
     </div>`;
   };
@@ -3470,6 +3522,7 @@ async function einsatz() {
         <p class="klein">Einteilung: Mitglied wählen oder „✏️ Name eingeben“ für Helfer von außerhalb. Aufgabe optional.</p>
         ${Array.from({ length: zeilenZahl }, (_, i) => zeile(zeilen[i], i)).join('')}
         <button type="button" class="btn zweit klein" id="mehrZeilen">+ 3 weitere Zeilen</button>
+        ${erinnerungHtml(f, f?.datum ? erinnerungStandard({ tag: f.datum, einsatz: true }) : null)}
         <label class="check"><input type="checkbox" name="push" checked> Eingeteilte Mitglieder per Push benachrichtigen</label>
         <label class="check"><input type="checkbox" name="vorlage" id="alsVorlage" ${f?.vorlage ? 'checked' : ''}> Auch als Vorlage speichern</label>
         <input name="vorlageName" id="vorlageName" placeholder="Name der Vorlage, z. B. Bahnpflege" value="${esc(f?.vorlageName ?? '')}" class="${f?.vorlage ? '' : 'versteckt'}">
@@ -3484,7 +3537,8 @@ async function einsatz() {
   bindeTerminKopf();
   springe();
 
-  const form = $('#einsatzForm');
+  const form = $('#einsatzForm'), eStd = () => erinnerungStandard({ tag: form.datum.value, einsatz: true });
+  bindeErinnerung(form, eStd, 'alle Eingeteilten', 'Am Vorabend um 18 Uhr.');
   const ausVorlage = v => {
     S.sub.einsatzForm = { titel: v.titel, datum: '', von: v.von, bis: v.bis, ort: v.ort, beschreibung: v.beschreibung,
       personen: (v.personen ?? []).filter(p => !p.profile_id || person(p.profile_id)), vorlageName: v.name };
@@ -3538,7 +3592,9 @@ async function einsatz() {
       if (p.profile_id && helfer.some(h => h.profile_id === p.profile_id)) continue;
       helfer.push({ profile_id: p.profile_id, name_frei: p.name_frei, aufgabe: p.aufgabe });
     }
-    const row = { titel: d.titel, datum: d.datum, von: d.von, bis: d.bis, ort: d.ort, beschreibung: d.beschreibung };
+    const erinnerung_am = erinnerungAus(form, eStd(), new Date(`${d.datum}T${d.von || '23:59'}`), liste.find(x => x.id === d.id));
+    if (erinnerung_am === undefined) return;
+    const row = { titel: d.titel, datum: d.datum, von: d.von, bis: d.bis, ort: d.ort, beschreibung: d.beschreibung, erinnerung_am };
     let id = d.id;
     if (id) await pruef(sb.from('einsaetze').update(row).eq('id', id));
     else id = (await pruef(sb.from('einsaetze').insert(row).select()))[0].id;
@@ -4460,7 +4516,7 @@ async function aPushLog() {
 // ----- Automatik: Cron-Jobs mit letztem und nächstem Lauf -----
 // stunde: Sollzeit in Deutschland. Diese Jobs starten wegen der Sommerzeit doppelt, nur der Lauf zur Sollstunde arbeitet.
 const JOBS = { trainingsumfrage: ['Trainingsumfrage (Push)', 12], 'training-feste-plaetze': ['Feste Trainingsplätze eintragen', 12], 'spiel-erinnerung': ['Erinnerung am Vortag', 18], 'rueckmelde-erinnerung': ['Montags-Erinnerung', 18],
-  'geburtstag-jubilaeum': ['Geburtstage und Jubiläen', 8], 'aufgaben-erinnerung': ['Fällige Aufgaben', 8], 'spieltag-ansage': ['Spieltags-Ansage', 7], 'stau-check': ['Stau-Prüfung'], 'training-ergebnis': ['Erinnerung ans Trainingsergebnis'],
+  'geburtstag-jubilaeum': ['Geburtstage und Jubiläen', 8], 'aufgaben-erinnerung': ['Fällige Aufgaben', 8], 'spieltag-ansage': ['Spieltags-Ansage', 7], 'stau-check': ['Stau-Prüfung'], 'termin-erinnerung': ['Erinnerung an Termine und Einsätze'], 'training-ergebnis': ['Erinnerung ans Trainingsergebnis'],
   'sicherung-woechentlich': ['Wöchentliche Datensicherung'], 'protokolle-aufraeumen': ['Alte Protokolle löschen'] };
 function cronPasst(plan) {
   const feld = (f, min, max) => new Set(f.split(',').flatMap(t => { const [b, s] = t.split('/'), [v, z] = b === '*' ? [min, max] : b.includes('-') ? b.split('-').map(Number) : [+b, s ? max : +b];
