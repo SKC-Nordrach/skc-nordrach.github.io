@@ -49,6 +49,8 @@ Alle 47 Tabellen haben RLS aktiviert [L]. Spalte „Lesen/Schreiben“ beschreib
 | `abwesenheit_gruende` | 1 | PK `abwesenheit_id` | selbst, S / über `abwesenheit_eintragen()` | Grund |
 | `mitfahrt_angebote`, `mitfahrer` | 2 / 1 | zusammengesetzte PKs, FK mit Kaskade | M / selbst, S | Mitfahrbörse, Platzgrenze per Trigger |
 | `verkehr` | 0 | PK `spiel_id` | M / SR | letzte Stauprüfung |
+| `liveticker` | neu | PK `spiel_id` (FK `spiele`, Löschen kaskadierend) | M / nur über `liveticker_melden()`, Löschen Sportleitung | Zwischenstand eines Heimspiels von den Anzeigetafeln, nach 14 Tagen gelöscht, nicht in den Sicherungen |
+| `liveticker_geraet` | neu | PK `id` (höchstens eine Zeile) | Sportleitung ohne Prüfsumme / über `liveticker_code()`, Löschen Sportleitung | Prüfsumme des Codes für den Streaming-PC |
 | `tipps` | 41 | PK (`spiel_id`,`profile_id`) | eigene immer, fremde ab Anpfiff / selbst bis Anpfiff | Tippspiel |
 
 ### Ergebnisse und Statistik
@@ -91,6 +93,7 @@ Fast alle personenbezogenen Tabellen verweisen per Fremdschlüssel auf `profiles
 | `sicherung_anlegen`, `sicherung_jetzt`, `sicherung_vergleich`, `sicherung_zurueck`, `sicherung_diff`, `sicherung_bereich` | SECURITY DEFINER | Sicherung und Wiederherstellung |
 | `aenderung_merken` (Trigger) | SECURITY DEFINER | Änderungsprotokoll |
 | `tipp_sieger`, `bahn_melden`, `aufstellung_notiz`, `push_uebersicht`, `automatik_status`, `nutzung_melden` | SECURITY DEFINER | Einzelfunktionen |
+| `liveticker_code`, `liveticker_spiele`, `liveticker_melden`, `liveticker_code_pruefen` | SECURITY DEFINER | Code erzeugen (Sportleitung); Heimspiele abrufen und Zwischenstand melden (anon, nur mit gültigem Code) |
 
 ## Cron-Jobs (live)
 

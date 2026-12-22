@@ -1,0 +1,50 @@
+// Liveticker der Heimspiele: Zwischenstand von den Anzeigetafeln, gemeldet vom Programm am Streaming-PC (Tabelle liveticker).
+// Reine Rechen- und Textfunktionen, damit sie testbar bleiben. Zahlen und Namen kommen von außen und werden hier geprüft und maskiert.
+const maske = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const zahl = (x, max = 99999) => typeof x === 'number' && x >= 0 && x <= max ? x : null;
+const komma = x => String(x).replace('.', ',');
+const STD = 3600e3;
+
+// Heimspiele, für die gerade ein Zwischenstand da sein kann (dieselben Grenzen wie in der Datenbank)
+export const imFenster = (spiele, jetzt = Date.now()) => spiele.filter(s => s.heim && s.anpfiff && Math.abs(jetzt - new Date(s.anpfiff) - 4.5 * STD) <= 7.5 * STD);
+
+// Zeile der Tabelle liveticker lesen; null, wenn es nichts zu zeigen gibt
+export function liesTicker(zeile, jetzt = Date.now()) {
+  const r = zeile?.stand, am = new Date(zeile?.aktualisiert ?? NaN).getTime();
+  if (!r || !Array.isArray(r.paare) || !Array.isArray(r.holz) || !(jetzt - am < 12 * STD)) return null;
+  const holz = [zahl(r.holz[0]), zahl(r.holz[1])];
+  const seite = x => ({ name: String(x?.n ?? '').slice(0, 40).trim(), holz: zahl(x?.k), wurf: zahl(x?.w, 120) ?? 0, saetze: zahl(x?.sp, 4) ?? 0 });
+  const paare = r.paare.slice(0, 6).map(p => ({ wir: seite(p?.h), sie: seite(p?.g), lage: ['jetzt', 'fertig'].includes(p?.z) ? p.z : 'offen' }));
+  if (holz.includes(null) || !paare.some(p => p.lage !== 'offen')) return null;
+  const punkte = Array.isArray(r.punkte) && r.punkte.length === 2 && r.punkte.every(p => zahl(p, 8) != null) ? r.punkte : null;
+  const ende = r.ende === true;
+  return { holz, punkte, paare, ende, live: !ende && jetzt - am < 5 * 60e3, am };
+}
+
+export const holzText = t => `${t.holz[0]} : ${t.holz[1]}`;
+export const punkteText = (t, trenner = ':') => t.punkte ? t.punkte.map(komma).join(trenner) : '';
+export function abstandText({ holz: [a, b] }) { return a === b ? 'Gleichstand' : `${Math.abs(a - b)} Holz ${a > b ? 'Vorsprung' : 'Rückstand'}`; }
+export const marke = t => t.live ? '<span class="livem">Live</span>' : `<span class="livem aus">${t.ende ? 'Endstand' : 'Zwischenstand'}</span>`;
+// Satz und Wurf aus der Zahl aller Würfe eines Spielers (30 je Satz)
+export const satzText = w => w > 0 ? `Satz ${Math.min(4, Math.ceil(w / 30))}, Wurf ${(w - 1) % 30 + 1}` : '';
+
+// Duelle, gerade laufende zuerst; ich: { vorname, nachname } für die Hervorhebung
+export function duelleHtml(t, ich = {}) {
+  const wort = n => `${komma(n)} ${n === 1 ? 'Satz' : 'Sätze'}`, klein = v => String(v ?? '').toLowerCase().trim();
+  const vor = klein(ich.vorname), nach = klein(ich.nachname);
+  // „Muster“, „Muster Max“ oder „M. Muster“; bei Namensvettern muss auch der Vorname passen
+  const woerter = p => klein(p.wir.name).split(/[\s,]+/).filter(Boolean), vettern = t.paare.filter(p => nach && woerter(p).includes(nach)).length;
+  const bin = p => { const w = woerter(p), rest = w.filter(x => x !== nach); return !!nach && w.includes(nach) && (rest.length ? rest.some(x => x.endsWith('.') ? vor.startsWith(x.slice(0, -1)) : vor === x) : vettern === 1); };
+  const zeile = (p, i) => {
+    const offen = p.lage === 'offen', a = p.wir.holz ?? 0, b = p.sie.holz ?? 0, du = bin(p);
+    const n = (x, sonst, kl) => `<span class="n ${kl}">${maske(x.name || `${sonst} ${i + 1}`)}${offen ? '' : `<small>${wort(x.saetze)}</small>`}</span>`;
+    const h = (x, vorn) => `<span class="h ${vorn ? 'v' : ''}">${offen ? '–' : x}</span>`;
+    return `<div class="ltduell ${p.lage === 'jetzt' ? 'jetzt' : ''}">${n(p.wir, 'Nordrach', du ? 'du' : '')}${h(a, a > b)}${h(b, b > a)}${n(p.sie, 'Gast', 'r')}</div>`;
+  };
+  const gruppe = (lage, titel, rechts = '') => {
+    const l = t.paare.map((p, i) => [p, i]).filter(([p]) => p.lage === lage);
+    return l.length ? `<div class="dgk"><span>${titel}</span><span>${rechts}</span></div>${l.map(([p, i]) => zeile(p, i)).join('')}` : '';
+  };
+  const wurf = Math.max(0, ...t.paare.filter(p => p.lage === 'jetzt').flatMap(p => [p.wir.wurf, p.sie.wurf]));
+  return gruppe('jetzt', 'Spielen gerade', satzText(wurf)) + gruppe('fertig', 'Fertig') + gruppe('offen', 'Kommen noch');
+}

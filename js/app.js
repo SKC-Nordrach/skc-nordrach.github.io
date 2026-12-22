@@ -1,16 +1,17 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=147';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=148';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, erinnerungStandard } from './logic.js?v=147';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=147';
-import { parseLigaTabelle } from './ligatabelle.js?v=147';
-import { parseLigaliste } from './ligaliste.js?v=147';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=147';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, erinnerungStandard } from './logic.js?v=148';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=148';
+import { parseLigaTabelle } from './ligatabelle.js?v=148';
+import { parseLigaliste } from './ligaliste.js?v=148';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=148';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=147';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=147';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=147';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=147';
+import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=148';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=148';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=148';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=148';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=148';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -757,7 +758,7 @@ async function ladeStart(id) {
     pruef(sb.from('termine').select('*').gte('beginn', new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10)).order('beginn')),
     pruef(sb.from('termin_antworten').select('*')),
     sb.from('training_tage').select('*').eq('regeltag', regel),
-    ladeSpiele(),
+    ladeSpiele().then(async sp => { await ladeTicker(sp.spiele); return sp; }),
     pruef(sb.from('verfuegbarkeit').select('*').eq('profile_id', id)),
     pruef(sb.from('training').select('uhrzeit, datum, profile_id').gte('datum', isoPlus(regel, -1)).lte('datum', isoPlus(regel, 4))),   // verlegt wird auf Mo–Sa
     pruef(sb.from('liga_tabellen').select('mannschaft, spieltag, daten').eq('saison', saisonVon()).order('spieltag', { ascending: false })),
@@ -945,7 +946,9 @@ const heldHtml = ({ ueber, gross, z1, z2, logo, ziel = '' }) => `<div class="hel
 function startHtml(d) {
   const { tr, sp: { spiele: sp, orte, auf }, verf, tabs, aufgaben, rb, meinSchnitt, ergSaison, unterwegs } = d;
   const jetzt = Date.now(), passiv = S.ich.rolle === 'passiv', ort = s => orte.find(x => x.id === s.spielort_id), team = S.ich.mannschaft;
-  const kommend = sp.filter(s => s.anpfiff && new Date(s.anpfiff) > jetzt - 3 * 3600e3).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff));
+  // Zwischenstand der Heimspiele, bis der Spielbericht da ist
+  zeigeTicker(sp.filter(s => !rb?.zeilen.some(b => b.mannschaft === s.mannschaft && b.spieltag === s.spieltag && s.anpfiff && b.datum === berlinIso(s.anpfiff))));
+  const kommend = sp.filter(s => s.anpfiff && (new Date(s.anpfiff) > jetzt - 3 * 3600e3 || ticker(s))).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff));
   const naechst = kommend[0], saison = naechst ? saisonVon(naechst.anpfiff) : saisonVon();
   const tagSp = naechst ? kommend.filter(s => s.spieltag === naechst.spieltag && saisonVon(s.anpfiff) === saison) : [];
   const row = naechst && verf.find(v => v.saison === saison && v.spieltag === naechst.spieltag);
@@ -965,6 +968,7 @@ function startHtml(d) {
       z2: `Beginn ${fZeit(mein.anpfiff)} Uhr${lage ? lage.stau ? `, <strong>Stau: ${lage.mehr} Minuten länger</strong>` : ', derzeit kein Stau' : ''}`, logo: gegnerBild(mein.gegner, 60), ziel: zumSpiel(mein) }
       : { ueber: heute ? 'Heute wird gekegelt' : `${deins} ${t === 1 ? 'ist morgen' : `am ${tagMonat(mein.anpfiff)}`}`, gross: `${heute ? 'Heute' : wochentag(mein.anpfiff)} ${fZeit(mein.anpfiff)}`, z1: paar(mein),
         z2: `${mein.heim ? 'Heimspiel' : 'Auswärts'}, ${treffText(mein, o)}${mein.heim || o ? ' Uhr' : ''}`, logo: gegnerBild(mein.gegner, 60), ziel: zumSpiel(mein) });
+    if (ticker(mein)) held = tick('start', mein);
     const fahrer = unterwegs.mit.find(m => m.spiel_id === mein.id);
     stand = heute && los && o?.adresse && row?.status !== 'nein' && (fahrer || binDrin(mein))
       ? standBalken(fahrer ? 'Du fährst mit' : binDrin(mein).position < 7 ? 'Du spielst' : 'Du bist Ersatz', fahrer ? `bei ${esc(name(person(fahrer.fahrer_id)))}, ab Halle` : MANNSCHAFTEN[mein.mannschaft], { sym: 'auto', knopf: 'Route', href: esc(routeUrl(o)), ziel: 'target="_blank" rel="noopener"' })
@@ -988,7 +992,7 @@ function startHtml(d) {
   const amt = zuErledigen(sp, auf, aufgaben);
   const vorstandZeile = !vorstand() ? '' : ab('', rz(`Vorstand${amt.length ? `, ${amt.length === 1 ? 'eine Sache' : `${amt.length} Dinge`} zu erledigen` : ''}`, { sym: 'schild', unter: amt.length ? esc([...new Set(amt.filter(x => x.art !== 'aufg').map(x => x.kurz)), amt.filter(x => x.art === 'aufg').length > 1 ? `${amt.filter(x => x.art === 'aufg').length} Aufgaben` : amt.find(x => x.art === 'aufg')?.kurz].filter(Boolean).join(', ')) : 'Eintragen, Kasse, Verwalten', klasse: 'einzeilig', ziel: zu('vorstand', { vorstand: null }) }));
   // Die übrigen Spiele des Spieltags
-  const spielZeile = s => { const o = ort(s), a = binDrin(s); return rz(wieder(s.gegner), { links: ZEILE_ZEIT(fZeit(s.anpfiff), wochentag(s.anpfiff)), unter: `${MANNSCHAFTEN[s.mannschaft]} ${s.heim ? 'daheim' : 'auswärts'}, ${treffText(s, o)}`, rechts: a ? `<span class="marke du">${a.position < 7 ? 'du spielst' : 'du bist Ersatz'}</span>` : '', ziel: zumSpiel(s) }); };
+  const spielZeile = s => { const o = ort(s), a = binDrin(s); return rz(wieder(s.gegner), { links: ZEILE_ZEIT(fZeit(s.anpfiff), wochentag(s.anpfiff)), unter: ticker(s) ? `${MANNSCHAFTEN[s.mannschaft]} ${tick('kurz', s, 'span')}` : `${MANNSCHAFTEN[s.mannschaft]} ${s.heim ? 'daheim' : 'auswärts'}, ${treffText(s, o)}`, rechts: a ? `<span class="marke du">${a.position < 7 ? 'du spielst' : 'du bist Ersatz'}</span>` : '', ziel: zumSpiel(s) }); };
   const andere = tagSp.filter(s => s !== mein), we = andere.every(s => [6, 0].includes(isoTag(berlinIso(s.anpfiff)).getUTCDay())), nurHeute = tagSp.every(s => tageBisDatum(s.anpfiff) <= 0);
   const weitere = andere.length ? ab(nurHeute ? 'Heute spielen auch' : we ? 'Am Wochenende spielen auch' : `Am Spieltag ${naechst.spieltag} spielen auch`, andere.map(spielZeile).join('')) : '';
   const ergebnisse = letzte.filter(b => b !== meinLetztes);
@@ -1619,6 +1623,63 @@ async function ladeSpieleFrisch() {
   return { spiele, orte, auf, fahrten };
 }
 
+// ----- Liveticker: Zwischenstand der Heimspiele, gemeldet vom Programm am Streaming-PC -----
+// S.ticker: spiel_id -> Zeile der Tabelle, S.tickerFuer: Spiele, bei denen er auf dieser Seite stehen darf (noch kein Spielbericht)
+async function ladeTicker(alle) {
+  S.tickerSpiele = alle;
+  const ids = imFenster(alle).map(s => s.id);
+  if (!ids.length) { S.ticker = new Map(); return; }
+  const { data } = await sb.from('liveticker').select('spiel_id, stand, aktualisiert').in('spiel_id', ids);
+  if (data) S.ticker = new Map(data.map(z => [z.spiel_id, z]));   // ohne Netz bleibt der letzte Stand stehen
+}
+const tickerIds = () => (S.tickerFuer ?? []).filter(s => liesTicker(S.ticker?.get(s.id))).map(s => s.id).join();
+function zeigeTicker(spiele) { S.tickerFuer = spiele; S.tickerGezeigt = tickerIds(); }
+const ticker = s => S.tickerFuer?.some(x => x.id === s.id) ? liesTicker(S.ticker?.get(s.id)) : null;
+const TICKER = {
+  start: (t, s) => heldHtml({ ueber: `${marke(t)} ${MANNSCHAFTEN[s.mannschaft]}, Stand ${fZeit(t.am)} Uhr`, gross: holzText(t), z1: `${t.punkte ? `${punkteText(t)} Punkte ` : ''}gegen<br>${wieder(s.gegner)}`,
+    z2: `${abstandText(t)}, antippen für alle`, logo: gegnerBild(s.gegner, 60), ziel: zu('spiele', { aufst: 'spieltag', saison: saisonVon(s.anpfiff), spieltag: s.spieltag, spiel: s.id }) }),
+  kurz: t => `${marke(t)} ${holzText(t)}`,
+  zeile: t => `<span class="lsum">${marke(t)}<b>${holzText(t)}</b></span><small>${t.punkte ? `${punkteText(t)} Punkte, ` : ''}Stand ${fZeit(t.am)} Uhr</small>`,
+  mitte: t => `<b>${punkteText(t, ' : ') || '–'}</b><small>${marke(t)}</small>`,
+  fakten: t => `<span><b>${holzText(t)}</b><small>${abstandText(t)}, Stand ${fZeit(t.am)} Uhr</small></span>`,
+  duelle: t => duelleHtml(t, S.ich),
+};
+// Baustein, der sich alle 20 Sekunden selbst erneuert
+const tick = (art, s, el = 'div', klasse = '') => `<${el} class="${klasse}" data-tick="${art}" data-spiel="${s.id}">${TICKER[art](ticker(s), s)}</${el}>`;
+async function erneuereTicker() {
+  const tab = S.tab;
+  if (document.visibilityState !== 'visible' || !S.ich?.freigegeben || !['news', 'spiele'].includes(tab) || !S.tickerSpiele || !imFenster(S.tickerSpiele).length) return;
+  await ladeTicker(S.tickerSpiele);
+  if (S.tab !== tab || wartet) return;
+  // Ticker beginnt oder endet: Seite neu aufbauen, außer jemand gibt gerade etwas ein
+  if (tickerIds() !== S.tickerGezeigt) { if (!inBearbeitung() && !S.sub.bearbeite && !$('#inhalt details[open]')) await (tab === 'news' ? news({ leise: true }) : spiele()); return; }
+  document.querySelectorAll('[data-tick]').forEach(e => {
+    const s = S.tickerFuer.find(x => x.id === +e.dataset.spiel), t = s && ticker(s), neu = t && TICKER[e.dataset.tick](t, s);
+    if (neu && e.dataset.neu !== neu) { e.innerHTML = neu; e.dataset.neu = neu; }
+  });
+}
+setInterval(() => erneuereTicker().catch(() => {}), 20e3);
+document.addEventListener('visibilitychange', () => erneuereTicker().catch(() => {}));
+// Code für das Programm am Streaming-PC (nur Vorstände und Sportwarte)
+function bindeStreamPc() {
+  const box = $('#streamBox'), el = $('#streamInhalt'); if (!box) return;
+  const zeige = async code => {
+    const { data, error } = await sb.from('liveticker_geraet').select('erzeugt, zuletzt').maybeSingle();
+    if (error) { el.innerHTML = '<p class="klein grau">Der Liveticker ist noch nicht eingerichtet.</p>'; return; }
+    el.innerHTML = `${code ? `<p>Diesen Code im Programm am Streaming-PC unter „App“ eintragen. Er wird nur jetzt angezeigt.</p><p class="streamcode">${esc(code)}</p>` : `<p>${!data ? 'Es ist kein PC verbunden.' : data.zuletzt ? `Verbunden, zuletzt gemeldet am ${tagMonat(data.zuletzt)} um ${fZeit(data.zuletzt)} Uhr.` : 'Der Code ist erzeugt, aber der PC hat sich noch nicht gemeldet.'}</p>`}
+      ${code ? '' : `<button type="button" class="btn" id="streamNeu">${data ? 'Neuen Code erzeugen' : 'Code erzeugen'}</button>`}${data && !code ? '<button type="button" class="btn zweit" id="streamWeg">Verbindung trennen</button>' : ''}`;
+    $('#streamNeu')?.addEventListener('click', async () => {
+      if (data && !confirm('Der bisherige Code gilt dann nicht mehr. Neuen Code erzeugen?')) return;
+      const neu = await pruef(sb.rpc('liveticker_code')).catch(() => null); if (neu) zeige(neu);
+    });
+    $('#streamWeg')?.addEventListener('click', async () => {
+      if (!confirm('Danach kommt kein Zwischenstand mehr in die App, bis ein neuer Code eingetragen ist. Verbindung trennen?')) return;
+      await pruef(sb.from('liveticker_geraet').delete().eq('id', true), 'Verbindung getrennt').catch(() => {}); zeige();
+    });
+  };
+  box.addEventListener('toggle', () => { if (box.open) zeige(); });
+}
+
 // ----- Letzte Duelle gegen den Gegner und Schnitt unserer Spieler in der Halle -----
 function spielStatistik(alleSpiele, berichte, ergebnisse) {
   // Spielort jedes Berichts über das passende Spiel (Mannschaft, Spieltag, Saison)
@@ -1671,6 +1732,7 @@ async function spiele() {
   if (S.sub.aufst === 'taktik') return taktik();
   if (S.sub.aufst === 'abwesenheit') return geheZu('profil', { aufst: 'spieltag', profil: 'abwesenheit' });   // alter Reiter
   const { spiele: alleSpiele, orte, auf, fahrten } = await ladeSpiele();
+  await ladeTicker(alleSpiele);
   const gewaehlt = S.sub.spiel && alleSpiele.find(s => s.id === S.sub.spiel);
   if (gewaehlt?.anpfiff) { S.sub.saison = saisonVon(gewaehlt.anpfiff); S.sub.spieltag = gewaehlt.spieltag; }
   const sw = saisonAuswahl(alleSpiele.map(s => s.anpfiff));
@@ -1700,6 +1762,7 @@ async function spiele() {
   const statistik = spielStatistik(alleSpiele, berAlle, ergAlle);
   const jetzt = Date.now(), spieltage = spieltagDaten(spListe, sw.saison, st);
   const berichtZu = s => berAlle.find(b => b.mannschaft === s.mannschaft && b.spieltag === s.spieltag && s.anpfiff && inSaison(b.datum, saisonVon(s.anpfiff)));
+  zeigeTicker(tagSpiele.filter(s => !berichtZu(s)));
   const freiePlaetze = s => angebote.filter(a => a.spiel_id === s.id).reduce((n, a) => n + a.plaetze - mitfahrer.filter(x => x.spiel_id === s.id && x.fahrer_id === a.fahrer_id).length, 0);
   const leuteVon = s => auf.filter(a => a.spiel_id === s.id).sort((a, b) => a.position - b.position);
   const stand = tagSpiele.some(s => s.anpfiff && new Date(s.anpfiff) > jetzt)
@@ -1726,18 +1789,19 @@ async function spiele() {
       hin ? rz(`Hinspiel ${zahl1(hin.mp_wir)}:${zahl1(hin.mp_gegner)} ${ERG_WORT[spielAusgang(hin)] ?? ''}`, { sym: 'balken', unter: hin.holz_wir ? `${hin.holz_wir}${hin.holz_gegner ? ` zu ${hin.holz_gegner}` : ''} Holz` : '', ziel: zu('schnitt', { schnitt: 'ergebnisse', bericht: hin.id }) }) : '',
       !s.heim && !vorbei ? rz('Taktik', { sym: 'regler', unter: 'Aufstellungen durchrechnen', ziel: zu('spiele', { aufst: 'taktik', tk: { spiel: s.id, club: null, zettel: [], kader: null, wahl: null } }) }) : ''].join('');
     return `${seitenkopf('', `Spieltag ${st}`, 'spiele', { aufst: 'spieltag', spiel: null, bearbeite: null, spielForm: null, fahrer: null })}
-      <div class="kopfteil paarfeld"><div class="paarung">${s.heim ? wir : sie}<span class="pm"><b>${s.anpfiff ? fZeit(s.anpfiff) : '–'}</b><small>${s.anpfiff ? `${wochentag(s.anpfiff).slice(0, 2)}, ${tagMonat(s.anpfiff)}` : 'Zeit offen'}</small></span>${s.heim ? sie : wir}</div>
-        <div class="pfakten">${fakten.map(([w, t]) => `<span><b>${w}</b><small>${t}</small></span>`).join('')}</div>${deinSpiel ? meinStandHtml({ saison: sw.saison, st, spiele: tagSpiele, auf, row: rueckListe.find(r => r.profile_id === S.ich.id), fuerTag: berlinIso(s.anpfiff), nurSpiel: s.id }) : ''}</div>
+      <div class="kopfteil paarfeld"><div class="paarung">${s.heim ? wir : sie}${ticker(s) ? tick('mitte', s, 'span', 'pm') : `<span class="pm"><b>${s.anpfiff ? fZeit(s.anpfiff) : '–'}</b><small>${s.anpfiff ? `${wochentag(s.anpfiff).slice(0, 2)}, ${tagMonat(s.anpfiff)}` : 'Zeit offen'}</small></span>`}${s.heim ? sie : wir}</div>
+        ${ticker(s) ? tick('fakten', s, 'div', 'pfakten') : `<div class="pfakten">${fakten.map(([w, t]) => `<span><b>${w}</b><small>${t}</small></span>`).join('')}</div>`}${deinSpiel ? meinStandHtml({ saison: sw.saison, st, spiele: tagSpiele, auf, row: rueckListe.find(r => r.profile_id === S.ich.id), fuerTag: berlinIso(s.anpfiff), nurSpiel: s.id }) : ''}</div>
       ${s.hinweis ? `<p class="ab hinweisz">${symbol('info')}${esc(s.hinweis)}</p>` : ''}${lage ? `<section class="ab">${verkehrHtml(lage, o)}</section>` : ''}
       ${bearbeiten ? ab(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, aufstellungEditor(s, leute, rueckMitStandard(rueckListe, s.anpfiff ? berlinIso(s.anpfiff) : null)), { klasse: 'polster' })
-        : ab('Aufstellung', leute.length ? `<ol class="aufst">${leute.map(mann).join('')}</ol>` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: leute.length ? 'letzte 3 Ergebnisse' : '' })}
+        : ticker(s) ? ab('Duelle', tick('duelle', s), { rechts: 'Holz', klasse: 'duelle' }) : ab('Aufstellung', leute.length ? `<ol class="aufst">${leute.map(mann).join('')}</ol>` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: leute.length ? 'letzte 3 Ergebnisse' : '' })}
       ${s.heim ? '' : ab('Mitfahren', mitfahrBlock(s, angS, mitS))}
       ${ab('', links)}
       ${statistik(s, leute)}
       ${s.heim ? '' : fahrerS.length && !sportleitung() ? ab('', rz(`Gefahren ${fahrerS.length === 1 ? 'ist' : 'sind'} ${esc(fahrerS.map(id => person(id)?.vorname ?? '?').join(', '))}`, { sym: 'auto' })) : ''}
       ${sportleitung() && !bearbeiten ? `${ab('Für Vorstand und Sportwarte', `${rz(leute.length ? 'Aufstellung ändern' : 'Aufstellung eintragen', { sym: 'liste', ziel: `data-bearb="${s.id}"` })}
         ${s.heim ? '' : fahrerBlock(s, o, fahrerS, angS.map(x => x.fahrer_id))}
-        <details class="klappz" id="spielFormBox" ${S.sub.spielForm?.id === s.id ? 'open' : ''}><summary>${symbol('regler', 'l')}Gegner, Zeit oder Ort ändern</summary>${spielFormular(s, orte, st)}</details>`)}` : ''}`;
+        <details class="klappz" id="spielFormBox" ${S.sub.spielForm?.id === s.id ? 'open' : ''}><summary>${symbol('regler', 'l')}Gegner, Zeit oder Ort ändern</summary>${spielFormular(s, orte, st)}</details>
+        ${s.heim && (!vorbei || imFenster([s]).length) ? '<details class="klappz" id="streamBox"><summary>' + symbol('link', 'l') + 'Liveticker: Streaming-PC verbinden</summary><div id="streamInhalt"></div></details>' : ''}`)}` : ''}`;
   };
 
   // ----- Der Spieltag im Überblick -----
@@ -1748,8 +1812,8 @@ async function spiele() {
     return `<button type="button" class="spielz" ${b ? zu('schnitt', { schnitt: 'ergebnisse', bericht: b.id, berichtVon: 'spiele' }) : zu('spiele', { aufst: 'spieltag', spiel: s.id })}>
       <span class="zeit">${b ? ergZahl(b) : `<b>${s.anpfiff ? fZeit(s.anpfiff) : '–'}</b>`}<small class="${s.heim ? 'heim' : ''}">${s.heim ? 'Heim' : 'Auswärts'}</small></span>
       <span class="t"><span class="tm">${MANNSCHAFTEN[s.mannschaft]}${deins ? ` <i class="marke du">${deins}</i>` : ''}</span><b>${wieder(s.gegner)}</b>
-        <small>${b ? (b.holz_wir ? `${b.holz_wir}${b.holz_gegner ? ` zu ${b.holz_gegner}` : ''} Holz` : ERG_WORT[spielAusgang(b)] ?? '') : `${treffText(s, o)}${s.heim ? ' Kegelstüble' : o ? ' an der Halle' : ''}`}</small>
-        ${b ? '' : `<span class="wer">${stamm.length ? `${stamm.map(nachname).join(', ')}${ersatz.length ? `, Ersatz ${ersatz.map(nachname).join(', ')}` : ''}` : vorbei ? 'Der Spielbericht fehlt noch' : 'Aufstellung folgt noch'}</span>`}
+        ${ticker(s) ? tick('zeile', s, 'span') : `<small>${b ? (b.holz_wir ? `${b.holz_wir}${b.holz_gegner ? ` zu ${b.holz_gegner}` : ''} Holz` : ERG_WORT[spielAusgang(b)] ?? '') : `${treffText(s, o)}${s.heim ? ' Kegelstüble' : o ? ' an der Halle' : ''}`}</small>`}
+        ${b || ticker(s) ? '' : `<span class="wer">${stamm.length ? `${stamm.map(nachname).join(', ')}${ersatz.length ? `, Ersatz ${ersatz.map(nachname).join(', ')}` : ''}` : vorbei ? 'Der Spielbericht fehlt noch' : 'Aufstellung folgt noch'}</span>`}
         ${s.hinweis && !b ? `<span class="wer">${esc(s.hinweis)}</span>` : ''}
         ${lage?.stau ? `<span class="fahrt stau">${symbol('warnung')}Stau, ${lage.mehr} Minuten länger${lage.frueher ? `, Abfahrt ${fZeit(lage.neu)}` : ''}</span>` : frei > 0 && !vorbei ? `<span class="fahrt">${symbol('auto')}Noch ${frei === 1 ? 'ein Platz' : `${frei} Plätze`} frei</span>` : ''}</span>
       ${gegnerBild(s.gegner, 40)}</button>`;
@@ -1772,6 +1836,7 @@ async function spiele() {
   if (!offenes) S.sub.spiel = null;
   zeigeFuer('spiele')(offenes ? await spielSeite(offenes) : uebersicht());
 
+  bindeStreamPc();
   bindeSaison(spiele);
   bindeDoch(spiele);
   bindePdf('pdfAufst', async () => {
