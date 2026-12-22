@@ -1,8 +1,8 @@
 // Service Worker: Offline-Grundgerüst und Push-Nachrichten
-const CACHE = 'skc-v147';
+const CACHE = 'skc-v148';
 const V = CACHE.slice(5);
 // Module mit Versionsnummer: Sonst liefert der Service Worker der alten Version beim ersten Öffnen nach einem Update alte Module zur neuen js/app.js, und die App startet nicht
-const MODULE = ['app', 'logic', 'design', 'config', 'spielbericht', 'pdf', 'taktik', 'ligaliste', 'ligatabelle', 'historie', 'feste'].map(m => `./js/${m}.js?v=${V}`);
+const MODULE = ['app', 'logic', 'design', 'config', 'spielbericht', 'pdf', 'taktik', 'ligaliste', 'ligatabelle', 'historie', 'feste', 'liveticker'].map(m => `./js/${m}.js?v=${V}`);
 const DATEIEN = ['./', './index.html', `./css/app.css?v=${V}`, './css/app.css', './js/supabase.js', ...MODULE, './manifest.webmanifest', './icons/icon-192.png', './css/fonts/anton.woff2', './css/fonts/inter.woff2'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
