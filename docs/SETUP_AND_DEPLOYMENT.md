@@ -17,7 +17,7 @@ Abweichungen von `ANLEITUNG.md`: Region ist nicht Frankfurt, sondern eu-north-1 
 ## Deployment der App (heute)
 
 1. Datei ändern (in der Praxis über Claude Code mit Commit auf `main`).
-2. In `index.html` die beiden `?v=` und in `sw.js` `CACHE = 'skc-vNNN'` hochzählen, sonst bekommen installierte Apps das Update nicht zuverlässig [C].
+2. Version erhöhen mit `node tools/version.mjs` (setzt `?v=` in `index.html`, `js/app.js`, `js/logic.js` und `CACHE` in `sw.js`), sonst bekommen installierte Apps das Update nicht zuverlässig [C].
 3. Push auf `main` → GitHub Pages veröffentlicht nach ca. 1–2 Minuten [D].
 4. Die App zeigt „Neue Version verfügbar“ [C].
 

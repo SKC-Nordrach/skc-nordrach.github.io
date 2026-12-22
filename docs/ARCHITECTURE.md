@@ -33,7 +33,7 @@ Stand: 18.12.2026, Commit `0f89920` (v126). Kennzeichnung [C]/[L]/[T]/[D]/[?] wi
 
 ## Frontend
 
-Technik [C]: Vanilla JavaScript als ES-Module, kein Framework, kein Bundler, kein TypeScript. Versionierung über Query-Parameter `?v=126` in `index.html` und Cache-Name `skc-v126` in `sw.js`; beide müssen bei jedem Release von Hand hochgezählt werden.
+Technik [C]: Vanilla JavaScript als ES-Module, kein Framework, kein Bundler, kein TypeScript. Versionierung über den Query-Parameter `?v=…` in `index.html` und (seit v145) an allen Importen eigener Module sowie über den Cache-Namen `skc-v…` in `sw.js`; `node tools/version.mjs` erhöht alle Stellen gemeinsam, ein Test prüft sie. Ohne Versionsnummer an den Importen lieferte der alte Service Worker beim ersten Öffnen nach einem Update alte Module zur neuen `app.js`.
 
 Aufbau von `js/app.js` [C]:
 

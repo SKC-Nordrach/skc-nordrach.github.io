@@ -74,7 +74,7 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 3. **Settings → Pages**: Bei Source **„Deploy from a branch“** wählen, Branch **main** und Ordner **/(root)**, dann **Save**.
 4. Nach 1 bis 2 Minuten läuft die App unter `https://<organisation>.github.io` (beim SKC https://skc-nordrach.github.io), bei einem anderen Repository-Namen unter `https://<organisation>.github.io/<name>/`. Diese Adresse in Schritt 4.2 als Site URL eintragen.
 
-Änderungen laufen beim SKC über einen eigenen Branch und einen Pull Request. Die automatische Prüfung („Prüfen“, `.github/workflows/pruefen.yml`) testet Syntax und Rechenlogik; erst nach dem Zusammenführen in `main` ist die Änderung nach 1 bis 2 Minuten live. Bei jeder Änderung an Dateien der App die Version erhöhen, mit `node tools/version.mjs` (setzt `?v=…` an zwei Stellen in `index.html` und `CACHE` in `sw.js` gemeinsam). Die automatische Prüfung schlägt fehl, wenn die drei Stellen voneinander abweichen.
+Änderungen laufen beim SKC über einen eigenen Branch und einen Pull Request. Die automatische Prüfung („Prüfen“, `.github/workflows/pruefen.yml`) testet Syntax und Rechenlogik; erst nach dem Zusammenführen in `main` ist die Änderung nach 1 bis 2 Minuten live. Bei jeder Änderung an Dateien der App die Version erhöhen, mit `node tools/version.mjs` (setzt `?v=…` in `index.html`, in den Importen von `js/app.js` und `js/logic.js` und `CACHE` in `sw.js` gemeinsam). Die automatische Prüfung schlägt fehl, wenn die Stellen voneinander abweichen oder ein eigenes Modul ohne Versionsnummer geladen wird; sonst würde die App beim ersten Öffnen nach einem Update nicht starten.
 
 ## 8. Loslegen
 
