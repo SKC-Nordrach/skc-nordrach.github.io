@@ -2468,7 +2468,6 @@ async function ergebnisAnsicht(kopf, saison, erg, nurRekorde = false) {
   }).join('');
 
   // Rekorde
-  // Rekorde
   const gew = erg.filter(e => e.gewertet);
   const top = (arr, f, n = 3, asc = false) => arr.slice().sort((a, b) => asc ? f(a) - f(b) : f(b) - f(a)).slice(0, n);
   const platz = (i, titel, unter, wert) => `<div class="rz"><span class="lnr">${i + 1}</span><span class="t"><b>${titel}</b><small>${unter}</small></span><b class="wert">${wert}</b></div>`;
