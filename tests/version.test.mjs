@@ -31,3 +31,19 @@ test('Alle eigenen Module werden mit Versionsnummer geladen', () => {
     assert.ok(index.includes(`js/${m}.js?v=`), `index.html: ${m} wird nicht mit Versionsnummer vorausgeladen`);
   }
 });
+
+// Fehlt ein importierter Name im Modul, startet die App nicht. Die Syntaxprüfung merkt das nicht.
+test('Alle importierten Namen gibt es in den Modulen', () => {
+  const exporte = m => { const t = text(`js/${m}.js`); return new Set([
+    ...[...t.matchAll(/^export\s+(?:async\s+)?(?:function\*?|class)\s+(\w+)/gm)].map(x => x[1]),
+    ...[...t.matchAll(/^export\s+(?:const|let)\s+([^\n]+)/gm)].flatMap(([, zeile]) => [...zeile.matchAll(/(?:^|[,\s])(\w+)\s*=(?![=>])/g)].map(x => x[1]))]); };
+  let n = 0;
+  for (const datei of readdirSync(new URL('../js/', import.meta.url)).filter(d => d.endsWith('.js') && d !== 'supabase.js')) {
+    for (const [, namen, modul] of text(`js/${datei}`).matchAll(/^import\s*\{([^}]+)\}\s*from\s+'\.\/(\w+)\.js/gm)) {
+      if (modul === 'supabase') continue;
+      const da = exporte(modul);
+      for (const name of namen.split(',').map(x => x.trim().split(/\s+as\s+/)[0]).filter(Boolean)) { n++; assert.ok(da.has(name), `js/${datei}: ${modul}.js exportiert kein ${name}`); }
+    }
+  }
+  assert.ok(n > 50, `nur ${n} Namen geprüft`);
+});

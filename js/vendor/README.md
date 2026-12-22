@@ -11,3 +11,5 @@ Alle Dateien sind unverändert und byte-gleich mit den Dateien, die vorher gelad
 | `xlsx.mjs` | SheetJS Community Edition (Excel-Export) | 0.20.3 | cdn.sheetjs.com | Apache-2.0 (siehe Kopf der Datei) |
 
 Aktualisieren: neue Version herunterladen, Datei ersetzen, Versionsnummer hier eintragen, App-Version (`?v=` in `index.html`, `CACHE` in `sw.js`) hochzählen.
+
+`js/pdf.js` misst Tabellen vor dem Zeichnen mit `window.__createTable` aus jsPDF-AutoTable aus. Bei einer neuen Version prüfen, ob es die Funktion noch gibt.
