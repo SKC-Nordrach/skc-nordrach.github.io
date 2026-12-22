@@ -4,7 +4,7 @@ const hier = pfad => new URL(pfad, import.meta.url).href;
 const SKRIPTE = [hier('./vendor/jspdf.umd.min.js'), hier('./vendor/jspdf.plugin.autotable.min.js')];
 const SCHRIFTEN = [['Anton', 'normal', hier('../css/fonts/anton.ttf')], ['Inter', 'normal', hier('../css/fonts/inter-400.ttf')], ['Inter', 'bold', hier('../css/fonts/inter-700.ttf')]];
 const NAVY = [10, 31, 68], BLAU = [21, 70, 216], ORANGE = [255, 106, 19], GRAU = [91, 100, 114], HELL = [242, 244, 247], LINIE = [200, 206, 217], AUFNAVY = [207, 216, 232], WEISS = [255, 255, 255];
-const RAND = 10, OBEN = 41, OBEN2 = 20, UNTEN = 16, ABSTAND = 8;   // mm: Seitenrand, Beginn auf Seite 1 und auf Folgeseiten, Platz für die Fußzeile, Luft zwischen zwei Blöcken
+const RAND = 10, OBEN = 41, OBEN2 = 20, UNTEN = 16;   // mm: Seitenrand, Beginn auf Seite 1 und auf Folgeseiten, Platz für die Fußzeile
 export const KASTEN = '☐';   // Tabellenzelle mit einem Kästchen zum Abhaken auf Papier
 let geladen = null;
 
@@ -34,6 +34,7 @@ async function laden() {
 }
 
 const breite = doc => doc.internal.pageSize.getWidth(), hoehe = doc => doc.internal.pageSize.getHeight();
+const abstand = doc => 4.4 + 2.1 * doc.__luft;   // Luft zwischen zwei Blöcken, wird mit den Zeilen enger
 const flaeche = (doc, farbe, x, y, b, h, rund = 0) => { doc.setFillColor(...farbe); doc.roundedRect(x, y, b, h, rund, rund, 'F'); };
 const linie = (doc, x1, x2, y, farbe = LINIE, dicke = 0.2) => { doc.setDrawColor(...farbe); doc.setLineWidth(dicke); doc.line(x1, y, x2, y); };
 const setzeBild = (doc, b, x, y, g) => doc.addImage(b.daten, 'PNG', x, y, g, g, b.name, 'FAST');
@@ -112,19 +113,19 @@ export function ueberschrift(doc, t, rechts = '') {
 }
 export function absatz(doc, t) {
   const z = umbruch(doc, t, breite(doc) - 2 * RAND, { size: 10 }); platz(doc, z.length * 4.8);
-  schrift(doc, { size: 10 }); doc.text(z, RAND, doc.__y + 3.6, { lineHeightFactor: 1.36 }); doc.__y += z.length * 4.8 + ABSTAND - 2;
+  schrift(doc, { size: 10 }); doc.text(z, RAND, doc.__y + 3.6, { lineHeightFactor: 1.36 }); doc.__y += z.length * 4.8 + abstand(doc) - 2;
 }
 // Kleine graue Erklärung
 const hinweisHoehe = (doc, t) => umbruch(doc, t, breite(doc) - 2 * RAND, { size: 8.5 }).length * 4 + 1;
 function hinweis(doc, t) {
   platz(doc, hinweisHoehe(doc, t));
-  const z = umbruch(doc, t, breite(doc) - 2 * RAND, { size: 8.5, farbe: GRAU }); doc.text(z, RAND, doc.__y + 3, { lineHeightFactor: 1.33 }); doc.__y += z.length * 4 + ABSTAND - 1;
+  const z = umbruch(doc, t, breite(doc) - 2 * RAND, { size: 8.5, farbe: GRAU }); doc.text(z, RAND, doc.__y + 3, { lineHeightFactor: 1.33 }); doc.__y += z.length * 4 + abstand(doc) - 1;
 }
 // Große Zahlen nebeneinander, darunter klein, was sie bedeuten: [['115,75 €', 'noch offen'], …]
 export function kennzahlen(doc, werte) {
   const b = (breite(doc) - 2 * RAND) / werte.length;
   werte.forEach(([zahl, was], i) => { titel(doc, zahl, RAND + i * b, doc.__y + 8.4, { size: 25, max: b - 4 }); text(doc, was, RAND + i * b, doc.__y + 13.6, { size: 9.5, farbe: GRAU, max: b - 4 }); });
-  doc.__y += 14 + ABSTAND;
+  doc.__y += 14 + abstand(doc);
 }
 // Angaben untereinander: links klein, was es ist, rechts fett der Wert; darunter freier Text
 export function angaben(doc, paare, frei = '') {
@@ -134,7 +135,7 @@ export function angaben(doc, paare, frei = '') {
     text(doc, was, RAND, doc.__y + 4, { size: 10, farbe: GRAU }); schrift(doc, { size: 11.5, fett: true }); doc.text(z, RAND + 28, doc.__y + 4, { lineHeightFactor: 1.25 });
     doc.__y += z.length * 5.1 + 1.7;
   }
-  if (frei) { doc.__y += 1.5; absatz(doc, frei); } else doc.__y += ABSTAND - 3;
+  if (frei) { doc.__y += 1.5; absatz(doc, frei); } else doc.__y += abstand(doc) - 3;
 }
 
 // Tabelle: Linien nur waagrecht, Überschriften und Summen stehen so wie ihre Spalte.
@@ -170,7 +171,7 @@ export function tabelle(doc, { titel: t = '', rechts = '', spalten, zeilen, koep
   if (eng(rest) >= 0.9) luft = eng(rest);
   if (t) ueberschrift(doc, t, rechts);
   doc.autoTable({ ...optionen(luft), startY: doc.__y });
-  doc.__y = doc.lastAutoTable.finalY + (h ? 2 : ABSTAND);
+  doc.__y = doc.lastAutoTable.finalY + (h ? 2 : abstand(doc));
   if (h) hinweis(doc, h);
 }
 // Kurze Paare „Name, Wert“ platzsparend in mehreren Spalten, Reihenfolge von oben nach unten

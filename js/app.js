@@ -1129,8 +1129,12 @@ function terminPdf(t, antworten) {
     kennzahlen(doc, [[personen, personen === 1 ? 'Person kommt' : 'Personen kommen'], [vielleicht.length, 'vielleicht'], [nein.length, 'abgesagt'], [offen.length, 'ohne Antwort']]);
     if (ja.length) tabelle(doc, { titel: 'Zusagen', spalten: [{ kopf: 'Nr.', breite: 12, rechts: true, grau: true }, { kopf: 'Name', breite: 62, fett: true }, { kopf: 'Personen', breite: 22, mitte: true }, { kopf: 'Kommentar' }],
       zeilen: ja.map((a, i) => [i + 1, nm(a), a.personen, a.kommentar]) });
-    for (const [was, l] of [['Vielleicht', vielleicht], ['Abgesagt', nein]]) if (l.length) tabelle(doc, { titel: was, spalten: [{ kopf: 'Name', breite: 74, fett: true }, { kopf: 'Kommentar' }], zeilen: l.map(a => [nm(a), a.kommentar]) });
-    if (offen.length) { ueberschrift(doc, 'Noch ohne Antwort'); absatz(doc, offen.join(', ')); }
+    // Listen ohne Kommentar brauchen keine Tabelle, da reichen die Namen
+    const namen = (was, l) => { if (l.length) { ueberschrift(doc, was); absatz(doc, l.join(', ')); } };
+    for (const [was, l] of [['Vielleicht', vielleicht], ['Abgesagt', nein]]) {
+      if (l.some(a => a.kommentar)) tabelle(doc, { titel: was, spalten: [{ kopf: 'Name', breite: 74, fett: true }, { kopf: 'Kommentar' }], zeilen: l.map(a => [nm(a), a.kommentar]) }); else namen(was, l.map(nm));
+    }
+    namen('Noch ohne Antwort', offen);
   });
 }
 
@@ -4323,11 +4327,11 @@ async function jhvBericht(saison) {
     let nr = 0; const kapitel = t => `${++nr}. ${t}`, ohne = (t, satz) => { ueberschrift(doc, kapitel(t)); absatz(doc, satz); }, zahlen = l => l.map(([kopf, breite]) => ({ kopf, breite, rechts: true })), platzNr = { kopf: 'Platz', breite: 14, rechts: true, grau: true };
     tabelle(doc, { titel: kapitel('Mannschaften'), spalten: [{ kopf: 'Mannschaft', breite: 23, fett: true }, { kopf: 'Liga' }, ...zahlen([['Spiele', 15], ['Siege', 14], ['Remis', 14], ['Niederl.', 17], ['Mannschafts-\npunkte', 25], ['Ø Holz', 16], ['Tabellen-\npunkte', 19]]), { kopf: 'Platz', breite: 13, rechts: true, fett: true }], zeilen: mannschaften,
       hinweis: `${stand}Alle Zahlen in diesem Bericht stammen aus der Vereins-App. Spiele zählen nur, wenn der Spielbericht hochgeladen ist.` });
-    if (hoechste.length) tabelle(doc, { titel: 'Höchstes Ergebnis je Mannschaft', spalten: [{ breite: 23, fett: true }, { breite: 24, fett: true }, {}, { breite: 34, rechts: true, grau: true }], zeilen: hoechste.map(b => [MANNSCHAFTEN[b.mannschaft], `${b.holz_wir} Holz`, `${b.heim ? 'gegen' : 'bei'} ${b.gegner}`, am(b.datum)]) });
     tabelle(doc, { titel: kapitel('Schnittliste'), rechts: 'nur gewertete Spiele', spalten: [platzNr, { kopf: 'Name', fett: true }, { kopf: 'Mannschaft', breite: 26 }, ...zahlen([['Spiele', 16], ['Fehlwürfe', 21], ['Heim', 20], ['Auswärts', 20]]), { kopf: 'Gesamt', breite: 20, rechts: true, fett: true }],
       zeilen: liste.map((z, i) => [i + 1, schoenerName(z.name), MANNSCHAFTEN[z.mannschaft] ?? '', z.gesamt.spiele, wert(z.gesamt, 'fw'), wert(z.heim), wert(z.auswaerts), wert(z.gesamt)]) });
-    if (top.length) tabelle(doc, { titel: kapitel('Beste Einzelergebnisse'), groesse: 9, spalten: [platzNr, { kopf: 'Name', breite: 37, fett: true }, { kopf: 'Mannschaft', breite: 21 }, { kopf: 'Spiel' }, { kopf: 'Datum', breite: 27 }, ...zahlen([['Volle', 13], ['Abräumen', 19]]), { kopf: 'Holz', breite: 12, rechts: true, fett: true }],
+    if (top.length) tabelle(doc, { titel: kapitel('Beste Ergebnisse'), groesse: 9, spalten: [platzNr, { kopf: 'Name', breite: 37, fett: true }, { kopf: 'Mannschaft', breite: 21 }, { kopf: 'Spiel' }, { kopf: 'Datum', breite: 27 }, ...zahlen([['Volle', 13], ['Abräumen', 19]]), { kopf: 'Holz', breite: 12, rechts: true, fett: true }],
       zeilen: top.map((e, i) => [i + 1, schoenerName(e.name), MANNSCHAFTEN[e.mannschaft] ?? '', `${e.heim ? 'gegen' : 'bei'} ${e.gegner}`, am(e.datum), e.volle, e.abr, e.ges]) });
+    if (hoechste.length) tabelle(doc, { titel: 'Höchstes Ergebnis je Mannschaft', spalten: [{ breite: 23, fett: true }, { breite: 24, fett: true }, {}, { breite: 34, rechts: true, grau: true }], zeilen: hoechste.map(b => [MANNSCHAFTEN[b.mannschaft], `${b.holz_wir} Holz`, `${b.heim ? 'gegen' : 'bei'} ${b.gegner}`, am(b.datum)]) });
     if (train.length) namensliste(doc, { titel: kapitel('Training'), rechts: `${abende} ${abende === 1 ? 'Trainingsabend' : 'Trainingsabende'}, ${train.length} Teilnahmen laut Umfrage`, eintraege: zaehle(train.map(t => nn(t.profile_id))) });
     else ohne('Training', 'In dieser Saison hat sich noch niemand zum Training eingetragen.');
     if (eins.length) {
