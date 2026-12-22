@@ -163,6 +163,7 @@ form > .btn, form > .knopfzeile { margin-top: 16px; } form > p, .btn + p.klein {
 .text.kurz { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .reaktionen { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .reak { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 13px; border: 0; border-radius: 20px; background: var(--bg); font-size: 16px; } .reak i { font-size: 15px; font-style: normal; font-weight: 700; color: var(--grau); } .reak i:empty { display: none; }
+.reakwer { margin-top: 6px; font-size: 15px; line-height: 1.4; color: var(--grau); overflow-wrap: break-word; hyphens: none; } .reakwer + .reakwer { margin-top: 2px; } .reakwer .link { margin: -10px 0; padding: 10px 0; font-size: 15px; }
 .reak.an { background: var(--tint); } .reak.an i { color: var(--tinttext); } .reak.plus { color: var(--grau); }
 details.mehr { position: absolute; top: 4px; right: 0; z-index: 2; } .karte > details.mehr { right: var(--rand); top: 10px; } .mehr > summary { display: grid; place-items: center; width: 44px; height: 40px; margin-right: -10px; font-weight: 700; letter-spacing: 1px; color: var(--grau); }
 .mehrmenue { position: absolute; right: 0; top: 40px; padding: 6px 16px; border: 1px solid var(--linie); border-radius: 12px; background: var(--karte); box-shadow: 0 6px 20px rgba(10, 31, 68, .18); white-space: nowrap; } .mehrmenue button { display: block; min-height: 44px; }

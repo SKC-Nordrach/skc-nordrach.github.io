@@ -84,7 +84,7 @@ const E = { '🏠': 'start', '🎳': 'kegel', '📋': 'liste', '📊': 'balken',
   '📥': 'laden', '📤': 'senden', '🔧': 'werkzeug', '🛠': 'werkzeug', '❔': 'frage', '🤔': 'frage', 'ℹ': 'info', '🎯': 'ziel', '🔄': 'neu', '🔁': 'neu', '📈': 'kurve', '🚗': 'auto', '👋': 'hand', '🗳': 'wahl', '📞': 'telefon',
   '🪄': 'zauber', '🏋': 'hantel', '🔍': 'lupe', '📍': 'ort', '✅': 'haken g', '✔': 'haken', '❌': 'kreuz r', '✕': 'kreuz' };
 const MUSTER = new RegExp(`(${Object.keys(E).join('|')})\\uFE0F?`, 'u');
-const AUSNAHME = '.text, .reak, option, textarea, script, style, pre, svg';
+const AUSNAHME = '.text, .reak, .reakwer, option, textarea, script, style, pre, svg';
 function tausche(knoten) {
   if (!MUSTER.test(knoten.data) || !knoten.parentElement || knoten.parentElement.closest(AUSNAHME)) return;
   const f = document.createDocumentFragment();
