@@ -1124,3 +1124,7 @@ nav button span svg { width: 26px; height: 26px; }
 .erinnerung { border-top: 1px solid var(--linie); border-bottom: 1px solid var(--linie); padding: 10px 0 2px; margin: 12px 0; }
 .erinnerung [hidden] { display: none; }
 .erinhinweis { margin: 4px 0 8px; }
+
+/* Hinweis „Push einschalten“ auf der Startseite */
+.pushkarte .knopfzeile { display: flex; gap: 8px; margin: 12px 0 6px; }
+.pushkarte .knopfzeile .btn { flex: 1; margin: 0; }
