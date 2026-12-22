@@ -775,6 +775,7 @@ async function news({ leise = false } = {}) {
     news();
   });
   start.binde();
+  bindePushHinweis();
   bindePdfFeld('pdfStart');
   bindeUmfragen(umfragen, stimmen);
   document.querySelectorAll('[data-zutermine]').forEach(b => b.onclick = () => { S.tab = 'einsatz'; S.sub.termine = 'termine'; S.sub.terminNeu = true; render(); });
@@ -950,7 +951,7 @@ function startHtml({ termine, antworten, tr, sp: { spiele: sp, orte, auf }, verf
     bindeTagKnoepfe(news);
   };
   // „Offen für dich“ steht ganz oben, damit Antworten ohne Suchen gehen
-  return { html: `${offen}${spielKarte}${rb ? rueckblickHtml(rb) : ''}${kacheln}`, binde };
+  return { html: `${offen}<div id="pushHinweis">${pushHinweisHtml()}</div>${spielKarte}${rb ? rueckblickHtml(rb) : ''}${kacheln}`, binde };
 }
 
 // ---------- Geburtstage und Jubiläen ----------
@@ -3695,7 +3696,45 @@ async function pushAn() {
 async function pushAus() {
   const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
   if (sub) { await sb.from('push_abos').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+  pushHinweisWeg();   // bewusst ausgeschaltet: auf der Startseite nicht wieder danach fragen
   toast('Push ausgeschaltet');
+}
+// Hinweis auf der Startseite für alle, die auf diesem Handy noch keine Push haben. „Nein danke“ blendet ihn auf dem Gerät dauerhaft aus.
+// pushLage: undefined = noch nicht geprüft, 'aus' = kann eingeschaltet werden, 'iphone' = App liegt nicht auf dem Home-Bildschirm, null = kein Hinweis
+const PUSH_WEG_KEY = 'skc-push-hinweis-weg';
+let pushLage;
+function pushHinweisWeg() { pushLage = null; try { localStorage.setItem(PUSH_WEG_KEY, '1'); } catch { /* privat */ } }
+async function pruefePushLage() {
+  try { if (localStorage.getItem(PUSH_WEG_KEY)) return null; } catch { return null; }
+  if (!['iPhone/iPad', 'Android'].includes(geraetKurz(navigator.userAgent))) return null;   // am PC nicht fragen
+  if (istIOS() && !installiert()) return 'iphone';
+  if (!('Notification' in window) || Notification.permission === 'denied') return null;
+  return await pushStatus() === 'aus' ? 'aus' : null;
+}
+function pushHinweisHtml() {
+  if (!pushLage || S.ansicht) return '';
+  return `<div class="karte pushkarte"><h3>🔔 Nichts mehr verpassen</h3>
+    <p>Dein Handy meldet sich, wenn du aufgestellt bist, die Trainingsumfrage startet oder noch eine Antwort von dir fehlt.</p>
+    ${pushLage === 'iphone' ? `<p>Auf dem iPhone muss die App dafür auf dem Home-Bildschirm liegen: In Safari auf <b>Teilen</b> tippen, dann auf <b>„Zum Home-Bildschirm“</b>. Danach die App dort öffnen.</p>
+      <div class="knopfzeile"><button class="btn zweit" id="pushNein">Hinweis ausblenden</button></div>`
+    : `<div class="knopfzeile"><button class="btn" id="pushJa">Einschalten</button><button class="btn zweit" id="pushNein">Nein danke</button></div>
+      <p class="klein grau">Später jederzeit unter Profil → Push-Benachrichtigungen.</p>`}</div>`;
+}
+async function bindePushHinweis() {
+  if (S.ansicht) return;
+  if (pushLage === undefined) {
+    pushLage = await pruefePushLage().catch(() => null);
+    const feld = $('#pushHinweis'); if (!feld) return;
+    feld.innerHTML = pushHinweisHtml();
+  }
+  const weg = () => { const feld = $('#pushHinweis'); if (feld) feld.innerHTML = ''; };
+  if ($('#pushNein')) $('#pushNein').onclick = () => { pushHinweisWeg(); weg(); };
+  if ($('#pushJa')) $('#pushJa').onclick = async e => {
+    e.target.disabled = true;
+    await pushAn().catch(err => toast(err.message, true));
+    pushLage = await pruefePushLage().catch(() => null);   // abgelehnt oder eingeschaltet: Hinweis verschwindet, sonst bleibt er stehen
+    if (pushLage) e.target.disabled = false; else weg();
+  };
 }
 
 // ---------- Mitglieder (eigener Bereich, für alle sichtbar; Bearbeiten nur Vorstand) ----------
