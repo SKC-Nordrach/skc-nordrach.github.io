@@ -84,6 +84,9 @@ function wendeThemaAn() {
 // Schriftgröße pro Gerät: normal, groß, sehr groß
 const SCHRIFT_KEY = 'skc-schrift';
 const schriftWahl = () => { try { return localStorage.getItem(SCHRIFT_KEY) || 'normal'; } catch { return 'normal'; } };
+const schriftGefragt = () => { try { return !!localStorage.getItem(SCHRIFT_KEY); } catch { return true; } };
+const setzeSchrift = w => { try { localStorage.setItem(SCHRIFT_KEY, w); } catch { /* privat */ } wendeSchriftAn(); };
+const SCHRIFTEN = [['normal', 'Normal'], ['gross', 'Groß'], ['sehrgross', 'Sehr groß']];
 const wendeSchriftAn = () => { document.documentElement.dataset.schrift = schriftWahl(); };
 wendeSchriftAn();
 wendeThemaAn();
@@ -268,7 +271,7 @@ function bindeAbsageForm(nachher) {
   }; });
   document.querySelectorAll('[data-absagezu]').forEach(b => b.onclick = () => { S.sub.absageFuer = null; S.sub.absageFest = null; nachher(); });
 }
-// Eigene Tagesknöpfe unter „Absage“: roter Knopf je Tag öffnet das Grund-Feld; ein abgesagter Tag wird zu „↩ … zurücknehmen“.
+// Eigene Tagesknöpfe: roter Knopf „Samstag absagen“ je Tag öffnet das Grund-Feld; ein abgesagter Tag wird zu „↩ … zurücknehmen“.
 // marken: kleine Markierungen eingeplant/abgesagt über den Knöpfen (bei Teilabsage)
 function tagKnoepfeHtml(saison, st, row, tage, marken = true) {
   const key = `${saison}|${st}|${S.ich.id}`;
@@ -277,8 +280,8 @@ function tagKnoepfeHtml(saison, st, row, tage, marken = true) {
   const weg = t => statusAm(row, t) === 'nein';
   const teil = tage.length > 1 && tage.some(weg) && !tage.every(weg);
   return `${marken && teil ? `<p class="tagmarken">${tage.map(t => weg(t) ? `<span class="tm nein">${tagKurz(t)} abgesagt</span>` : `<span class="tm ja">${tagKurz(t)} eingeplant</span>`).join('')}</p>` : ''}
-    <p class="tklabel">Absage</p>
-    <div class="tagknoepfe">${tage.map(t => `<button type="button" class="tk ${weg(t) ? 'zu' : 'weg'}${S.sub.absageFuer === key && S.sub.absageFest?.geklickt === t ? ' gewaehlt' : ''}" data-tagk="${key}|${t}" data-weg="${weg(t) ? 1 : ''}" ${daten}>${weg(t) ? `↩ ${wtag(t)} zurücknehmen` : wtag(t)}</button>`).join('')}</div>
+    <p class="tklabel">${tage.every(weg) ? 'Du kannst doch?' : 'Du kannst nicht?'}</p>
+    <div class="tagknoepfe">${tage.map(t => `<button type="button" class="tk ${weg(t) ? 'zu' : 'weg'}${S.sub.absageFuer === key && S.sub.absageFest?.geklickt === t ? ' gewaehlt' : ''}" data-tagk="${key}|${t}" data-weg="${weg(t) ? 1 : ''}" ${daten}>${weg(t) ? `↩ ${wtag(t)} zurücknehmen` : `${wtag(t)} absagen`}</button>`).join('')}</div>
     ${S.sub.absageFuer === key && S.sub.absageFest ? absageFormHtml(key, '', tage, S.sub.absageFest) : ''}`;
 }
 function bindeTagKnoepfe(nachher) {
@@ -395,8 +398,24 @@ async function starteApp(leise = false) {
   else if (S.tab === tab && !inBearbeitung()) { zeigeHinweis(); if (tab === 'news') news({ leise: true }).catch(() => {}); else zeigeAnsicht(); }
   else S.vorab = null;
   pruefeUpdate();
-  if (!S.ich.einfuehrung_gesehen && !S.ansicht) zeigeEinfuehrung();
+  const einfuehrung = () => { if (!S.ich.einfuehrung_gesehen) zeigeEinfuehrung(); };
+  if (!S.ansicht && !schriftGefragt()) frageSchrift(einfuehrung);
+  else if (!S.ich.einfuehrung_gesehen && !S.ansicht) zeigeEinfuehrung();
   else if (!S.ansicht && eigenerGeb() && !eigenerGeb().gefragt) frageGeburtstag();
+}
+// Schriftgröße einmal je Gerät fragen: gleich beim ersten Start, danach unter Profil → Darstellung
+function frageSchrift(danach = () => {}) {
+  if (document.querySelector('.einfuehrung')) return;
+  const el = document.createElement('div'); el.className = 'einfuehrung';
+  el.innerHTML = `<div class="einf-karte"><h2>Wie groß soll die Schrift sein?</h2>
+    <div class="schriftfrage">${SCHRIFTEN.map(([id, t]) => `<button type="button" data-schriftfrage="${id}" class="${schriftWahl() === id ? 'an' : ''}">${t}<span>Training am Dienstag</span></button>`).join('')}</div>
+    <p class="klein grau">Später änderbar unter Profil → Darstellung.</p>
+    <button class="btn voll" id="schriftFertig">Weiter</button></div>`;
+  document.body.appendChild(el);
+  el.querySelectorAll('[data-schriftfrage]').forEach(b => b.onclick = () => {
+    setzeSchrift(b.dataset.schriftfrage); el.querySelectorAll('[data-schriftfrage]').forEach(x => x.classList.toggle('an', x === b));
+  });
+  $('#schriftFertig').onclick = () => { setzeSchrift(schriftWahl()); el.remove(); danach(); };
 }
 // Einmal fragen, ob andere den schon eingetragenen Geburtstag sehen dürfen
 function frageGeburtstag() {
@@ -611,6 +630,28 @@ async function zeigeAnsicht() {
     console.error(e); inhalt(`<p class="fehlertext">Fehler: ${esc(e.message)}</p>`);
   }
 }
+// Zurück-Taste (Android) und Zurückwischen (iPhone): Jede geöffnete Seite wird im Verlauf gemerkt, „Zurück“ öffnet die vorige.
+// Je Reiter die Felder aus S.sub, die eine eigene Seite ausmachen, mit ihrer Vorgabe
+const WEGE = { training: { training: 'umfrage' }, spiele: { aufst: 'spieltag' }, schnitt: { schnitt: 'liste', spieler: null }, kasse: { kasse: 'konto' },
+  einsatz: { termine: 'uebersicht' }, profil: { profil: null }, mitglieder: { mitglied: null }, admin: { admin: null } };
+let ersterWeg = true, gehtZurueck = false;
+function wegMerken() {
+  if (gehtZurueck) return;
+  const weg = { tab: S.tab, sub: Object.fromEntries(Object.entries(WEGE[S.tab] ?? {}).map(([k, vorgabe]) => [k, S.sub[k] ?? vorgabe])) };
+  const key = JSON.stringify(weg), jetzt = history.state;
+  if (ersterWeg) { ersterWeg = false; history.replaceState({ weg, key }, ''); }
+  else if (jetzt?.key === key) return;
+  else if (jetzt?.vorher === key) { gehtZurueck = true; history.back(); }   // „‹ Profil“ u. Ä. führt auf die vorige Seite: kein neuer Eintrag
+  else history.pushState({ weg, key, vorher: jetzt?.key }, '');
+}
+window.addEventListener('popstate', e => {
+  if (gehtZurueck) { gehtZurueck = false; return; }   // Seite ist schon gezeichnet
+  const weg = e.state?.weg;
+  if (!weg || !S.ich?.freigegeben || !$('#inhalt')) return;
+  S.tab = weg.tab === 'admin' && !S.ich.admin ? 'news' : weg.tab;
+  Object.assign(S.sub, weg.sub, { absageFuer: null, absageFest: null });
+  render();
+});
 // Eine Seite, die erst nach dem Wechsel auf einen anderen Reiter fertig wird, darf dessen Inhalt nicht überschreiben
 const zeigeFuer = (...tabs) => html => { if (!tabs.includes(S.tab)) throw new Error(ABBRUCH); inhalt(html); };
 const inhalt = html => {
@@ -619,6 +660,7 @@ const inhalt = html => {
   if (wartet) { wartet = false; el.classList.remove('wartet'); scrollTo(0, 0); }
   const t = el.querySelector('.seitentitel');   // Überschrift von Unterseiten steht im orangen Balken
   if (t) { zeigeBalken(ohneSymbol(t.textContent), ''); t.remove(); } else zeigeBalken();
+  wegMerken();
 };
 // Oranger Balken unter der Kopfzeile: links der Bereich, rechts das Datum (auf der Startseite der nächste Spieltag)
 const tagText = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }).replace('.,', '');
@@ -1124,12 +1166,12 @@ async function training() {
       const ich = da.some(e => e.profile_id === S.ich.id);
       const voll = da.length >= MAX_PRO_UHRZEIT;
       const frei = MAX_PRO_UHRZEIT - da.length, angeboten = UHRZEITEN.includes(h);
-      const knopf = !offen ? '' : ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>` : meine.length || voll || !angeboten ? '' : `<button class="btn klein" data-ein="${h}">Eintragen</button>`;
+      const knopf = !offen ? '' : ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>` : voll || !angeboten ? '' : meine.length ? `<button class="btn zweit klein" data-wechsel="${h}">Hierher wechseln</button>` : `<button class="btn klein" data-ein="${h}">Eintragen</button>`;
       return `<div class="zeitzeile ${ich ? 'meins' : ''}">
         <div class="zeitkopf"><b>${h} Uhr</b><span class="badge ${voll ? 'rot' : 'gruen'}">${da.length}/${MAX_PRO_UHRZEIT}</span>${knopf}</div>
         ${da.length ? `<div class="wer platz">${da.map(e => `<span class="nm"><span>${nameP(e.profile_id)}</span>${vorstand() && e.profile_id !== S.ich.id && offen ? `<button class="x" data-raus="${e.id}" aria-label="entfernen">×</button>` : ''}</span>`).join('')}${'<span class="nm leerpl">frei</span>'.repeat(Math.max(0, frei))}</div>` : ''}</div>`;
     }).join('')}</div>`}
-    ${meine.length ? `<p class="klein mitte">Du bist eingetragen um ${meine.map(m => m.uhrzeit + ':00').join(' und ')} Uhr.${offen ? ' Pro Trainingstag geht nur eine Uhrzeit. Zum Wechseln erst austragen.' : ''}</p>` : ''}
+    ${meine.length ? `<p class="klein mitte">Du bist eingetragen um ${meine.map(m => m.uhrzeit + ':00').join(' und ')} Uhr.${offen ? ' Pro Trainingstag geht nur eine Uhrzeit.' : ''}</p>` : ''}
     ${ergebnisKarte ? '' : '<p class="klein mitte">Ergebnis nach dem Training eintragen: Reiter <button class="link" data-trsub="schnitt">Schnittliste</button></p>'}
     ${vorstand() ? trainingsplanHtml(tr, plan) : ''}
     ${statistikHtml}
@@ -1154,6 +1196,22 @@ async function training() {
   });
   document.querySelectorAll('[data-ein]').forEach(b => b.onclick = async () => {
     await pruef(sb.from('training').insert({ uhrzeit: +b.dataset.ein, profile_id: S.ich.id, datum: tag }), 'Eingetragen').catch(() => {});
+    training();
+  });
+  // Wechseln: austragen und neu eintragen; klappt das Eintragen nicht (gerade voll geworden), kommt der alte Platz zurück
+  document.querySelectorAll('[data-wechsel]').forEach(b => b.onclick = async () => {
+    const alt = meine[0].uhrzeit, neu = +b.dataset.wechsel, platz = uhrzeit => sb.from('training').insert({ uhrzeit, profile_id: S.ich.id, datum: tag });
+    document.querySelectorAll('[data-wechsel], [data-aus]').forEach(x => { x.disabled = true; });
+    const weg = await sb.from('training').delete().eq('datum', tag).eq('uhrzeit', alt).eq('profile_id', S.ich.id);
+    if (weg.error) toast(weg.error.message, true);
+    else {
+      const { error } = await platz(neu);
+      if (!error) toast(`Gewechselt auf ${neu} Uhr`, 'ok');
+      else {
+        const zurueck = await platz(alt);
+        toast(zurueck.error ? 'Wechsel nicht möglich. Bitte neu eintragen.' : `Wechsel nicht möglich. Du bleibst um ${alt} Uhr eingetragen.`, true);
+      }
+    }
     training();
   });
   document.querySelectorAll('[data-aus]').forEach(b => b.onclick = async () => {
@@ -1802,7 +1860,7 @@ function abwesenheitenKarte(abw, gruende = new Map()) {
   const zeile = a => `<div class="abwzeile"><span><strong>${a.profile_id === S.ich.id ? 'Du' : nameP(a.profile_id)}</strong> · ${zeitraum(a)}${gruende.get(a.id) ? ` <span class="grau">(${esc(gruende.get(a.id))})</span>` : ''}</span>
     ${a.profile_id === S.ich.id || sportleitung() ? `<button class="link rot" data-abwweg="${a.id}">löschen</button>` : ''}</div>`;
   return `<div class="karte abw"><h3>🏖️ Abwesenheiten${meine.length ? ' <span class="badge gruen">du bist eingetragen</span>' : ''}</h3>
-    <p class="klein">Urlaub, Krankheit o. Ä. einmal als Zeitraum eintragen: Für alle Spieltage darin bist du automatisch abgesagt. Löschen nimmt die Absagen wieder zurück.</p>
+    <p class="klein">Bist du länger weg, z. B. im Urlaub, trag den Zeitraum einmal ein. Für alle Spieltage darin bist du automatisch abgesagt. Löschen nimmt die Absagen wieder zurück.</p>
     ${abw.length ? abw.map(zeile).join('') : '<p class="klein grau">Niemand ist eingetragen.</p>'}
     <form id="abwForm" class="abwform">
       ${sportleitung() ? `<label>Wer<select name="pid">${personOptionen(S.ich.id, "– ich selbst –", null, spielend())}</select></label>` : ''}
@@ -4063,11 +4121,10 @@ async function profilSeite(seite) {
       <div class="umschalter">${[['auto', 'Automatisch'], ['hell', 'Hell'], ['dunkel', 'Dunkel']].map(([id, t]) => `<button data-themawahl="${id}" class="${themaWahl() === id ? 'an' : ''}">${t}</button>`).join('')}</div>
       <p class="klein grau">Automatisch folgt der Hell-/Dunkel-Einstellung deines Handys. Die Wahl gilt für dieses Gerät.</p></div>
       <div class="karte"><h3>Schriftgröße</h3>
-      <div class="umschalter">${[['normal', 'Normal'], ['gross', 'Groß'], ['sehrgross', 'Sehr groß']].map(([id, t]) => `<button data-schriftwahl="${id}" class="${schriftWahl() === id ? 'an' : ''}">${t}</button>`).join('')}</div>
+      <div class="umschalter">${SCHRIFTEN.map(([id, t]) => `<button data-schriftwahl="${id}" class="${schriftWahl() === id ? 'an' : ''}">${t}</button>`).join('')}</div>
       <p class="klein grau">Vergrößert die ganze App auf diesem Gerät.</p></div>`);
     document.querySelectorAll('[data-schriftwahl]').forEach(b => b.onclick = () => {
-      try { localStorage.setItem(SCHRIFT_KEY, b.dataset.schriftwahl); } catch { /* privat */ }
-      wendeSchriftAn(); document.querySelectorAll('[data-schriftwahl]').forEach(x => x.classList.toggle('an', x === b));
+      setzeSchrift(b.dataset.schriftwahl); document.querySelectorAll('[data-schriftwahl]').forEach(x => x.classList.toggle('an', x === b));
     });
     document.querySelectorAll('[data-themawahl]').forEach(b => b.onclick = () => {
       try { localStorage.setItem(THEMA_KEY, b.dataset.themawahl); } catch { /* privat */ }
