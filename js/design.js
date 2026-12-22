@@ -50,8 +50,32 @@ const P = {
   ort: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
   haken: '<path d="M4.5 12.5l5 5L19.5 7"/>',
   kreuz: '<path d="M6 6l12 12M18 6L6 18"/>',
+  rechts: '<path d="M9 5l7 7-7 7"/>',
+  links: '<path d="M15 5l-7 7 7 7"/>',
+  tasche: '<path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+  tuer: '<path d="M14 4H5v16h9M10 12h10.5M17 8l4 4-4 4"/>',
 };
 export const symbol = (n, klasse = '') => `<svg class="sym ${klasse}" viewBox="0 0 24 24" aria-hidden="true">${P[n] ?? ''}</svg>`;
+
+// ---------- Bausteine der Oberfläche (alle Texte kommen bereits maskiert) ----------
+const maske = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+// Ziel in der App: zu('schnitt', { schnitt: 'tabelle' }) öffnet beim Antippen Reiter und Unterseite (js/app.js, geheZu)
+export const zu = (tab, mit) => `data-zu="${tab}"${mit ? ` data-mit="${maske(JSON.stringify(mit))}"` : ''}`;
+// Weißer Abschnitt über die volle Breite; zahl: orange Zahl hinter der Überschrift
+export const ab = (titel, inhalt, { zahl = 0, rechts = '', klasse = '', attr = '' } = {}) => `<section class="ab ${klasse}" ${attr}>${titel
+  ? `<div class="abkopf"><h2>${titel}</h2>${zahl ? `<span class="zahl">${zahl}</span>` : ''}${rechts ? `<span class="rechts">${rechts}</span>` : ''}</div>` : ''}${inhalt}</section>`;
+// Eine Zeile: links Symbol oder Bild, Text, rechts Wert. Mit ziel (zu(…) oder eigene Attribute) oder href antippbar und mit Pfeil
+export function rz(titel, { sym = '', links = '', unter = '', rechts = '', ziel = '', href = '', klasse = '', pfeil = 'rechts' } = {}) {
+  const innen = `${links || (sym ? symbol(sym, 'l') : '')}<span class="t"><b>${titel}</b>${unter ? `<small>${unter}</small>` : ''}</span>${rechts}${(ziel || href) && pfeil ? symbol(pfeil, 'pf') : ''}`;
+  return href ? `<a class="rz ${klasse}" href="${href}" ${ziel}>${innen}</a>` : ziel ? `<button type="button" class="rz ${klasse}" ${ziel}>${innen}</button>` : `<div class="rz ${klasse}">${innen}</div>`;
+}
+// Oranger Balken „dein Stand“, überall gleich; art 'abgesagt' ist hell statt orange
+export const standBalken = (text, unter = '', { sym = 'haken', knopf = '', ziel = '', art = '', href = '' } = {}) => `<div class="meinstand ${art}">${symbol(sym)}<span class="t"><b>${text}</b>${unter ? `<small>${unter}</small>` : ''}</span>${
+  !knopf ? '' : href ? `<a class="sk" href="${href}" ${ziel}>${knopf}</a>` : `<button type="button" class="sk" ${ziel}>${knopf}</button>`}</div>`;
+// Kopf einer Unterseite: „‹ Verein“ und Überschrift (wandern beim Zeichnen in den dunklen Kopf)
+export const seitenkopf = (titel, zurueck, tab, mit) => `<button type="button" class="zurueck" ${zu(tab, mit)}>${symbol('links')}${zurueck}</button>${titel ? `<h1 class="seitentitel">${titel}</h1>` : ''}`;
+// Ein Kegel als Platzanzeige: 'belegt' gefüllt, 'du' eigener Platz (orange), 'frei' nur Umriss
+export const kegelBild = art => `<svg class="kg ${art}" viewBox="6.6 1.4 10.8 21.2" aria-hidden="true">${P.kegel}</svg>`;
 
 // Emojis in der Oberfläche werden zu Liniensymbolen. Nachrichtentexte, Reaktionen und Auswahllisten bleiben, wie sie sind.
 const E = { '🏠': 'start', '🎳': 'kegel', '📋': 'liste', '📊': 'balken', '💶': 'euro', '📅': 'kalender', '🗓': 'kalender', '👥': 'leute', '🤝': 'leute', '👤': 'person', '🛡': 'schild', '📲': 'handy', '📱': 'handy',

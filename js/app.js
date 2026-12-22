@@ -9,7 +9,7 @@ import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } fr
 const alterVon = geb => jahreImVerein(geb);
 import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js';
 import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js';
-import { symbol, symboleAn, ohneSymbol, paarung, gegnerLogo } from './design.js';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js';
 import { neuesPdf, tabelle, ueberschrift, absatz, speichern, titel, bild, NAVY, BLAU, GRAU, HELL, LINIE } from './pdf.js';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -163,7 +163,7 @@ async function pruef(res, ok) {
   if (ok) toast(ok, 'ok');
   return data;
 }
-// kat: Kategorie, die jeder unter 👤 → Push abschalten kann (ohne kat geht die Nachricht immer raus)
+// kat: Kategorie, die jeder unter Verein → Einstellungen → Push-Nachrichten abschalten kann (ohne kat geht die Nachricht immer raus)
 const PUSH_KATEGORIEN = [['training', 'Trainingsumfrage am Sonntag'], ['training_ergebnis', 'Erinnerung, das Trainingsergebnis einzutragen'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Erinnerung zum Zu-/Absagen (Montag)'],
   ['news', 'Nachrichten und Abstimmungen'], ['ergebnisse', 'Ergebnisse und Bestleistungen'], ['termine', 'Vereinstermine'], ['geburtstag', 'Geburtstage und Jubiläen']];
 // Push-Arten, die der Admin im Admin-Tab vereinsweit abschalten kann (einstellungen.push_aus)
@@ -180,10 +180,10 @@ const PUSH_ARTEN = [
 async function pushSchalterHtml() {
   if (!S.ich.admin) return '';
   const aus = new Set((await sb.from('einstellungen').select('wert').eq('schluessel', 'push_aus').maybeSingle()).data?.wert ?? []);
-  return `<details class="karte" id="pushSchalter" open><summary>🔔 Push-Arten vereinsweit${aus.size ? ` · ${aus.size} aus` : ''}</summary>
-    <p class="klein">Abgeschaltete Arten verschickt die App an niemanden mehr, egal was der Einzelne unter Profil → Push gewählt hat. Der Test-Push geht immer.</p>
-    ${PUSH_ARTEN.map(([g, l]) => `<p class="klein fett">${g}</p>${l.map(([k, t]) => `<div class="pushzeile"><label class="check"><input type="checkbox" data-pushart="${k}" ${aus.has(k) ? '' : 'checked'}> ${t}</label>${PUSH_MANUELL.includes(k) ? `<button type="button" class="btn zweit klein" data-pushjetzt="${k}">Jetzt senden</button>` : ''}</div>`).join('')}`).join('')}
-    <p class="klein">„Jetzt senden“ löst die automatische Nachricht sofort aus, mit dem Inhalt, den sie zur geplanten Zeit hätte, auch wenn sie oben abgeschaltet ist. Trainingsumfrage: für den nächsten Dienstag; Erinnerung: Spiele von morgen; Spieltags-Ansage: Spiele von heute.</p></details>`;
+  return `<div class="karte" id="pushSchalter">
+    <p class="klein">Abgeschaltete Arten verschickt die App an niemanden mehr, egal was der Einzelne in seinen Einstellungen gewählt hat. Der Test-Push geht immer.</p>
+    ${PUSH_ARTEN.map(([g, l]) => `<h3 class="abstand">${g}</h3>${l.map(([k, t]) => `<div class="pushzeile"><label class="check"><input type="checkbox" data-pushart="${k}" ${aus.has(k) ? '' : 'checked'}> ${t}</label>${PUSH_MANUELL.includes(k) ? `<button type="button" class="btn zweit klein" data-pushjetzt="${k}">Jetzt senden</button>` : ''}</div>`).join('')}`).join('')}
+    <p class="klein">„Jetzt senden“ löst die automatische Nachricht sofort aus, mit dem Inhalt, den sie zur geplanten Zeit hätte, auch wenn sie oben abgeschaltet ist. Trainingsumfrage: für den nächsten Dienstag; Erinnerung: Spiele von morgen; Spieltags-Ansage: Spiele von heute.</p></div>`;
 }
 const PUSH_MANUELL = ['training', 'erinnerung', 'rueckmeldung', 'spieltag', 'geburtstag', 'aufgaben'];
 function bindePushSchalter() {
@@ -201,7 +201,6 @@ function bindePushSchalter() {
   document.querySelectorAll('[data-pushart]').forEach(c => c.onchange = async () => {
     const aus = [...document.querySelectorAll('[data-pushart]')].filter(x => !x.checked).map(x => x.dataset.pushart);
     await pruef(sb.from('einstellungen').upsert({ schluessel: 'push_aus', wert: aus, geaendert: new Date().toISOString(), geaendert_von: S.ich.id }), c.checked ? 'Eingeschaltet' : 'Abgeschaltet');
-    const sum = $('#pushSchalter summary'); if (sum) sum.textContent = `🔔 Push-Arten vereinsweit${aus.length ? ` · ${aus.length} aus` : ''}`;
   });
 }
 // art: Push-Art (PUSH_ARTEN)
@@ -256,62 +255,71 @@ async function absagen(saison, spieltag, pid, grund, tag = null, alarmTag = null
   zwischenWeg('verfuegbarkeit');
   // Absage-Alarm: die Push-Funktion prüft selbst, ob er schon aufgestellt war
   funktion('push', { body: { typ: 'absage', saison, spieltag, profile_id: pid, ...(alarmTag ? { tag: alarmTag } : {}) } }).catch(() => {});
-  toast(tag ? `Für ${tagKurz(tag)} abgesagt` : 'Abgesagt'); return true;
+  toast(tag ? `Für ${wochentag(isoTag(tag))} abgesagt` : 'Abgesagt', 'ok'); return true;
 }
-// tage: Spieltage des Wochenendes; bei mehr als einem Tag wählt man, an welchem man nicht kann
-// fest: { tag, text, grund, alarm } aus den Tagesknöpfen, dann keine Auswahl, Grund ggf. vom ersten Tag vorbelegt
-const absageFormHtml = (key, wer = '', tage = [], fest = null) => `<form class="absageform" data-absage="${key}" data-alarm="${fest?.alarm ?? ''}">${fest ? `<p class="klein"><strong>${esc(fest.text)}</strong></p><input type="hidden" name="tag" value="${fest.tag}">` : tage.length > 1 ? `<p class="klein">An welchem Tag ${wer ? `kann ${esc(wer)}` : 'kannst du'} nicht?</p>
-  <div class="tagwahl">${[...tage.map(t => [t, tagKurz(t)]), ['', 'Beide']].map(([w, t]) => `<label><input type="radio" name="tag" value="${w}" required><span>${t}</span></label>`).join('')}</div>` : ''}<label class="klein">${wer ? `Grund für die Absage von ${esc(wer)}` : 'Warum kannst du nicht? (Pflicht, sehen nur Vorstände und Sportwarte)'}</label>
-  <div class="zeile"><input name="grund" required minlength="2" maxlength="120" placeholder="z. B. Arbeit, Urlaub, privat" value="${esc(fest?.grund ?? '')}"><button class="btn klein rot">Absagen</button></div>
-  <p class="klein grau">Bitte keine Angaben zur Gesundheit, „privat“ oder „verhindert“ reicht.</p>
-  <button type="button" class="link klein" data-absagezu>abbrechen</button></form>`;
+// Absage für andere (nur Vorstände und Sportwarte, auf der Seite „Spieltag“); bei mehr als einem Spieltag wählt man den Tag
+const absageFormHtml = (key, wer, tage = []) => `<form class="absageform" data-absage="${key}">${tage.length > 1 ? `<p>An welchem Tag kann ${esc(wer)} nicht?</p>
+  <div class="tagwahl">${[...tage.map(t => [t, tagKurz(t)]), ['', 'Beide']].map(([w, t]) => `<label><input type="radio" name="tag" value="${w}" required><span>${t}</span></label>`).join('')}</div>` : ''}<label>Grund für die Absage von ${esc(wer)}<input name="grund" required minlength="2" maxlength="120" placeholder="z. B. Arbeit, Urlaub, privat"></label>
+  <p class="klein">Bitte keine Angaben zur Gesundheit, „privat“ oder „verhindert“ reicht.</p>
+  <div class="knopfzeile"><button type="button" class="btn zweit" data-absagezu>Abbrechen</button><button class="btn rot">Absagen</button></div></form>`;
 function bindeAbsageForm(nachher) {
-  document.querySelectorAll('form.absageform').forEach(f => { if (!f.elements.tag || f.elements.tag.type === 'hidden') f.elements.grund.focus(); f.onsubmit = async e => {
+  document.querySelectorAll('form.absageform').forEach(f => { f.onsubmit = async e => {
     e.preventDefault(); const [sa, st, pid] = f.dataset.absage.split('|');
-    if (await absagen(sa, +st, pid, f.elements.grund.value, f.elements.tag?.value || null, f.dataset.alarm || null)) { S.sub.absageFuer = null; S.sub.absageFest = null; nachher(); }
+    if (await absagen(sa, +st, pid, f.elements.grund.value, f.elements.tag?.value || null)) { S.sub.absageFuer = null; nachher(); }
   }; });
-  document.querySelectorAll('[data-absagezu]').forEach(b => b.onclick = () => { S.sub.absageFuer = null; S.sub.absageFest = null; nachher(); });
+  document.querySelectorAll('[data-absagezu]').forEach(b => b.onclick = () => { S.sub.absageFuer = null; nachher(); });
 }
-// Eigene Tagesknöpfe: roter Knopf „Samstag absagen“ je Tag öffnet das Grund-Feld; ein abgesagter Tag wird zu „↩ … zurücknehmen“.
-// marken: kleine Markierungen eingeplant/abgesagt über den Knöpfen (bei Teilabsage)
-function tagKnoepfeHtml(saison, st, row, tage, marken = true) {
-  const key = `${saison}|${st}|${S.ich.id}`;
-  const daten = `data-tage="${tage.join(',')}" data-nur="${row?.nur_tag ?? ''}" data-abg="${row?.status === 'nein' ? 1 : ''}"`;
-  const wtag = t => new Date(t + 'T12:00:00Z').toLocaleDateString('de-DE', { timeZone: 'UTC', weekday: 'long' });
-  const weg = t => statusAm(row, t) === 'nein';
-  const teil = tage.length > 1 && tage.some(weg) && !tage.every(weg);
-  return `${marken && teil ? `<p class="tagmarken">${tage.map(t => weg(t) ? `<span class="tm nein">${tagKurz(t)} abgesagt</span>` : `<span class="tm ja">${tagKurz(t)} eingeplant</span>`).join('')}</p>` : ''}
-    <p class="tklabel">${tage.every(weg) ? 'Du kannst doch?' : 'Du kannst nicht?'}</p>
-    <div class="tagknoepfe">${tage.map(t => `<button type="button" class="tk ${weg(t) ? 'zu' : 'weg'}${S.sub.absageFuer === key && S.sub.absageFest?.geklickt === t ? ' gewaehlt' : ''}" data-tagk="${key}|${t}" data-weg="${weg(t) ? 1 : ''}" ${daten}>${weg(t) ? `↩ ${wtag(t)} zurücknehmen` : `${wtag(t)} absagen`}</button>`).join('')}</div>
-    ${S.sub.absageFuer === key && S.sub.absageFest ? absageFormHtml(key, '', tage, S.sub.absageFest) : ''}`;
-}
-function bindeTagKnoepfe(nachher) {
-  document.querySelectorAll('[data-tagk]').forEach(b => b.onclick = async () => {
-    const [saison, st, pid, tag] = b.dataset.tagk.split('|');
-    const tage = b.dataset.tage.split(','), nur = b.dataset.nur || null, abgesagt = !!b.dataset.abg;
-    const wo = q => q.eq('saison', saison).eq('spieltag', +st).eq('profile_id', pid);
-    if (b.dataset.weg) {
-      // war das ganze Wochenende abgesagt, bleibt der andere Tag abgesagt
-      const rest = abgesagt && !nur ? tage.filter(x => x !== tag) : [];
-      if (rest.length === 1) await pruef(wo(sb.from('verfuegbarkeit').update({ nur_tag: rest[0], geaendert: new Date().toISOString() })), `Absage für ${tagKurz(tag)} zurückgenommen`);
-      else await pruef(wo(sb.from('verfuegbarkeit').delete()), 'Absage zurückgenommen');
-      zwischenWeg('verfuegbarkeit'); S.sub.absageFuer = null; S.sub.absageFest = null; return nachher();
-    }
-    // ist der andere Tag schon abgesagt, gilt die Absage danach für beide Tage, der Grund vom ersten Tag ist vorbelegt
-    const beide = abgesagt && nur && nur !== tag;
-    let grund = '';
-    if (beide) grund = (await sb.from('absage_gruende').select('grund').eq('saison', saison).eq('spieltag', +st).eq('profile_id', pid).maybeSingle()).data?.grund ?? '';
-    S.sub.absageFuer = `${saison}|${st}|${pid}`;
-    S.sub.absageFest = { geklickt: tag, tag: beide || tage.length === 1 ? '' : tag, alarm: tage.length > 1 ? tag : '', grund,
-      text: beide ? `Absage für ${tagKurz(tag)}, damit für beide Tage abgesagt` : `Absage für ${tagKurz(tag)}` };
-    nachher();
-  });
+// Eigene Absage: „Wann kannst du nicht?“ (Tag, Grund, roter Knopf). S.sub.absageTag: „Saison|Spieltag“, S.sub.absageVon: Seite davor
+const GRUENDE = ['Arbeit', 'Urlaub', 'Privat'];
+async function absageSeite() {
+  const [saison, st_] = String(S.sub.absageTag ?? '').split('|'), st = +st_, von = S.sub.absageVon === 'spiele' ? 'spiele' : 'news';
+  const [{ spiele: alle }, row, grund] = await Promise.all([ladeSpiele(),
+    pruef(sb.from('verfuegbarkeit').select('*').eq('saison', saison).eq('spieltag', st || 0).eq('profile_id', S.ich.id).maybeSingle()),
+    sb.from('absage_gruende').select('grund').eq('saison', saison).eq('spieltag', st || 0).eq('profile_id', S.ich.id).maybeSingle().then(r => r.data?.grund ?? '')]);
+  const sp = alle.filter(s => s.anpfiff && s.spieltag === st && saisonVon(s.anpfiff) === saison).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff));
+  const tage = spieltagDaten(sp, saison, st), zurueck = von === 'spiele' ? { aufst: 'spieltag', spiel: null } : {};
+  if (!tage.length) return geheZu(von);
+  const weg = row?.status === 'nein' ? row.nur_tag && tage.length > 1 ? row.nur_tag : 'alle' : null;
+  const wt = t => wochentag(isoTag(t)), we = tage.every(t => [6, 0].includes(isoTag(t).getUTCDay())), beide = we ? 'Das ganze Wochenende' : 'Alle Spieltage';
+  const zeitTeam = t => sp.filter(s => berlinIso(s.anpfiff) === t).map(s => `${fZeit(s.anpfiff)} ${MANNSCHAFTEN[s.mannschaft]}`).join(', ');
+  const anzahl = { 2: 'beide Spiele', 3: 'alle drei Spiele' }[sp.length] ?? `alle ${sp.length} Spiele`;
+  let wahl = tage.length === 1 ? 'alle' : weg ?? (tage.includes(S.sub.absageWahl) ? S.sub.absageWahl : null), warum = GRUENDE.includes(grund) ? grund : '';
+  const tag = (id, titel, unter) => `<label class="wahlz"><input type="radio" name="tag" value="${id}" ${wahl === id ? 'checked' : ''}><span class="t"><b>${titel}</b><small>${unter}</small></span></label>`;
+  zeigeFuer('absage')(`${seitenkopf('Wann kannst du nicht?', 'Abbrechen', von, zurueck)}
+    <section class="ab wahl">${tage.length > 1 ? tage.map(t => tag(t, `${wt(t)}, ${tagMonat(isoTag(t))}`, zeitTeam(t))).join('') + tag('alle', beide, anzahl)
+      : `<div class="wahlz"><span class="t"><b>${wt(tage[0])}, ${tagMonat(isoTag(tage[0]))}</b><small>${zeitTeam(tage[0])}</small></span></div>`}</section>
+    <section class="ab warum"><h2>Warum?</h2><p class="hinw">Das sehen nur Vorstände und Sportwarte. Bitte nichts zur Gesundheit schreiben.</p>
+      <div class="gruende">${GRUENDE.map(g => `<button type="button" data-grund="${g}" aria-pressed="${g === warum}">${g}</button>`).join('')}</div>
+      <input type="text" id="grundText" maxlength="120" placeholder="Anderer Grund" aria-label="Anderer Grund" value="${esc(warum ? '' : grund)}">
+      <button type="button" class="btn rot voll" id="absagen">Absagen</button>
+      ${weg ? `<button type="button" class="link mittig" data-doch="${saison}|${st}">${tage.length > 1 ? 'Ich kann doch an beiden Tagen' : 'Ich kann doch'}</button>` : ''}
+      <button type="button" class="link mittig" ${zu('profil', { profil: 'abwesenheit' })}>Länger weg? Urlaub eintragen</button></section>`);
+  const text = $('#grundText'), knopf = $('#absagen');
+  const neu = () => {
+    document.querySelectorAll('[data-grund]').forEach(b => b.setAttribute('aria-pressed', b.dataset.grund === warum));
+    knopf.textContent = !wahl ? 'Absagen' : wahl === 'alle' ? (tage.length > 1 ? `${we ? 'Wochenende' : 'Alle Tage'} absagen` : `${wt(tage[0])} absagen`) : `${wt(wahl)} absagen`;
+  };
+  document.querySelectorAll('[name=tag]').forEach(r => r.onchange = () => { wahl = r.value; neu(); });
+  document.querySelectorAll('[data-grund]').forEach(b => b.onclick = () => { warum = b.dataset.grund; text.value = ''; neu(); });
+  text.oninput = () => { if (text.value.trim()) { warum = ''; neu(); } };
+  bindeDoch(() => geheZu(von, zurueck));
+  knopf.onclick = async () => {
+    const g = warum || text.value.trim();
+    if (!wahl) return toast('Bitte wählen, an welchem Tag du nicht kannst.', true);
+    if (g.length < 2) return toast('Bitte einen Grund wählen oder eintragen.', true);
+    knopf.disabled = true;
+    // Absage-Alarm nur für den neuen Tag: War ein Tag schon abgesagt und jetzt sind es beide, zählt der andere
+    const tag = wahl === 'alle' ? null : wahl, alarm = tag ?? (weg && weg !== 'alle' ? tage.find(t => t !== weg) : null);
+    if (await absagen(saison, st, S.ich.id, g, tag, tage.length > 1 ? alarm : null)) return geheZu(von, zurueck);
+    knopf.disabled = false;
+  };
+  neu();
 }
 const personOptionen = (sel, leer = '– frei –', rueck = null, leute = spielend()) =>
   `<option value="">${leer}</option>` + leute.map(m => `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${rueck ? (ZEICHEN[rueck.get(m.id)] ?? '❔ ') : ''}${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('');
 
 // PDF-Knopf: zeigt Ladezustand und fängt Fehler ab
-const pdfKnopf = id => `<button class="btn zweit klein pdfknopf" id="${id}">📄 Als PDF</button>`;
+const pdfKnopf = id => `<button type="button" class="btn zweit voll" id="${id}">Als PDF</button>`;
 function bindePdf(id, erstellen) {
   const k = document.getElementById(id); if (!k) return;
   k.onclick = async () => {
@@ -404,13 +412,13 @@ async function starteApp(leise = false) {
   else if (!S.ich.einfuehrung_gesehen && !S.ansicht) zeigeEinfuehrung();
   else if (!S.ansicht && eigenerGeb() && !eigenerGeb().gefragt) frageGeburtstag();
 }
-// Schriftgröße einmal je Gerät fragen: gleich beim ersten Start, danach unter Profil → Darstellung
+// Schriftgröße einmal je Gerät fragen: gleich beim ersten Start, danach unter Verein → Einstellungen → Schrift und Farben
 function frageSchrift(danach = () => {}) {
   if (document.querySelector('.einfuehrung')) return;
   const el = document.createElement('div'); el.className = 'einfuehrung';
   el.innerHTML = `<div class="einf-karte"><h2>Wie groß soll die Schrift sein?</h2>
     <div class="schriftfrage">${SCHRIFTEN.map(([id, t]) => `<button type="button" data-schriftfrage="${id}" class="${schriftWahl() === id ? 'an' : ''}">${t}<span>Training am Dienstag</span></button>`).join('')}</div>
-    <p class="klein grau">Später änderbar unter Profil → Darstellung.</p>
+    <p class="klein grau">Später änderbar unter Verein → Einstellungen.</p>
     <button class="btn voll" id="schriftFertig">Weiter</button></div>`;
   document.body.appendChild(el);
   el.querySelectorAll('[data-schriftfrage]').forEach(b => b.onclick = () => {
@@ -424,7 +432,7 @@ function frageGeburtstag() {
   const g = eigenerGeb(), el = document.createElement('div'); el.className = 'einfuehrung';
   el.innerHTML = `<div class="einf-karte"><div class="einf-ic">🎂</div><h2>Dein Geburtstag</h2>
     <p>In der App ist dein Geburtstag eingetragen (${tTMJ(g.datum)}). Dürfen die anderen Mitglieder ihn mit Alter sehen und dir per App gratulieren?</p>
-    <p class="klein grau">Ohne Zustimmung sehen ihn nur du und der Vorstand. Ändern kannst du das jederzeit unter 👤 → Meine Daten.</p>
+    <p class="klein grau">Ohne Zustimmung sehen ihn nur du und der Vorstand. Ändern kannst du das jederzeit unter Verein → Einstellungen → Meine Daten.</p>
     <div class="knopfzeile"><button class="btn zweit" data-gebja="0">Nein, nur Vorstand</button><button class="btn" data-gebja="1">Ja, zeigen</button></div></div>`;
   document.body.appendChild(el);
   el.querySelectorAll('[data-gebja]').forEach(b => b.onclick = async () => {
@@ -478,10 +486,10 @@ function setzeAnsicht(a) {
 // Kurze Einführung beim ersten Öffnen nach der Freischaltung
 const EINFUEHRUNG = () => [
   ['👋', 'Willkommen beim SKC Nordrach!', 'Hier findest du alles rund um Spiele, Training und Verein. Vier kurze Hinweise, dann geht es los.'],
-  ['🏠', 'Start', 'Ganz oben unter „Offen für dich“ steht, was noch eine Antwort von dir braucht. Du antwortest direkt mit den Knöpfen. Darunter siehst du den nächsten Spieltag.'],
-  ['🎳', 'Training', 'Ab Sonntag 12 Uhr trägst du dich unter „Training“ für Dienstag ein. Die Plätze je Uhrzeit sind begrenzt.'],
-  ['📅', 'Termine & Abwesenheit', `Unter „Termine“ stehen Spiele, Vereinstermine und Arbeitseinsätze. Bist du im Urlaub, trag es unter ${kassenSicht() ? 'Aufstellung' : 'Spiele'} → „Abwesenheit“ ein – dann bist du automatisch abgesagt.`],
-  ['🔔', 'Push einschalten', 'Damit du nichts verpasst: Schalte unter 👤 → Push die Benachrichtigungen ein. Welche du bekommst, kannst du dort einzeln wählen.'],
+  ['🏠', 'Start', 'Ganz oben steht dein nächstes Spiel. Kannst du nicht, tippst du im orangen Balken auf „Ich kann nicht“. Darunter steht, was noch eine Antwort von dir braucht.'],
+  ['🎳', 'Training', 'Ab Sonntag 12 Uhr trägst du dich für Dienstag ein, auf der Startseite oder unter „Training“. Die Plätze je Uhrzeit sind begrenzt.'],
+  ['👥', 'Verein', 'Unter „Verein“ findest du Termine, dein Konto, Mitglieder und die Einstellungen. Bist du im Urlaub, trag es dort unter „Urlaub und Abwesenheit“ ein, dann bist du automatisch abgesagt.'],
+  ['🔔', 'Push einschalten', 'Damit du nichts verpasst: Schalte die Benachrichtigungen ein. Welche du bekommst, kannst du unter Verein → Einstellungen einzeln wählen.'],
 ];
 function zeigeEinfuehrung(schritt = 0) {
   document.querySelector('.einfuehrung')?.remove();
@@ -575,23 +583,47 @@ function zeigeWarten() {
 }
 
 // ---------- Rahmen ----------
-const TABS = [
-  ['news', 'Start', 'start'], ['training', 'Training', 'kegel'], ['spiele', 'Aufstellung', 'liste'],
-  ['schnitt', 'Statistik', 'balken'], ['kasse', 'Kasse', 'euro'], ['einsatz', 'Termine', 'kalender'],
-];
-// Mitglieder ohne Amt: fünf Reiter, „Kasse“ entfällt (eigenes Konto unter Profil → Mein Konto), „Aufstellung“ heißt „Spiele“
-const meineTabs = () => kassenSicht() ? TABS : TABS.filter(([id]) => id !== 'kasse').map(t => t[0] === 'spiele' ? ['spiele', 'Spiele', t[2]] : t);
+// Gliederung: fünf gleiche Punkte für alle. Die Ansichten dahinter (S.tab, S.sub) heißen weiter wie früher,
+// damit Links aus alten Push-Nachrichten und der Verlauf des Handys gültig bleiben.
+const MENUE = [['start', 'Start', 'start', 'news'], ['spiele', 'Spiele', 'liste', 'spiele', { aufst: 'spieltag', spiel: null, spieltag: null }],
+  ['training', 'Training', 'kegel', 'training', { training: 'umfrage' }], ['statistik', 'Statistik', 'balken', 'schnitt', { schnitt: 'liste', spieler: null }],
+  ['verein', 'Verein', 'leute', 'verein']];
+// Reiter im Kopf: Name, Ansicht, Unteransicht
+const REITER = {
+  spiele: [['Spieltag', 'spiele', { aufst: 'spieltag', spiel: null }], ['Ergebnisse', 'schnitt', { schnitt: 'ergebnisse', bericht: null }], ['Tabelle', 'schnitt', { schnitt: 'tabelle', tabTeil: null }]],
+  training: [['Eintragen', 'training', { training: 'umfrage' }], ['Meine Ergebnisse', 'training', { training: 'schnitt' }]],
+  statistik: [['Spiele', 'schnitt', { schnitt: 'liste', spieler: null }], ['Training', 'training', { training: 'liste' }], ['Mehr', 'schnitt', { schnitt: 'mehr' }]],
+  kasse: [['Fehlwurf-Geld', 'kasse', { kasse: 'fwgeld' }], ['Fahrgeld', 'kasse', { kasse: 'fahrgeld' }]],
+};
+const reiterHtml = (punkt, klasse = '') => `<div class="kreiter ${klasse}" data-punkt="${punkt}">${REITER[punkt].map(([t, tab, mit]) => `<button type="button" ${zu(tab, mit)}>${t}</button>`).join('')}</div>`;
+// Zu welchem der fünf Punkte gehört die gerade gewählte Ansicht?
+function haupt() {
+  const s = S.sub;
+  if (S.tab === 'news' || S.tab === 'absage') return 'start';
+  if (S.tab === 'spiele') return 'spiele';
+  if (S.tab === 'training') return s.training === 'liste' ? 'statistik' : 'training';
+  if (S.tab === 'schnitt') return ['ergebnisse', 'tabelle', 'tipp', 'rekorde'].includes(s.schnitt) ? 'spiele' : s.schnitt === 'berichte' ? 'verein' : 'statistik';
+  return 'verein';
+}
+const reiterAn = ([, tab, mit]) => S.tab === tab && Object.entries(mit).every(([k, v]) => v == null || (S.sub[k] ?? VORGABE[k]) === v);
+const VORGABE = { aufst: 'spieltag', training: 'umfrage', schnitt: 'liste' };
+// Eine Seite öffnen; jedes Element mit data-zu (siehe zu() in js/design.js) führt hierher
+function geheZu(tab, mit = {}) { S.tab = tab; Object.assign(S.sub, mit); render(); }
+document.addEventListener('click', e => {
+  const z = e.target.closest?.('[data-zu]'); if (!z || z.disabled) return;
+  e.preventDefault(); geheZu(z.dataset.zu, z.dataset.mit ? JSON.parse(z.dataset.mit) : {});
+});
 
 // Beim Wechsel bleibt die bisherige Seite stehen, bis die neue fertig ist (kein Ladetext dazwischen).
 let rahmen = '', ansichtNr = 0, wartet = false;
 const ABBRUCH = 'Ansicht gewechselt';
 // Hinweis, wenn der Service Worker bei Funkloch gespeicherte Daten geliefert hat (sw.js, Nachricht „aus-speicher“)
 function zeigeStand(stand) {
-  if (SCHNELL.an || !$('#balken')) return;   // beim Schnellstart nicht: dort wird gleich danach frisch geladen
+  if (SCHNELL.an || !$('#kopf')) return;   // beim Schnellstart nicht: dort wird gleich danach frisch geladen
   const d = stand ? new Date(stand) : null, heute = d && d.toDateString() === new Date().toDateString();
   const text = !d ? 'älterer Stand' : `Stand ${heute ? 'heute' : d.toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('de-DE', { ...TZ, hour: '2-digit', minute: '2-digit' })}`;
   let el = $('#standbanner');
-  if (!el) { el = document.createElement('div'); el.id = 'standbanner'; el.className = 'standbanner'; $('#balken').after(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'standbanner'; el.className = 'standbanner'; $('#kopf').before(el); }
   el.innerHTML = `<span>📶 Kein Netz · ${text}</span><button type="button">Neu laden</button>`;
   el.querySelector('button').onclick = () => { zwischenWeg(); render(); };
 }
@@ -599,42 +631,43 @@ navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.typ === 
 
 async function render() {
   $('#standbanner')?.remove();
-  const alt = $('#inhalt'), art = [S.ansicht, S.ich.admin, saisonVon(), kassenSicht()].join('|');
+  const alt = $('#inhalt'), altKopf = $('#kopf'), art = [S.ansicht, S.ich.admin].join('|');
   wartet = true;
-  if (alt && rahmen === art) {
-    document.querySelectorAll('header [data-tab], nav [data-tab]').forEach(b => b.classList.toggle('an', b.dataset.tab === S.tab));
-    zeigeHinweis();
-  } else { zeichneRahmen(); if (alt) $('#inhalt').replaceWith(alt); rahmen = art; }
+  if (alt && rahmen === art) zeigeHinweis();
+  else { zeichneRahmen(); if (alt) { $('#inhalt').replaceWith(alt); $('#kopf').replaceWith(altKopf); } rahmen = art; }
+  zeigeMenue();
   $('#inhalt').classList.add('wartet');   // alte Seite nicht mehr antippbar
   await zeigeAnsicht();
 }
 function zeichneRahmen() {
   $('#app').innerHTML = `
-    <header><span class="vname"><img src="icons/icon-192.png" alt="" width="42" height="42"><span><b>${esc(VEREIN)}</b><small>Saison ${saisonVon().replace(/\/20/, '/')}</small></span></span><span class="kopfknoepfe">
-      <a class="profilknopf" href="${SHOP_URL}" target="_blank" rel="noopener" aria-label="Vereinsshop bei JAKO" title="Vereinsshop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg><span class="lbl">Shop</span></a>
-      <button class="profilknopf ${S.tab === 'mitglieder' ? 'an' : ''}" data-tab="mitglieder" aria-label="Mitglieder"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.7 2.9-6 6.5-6s6.5 2.3 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2c3 .2 5 2.2 5 5.3"/></svg><span class="lbl">Mitglieder</span></button>
-      <button class="profilknopf ${S.tab === 'profil' ? 'an' : ''}" data-tab="profil" aria-label="Profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span class="lbl">Profil</span></button>
-      ${S.ich.admin ? `<button class="profilknopf ${S.tab === 'admin' ? 'an' : ''}" data-tab="admin" aria-label="Admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 2.8v5.4c0 4.6-3 8-7.5 9.8-4.5-1.8-7.5-5.2-7.5-9.8V5.8z"/><path d="M8.8 12l2.3 2.3 4.2-4.5"/></svg><span class="lbl">Admin</span></button>` : ''}</span></header>
-    <div class="balken" id="balken"><h1></h1><b></b></div>
-    ${S.ansicht ? `<div class="ansichtbanner">👁️ Ansicht: ${esc(ansichtName(S.ansicht))}<button id="ansichtEnde">Beenden</button></div>` : ''}${updateHtml()}<main id="inhalt"></main>
-    <nav>${meineTabs().map(([id, t, i]) => `<button data-tab="${id}" class="${S.tab === id ? 'an' : ''}"><span>${symbol(i)}</span>${t}</button>`).join('')}</nav>`;
-  zeigeBalken();
-  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.sub.profil = null; S.sub.mitglied = null; S.sub.admin = null; render(); });
+    ${S.ansicht ? `<div class="ansichtbanner">👁️ Ansicht: ${esc(ansichtName(S.ansicht))}<button id="ansichtEnde">Beenden</button></div>` : ''}${updateHtml()}
+    <header id="kopf"></header><main id="inhalt"></main>
+    <nav aria-label="Hauptmenü">${MENUE.map(([id, t, i, tab, mit]) => `<button type="button" data-punkt="${id}" ${zu(tab, mit)}><span>${symbol(i)}</span>${t}<i class="offenzahl" hidden></i></button>`).join('')}</nav>`;
   bindeUpdate(); zeigeHinweis();
   const ae = $('#ansichtEnde'); if (ae) ae.onclick = () => setzeAnsicht(null);
 }
+// Gewählten Punkt und Reiter markieren; an „Start“ steht auf anderen Seiten, wie viele Antworten noch fehlen
+function zeigeMenue() {
+  const h = haupt();
+  document.querySelectorAll('nav [data-punkt]').forEach(b => { const an = b.dataset.punkt === h; b.classList.toggle('an', an); an ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  document.querySelectorAll('#kopf .kreiter button').forEach((b, i) => { const r = REITER[b.parentElement.dataset.punkt]?.[i], an = !!r && reiterAn(r); b.classList.toggle('an', an); an ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  const z = $('nav .offenzahl'); if (!z) return;
+  z.hidden = h === 'start' || !S.offen; z.textContent = S.offen || '';
+}
 async function zeigeAnsicht() {
-  const views = { news, training, spiele, schnitt, kasse: schnitt, einsatz: termineTab, profil, mitglieder, ...(S.ich.admin ? { admin: adminTab } : {}) };
+  const views = { news, absage: absageSeite, training, spiele, schnitt, kasse: schnitt, einsatz: termineTab, verein, profil, mitglieder, ...(vorstand() ? { vorstand: vorstandSeite } : {}), ...(S.ich.admin ? { admin: adminTab } : {}) };
   const nr = ++ansichtNr;
-  try { await (views[S.tab] ?? news)(); } catch (e) {
+  if (!views[S.tab]) S.tab = 'news';
+  try { await views[S.tab](); } catch (e) {
     if (e.message === ABBRUCH || nr !== ansichtNr) return;   // inzwischen ist ein anderer Reiter gewählt
     console.error(e); inhalt(`<p class="fehlertext">Fehler: ${esc(e.message)}</p>`);
   }
 }
 // Zurück-Taste (Android) und Zurückwischen (iPhone): Jede geöffnete Seite wird im Verlauf gemerkt, „Zurück“ öffnet die vorige.
-// Je Reiter die Felder aus S.sub, die eine eigene Seite ausmachen, mit ihrer Vorgabe
-const WEGE = { training: { training: 'umfrage' }, spiele: { aufst: 'spieltag' }, schnitt: { schnitt: 'liste', spieler: null }, kasse: { kasse: 'konto' },
-  einsatz: { termine: 'uebersicht' }, profil: { profil: null }, mitglieder: { mitglied: null }, admin: { admin: null } };
+// Je Ansicht die Felder aus S.sub, die eine eigene Seite ausmachen, mit ihrer Vorgabe
+const WEGE = { training: { training: 'umfrage' }, spiele: { aufst: 'spieltag', spiel: null }, schnitt: { schnitt: 'liste', spieler: null, bericht: null, tabTeil: null }, kasse: { kasse: 'konto' },
+  einsatz: { termine: 'uebersicht' }, profil: { profil: null }, mitglieder: { mitglied: null }, vorstand: { vorstand: null }, admin: { admin: null }, absage: { absageTag: null } };
 let ersterWeg = true, gehtZurueck = false;
 function wegMerken() {
   if (gehtZurueck) return;
@@ -642,34 +675,37 @@ function wegMerken() {
   const key = JSON.stringify(weg), jetzt = history.state;
   if (ersterWeg) { ersterWeg = false; history.replaceState({ weg, key }, ''); }
   else if (jetzt?.key === key) return;
-  else if (jetzt?.vorher === key) { gehtZurueck = true; history.back(); }   // „‹ Profil“ u. Ä. führt auf die vorige Seite: kein neuer Eintrag
+  else if (jetzt?.vorher === key) { gehtZurueck = true; history.back(); }   // „‹ Verein“ u. Ä. führt auf die vorige Seite: kein neuer Eintrag
   else history.pushState({ weg, key, vorher: jetzt?.key }, '');
 }
 window.addEventListener('popstate', e => {
   if (gehtZurueck) { gehtZurueck = false; return; }   // Seite ist schon gezeichnet
   const weg = e.state?.weg;
   if (!weg || !S.ich?.freigegeben || !$('#inhalt')) return;
-  S.tab = weg.tab === 'admin' && !S.ich.admin ? 'news' : weg.tab;
-  Object.assign(S.sub, weg.sub, { absageFuer: null, absageFest: null });
-  render();
+  geheZu(weg.tab, { ...weg.sub, absageFuer: null });
 });
 // Eine Seite, die erst nach dem Wechsel auf einen anderen Reiter fertig wird, darf dessen Inhalt nicht überschreiben
 const zeigeFuer = (...tabs) => html => { if (!tabs.includes(S.tab)) throw new Error(ABBRUCH); inhalt(html); };
 const inhalt = html => {
   beruehrt = false;
   const el = $('#inhalt'); el.innerHTML = html;
+  zeigeKopf(el);
   if (wartet) { wartet = false; el.classList.remove('wartet'); scrollTo(0, 0); }
-  const t = el.querySelector('.seitentitel');   // Überschrift von Unterseiten steht im orangen Balken
-  if (t) { zeigeBalken(ohneSymbol(t.textContent), ''); t.remove(); } else zeigeBalken();
   wegMerken();
 };
-// Oranger Balken unter der Kopfzeile: links der Bereich, rechts das Datum (auf der Startseite der nächste Spieltag)
-const tagText = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }).replace('.,', '');
-function zeigeBalken(titel, rechts) {
-  const el = $('#balken'); if (!el) return;
-  const std = { ...Object.fromEntries([...TABS, ...meineTabs()].map(([id, t]) => [id, t])), mitglieder: 'Mitglieder', profil: 'Profil', admin: 'Admin' };
-  const [t, r] = S.tab === 'news' && S.startBalken ? S.startBalken : [std[S.tab] ?? 'Start', tagText(new Date())];
-  el.firstElementChild.textContent = titel ?? t; el.lastElementChild.textContent = rechts ?? r;
+// Dunkler Kopf: Er bekommt aus der Seite „.kopfteil“ (Startfeld, Paarung, dein Stand), „.zurueck“ und „.seitentitel“.
+// Ohne eigene Überschrift stehen dort Name und Reiter des Hauptpunkts. Der Kopf scrollt mit der Seite weg.
+function zeigeKopf(el) {
+  const k = $('#kopf'), h = haupt(), teile = [...el.querySelectorAll(':scope > .kopfteil')];
+  const zurueck = el.querySelector(':scope > .zurueck'), titel = el.querySelector(':scope > .seitentitel');
+  k.replaceChildren();
+  k.classList.toggle('mitzurueck', !!zurueck);
+  document.body.classList.toggle('ohneleiste', S.tab === 'absage');
+  if (zurueck) k.append(zurueck);
+  if (titel) k.append(titel);
+  else if (!zurueck && h !== 'start') k.insertAdjacentHTML('beforeend', `<h1>${MENUE.find(m => m[0] === h)[1]}</h1>${REITER[h] ? reiterHtml(h) : ''}`);
+  k.append(...teile);
+  zeigeMenue();
 }
 const formDaten = f => Object.fromEntries(new FormData(f));
 
@@ -688,7 +724,7 @@ function reaktionHtml(nid, reak) {
 // Alle Daten der Startseite in einer Runde, nichts wartet aufeinander
 async function ladeStart(id) {
   const regel = trainingstag();
-  const [liste, umfragen, stimmen, termine, antworten, trTage, sp, verf, train, tabs, tipps, aufgaben, rb, meinErg] = await Promise.all([
+  const [liste, umfragen, stimmen, termine, antworten, trTage, sp, verf, trAlle, tabs, tipps, aufgaben, rb, meinErg, unterwegs] = await Promise.all([
     pruef(sb.from('news').select('*, reaktionen(news_id, profile_id, emoji)').order('created_at', { ascending: false }).limit(50)),
     pruef(sb.from('umfragen').select('*').order('created_at', { ascending: false }).limit(20)),
     pruef(sb.from('umfrage_stimmen').select('*')),
@@ -698,26 +734,34 @@ async function ladeStart(id) {
     sb.from('training_tage').select('*').eq('regeltag', regel),
     ladeSpiele(),
     pruef(sb.from('verfuegbarkeit').select('*').eq('profile_id', id)),
-    pruef(sb.from('training').select('uhrzeit, datum').eq('profile_id', id).gte('datum', isoPlus(regel, -1)).lte('datum', isoPlus(regel, 4))),   // verlegt wird auf Mo–Sa
+    pruef(sb.from('training').select('uhrzeit, datum, profile_id').gte('datum', isoPlus(regel, -1)).lte('datum', isoPlus(regel, 4))),   // verlegt wird auf Mo–Sa
     pruef(sb.from('liga_tabellen').select('mannschaft, spieltag, daten').eq('saison', saisonVon()).order('spieltag', { ascending: false })),
     pruef(sb.from('tipps').select('spiel_id').eq('profile_id', id)),
-    // Aufgaben gehören der ganzen Vorstandschaft; Bahnmeldungen (🔧) haben eine eigene Karte
+    // Aufgaben gehören der ganzen Vorstandschaft; Bahnmeldungen (🔧) stehen auf der Seite Aufgaben
     sb.from('aufgaben').select('id, titel, faellig').eq('erledigt', false).not('titel', 'like', '🔧 %').order('faellig'),
     rueckblick(),
-    // für die Kachel „Mein Schnitt“ (nur Aktive)
+    // für „dein Schnitt“ und das eigene Ergebnis nach dem Spieltag (nur Aktive)
     // (beim Schnellstart ist das Profil noch nicht geladen, dann parallel holen)
     (async () => {
       const p = S.ich?.id === id ? S.ich : (await sb.from('profiles').select('vorname, nachname, rolle').eq('id', id).maybeSingle()).data;
       if (!p || p.rolle === 'passiv') return [];
       return pruef(sb.from('ergebnisse').select('name, gewertet, fw, ges, volle, abr, bahnen, spielberichte(heim, mannschaft, spieltag, datum)').eq('name', `${p.nachname} ${p.vorname}`.trim()).limit(500));
     })().catch(() => []),
+    heuteUnterwegs(id).catch(() => ({ verkehr: [], mit: [] })),
   ]);
   if (trTage.error?.message?.includes(NICHT_DA) || aufgaben.error?.message?.includes(NICHT_DA)) throw trTage.error ?? aufgaben.error;
   const tr = trainingAus(regel, trTage.data?.[0]);
   const ergSaison = meinErg.filter(e => e.spielberichte && inSaison(e.spielberichte.datum, saisonVon()))
     .map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum, spieltag: e.spielberichte.spieltag }));
   const meinSchnitt = ergSaison.length ? schnittliste(ergSaison, S.mitglieder).zeilen[0]?.gesamt : null;
-  return { liste, umfragen, stimmen, termine, antworten, tr, sp, verf, train: train.filter(t => t.datum === tr.tag), tabs, tipps, aufgaben: aufgaben.data ?? [], rb, meinSchnitt };
+  return { liste, umfragen, stimmen, termine, antworten, tr, sp, verf, training: trAlle.filter(t => t.datum === tr.tag), tabs, tipps, aufgaben: aufgaben.data ?? [], rb, meinSchnitt, ergSaison, unterwegs };
+}
+// Nur am Tag eines Auswärtsspiels: Verkehrslage und bei wem man mitfährt
+async function heuteUnterwegs(id) {
+  const heute = (await ladeSpiele()).spiele.filter(s => !s.heim && s.anpfiff && berlinIso(s.anpfiff) === heuteIso()).map(s => s.id);
+  if (!heute.length) return { verkehr: [], mit: [] };
+  const [v, m] = await Promise.all([sb.from('verkehr').select('*').in('spiel_id', heute), sb.from('mitfahrer').select('spiel_id, fahrer_id').eq('profile_id', id).in('spiel_id', heute)]);
+  return { verkehr: v.data ?? [], mit: m.data ?? [] };
 }
 // Lange Nachrichten zeigen zwei Zeilen, bis man „Weiterlesen“ antippt (bleibt bis zum Schließen der App offen)
 const langeNews = n => (n.text.length > 130 || n.text.split('\n').length > 3) && !S.newsAuf?.has(n.id);
@@ -730,55 +774,19 @@ async function news({ leise = false } = {}) {
   const { liste, umfragen, stimmen } = d;
   const reak = liste.flatMap(n => n.reaktionen ?? []);
   const start = startHtml(d);
-  // Neue Bestleistungen der letzten 7 Tage oben hervorheben (nicht doppelt unter „Aktuelles“)
+  // Neue Bestleistungen der letzten 7 Tage zuerst
   const bestNeu = liste.filter(n => n.art === 'bestleistung' && Date.now() - new Date(n.created_at) < 7 * 864e5);
-  const ohneBest = liste.filter(n => !bestNeu.includes(n));
+  const neues = [...bestNeu, ...liste.filter(n => !bestNeu.includes(n))];
   const mehr = inhalt => vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue">${inhalt}</div></details>` : '';
-  inhalt(`
-    ${start.html}
-    ${bestNeu.map(n => `<div class="karte bestkarte"><div class="meta">${fDatum(n.created_at)}</div><h3>${esc(n.titel)}</h3>
-      <p class="text">${esc(n.text.replace(/\n\nHerzlichen Glückwunsch!$/, '')).replace(/\n/g, '<br>')}</p>${reaktionHtml(n.id, reak)}</div>`).join('')}
-    ${festeHtml(true)}
-    ${vorstand() ? `<div class="vorstandzeile">
-        ${pdfFeld('pdfStart', 'PDF').replace('btn zweit pdfwahl', 'chip pdfwahl').replace('📄 ', '📥 ')}
-        <button class="chip" data-panel="news">＋ Nachricht</button><button class="chip" data-panel="umfrage">＋ Umfrage</button><button class="chip" data-zutermine="termine">＋ Termin</button></div>
-      <div class="karte vpanel" data-pform="news" hidden><h3>Neue Nachricht</h3>
-      <form id="newsForm"><label>Titel<input name="titel" required></label>
-      <label>Text<textarea name="text" rows="4"></textarea></label>
-      <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
-      <button class="btn">Veröffentlichen</button></form></div>
-      <div class="karte vpanel" data-pform="umfrage" hidden><h3>Neue Abstimmung</h3>
-      <form id="umfrageForm"><label>Frage<input name="frage" required placeholder="z. B. Wann machen wir die Weihnachtsfeier?"></label>
-      <label>Antworten (eine pro Zeile)<textarea name="optionen" rows="4" required placeholder="Fr. 18.12.&#10;Sa. 19.12."></textarea></label>
-      <label class="check"><input type="checkbox" name="mehrfach"> Mehrere Antworten erlauben</label>
-      <label>Endet am (optional)<input type="datetime-local" name="ende"></label>
-      <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
-      <button class="btn">Abstimmung starten</button></form></div>` : ''}
-    <h3 class="abschnitt">Aktuelles</h3>
-    ${umfragenHtml(umfragen, stimmen)}
-    ${ohneBest.length ? ohneBest.map(n => `<article class="karte feed">
+  const artikel = n => { const best = bestNeu.includes(n); return `<article class="eintrag ${best ? 'best' : ''}">
       ${mehr(`<button class="link rot" data-del="${n.id}">Nachricht löschen</button>`)}
-      <div class="meta">${fDatum(n.created_at)} · ${nameP(n.erstellt_von)}</div>
-      <h3>${esc(n.titel)}</h3><p class="text ${langeNews(n) ? 'kurz' : ''}">${esc(n.text).replace(/\n/g, '<br>')}</p>${langeNews(n) ? `<button class="link weiter" data-weiter="${n.id}">Weiterlesen</button>` : ''}${reaktionHtml(n.id, reak)}</article>`).join('')
-      : '<p class="leer">Noch keine Neuigkeiten.</p>'}`);
-  // Vorstandsleiste: Formulare auf- und zuklappen
-  document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => {
-    const p = document.querySelector(`[data-pform="${b.dataset.panel}"]`), war = !p.hidden;
-    document.querySelectorAll('[data-pform]').forEach(x => { x.hidden = true; });
-    document.querySelectorAll('[data-panel]').forEach(x => x.classList.remove('an'));
-    if (!war) { p.hidden = false; b.classList.add('an'); p.querySelector('input,textarea')?.focus(); }
-  });
-  $('#newsForm')?.addEventListener('submit', async e => {
-    e.preventDefault(); const f = formDaten(e.target);
-    await pruef(sb.from('news').insert({ titel: f.titel, text: f.text, erstellt_von: S.ich.id }), 'Veröffentlicht');
-    if (f.push) await sendePush(f.titel, f.text.slice(0, 120), '?tab=news', null, 'news', 'news');
-    news();
-  });
+      <h3>${esc(n.titel)}</h3><p class="text ${langeNews(n) ? 'kurz' : ''}">${esc(best ? n.text.replace(/\n\nHerzlichen Glückwunsch!$/, '') : n.text).replace(/\n/g, '<br>')}</p>${langeNews(n) ? `<button class="link weiter" data-weiter="${n.id}">Weiterlesen</button>` : ''}
+      <div class="meta">${best ? '' : `${nameP(n.erstellt_von)}, `}${vorTagen(n.created_at)}</div>${reaktionHtml(n.id, reak)}</article>`; };
+  inhalt(`${start.html}
+    ${ab('Neues aus dem Verein', `${umfragenHtml(umfragen, stimmen)}${neues.map(artikel).join('') || '<p class="leer">Noch keine Neuigkeiten.</p>'}`, { klasse: 'neues' })}`);
   start.binde();
   bindePushHinweis();
-  bindePdfFeld('pdfStart');
   bindeUmfragen(umfragen, stimmen);
-  document.querySelectorAll('[data-zutermine]').forEach(b => b.onclick = () => { S.tab = 'einsatz'; S.sub.termine = 'termine'; S.sub.terminNeu = true; render(); });
   document.querySelectorAll('[data-weiter]').forEach(b => b.onclick = () => { (S.newsAuf ??= new Set()).add(+b.dataset.weiter); b.previousElementSibling.classList.remove('kurz'); b.remove(); });
   document.querySelectorAll('[data-reakplus]').forEach(b => b.onclick = () => { (S.reakAuf ??= new Set()).add(+b.dataset.reakplus); b.parentElement.querySelectorAll('[hidden]').forEach(x => { x.hidden = false; }); b.remove(); });
   document.querySelectorAll('[data-reak]').forEach(b => b.onclick = async () => {
@@ -794,10 +802,18 @@ async function news({ leise = false } = {}) {
     await pruef(sb.from('news').delete().eq('id', b.dataset.del), 'Gelöscht'); news();
   });
 }
+// „heute“, „gestern“, sonst „30. Dezember“ (mit Jahr, wenn es länger als ein halbes Jahr her ist)
+function vorTagen(d) {
+  const t = -tageBisDatum(d);
+  return t === 0 ? 'heute' : t === 1 ? 'gestern' : new Date(d).toLocaleDateString('de-DE', { ...TZ, day: 'numeric', month: 'long', ...(t > 180 ? { year: 'numeric' } : {}) });
+}
 
 // ---------- Startseite: alles Wichtige auf einen Blick ----------
-const spielKopf = s => paarung({ mannschaft: MANNSCHAFTEN[s.mannschaft], heim: s.heim, verein: esc(VEREIN), gegner: esc(s.gegner), gegnerRoh: s.gegner,
-  zeit: s.anpfiff ? fZeit(s.anpfiff) : '–', tag: s.anpfiff ? `${new Date(s.anpfiff).toLocaleDateString('de-DE', { ...TZ, weekday: 'short' }).replace('.', '')} ${new Date(s.anpfiff).toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit' })}` : '' });
+const wochentag = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'long' });
+const tagMonat = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, day: 'numeric', month: 'long' });   // 9. Januar
+const isoTag = iso => new Date(iso + 'T12:00:00Z');
+const gegnerBild = (g, px = 40, klasse = '') => { const l = gegnerLogo(g); return l ? `<img class="wappen ${klasse}" src="${l}" alt="" width="${px}" height="${px}">` : ''; };
+const wieder = g => esc(g).replace(/\//g, '/<wbr>');   // lange Spielgemeinschaften dürfen hinter „/“ umbrechen
 const berlinIso = d => new Intl.DateTimeFormat('sv-SE', TZ).format(new Date(d));
 const tageBisDatum = d => Math.round((Date.parse(berlinIso(d)) - Date.parse(heuteIso())) / 864e5);
 // Termin-Zeitraum: „Fr., 05.12.2026, 19:00 Uhr“, gleicher Tag „… 19:00–23:00 Uhr“, mehrtägig „… bis So., 07.12.2026, 14:00 Uhr“
@@ -809,12 +825,6 @@ function terminZeit(t) {
 }
 const terminEnde = t => new Date(t.ende ?? t.beginn).getTime();
 const kurzTag = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit' });
-// „Spieltag 9 · Sa 12.12.“ – bei Spielen an mehreren Tagen „Sa 12.12. – So 13.12.“
-function spieltagText(t, liste) {
-  const tage = [...new Set(liste.filter(x => x.spieltag === t && x.anpfiff).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff)).map(x => kurzTag(x.anpfiff).replace(".,", "")))];
-  return `Spieltag ${t}${tage.length ? ' · ' + (tage.length > 1 ? `${tage[0]} – ${tage[tage.length - 1]}` : tage[0]) : ''}`;
-}
-
 // ----- Wochenend-Rückblick: Ergebnisse des letzten Spieltags (bis 4 Tage danach auf der Startseite) -----
 async function rueckblick(tage = 4) {
   const ab = new Date(Date.now() - tage * 864e5).toISOString().slice(0, 10);
@@ -825,133 +835,172 @@ async function rueckblick(tage = 4) {
   const zeilen = tag.map(({ ergebnisse: erg, ...b }) => {
     const best = (erg ?? []).filter(e => e.gewertet).sort((x, y) => y.ges - x.ges)[0];
     const st = b.mp_wir > b.mp_gegner ? 'S' : b.mp_wir < b.mp_gegner ? 'N' : 'U';
-    return { ...b, st, best };
+    return { ...b, st, best, erg: erg ?? [] };
   });
   return { saison: sa, spieltag: letzter.spieltag, zeilen };
 }
-function rueckblickHtml(rb) {
-  // wie in den Ergebnisbildern: Heimmannschaft links, unsere Zahl orange, orange Kante bei Sieg
-  const paar = (x, a, b) => x.heim ? `<i>${a}</i>:${b}` : `${b}:<i>${a}</i>`;
-  const z = x => `<div class="erg ek ${x.st}"><div class="w"><b>${MANNSCHAFTEN[x.mannschaft]}</b> <small>${x.heim ? 'gegen' : 'bei'} ${esc(x.gegner)}</small>
-      <small class="best">${x.best ? `⭐ ${esc(schoenerName(x.best.name))} ${x.best.ges}` : esc(x.hinweis ?? '')}</small></div>
-    <div class="z"><span class="stand">${paar(x, zahl1(x.mp_wir), zahl1(x.mp_gegner))}</span><small>${x.holz_wir ? (x.heim ? `${x.holz_wir}:${x.holz_gegner ?? '?'}` : `${x.holz_gegner ?? '?'}:${x.holz_wir}`) : ''}</small></div></div>`;
-  return `<div class="karte rueckblick klickbar" data-geh="schnitt" data-sub2="ergebnisse"><div class="band"><span>Ergebnisse</span><small>Spieltag ${rb.spieltag} ›</small></div>${rb.zeilen.map(z).join('')}</div>`;
-}
 const rueckblickKurz = rb => rb.zeilen.map(x => `${MANNSCHAFTEN[x.mannschaft]} ${zahl1(x.mp_wir)}:${zahl1(x.mp_gegner)} ${{ S: 'Sieg', U: 'Unentschieden', N: 'Niederlage' }[x.st]}${x.best ? ` (⭐ ${schoenerName(x.best.name).split(' ')[0]} ${x.best.ges})` : ''}`).join(' · ');
 
-function startHtml({ termine, antworten, tr, sp: { spiele: sp, orte, auf }, verf, train, tabs, tipps, aufgaben, rb, meinSchnitt }) {
-  const jetzt = Date.now();
-  const kommend = sp.filter(s => s.anpfiff && new Date(s.anpfiff) > jetzt - 3 * 3600e3).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff));
-  const meineAuf = auf.filter(a => a.profile_id === S.ich.id);
-  const verfZeile = s => verf.find(v => v.saison === saisonVon(s.anpfiff) && v.spieltag === s.spieltag);
-  const verfEcht = s => verfZeile(s)?.status;
-  const verfVon = s => verfEcht(s) ?? (standardZusage(S.ich) ? 'ja' : undefined);
-  // Oben: der nächste Spieltag. Nicht aufgestellt -> alle Mannschaften des Spieltags; aufgestellt -> nur deine Spiele (auch zwei)
-  const naechst = kommend[0];
-  const tagSp = naechst ? kommend.filter(s => s.spieltag === naechst.spieltag && saisonVon(s.anpfiff) === saisonVon(naechst.anpfiff)) : [];
-  const meineSp = tagSp.filter(s => meineAuf.some(a => a.spiel_id === s.id));
-  let spielKarte = '', frageImSpieltag = false;
-  const grosseKarte = sp1 => {
-    const o = orte.find(x => x.id === sp1.spielort_id), t = tageBisDatum(sp1.anpfiff);
-    const a = meineAuf.find(x => x.spiel_id === sp1.id);
-    const status = a.position >= 7 ? ['🔁', 'Ersatz', ''] : ['✔', `du spielst<br>Pos. ${a.position}`, 'gruentext'];
-    const treff = sp1.heim ? [fZeit(ankunft(sp1.anpfiff)), 'Treffpunkt Kegelstüble'] : o ? [fZeit(abfahrt(sp1.anpfiff, o.minuten_einfach)), 'Abfahrt Halle'] : ['–', 'Abfahrt'];
-    return `<div class="karte spiel spiel2 t${sp1.mannschaft} klickbar" data-geh="spiele" data-st="${sp1.spieltag}">${spielKopf(sp1)}
-      ${o ? `<div class="ortzeile">${esc(o.name)}</div>` : ''}
-      <div class="fakten"><div><b>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : t}</b><small>${t > 1 ? 'Tage' : '&nbsp;'}</small></div>
-        <div><b>${treff[0]}</b><small>${treff[1]}</small></div><div><b class="${status[2]}">${status[0]}</b><small>${status[1]}</small></div></div></div>`;
-  };
-  if (meineSp.length) spielKarte = meineSp.map(grosseKarte).join('');
-  else if (naechst) {
-    const t = tageBisDatum(naechst.anpfiff), v = verfVon(naechst), passiv = S.ich.rolle === 'passiv';
-    frageImSpieltag = !passiv;
-    const zeile = s => {
-      const o = orte.find(x => x.id === s.spielort_id), lg = gegnerLogo(s.gegner);
-      const unter = s.heim ? `Treffpunkt ${fZeit(ankunft(s.anpfiff))}` : o ? `Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))}` : '';
-      return `<div class="kz klickbar" data-geh="spiele" data-st="${s.spieltag}"><span class="kl">${lg ? `<img src="${lg}" alt="">` : ''}</span>
-        <div class="w"><b>${MANNSCHAFTEN[s.mannschaft]} <i class="${s.heim ? 'h' : 'a'}">${s.heim ? 'Heim' : 'Auswärts'}</i></b><span>${s.heim ? 'gegen' : 'bei'} ${esc(s.gegner)}</span></div>
-        <div class="kt"><b>${fZeit(s.anpfiff)}</b><small>${kurzTag(s.anpfiff).replace('.,', '')}</small><small>${unter}</small></div></div>`;
-    };
-    const knopf = (st, txt) => `<button class="mini ${st === 'nein' ? 'rotrand' : ''}" data-smelde="${st}" data-sst="${naechst.spieltag}" data-ssa="${saisonVon(naechst.anpfiff)}">${txt}</button>`;
-    const key = `${saisonVon(naechst.anpfiff)}|${naechst.spieltag}|${S.ich.id}`;
-    const nurTag = v === 'nein' ? verfZeile(naechst)?.nur_tag : null;
-    spielKarte = `<div class="karte kspieltag"><div class="band"><span>Nächste Spiele</span><small>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : `in ${t} Tagen`}</small></div>${tagSp.map(zeile).join('')}</div>
-      ${passiv ? '' : `<div class="karte standkarte"><div class="ststand"><span>${v === 'nein' ? (nurTag ? `Für ${tagKurz(nurTag)} abgesagt` : 'Du hast abgesagt') : 'Du bist eingeplant'}<small>${t <= 0 ? 'heute' : t === 1 ? 'morgen' : `in ${t} Tagen`}</small></span></div>
-        ${tagKnoepfeHtml(saisonVon(naechst.anpfiff), naechst.spieltag, verfZeile(naechst) ?? (v === 'nein' ? { status: 'nein' } : null), [...new Set(tagSp.map(s => berlinIso(s.anpfiff)))].sort(), false)}
-        ${S.sub.absageFuer === key && !S.sub.absageFest ? absageFormHtml(key) : ''}</div>`}`;
+// Dein Stand zu einem Spieltag: eingeplant, aufgestellt oder abgesagt. fuerTag: nur dieser Tag zählt (Startfeld), sonst der ganze Spieltag.
+// row: eigene Zeile aus „verfuegbarkeit“, spiele: Spiele des Spieltags, meine: eigene Einträge in deren Aufstellungen
+function meinStandHtml({ saison, st, spiele, auf, row, fuerTag = null, nurSpiel = null }) {
+  if (S.ich.rolle === 'passiv') return '';
+  const tage = [...new Set(spiele.filter(s => s.anpfiff).map(s => berlinIso(s.anpfiff)))].sort(), wt = t => wochentag(isoTag(t));
+  const aendern = { ziel: zu('absage', { absageTag: `${saison}|${st}`, absageVon: S.tab, absageWahl: fuerTag }) }, doch = `data-doch="${saison}|${st}"`;
+  const teil = row?.status === 'nein' && row.nur_tag && tage.length > 1 ? row.nur_tag : null;
+  if (row?.status === 'nein' && (!teil || fuerTag === teil)) return standBalken('Du hast abgesagt',
+    row.abwesenheit_id ? 'wegen deiner Abwesenheit' : teil || tage.length === 1 ? `für ${wt(teil ?? tage[0])}` : 'für das Wochenende', { sym: 'kreuz', art: 'abgesagt', knopf: 'Ich kann doch', ziel: doch });
+  const an = auf.filter(a => a.profile_id === S.ich.id && spiele.some(s => s.id === a.spiel_id && (nurSpiel ? s.id === nurSpiel : !fuerTag || berlinIso(s.anpfiff) === fuerTag))).map(a => ({ ...a, s: spiele.find(s => s.id === a.spiel_id) }));
+  const nicht = teil ? `${wt(teil)} abgesagt` : '';
+  if (an.length) {
+    const fest = an.filter(a => a.position < 7), a = fest[0] ?? an[0], platz = fest.length ? `Position ${a.position} von ${a.s.mannschaft === 3 ? 4 : 6}` : MANNSCHAFTEN[a.s.mannschaft];
+    return standBalken(fest.length > 1 ? 'Du spielst zweimal' : fest.length ? 'Du spielst' : 'Du bist Ersatz',
+      nicht || (fest.length > 1 ? fest.map(x => MANNSCHAFTEN[x.s.mannschaft]).join(' und ') : fuerTag ? platz : `${MANNSCHAFTEN[a.s.mannschaft]}${fest.length ? `, Position ${a.position}` : ''}`), { knopf: teil ? 'Ändern' : 'Ich kann nicht', ...aendern });
   }
-  const spTage = [...new Set(tagSp.map(s => tagText(s.anpfiff)))];
-  S.startBalken = naechst ? [`Spieltag ${naechst.spieltag}`, spTage.length > 1 ? `${spTage[0].slice(0, 9)}–${spTage.at(-1).slice(0, 9)}` : spTage[0]] : ['Start', tagText(new Date())];
-  // Offen für dich: Rückmeldungen der nächsten Spieltage, Tipps, Termine ohne Antwort, beim Vorstand neue Spielberichte
-  const tage = [...new Map(kommend.filter(s => new Date(s.anpfiff) < jetzt + 21 * 864e5).map(s => [saisonVon(s.anpfiff) + '|' + s.spieltag, s])).values()].slice(0, 2);
-  const fehlt = S.ich.rolle === 'passiv' ? [] : tage.filter(s => !verfVon(s) && !(frageImSpieltag && s.spieltag === naechst.spieltag && saisonVon(s.anpfiff) === saisonVon(naechst.anpfiff)));
+  const steht = spiele.length && spiele.every(s => auf.some(a => a.spiel_id === s.id));
+  if (nurSpiel && auf.some(a => a.spiel_id === nurSpiel)) return '';   // andere sind aufgestellt
+  return standBalken(steht ? 'Nicht aufgestellt' : 'Du bist eingeplant', nicht || (steht ? 'die Aufstellung steht' : fuerTag ? 'Aufstellung folgt' : tage.length > 1 ? 'an beiden Tagen' : 'Aufstellung folgt'), { knopf: teil ? 'Ändern' : 'Ich kann nicht', ...aendern });
+}
+// „Ich kann doch“: nimmt die Absage für den Spieltag zurück
+function bindeDoch(nachher) {
+  document.querySelectorAll('[data-doch]').forEach(b => b.onclick = async () => {
+    const [saison, st] = b.dataset.doch.split('|'); b.disabled = true;
+    await pruef(sb.from('verfuegbarkeit').delete().eq('saison', saison).eq('spieltag', +st).eq('profile_id', S.ich.id), 'Du bist wieder eingeplant').catch(() => {});
+    zwischenWeg('verfuegbarkeit'); nachher();
+  });
+}
+const routeUrl = o => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Im Dorf 29, 77787 Nordrach')}&destination=${encodeURIComponent(o.adresse)}`;
+const treffText = (s, o) => s.heim ? `Treffpunkt ${fZeit(ankunft(s.anpfiff))}` : o ? `Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))}` : 'auswärts';
+const ZEILE_ZEIT = (gross, klein) => `<span class="lz"><b>${gross}</b><small>${klein}</small></span>`;
+
+// Was gerade eine Antwort braucht. Eben Beantwortetes bleibt bis zum Schließen der App mit „Ändern“ stehen (S.beantwortet).
+function offeneAntworten({ termine, antworten, tr, training, umfragen, stimmen, tipps, sp }) {
+  const jetzt = Date.now(), fertig = S.beantwortet ??= new Set(), zeilen = [];
+  let n = 0;
+  const erledigt = (titel, unter, attr) => `<div class="rz erl"><span class="ok">${symbol('haken')}</span><span class="t"><b>${titel}</b><small>${unter}</small></span><button type="button" class="link" ${attr}>Ändern</button></div>`;
+  // Training: freie Plätze je Uhrzeit, ein Tipp trägt ein
+  if (S.ich.rolle !== 'passiv' && !tr.ausfall && umfrageOffen(new Date(), tr.tag)) {
+    const mein = training.filter(t => t.profile_id === S.ich.id), titel = `Training am ${wochentag(isoTag(tr.tag))}`;
+    if (!mein.length) {
+      n++;
+      zeilen.push(`<div class="frage"><button type="button" class="kopflink" ${zu('training', { training: 'umfrage' })}><b>${titel}, ${tagMonat(isoTag(tr.tag))}</b>${symbol('rechts', 'pf')}</button>${tr.hinweis ? `<small>${esc(tr.hinweis)}</small>` : ''}
+        <div class="zeiten">${UHRZEITEN.map(h => { const frei = MAX_PRO_UHRZEIT - training.filter(t => t.uhrzeit === h).length; return `<button type="button" data-trein="${h}" ${frei > 0 ? '' : 'disabled'}><b>${h} Uhr</b><small>${frei > 0 ? `${frei} frei` : 'voll'}</small></button>`; }).join('')}</div></div>`);
+    } else if (fertig.has('training')) zeilen.push(erledigt(titel, `du kommst um ${mein.map(m => m.uhrzeit).join(' und ')} Uhr`, zu('training', { training: 'umfrage' })));
+  }
+  // Vereinstermine
+  for (const t of termine) {
+    if (new Date(t.beginn) <= jetzt || (t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt)) continue;
+    const key = `termin:${t.id}`, m = antworten.find(a => a.termin_id === t.id && a.profile_id === S.ich.id);
+    if (m && S.aendern !== key) { if (fertig.has(key)) zeilen.push(erledigt(esc(t.titel), { ja: 'du kommst', nein: 'du kommst nicht', vielleicht: 'vielleicht' }[m.status], `data-neuwahl="${key}"`)); continue; }
+    if (!m) n++;
+    zeilen.push(`<div class="frage"><b>${esc(t.titel)} am ${wochentag(t.beginn)}, ${tagMonat(t.beginn)}</b><small>${fZeit(t.beginn)} Uhr${t.ort ? `, ${esc(t.ort)}` : ''}${t.zusage_bis ? `, Antwort bis ${tagMonat(isoTag(t.zusage_bis))}` : ''}</small>
+      <div class="zweik"><button type="button" class="btn" data-startantwort="${t.id}" data-status="ja">Ich komme</button><button type="button" class="btn zweit" data-startantwort="${t.id}" data-status="nein">Ich komme nicht</button></div></div>`);
+  }
+  // Abstimmungen: stehen weiter unten bei „Neues aus dem Verein“
+  for (const u of umfragen) if ((!u.ende || new Date(u.ende) > jetzt) && !stimmen.some(x => x.umfrage_id === u.id && x.profile_id === S.ich.id)) {
+    n++; zeilen.push(rz(esc(u.frage), { unter: `Abstimmung${u.ende ? ` bis ${wochentag(u.ende)}, ${tagMonat(u.ende)}` : ''}`, ziel: `data-zeig="#umfrage-${u.id}"` }));
+  }
+  // Tippspiel
   const getippt = new Set(tipps.map(x => x.spiel_id));
-  const tippOffen = tippWochenende(kommend.filter(s => new Date(s.anpfiff) > jetzt)).filter(s => !getippt.has(s.id));
-  const termOffen = termine.filter(t => new Date(t.beginn) > jetzt && !(t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt)
-    && !antworten.some(a => a.termin_id === t.id && a.profile_id === S.ich.id));
-  const bis7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
-  const offeneAufg = vorstand() ? aufgaben : [];
-  const aufgBald = offeneAufg.filter(a => !a.faellig || a.faellig <= bis7);
-  // Training: Umfrage offen und noch nicht eingetragen
-  const trOffen = S.ich.rolle !== 'passiv' && !tr.ausfall && !train.length && umfrageOffen(new Date(), tr.tag);
-  const trTagLang = new Date(tr.tag + 'T12:00:00Z').toLocaleDateString('de-DE', { ...TZ, weekday: 'long' });
-  const zeile = (ic, titel, unter, rechts = '', extra = '') => `<div class="zk ${extra}"><span class="t">${ic} ${titel}${unter ? `<small>${unter}</small>` : ''}</span>${rechts}</div>`;
-  const pfeil = '<span class="pfeil">›</span>';
-  const zeilen = [
-    ...(trOffen ? [zeile('🎳', `Training am ${trTagLang}`, 'Du bist noch nicht eingetragen', '<button class="btn" data-geh="training">Eintragen</button>')] : []),
-    ...fehlt.map(s => zeile('🎳', `Spieltag ${s.spieltag}`, `${kurzTag(s.anpfiff)} · Kannst du spielen?`,
-      `<div class="kn"><button class="btn gruen" data-smelde="ja" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Ich kann</button>
-      <button class="btn rotrand" data-smelde="nein" data-sst="${s.spieltag}" data-ssa="${saisonVon(s.anpfiff)}">Ich kann nicht</button></div>`)),
-    ...termOffen.map(t => zeile('📅', esc(t.titel), `${kurzTag(t.beginn)}, ${fZeit(t.beginn)} Uhr${t.zusage_bis ? ` · Antwort bis ${kurzDatum(t.zusage_bis)}` : ''}`,
-      `<div class="kn"><button class="btn gruen" data-startantwort="${t.id}" data-status="ja">Ich komme</button>
-      <button class="btn rotrand" data-startantwort="${t.id}" data-status="nein">Ich komme nicht</button></div>`)),
-    ...(tippOffen.length ? [zeile('🎯', `${tippOffen.length === 1 ? '1 Tipp' : tippOffen.length + ' Tipps'} offen`, `bis ${kurzTag(tippOffen[0].anpfiff)}`, pfeil, 'klickbar" data-geh="schnitt" data-sub2="tipp')] : []),
-    ...aufgBald.map(a => zeile('📋', esc(a.titel), a.faellig ? `bis ${kurzDatum(a.faellig)}` : '', pfeil, 'klickbar" data-zuaufg="')),
-  ];
-  const offen = zeilen.length ? `<div class="karte todo"><h4>Offen für dich</h4>${zeilen.join('')}</div>` : '';
-  // Kacheln
+  const tipp = tippWochenende(sp.spiele.filter(s => s.anpfiff && new Date(s.anpfiff) > jetzt).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff))).filter(s => !getippt.has(s.id));
+  if (tipp.length) { n++; zeilen.push(rz(`Tippspiel, ${tipp.length === 1 ? 'ein Spiel' : `${tipp.length} Spiele`} offen`, { unter: `bis ${wochentag(tipp[0].anpfiff)}, ${fZeit(tipp[0].anpfiff)} Uhr`, ziel: zu('schnitt', { schnitt: 'tipp' }) })); }
+  return { n, html: zeilen.join('') };
+}
+// Was Amtsträger gerade erledigen müssen: Freigaben, fehlende Aufstellungen der nächsten 7 Tage, Aufgaben (fällig oder ohne Datum)
+function zuErledigen(spiele, auf, aufgaben) {
+  if (!vorstand()) return [];
+  const bis7 = isoPlus(heuteIso(), 7);
+  return [...S.mitglieder.filter(m => m.konto && !m.freigegeben).map(m => ({ art: 'frei', m, kurz: 'Freigabe' })),
+    ...(sportleitung() ? spiele.filter(s => s.anpfiff && new Date(s.anpfiff) > Date.now() && berlinIso(s.anpfiff) <= bis7 && !auf.some(a => a.spiel_id === s.id)).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff))
+      .map(s => ({ art: 'auf', s, kurz: `Aufstellung ${MANNSCHAFTEN[s.mannschaft]}` })) : []),
+    ...aufgaben.filter(a => !a.faellig || a.faellig <= bis7).map(a => ({ art: 'aufg', a, kurz: a.titel }))];
+}
+
+// Startfeld: großes Feld im dunklen Kopf mit deinem nächsten Spiel (oder dem letzten Ergebnis), darunter der orange Balken mit deinem Stand
+const heldHtml = ({ ueber, gross, z1, z2, logo, ziel = '' }) => `<div class="held" ${ziel ? `role="link" tabindex="0" ${ziel}` : ''}><p class="ue">${ueber}</p><h1 style="--n:${Math.max(13, gross.length)}">${gross}</h1>
+  <div class="hz"><div><p class="z1">${z1}</p><p class="z2">${z2}</p></div>${logo ?? ''}</div></div>`;
+function startHtml(d) {
+  const { tr, sp: { spiele: sp, orte, auf }, verf, tabs, aufgaben, rb, meinSchnitt, ergSaison, unterwegs } = d;
+  const jetzt = Date.now(), passiv = S.ich.rolle === 'passiv', ort = s => orte.find(x => x.id === s.spielort_id), team = S.ich.mannschaft;
+  const kommend = sp.filter(s => s.anpfiff && new Date(s.anpfiff) > jetzt - 3 * 3600e3).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff));
+  const naechst = kommend[0], saison = naechst ? saisonVon(naechst.anpfiff) : saisonVon();
+  const tagSp = naechst ? kommend.filter(s => s.spieltag === naechst.spieltag && saisonVon(s.anpfiff) === saison) : [];
+  const row = naechst && verf.find(v => v.saison === saison && v.spieltag === naechst.spieltag);
+  const binDrin = s => auf.find(a => a.spiel_id === s.id && a.profile_id === S.ich.id);
+  // Dein Spiel: wo du aufgestellt bist, sonst deine Mannschaft, sonst das erste (Passive: das erste Heimspiel)
+  const mein = tagSp.find(s => binDrin(s)?.position < 7) ?? tagSp.find(binDrin) ?? (passiv ? tagSp.find(s => s.heim) : tagSp.find(s => s.mannschaft === team)) ?? naechst;
+  const zumSpiel = s => zu('spiele', { aufst: 'spieltag', saison: saisonVon(s.anpfiff), spieltag: s.spieltag, spiel: s.id });
+  const paar = s => `${MANNSCHAFTEN[s.mannschaft]} ${s.heim ? 'gegen' : 'bei'}<br>${wieder(s.gegner)}`;
+  let held = '', stand = '';
+  if (mein) {
+    const o = ort(mein), t = tageBisDatum(mein.anpfiff), heute = t <= 0, los = !mein.heim && o ? abfahrt(mein.anpfiff, o.minuten_einfach) : null;
+    const lage = verkehrLage(mein, o, unterwegs.verkehr.find(v => v.spiel_id === mein.id)), ab_ = lage?.stau && lage.frueher ? lage.neu : los;
+    const deins = passiv ? (mein.heim ? 'Nächstes Heimspiel' : 'Nächstes Spiel') : binDrin(mein) || mein.mannschaft === team ? 'Dein nächstes Spiel' : 'Nächstes Spiel';
+    const min = ab_ ? Math.round((ab_ - jetzt) / 6e4) : 0;
+    const inZeit = min >= 60 ? `${Math.floor(min / 60)} Std.${min % 60 ? ` ${min % 60} Min.` : ''}` : `${min} Min.`;
+    held = heldHtml(heute && ab_ && min > -30 ? { ueber: min > 0 ? `Heute, Abfahrt in ${inZeit}` : 'Heute, jetzt geht es los', gross: `Abfahrt ${fZeit(ab_)}`, z1: paar(mein),
+      z2: `Beginn ${fZeit(mein.anpfiff)} Uhr${lage ? lage.stau ? `, <strong>Stau: ${lage.mehr} Minuten länger</strong>` : ', derzeit kein Stau' : ''}`, logo: gegnerBild(mein.gegner, 60), ziel: zumSpiel(mein) }
+      : { ueber: heute ? 'Heute wird gekegelt' : `${deins} ${t === 1 ? 'ist morgen' : `am ${tagMonat(mein.anpfiff)}`}`, gross: `${heute ? 'Heute' : wochentag(mein.anpfiff)} ${fZeit(mein.anpfiff)}`, z1: paar(mein),
+        z2: `${mein.heim ? 'Heimspiel' : 'Auswärts'}, ${treffText(mein, o)}${mein.heim || o ? ' Uhr' : ''}`, logo: gegnerBild(mein.gegner, 60), ziel: zumSpiel(mein) });
+    const fahrer = unterwegs.mit.find(m => m.spiel_id === mein.id);
+    stand = heute && los && o?.adresse && row?.status !== 'nein' && (fahrer || binDrin(mein))
+      ? standBalken(fahrer ? 'Du fährst mit' : binDrin(mein).position < 7 ? 'Du spielst' : 'Du bist Ersatz', fahrer ? `bei ${esc(name(person(fahrer.fahrer_id)))}, ab Halle` : MANNSCHAFTEN[mein.mannschaft], { sym: 'auto', knopf: 'Route', href: esc(routeUrl(o)), ziel: 'target="_blank" rel="noopener"' })
+      : meinStandHtml({ saison, st: mein.spieltag, spiele: tagSp, auf, row, fuerTag: berlinIso(mein.anpfiff) });
+  } else held = heldHtml({ ueber: 'Gerade steht kein Spiel im Plan', gross: 'Spielpause', z1: 'Der nächste Spielplan', z2: 'erscheint hier, sobald er eingetragen ist' });
+  // Bis zwei Tage nach dem Spieltag steht dein letztes Ergebnis oben, außer heute oder morgen wird schon wieder gespielt
+  const letzte = rb?.zeilen ?? [], frisch = letzte.length && -tageBisDatum(letzte.at(-1).datum + 'T12:00:00Z') <= 2 && !(naechst && tageBisDatum(naechst.anpfiff) <= 1);
+  const ich = `${S.ich.nachname} ${S.ich.vorname}`.trim(), zumBericht = b => zu('schnitt', { schnitt: 'ergebnisse', bericht: b.id });
+  const wort = { S: 'gewonnen', U: 'unentschieden', N: 'verloren' };
+  const naechstesHeld = held, naechsterStand = stand;
+  let meinLetztes = null;
+  if (frisch) {
+    const x = meinLetztes = letzte.find(b => b.erg.some(e => e.name === ich)) ?? letzte.find(b => b.mannschaft === team) ?? letzte[0], e = x.erg.find(r => r.name === ich);
+    held = heldHtml({ ueber: `${e ? 'Dein letztes Spiel' : 'Letztes Spiel'} am ${tagMonat(isoTag(x.datum))}`, gross: x.mp_wir == null ? 'Ergebnis' : `${zahl1(x.mp_wir)}:${zahl1(x.mp_gegner)} ${wort[x.st]}`, z1: paar(x),
+      z2: x.holz_wir ? `${x.holz_wir}${x.holz_gegner ? ` zu ${x.holz_gegner}` : ''} Holz` : esc(x.hinweis ?? ''), logo: gegnerBild(x.gegner, 60), ziel: zumBericht(x) });
+    const werte = letzte.flatMap(b => b.erg).filter(r => r.gewertet).map(r => r.ges), meineWerte = ergSaison.filter(r => r.gewertet).map(r => r.ges);
+    stand = e ? standBalken(`${e.ges} Holz`, !e.gewertet ? 'Wechsel, zählt nicht zum Schnitt' : e.ges >= Math.max(...werte) ? 'Bestwert am Spieltag' : e.ges >= Math.max(...meineWerte) ? 'dein Bestwert der Saison' : meinSchnitt?.spiele ? `dein Schnitt ist ${n2(meinSchnitt.ges)}` : '', { sym: 'kegel', knopf: 'Alle Werte', ziel: zu('schnitt', { schnitt: 'liste', spieler: ich }) }) : '';
+  }
+  const offen = offeneAntworten(d);
+  S.offen = offen.n;
+  const amt = zuErledigen(sp, auf, aufgaben);
+  const vorstandZeile = !vorstand() ? '' : ab('', rz(`Vorstand${amt.length ? `, ${amt.length === 1 ? 'eine Sache' : `${amt.length} Dinge`} zu erledigen` : ''}`, { sym: 'schild', unter: amt.length ? esc([...new Set(amt.filter(x => x.art !== 'aufg').map(x => x.kurz)), amt.filter(x => x.art === 'aufg').length > 1 ? `${amt.filter(x => x.art === 'aufg').length} Aufgaben` : amt.find(x => x.art === 'aufg')?.kurz].filter(Boolean).join(', ')) : 'Eintragen, Kasse, Verwalten', klasse: 'einzeilig', ziel: zu('vorstand', { vorstand: null }) }));
+  // Die übrigen Spiele des Spieltags
+  const spielZeile = s => { const o = ort(s), a = binDrin(s); return rz(wieder(s.gegner), { links: ZEILE_ZEIT(fZeit(s.anpfiff), wochentag(s.anpfiff)), unter: `${MANNSCHAFTEN[s.mannschaft]} ${s.heim ? 'daheim' : 'auswärts'}, ${treffText(s, o)}`, rechts: a ? `<span class="marke du">${a.position < 7 ? 'du spielst' : 'du bist Ersatz'}</span>` : '', ziel: zumSpiel(s) }); };
+  const andere = tagSp.filter(s => s !== mein), we = andere.every(s => [6, 0].includes(isoTag(berlinIso(s.anpfiff)).getUTCDay())), nurHeute = tagSp.every(s => tageBisDatum(s.anpfiff) <= 0);
+  const weitere = andere.length ? ab(nurHeute ? 'Heute spielen auch' : we ? 'Am Wochenende spielen auch' : `Am Spieltag ${naechst.spieltag} spielen auch`, andere.map(spielZeile).join('')) : '';
+  const ergebnisse = letzte.filter(b => b !== meinLetztes);
+  const letzteHtml = ergebnisse.length ? ab(frisch ? 'So spielten die anderen' : `Ergebnisse vom Spieltag ${rb.spieltag}`, ergebnisse.map(b => rz(`${MANNSCHAFTEN[b.mannschaft]} ${b.heim ? 'gegen' : 'bei'} ${wieder(b.gegner)}`, {
+    unter: b.best ? `${esc(schoenerName(b.best.name))} ${b.best.ges} Holz` : esc(b.hinweis ?? ''), rechts: b.mp_wir == null ? '' : `<span class="erg ${b.st}">${zahl1(b.mp_wir)}:${zahl1(b.mp_gegner)}</span>`, ziel: zumBericht(b) })).join('')) : '';
+  const alsNaechstes = frisch && naechst ? ab('Als Nächstes', `${spielZeile(mein)}${naechsterStand}${andere.map(spielZeile).join('')}`, { klasse: 'mitstand' }) : '';
+  // Drei Zahlen: Tabellenplatz, eigener Schnitt, nächster Geburtstag
+  const tm = team && tabs.some(x => x.mannschaft === team) ? team : tabs[0]?.mannschaft, wir = tabs.find(x => x.mannschaft === tm)?.daten.tabelle.find(r => istWir(r.team));
   const fest = anstehendeFeste(S.mitglieder.filter(m => m.freigegeben || !m.konto), 366)[0];
-  const tm = S.ich.mannschaft && tabs.some(x => x.mannschaft === S.ich.mannschaft) ? S.ich.mannschaft : tabs[0]?.mannschaft;
-  const tab = tabs.find(x => x.mannschaft === tm), wir = tab?.daten.tabelle.find(r => istWir(r.team));
-  const kachel = (ic, wert, unten, geh = '', extra = '') => `<div class="${geh ? 'klickbar' : ''}" ${geh ? `data-geh="${geh}" ${extra}` : ''}><span class="ic">${ic}</span><b>${wert}</b><small>${unten}</small></div>`;
-  const trTag = new Date(tr.tag + 'T12:00:00Z').toLocaleDateString('de-DE', { ...TZ, weekday: 'short' });
-  const kacheln = `<div class="reihe">
-    ${kachel('🎳', 'Training', tr.ausfall ? 'fällt aus' : train.length ? `${trTag} ${train.map(x => x.uhrzeit).join('+')} Uhr` : `${trTag} offen`, 'training')}
-    ${wir ? kachel('📊', `Platz ${wir.pl}`, MANNSCHAFTEN[tm], 'schnitt', `data-sub2="tabelle" data-tabm="${tm}"`) : kachel('📊', '–', 'Tabelle', 'schnitt', 'data-sub2="tabelle"')}
-    ${meinSchnitt?.spiele ? kachel('📈', n2(meinSchnitt.ges), 'Mein Schnitt', 'schnitt', `data-sub2="liste" data-spieler="${esc(`${S.ich.nachname} ${S.ich.vorname}`.trim())}"`) : ''}
-    ${kachel('🎯', tippOffen.length ? `${tippOffen.length} offen` : 'getippt', 'Tippspiel', 'schnitt', 'data-sub2="tipp"')}
-    ${fest ? kachel(fest.art === 'geburtstag' ? '🎂' : '🎉', fest.inTagen === 0 ? 'heute' : fest.inTagen === 1 ? 'morgen' : `in ${fest.inTagen} Tg.`, esc(fest.p.vorname + ' ' + fest.p.nachname.slice(0, 1) + '.'), 'einsatz', 'data-tsub="geburtstage"') : ''}
-  </div>`;
+  const zahl = (gross, klein, ziel) => `<button type="button" ${ziel}><b>${gross}</b><small>${klein}</small></button>`;
+  const zahlen = [wir ? zahl(`${wir.pl}.`, `Platz ${MANNSCHAFTEN[tm]}`, zu('schnitt', { schnitt: 'tabelle', tabM: tm, tabST: null, tabTeil: null })) : '',
+    meinSchnitt?.spiele ? zahl(n2(meinSchnitt.ges), 'dein Schnitt', zu('schnitt', { schnitt: 'liste', spieler: ich })) : '',
+    fest ? zahl(fest.inTagen === 0 ? 'Heute' : fest.inTagen === 1 ? 'Morgen' : fest.datum.toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' }), `${esc(fest.p.vorname)} ${esc(fest.p.nachname)} ${fest.art === 'geburtstag' ? 'hat Geburtstag' : `ist ${fest.jahre} Jahre dabei`}`, zu('einsatz', { termine: 'geburtstage' })) : ''].filter(Boolean);
+  const zahlenHtml = zahlen.length ? `<section class="ab zahlen">${zahlen.join('')}</section>` : '';
   const binde = () => {
-    document.querySelectorAll('#inhalt [data-geh]').forEach(el => el.onclick = e => {
-      e.stopPropagation();
-      if (el.dataset.st) S.sub.spieltag = +el.dataset.st;
-      if (el.dataset.sub2) { S.sub.schnitt = el.dataset.sub2; S.sub.spieler = el.dataset.spieler ?? null; }
-      if (el.dataset.tabm) S.sub.tabM = +el.dataset.tabm;
-      if (el.dataset.tsub) { S.sub.termine = el.dataset.tsub; S.sub.springe = null; }
-      S.tab = el.dataset.geh; render();
-    });
-    document.querySelectorAll('[data-zuaufg]').forEach(el => el.onclick = () => { S.tab = 'profil'; S.sub.profil = 'aufgaben'; render(); });
-    document.querySelectorAll('[data-zutermin]').forEach(el => el.onclick = () => {
-      S.tab = 'einsatz'; S.sub.termine = 'termine'; S.sub.springe = `[data-termin-karte="${el.dataset.zutermin}"]`; render(); });
-    document.querySelectorAll('[data-smelde]').forEach(b => b.onclick = async () => {
-      const saison = b.dataset.ssa, spieltag = +b.dataset.sst;
-      if (b.dataset.smelde === 'nein') { S.sub.absageFuer = `${saison}|${spieltag}|${S.ich.id}`; S.sub.absageFest = null; return news(); }
-      // zusagen = Absage zurücknehmen (zugesagt ist der Normalfall)
-      await pruef(sb.from('verfuegbarkeit').delete().eq('saison', saison).eq('spieltag', spieltag).eq('profile_id', S.ich.id), 'Absage zurückgenommen');
-      S.sub.absageFuer = null; news();
-    });
-    document.querySelectorAll('[data-startantwort]').forEach(b => b.onclick = async e => {
-      e.stopPropagation(); b.disabled = true;
-      await pruef(sb.from('termin_antworten').upsert({ termin_id: +b.dataset.startantwort, profile_id: S.ich.id, status: b.dataset.status, personen: 1,
-        kommentar: '', geaendert: new Date().toISOString() }, { onConflict: 'termin_id,profile_id' }), 'Antwort gespeichert').catch(() => { b.disabled = false; });
+    bindeDoch(news);
+    document.querySelectorAll('[data-trein]').forEach(b => b.onclick = async () => {
+      document.querySelectorAll('[data-trein]').forEach(x => { x.disabled = true; });
+      await pruef(sb.from('training').insert({ uhrzeit: +b.dataset.trein, profile_id: S.ich.id, datum: tr.tag }), `Eingetragen für ${b.dataset.trein} Uhr`).then(() => S.beantwortet.add('training'), () => {});
       news();
     });
-    bindeAbsageForm(news);
-    bindeTagKnoepfe(news);
+    document.querySelectorAll('[data-startantwort]').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      const id = +b.dataset.startantwort, alt = d.antworten.find(a => a.termin_id === id && a.profile_id === S.ich.id);
+      await pruef(sb.from('termin_antworten').upsert({ termin_id: id, profile_id: S.ich.id, status: b.dataset.status, personen: alt?.personen ?? 1,
+        kommentar: alt?.kommentar ?? '', geaendert: new Date().toISOString() }, { onConflict: 'termin_id,profile_id' }), 'Antwort gespeichert').then(() => { S.beantwortet.add(`termin:${id}`); S.aendern = null; }, () => {});
+      news();
+    });
+    document.querySelectorAll('[data-neuwahl]').forEach(b => b.onclick = () => { S.aendern = b.dataset.neuwahl; news(); });
+    document.querySelectorAll('[data-zeig]').forEach(b => b.onclick = () => { S.sub.springe = b.dataset.zeig; springe(); });
   };
-  // „Offen für dich“ steht ganz oben, damit Antworten ohne Suchen gehen
-  return { html: `${offen}${spielKarte}${rb ? rueckblickHtml(rb) : ''}${kacheln}<div id="pushHinweis">${pushHinweisHtml()}</div>`, binde };
+  return { html: `<div class="kopfteil"><div class="vzeile"><img src="icons/icon-192.png" alt="" width="36" height="36">${esc(VEREIN)}</div>${held}${stand}</div>
+    ${offen.html ? ab('Wartet auf deine Antwort', offen.html, { zahl: offen.n, klasse: 'fragen' }) : ''}
+    ${festeHtml(true)}${vorstandZeile}${alsNaechstes}${letzteHtml}${frisch ? '' : weitere}${zahlenHtml}
+    <div id="pushHinweis">${pushHinweisHtml()}</div>`, binde };
 }
 
 // ---------- Geburtstage und Jubiläen ----------
@@ -1032,9 +1081,8 @@ function termineHtml(termine, antworten) {
     const nameMit = a => `${esc(name(person(a.profile_id)))}${a.personen > 1 ? ` <span class="klein">(+${a.personen - 1})</span>` : ''}${a.kommentar ? ` <span class="kommentar">„${esc(a.kommentar)}“</span>` : ''}`;
     return `<div class="karte feed termin ${aktiv ? '' : 'beendet'}" data-termin-karte="${t.id}">
       ${vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue"><button class="link" data-tedit="${t.id}">Bearbeiten</button><button class="link rot" data-tdel="${t.id}">Termin löschen</button></div></details>` : ''}
-      <div class="meta">📅 Termin${t.zusage_bis ? ` · Zusagen bis ${fDatum(t.zusage_bis).replace(/\d{4}$/, '')}` : ''}</div>
       <h3>${esc(t.titel)}</h3>
-      <p class="termininfo">${terminZeit(t)}${t.ort ? ` · ${esc(t.ort)}` : ''}</p>
+      <p class="termininfo">${terminZeit(t)}${t.ort ? `, ${esc(t.ort)}` : ''}${t.zusage_bis && aktiv ? `<br>Zusagen bis ${wochentag(isoTag(t.zusage_bis))}, ${tagMonat(isoTag(t.zusage_bis))}` : ''}</p>
       ${t.beschreibung ? `<p class="text">${esc(t.beschreibung).replace(/\n/g, '<br>')}</p>` : ''}
       ${darf ? `<div class="drei">${Object.entries(STATUS_TERMIN).map(([st, [z]]) =>
         `<button class="${meine?.status === st ? 'an ' + st : ''}" data-tantwort="${t.id}" data-status="${st}">${z} ${{ ja: 'Komme', vielleicht: 'Vielleicht', nein: 'Nein' }[st]}</button>`).join('')}</div>
@@ -1048,7 +1096,7 @@ function termineHtml(termine, antworten) {
         ${nein.length ? `<p class="klein"><strong>❌ Absagen:</strong> ${nein.map(nameMit).join(', ')}</p>` : ''}
         ${offen.length ? `<p class="klein grau"><strong>Noch keine Antwort:</strong> ${offen.map(m => esc(name(m))).join(', ')}</p>` : ''}
       </details>
-      <div class="einsatzfuss"><button class="btn zweit klein" data-tpdf="${t.id}">📄 PDF</button></div>
+      <div class="einsatzfuss"><button type="button" class="btn zweit klein" data-tpdf="${t.id}">Als PDF</button></div>
     </div>`;
   };
   return `${kommend.map(t => karte(t, true)).join('')}
@@ -1098,7 +1146,7 @@ function bindeTermine(termine, antworten, neu = termineTab) {
   document.querySelectorAll('[data-tedit]').forEach(b => b.onclick = () => {
     S.sub.terminEdit = termine.find(x => x.id === +b.dataset.tedit); S.sub.termine = 'termine'; S.sub.springe = '#terminNeuBox'; neu();
   });
-  $('#terminAbbruch')?.addEventListener('click', () => { S.sub.terminEdit = null; neu(); });
+  $('#terminAbbruch')?.addEventListener('click', () => { S.sub.terminEdit = null; S.sub.terminNeu = false; neu(); });
   document.querySelectorAll('[data-tantwort]').forEach(b => b.onclick = async () => {
     const tid = +b.dataset.tantwort, st = b.dataset.status;
     const alt = antworten.find(a => a.termin_id === tid && a.profile_id === S.ich.id);
@@ -1127,10 +1175,10 @@ function umfragenHtml(umfragen, stimmen) {
     const st = stimmen.filter(x => x.umfrage_id === u.id);
     const teilnehmer = new Set(st.map(x => x.profile_id)).size;
     const max = Math.max(1, ...u.optionen.map((_, i) => st.filter(x => x.option === i).length));
-    return `<div class="karte feed umfrage ${offen ? '' : 'beendet'}">
+    return `<article class="eintrag umfrage ${offen ? '' : 'beendet'}" id="umfrage-${u.id}">
       ${vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue"><button class="link rot" data-udel="${u.id}">Abstimmung löschen</button></div></details>` : ''}
-      <div class="meta">🗳️ Abstimmung · ${offen ? (u.ende ? 'bis ' + kurzTag(u.ende).replace('.,', '') + ' ' + fZeit(u.ende) + ' Uhr' : 'offen') : 'beendet'}</div>
       <h3>${esc(u.frage)}</h3>
+      <div class="meta">Abstimmung${offen ? (u.ende ? ` bis ${wochentag(u.ende)}, ${tagMonat(u.ende)}, ${fZeit(u.ende)} Uhr` : '') : ', beendet'}</div>
       ${u.optionen.map((o, i) => {
         const wer = st.filter(x => x.option === i);
         const ich = wer.some(x => x.profile_id === S.ich.id);
@@ -1141,23 +1189,14 @@ function umfragenHtml(umfragen, stimmen) {
       }).join('')}
       <details class="hilfe wer"><summary><strong>${teilnehmer}</strong> ${teilnehmer === 1 ? 'Mitglied hat' : 'Mitglieder haben'} abgestimmt${u.mehrfach ? ' · mehrere Antworten möglich' : ''}</summary>
         ${u.optionen.map((o, i) => `<p class="klein"><strong>${esc(o)}:</strong> ${st.filter(x => x.option === i).map(x => esc(name(person(x.profile_id)))).join(', ') || '–'}</p>`).join('')}${offen ? '<p class="klein grau">Nochmal tippen nimmt die Antwort zurück.</p>' : ''}</details>
-    </div>`;
+    </article>`;
   };
   const offene = umfragen.filter(u => !u.ende || new Date(u.ende) > jetzt), alte = umfragen.filter(u => u.ende && new Date(u.ende) <= jetzt);
   return `${offene.map(karte).join('')}
-    ${alte.length ? `<details class="karte"><summary>Beendete Abstimmungen (${alte.length})</summary>${alte.map(karte).join('')}</details>` : ''}`;
+    ${alte.length ? `<details class="eintrag klappz"><summary>Beendete Abstimmungen (${alte.length})</summary>${alte.map(karte).join('')}</details>` : ''}`;
 }
 
 function bindeUmfragen(umfragen, stimmen) {
-  $('#umfrageForm')?.addEventListener('submit', async e => {
-    e.preventDefault(); const f = formDaten(e.target);
-    const optionen = f.optionen.split('\n').map(x => x.trim()).filter(Boolean);
-    if (optionen.length < 2) return toast('Bitte mindestens zwei Antworten eintragen.', true);
-    await pruef(sb.from('umfragen').insert({ frage: f.frage.trim(), optionen, mehrfach: !!f.mehrfach,
-      ende: f.ende ? new Date(f.ende).toISOString() : null, erstellt_von: S.ich.id }), 'Abstimmung gestartet');
-    if (f.push) await sendePush('Neue Abstimmung', f.frage.trim().slice(0, 150), '?tab=news', null, 'news', 'news');
-    news();
-  });
   document.querySelectorAll('[data-u]').forEach(b => b.onclick = async () => {
     const uid = +b.dataset.u, opt = +b.dataset.o, u = umfragen.find(x => x.id === uid);
     const meine = stimmen.filter(x => x.umfrage_id === uid && x.profile_id === S.ich.id);
@@ -1176,62 +1215,53 @@ function bindeUmfragen(umfragen, stimmen) {
 }
 
 // ---------- Training ----------
+// Drei Seiten: Eintragen (umfrage), Meine Ergebnisse (schnitt), Trainings-Schnittliste unter Statistik (liste)
 async function training() {
   const sub = S.sub.training ?? 'umfrage';
-  const reiter = `<div class="reiter">${[['umfrage', 'Umfrage'], ['schnitt', 'Schnittliste']].map(([id, t]) => `<button data-trsub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
-  const bindeReiter = () => document.querySelectorAll('[data-trsub]').forEach(b => b.onclick = () => { S.sub.training = b.dataset.trsub; training(); });
-  if (sub === 'schnitt') {
-    zeigeFuer('training')(reiter + await trainingErgebnisseHtml());
-    bindeReiter(); bindeTrainingErgebnisse(); return;
-  }
-  const regel = trainingstag(), von = isoPlus(regel, -1), bis = isoPlus(regel, 4);   // verlegt wird auf Mo–Sa
-  const [planAlle, woche, ergWoche, statistikHtml, bahnHtml] = await Promise.all([
+  if (sub === 'schnitt') { zeigeFuer('training')(await meineTrainingsHtml()); bindeTrainingErgebnisse(); return; }
+  if (sub === 'liste') { zeigeFuer('training')(await trainingsListeHtml()); bindeTrainingErgebnisse(); bindeRangliste(training); return; }
+  const regel = trainingstag(), von = isoPlus(regel, -1), bis = isoPlus(regel, 4), y1 = +saisonVon().slice(0, 4);   // verlegt wird auf Mo–Sa
+  const [planAlle, woche, ergMein, bahnHtml] = await Promise.all([
     pruef(sb.from('training_tage').select('*').gte('regeltag', regel).order('regeltag')),
     pruef(sb.from('training').select('*').gte('datum', von).lte('datum', bis).order('created_at')),
-    pruef(sb.from('training_ergebnisse').select('id, datum').eq('profile_id', S.ich.id).gte('datum', von).lte('datum', bis)),
-    trainingStatistik(), bahnmeldungenHtml(),
+    pruef(sb.from('training_ergebnisse').select('id, datum, ges').eq('profile_id', S.ich.id).gte('datum', `${y1}-07-01`).order('id')),
+    bahnmeldungenHtml(),
   ]);
   const tr = trainingAus(regel, planAlle.find(t => t.regeltag === regel)), plan = vorstand() ? planAlle : [];
-  const tag = tr.tag, eintraege = woche.filter(e => e.datum === tag);
+  const tag = tr.tag, eintraege = woche.filter(e => e.datum === tag), wt = wochentag(isoTag(tag));
   const offen = !tr.ausfall && umfrageOffen(new Date(), tag);
   const meine = eintraege.filter(e => e.profile_id === S.ich.id);
   // Nach der Trainingszeit: Ergebnis gleich hier eintragen, solange für den Tag noch keins da ist
   const jetztStd = +new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).format(new Date()).replace(/\D/g, '');
   const vorbei = meine.length && (heuteIso() > tag || heuteIso() === tag && jetztStd >= Math.min(...meine.map(m => m.uhrzeit)) + 1);
-  const schonDa = ergWoche.some(e => e.datum === tag);
-  const ergebnisKarte = vorbei && !schonDa ? `<div class="karte"><h2>Dein Ergebnis vom ${fTag(tag)}</h2>
+  const ergebnisKarte = vorbei && !ergMein.some(e => e.datum === tag) ? ab(`Dein Ergebnis vom ${wt}`, `
       <form id="trErgForm"><input type="hidden" name="datum" value="${tag}"><div id="trDa"></div>
         <div id="durchgaenge">${durchgangKurz(0)}</div>
-        <div class="knopfzeile"><button type="button" class="btn zweit" id="dgPlus">+ Durchgang</button><button class="btn">Speichern</button></div></form></div>` : '';
-  const hinweis = tr.hinweis ? `<p class="trhinweis">ℹ️ ${esc(tr.hinweis)}</p>` : '';
-  zeigeFuer('training')(`
-    ${reiter}
-    ${ergebnisKarte}
-    ${tr.ausfall ? `<div class="karte umfragekarte"><h2>Kein Training diese Woche</h2>
-      <p class="klein">Das Training am ${fTag(tr.regel)} fällt aus. Die nächste Umfrage startet am Sonntag um 12 Uhr.</p>${hinweis}</div>` : `
-    <div class="karte umfragekarte"><h2>Training ${fTag(tag)}</h2>
-    ${tr.verlegt ? `<p class="trhinweis">↪️ Diese Woche verlegt (sonst ${fTag(tr.regel)})</p>` : ''}${hinweis}
-    <p class="klein">${offen ? `Max. ${MAX_PRO_UHRZEIT} Spieler pro Uhrzeit` : 'Die Umfrage ist geschlossen. Die nächste startet am Sonntag um 12 Uhr.'}</p>
-    ${[...new Set([...UHRZEITEN, ...eintraege.map(e => e.uhrzeit)])].sort((a, b) => a - b).map(h => {
-      const da = eintraege.filter(e => e.uhrzeit === h);
-      const ich = da.some(e => e.profile_id === S.ich.id);
-      const voll = da.length >= MAX_PRO_UHRZEIT;
-      const frei = MAX_PRO_UHRZEIT - da.length, angeboten = UHRZEITEN.includes(h);
-      const knopf = !offen ? '' : ich ? `<button class="btn zweit klein" data-aus="${h}">Austragen</button>` : voll || !angeboten ? '' : meine.length ? `<button class="btn zweit klein" data-wechsel="${h}">Hierher wechseln</button>` : `<button class="btn klein" data-ein="${h}">Eintragen</button>`;
-      return `<div class="zeitzeile ${ich ? 'meins' : ''}">
-        <div class="zeitkopf"><b>${h} Uhr</b><span class="badge ${voll ? 'rot' : 'gruen'}">${da.length}/${MAX_PRO_UHRZEIT}</span>${knopf}</div>
-        ${da.length ? `<div class="wer platz">${da.map(e => `<span class="nm"><span>${nameP(e.profile_id)}</span>${vorstand() && e.profile_id !== S.ich.id && offen ? `<button class="x" data-raus="${e.id}" aria-label="entfernen">×</button>` : ''}</span>`).join('')}${'<span class="nm leerpl">frei</span>'.repeat(Math.max(0, frei))}</div>` : ''}</div>`;
-    }).join('')}</div>`}
-    ${meine.length ? `<p class="klein mitte">Du bist eingetragen um ${meine.map(m => m.uhrzeit + ':00').join(' und ')} Uhr.${offen ? ' Pro Trainingstag geht nur eine Uhrzeit.' : ''}</p>` : ''}
-    ${ergebnisKarte ? '' : '<p class="klein mitte">Ergebnis nach dem Training eintragen: Reiter <button class="link" data-trsub="schnitt">Schnittliste</button></p>'}
-    ${vorstand() ? trainingsplanHtml(tr, plan) : ''}
-    ${statistikHtml}
+        <div class="knopfzeile"><button type="button" class="btn zweit" id="dgPlus">+ Durchgang</button><button class="btn">Speichern</button></div></form>`, { klasse: 'polster' }) : '';
+  const hinweise = `${tr.verlegt ? `<p class="hinw">Diese Woche verlegt, sonst ${wochentag(isoTag(tr.regel))}.</p>` : ''}${tr.hinweis ? `<p class="hinw stark">${esc(tr.hinweis)}</p>` : ''}`;
+  const uhr = h => {
+    const da = eintraege.filter(e => e.uhrzeit === h), ich = da.some(e => e.profile_id === S.ich.id), voll = da.length >= MAX_PRO_UHRZEIT;
+    const andere = da.filter(e => e.profile_id !== S.ich.id), plaetze = Math.max(MAX_PRO_UHRZEIT, da.length);
+    const knopf = ich ? (offen ? `<button type="button" class="btn zweit" data-aus="${h}">Austragen</button>` : '') : voll ? '<span class="voll">voll</span>' : !offen || !UHRZEITEN.includes(h) ? ''
+      : meine.length ? `<button type="button" class="btn zweit" data-wechsel="${h}">Wechseln</button>` : `<button type="button" class="btn" data-ein="${h}">Eintragen</button>`;
+    return `<div class="uhr ${ich ? 'ich' : ''}"><div class="uk"><b>${h} Uhr</b>${plaetze <= 6 ? `<span class="kegelr" role="img" aria-label="${da.length} von ${MAX_PRO_UHRZEIT} Plätzen belegt">${Array.from({ length: plaetze }, (_, i) =>
+        kegelBild(ich && i === andere.length ? 'du' : i < da.length ? 'belegt' : 'frei')).join('')}</span>` : `<span>${da.length} von ${MAX_PRO_UHRZEIT}</span>`}${knopf}</div>
+      <p class="${da.length ? '' : 'grau'}">${da.length ? [ich ? '<strong>Du</strong>' : '', ...andere.map(e => nameP(e.profile_id).replace(' ', '&nbsp;'))].filter(Boolean).join(', ') : `Noch alle ${MAX_PRO_UHRZEIT === 4 ? 'vier ' : ''}Plätze frei`}</p></div>`;
+  };
+  const uhren = [...new Set([...UHRZEITEN, ...eintraege.map(e => e.uhrzeit)])].sort((x, y) => x - y);
+  const schnittTr = ergMein.length ? n2(ergMein.reduce((s, e) => s + e.ges, 0) / ergMein.length) : '', andereDa = eintraege.filter(e => e.profile_id !== S.ich.id);
+  zeigeFuer('training')(`${ergebnisKarte}
+    <section class="ab trtagk"><h2 class="gross">${tr.ausfall ? 'Kein Training' : `${wt}, ${tagMonat(isoTag(tag))}`}</h2>
+      ${tr.ausfall ? `<p class="hinw">Das Training am ${fTag(tr.regel)} fällt aus. Die nächste Umfrage startet am Sonntag um 12 Uhr.</p>${hinweise}`
+        : `${hinweise}<p class="hinw">${offen ? `Eintragen geht bis ${wt}, ${Math.max(...UHRZEITEN)} Uhr.` : 'Die Umfrage ist geschlossen. Die nächste startet am Sonntag um 12 Uhr.'}</p>${uhren.map(uhr).join('')}`}</section>
+    ${ab('Nach dem Training', `${ergebnisKarte ? '' : rz('Ergebnis eintragen', { sym: 'stift', unter: schnittTr ? `Dein Schnitt im Training liegt bei ${schnittTr}` : 'Gesamt je Durchgang, der Rest ist freiwillig', ziel: zu('training', { training: 'schnitt' }) })}
+      <details class="klappz bahnmeld"><summary>${symbol('werkzeug', 'l')}Problem an der Bahn melden</summary>
+        <form id="bahnForm"><p class="klein">Klemmt ein Kegel, spinnt die Anzeige oder fehlt etwas? Der Vorstand bekommt es als Aufgabe mit Push.</p>
+        <textarea name="text" rows="2" maxlength="400" required placeholder="z. B. Bahn 3: Kegel 5 bleibt hängen" aria-label="Was ist kaputt?"></textarea>
+        <button class="btn voll">Melden</button></form></details>`)}
     ${bahnHtml}
-    <details class="karte bahnmeld"><summary>🔧 Problem an der Bahn melden</summary>
-      <p class="klein">Klemmt ein Kegel, spinnt die Anzeige oder fehlt etwas? Kurz beschreiben, der Vorstand bekommt es als Aufgabe mit Push.</p>
-      <form id="bahnForm"><textarea name="text" rows="2" maxlength="400" required placeholder="z. B. Bahn 3: Kegel 5 bleibt hängen"></textarea>
-      <button class="btn voll">Melden</button></form></details>`);
-  bindeReiter();
+    ${vorstand() ? ab('Für den Vorstand', `${offen && andereDa.length ? `<details class="klappz"><summary>${symbol('leute', 'l')}Andere austragen</summary>${andereDa.sort((x, y) => x.uhrzeit - y.uhrzeit).map(e => `<div class="verfzeile"><span><b>${nameP(e.profile_id)}</b><small>${e.uhrzeit} Uhr</small></span><button type="button" class="btn klein zweit" data-raus="${e.id}">Austragen</button></div>`).join('')}</details>` : ''}
+      ${trainingsplanHtml(tr, plan)}`) : ''}`);
   bindeTrainingsplan();
   bindeTrainingErgebnisse(durchgangKurz);
   $('#bahnForm')?.addEventListener('submit', async e => {
@@ -1283,7 +1313,7 @@ const isoPlus = (iso, tage) => new Date(Date.parse(iso + 'T12:00:00Z') + tage * 
 const kurzWT = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.,', '');
 function trainingsplanHtml(tr, plan) {
   const wochen = Array.from({ length: 10 }, (_, i) => isoPlus(tr.regel, 7 * i));
-  return `<details class="karte trplan" ${S.sub.trplanAuf ? 'open' : ''}><summary>🗓️ Trainingstage verlegen oder absagen</summary>
+  return `<details class="klappz trplan" ${S.sub.trplanAuf ? 'open' : ''}><summary>${symbol('kalender', 'l')}Trainingstage verlegen oder absagen</summary>
     <p class="klein">Pro Woche kann das Training auf einen anderen Tag (Mo–Sa) gelegt werden oder ausfallen. Schon Eingetragene ziehen mit um; bei „fällt aus“ werden die Eintragungen gelöscht. Der Hinweis erscheint bei der Umfrage.</p>
     ${wochen.map(di => {
       const a = plan.find(x => x.regeltag === di);
@@ -1344,38 +1374,45 @@ const durchgangHtml = i => `<div class="durchgang" data-dg="${i}"><h4>${i + 1}. 
 // Kurzform für die Umfrage-Seite: nur das Gesamtergebnis, der Rest zum Aufklappen
 const durchgangKurz = i => durchgangHtml(i).replace('<div class="drei">', '<details class="mehrwerte"><summary>Volle, Abräumen, Fehlwürfe (freiwillig)</summary><div class="drei">').replace(/<\/div><\/div>$/, '</div></details></div>');
 
-async function trainingErgebnisseHtml() {
+async function ladeTrainings() {
   const saison = saisonVon(), [y1] = saison.split('/').map(Number);
-  const [daten, letztes] = await Promise.all([pruef(sb.from('training_ergebnisse').select('*').gte('datum', `${y1}-07-01`).lte('datum', `${y1 + 1}-06-30`).order('datum', { ascending: false }).order('id').limit(10000)), letztesTraining()]);
+  const daten = await pruef(sb.from('training_ergebnisse').select('*').gte('datum', `${y1}-07-01`).lte('datum', `${y1 + 1}-06-30`).order('datum', { ascending: false }).order('id').limit(10000));
   S.cache.trainingErg = { saison, daten };
-  const liste = trainingsListe(daten);
-  const meine = daten.filter(e => e.profile_id === S.ich.id);
-  const n2n = x => n2(x);
+  return { saison, daten };
+}
+async function meineTrainingsHtml() {
+  const [{ saison, daten }, letztes] = await Promise.all([ladeTrainings(), letztesTraining()]);
+  const meine = daten.filter(e => e.profile_id === S.ich.id), ich = trainingsListe(meine)[0];
   // Nummer des Durchgangs je Spieler und Tag für die Übersicht
   const nr = new Map(); const zaehl = {};
-  for (const e of daten.slice().sort((a, b) => a.id - b.id)) { const k = e.profile_id + e.datum; zaehl[k] = (zaehl[k] ?? 0) + 1; nr.set(e.id, zaehl[k]); }
-  return `<div class="karte" id="trErgKarte"><h2>Trainingsergebnis eintragen</h2>
-      <p class="klein">Pro Durchgang (120 Wurf) eine Zeile. Volle, Abräumen und Fehlwürfe sind freiwillig.</p>
-      <form id="trErgForm">
+  for (const e of daten.slice().sort((x, y) => x.id - y.id)) { const k = e.profile_id + e.datum; zaehl[k] = (zaehl[k] ?? 0) + 1; nr.set(e.id, zaehl[k]); }
+  const zeile = (e, mitName) => `<div class="rz"><span class="t"><b>${mitName ? esc(name(person(e.profile_id))) : `${wochentag(isoTag(e.datum))}, ${tagMonat(isoTag(e.datum))}`}</b>
+      <small>${[mitName ? tagMonat(isoTag(e.datum)) : '', `${nr.get(e.id)}. Durchgang`, e.volle != null ? `Volle ${e.volle}` : '', e.abr != null ? `Abräumen ${e.abr}` : '', e.fw != null ? `Fehlwürfe ${e.fw}` : ''].filter(Boolean).join(', ')}</small></span>
+    <b class="wert">${e.ges}</b><button type="button" class="weg" data-trdel="${e.id}" aria-label="Ergebnis löschen">${symbol('kreuz')}</button></div>`;
+  return `${ich ? `<section class="ab zahlen"><div><b>${n2(ich.ges)}</b><small>dein Schnitt im Training</small></div><div><b>${ich.bestes}</b><small>bester Durchgang</small></div><div><b>${ich.n}</b><small>${ich.n === 1 ? 'Durchgang' : 'Durchgänge'} an ${ich.tage} ${ich.tage === 1 ? 'Tag' : 'Tagen'}</small></div></section>` : ''}
+    ${ab('Ergebnis eintragen', `<form id="trErgForm">
         ${vorstand() ? `<label>Spieler<select name="profile_id">${waehlbar().map(m => `<option value="${m.id}" ${m.id === S.ich.id ? 'selected' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('')}</select></label>` : ''}
-        <label>Datum<input type="date" name="datum" value="${letztes.tag}" max="${heuteIso()}" required></label>
-        ${letztes.verlegt ? `<p class="klein">↪️ Das letzte Training war verlegt auf ${fTag(letztes.tag)}</p>` : ''}
+        <label>Trainingstag<input type="date" name="datum" value="${letztes.tag}" max="${heuteIso()}" required></label>
+        ${letztes.verlegt ? `<p class="klein">Das letzte Training war verlegt auf ${fTag(letztes.tag)}.</p>` : ''}
         <div id="trDa"></div>
-        <div id="durchgaenge">${durchgangHtml(0)}</div>
-        <div class="knopfzeile"><button type="button" class="btn zweit" id="dgPlus">+ Durchgang</button>
-        <button class="btn">Speichern</button></div>
-      </form></div>
-    <div class="karte"><h2>Trainings-Schnittliste ${saison}</h2>
-      <details class="hilfe"><summary>ℹ️ So liest du die Liste</summary><p class="klein">Eigene Wertung nur aus dem Training, Schnitt pro Durchgang (120 Wurf). Tage = Trainingstage, Dg. = Durchgänge.</p></details>
-      ${liste.length ? pdfKnopf('pdfTraining') : ''}</div>
-    ${liste.length ? `<div class="tabelle"><table class="schnitt eng trliste"><thead><tr><th>Pl.</th><th class="links">Name</th><th>Ges.</th><th>Bestes</th><th>Dg.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Tage</th></tr></thead>
-      <tbody>${liste.map(z => `<tr class="${z.id === S.ich.id ? 'ich' : ''}"><td>${z.platz}</td><td class="links name">${esc(z.name)}</td><td class="fett">${n2n(z.ges)}</td><td>${z.bestes}</td><td>${z.n}</td><td>${z.volle == null ? '–' : n2n(z.volle)}</td><td>${z.abr == null ? '–' : n2n(z.abr)}</td><td>${z.fw == null ? '–' : n2n(z.fw)}</td><td>${z.tage}</td></tr>`).join('')}</tbody></table></div>`
-      : '<p class="leer">Noch keine Trainingsergebnisse in dieser Saison.</p>'}
-    ${trainingsAuswertungKarte()}
-    ${meine.length || vorstand() ? `<details class="karte"><summary>${vorstand() ? 'Alle Trainingsergebnisse' : 'Meine Trainingsergebnisse'}</summary>
-      <div class="tabelle"><table><thead><tr><th class="links">Datum</th>${vorstand() ? '<th class="links">Name</th>' : ''}<th>Dg.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th></th></tr></thead>
-      <tbody>${(vorstand() ? daten : meine).map(e => `<tr><td class="links">${new Date(e.datum + 'T12:00:00Z').toLocaleDateString('de-DE')}</td>${vorstand() ? `<td class="links">${esc(name(person(e.profile_id)))}</td>` : ''}
-        <td>${nr.get(e.id)}</td><td>${e.volle ?? '–'}</td><td>${e.abr ?? '–'}</td><td>${e.fw ?? '–'}</td><td class="fett">${e.ges}</td><td><button class="link rot" data-trdel="${e.id}">löschen</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
+        <div id="durchgaenge">${durchgangKurz(0)}</div>
+        <p class="klein">Ein Durchgang hat 120 Wurf.</p>
+        <div class="knopfzeile"><button type="button" class="btn zweit" id="dgPlus">+ Durchgang</button><button class="btn">Speichern</button></div>
+      </form>`, { klasse: 'polster' })}
+    ${ab(`Saison ${saison.replace('/20', '/')}`, meine.length ? meine.map(e => zeile(e)).join('') : '<p class="leerz">Noch kein Trainingsergebnis in dieser Saison.</p>')}
+    ${vorstand() && daten.length ? `<details class="karte"><summary>Alle Trainingsergebnisse (${daten.length})</summary>${daten.map(e => zeile(e, true)).join('')}</details>` : ''}`;
+}
+async function trainingsListeHtml() {
+  const [{ saison, daten }, beteiligung] = await Promise.all([ladeTrainings(), trainingStatistik()]);
+  const liste = trainingsListe(daten);
+  const kurz = rangliste(['Bester', 'Schnitt'], liste.map(z => ({ platz: z.platz, name: nameP(z.id), unter: `${z.n} ${z.n === 1 ? 'Durchgang' : 'Durchgänge'} an ${z.tage} ${z.tage === 1 ? 'Tag' : 'Tagen'}`, werte: [z.bestes, n2(z.ges)], ich: z.id === S.ich.id })), 'Spieler');
+  const alle = `<div class="tabelle"><table class="schnitt eng trliste"><thead><tr><th>Pl.</th><th class="links">Name</th><th>Ges.</th><th>Bestes</th><th>Dg.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Tage</th></tr></thead>
+      <tbody>${liste.map(z => `<tr class="${z.id === S.ich.id ? 'ich' : ''}"><td>${z.platz}</td><td class="links name">${esc(z.name)}</td><td class="fett">${n2(z.ges)}</td><td>${z.bestes}</td><td>${z.n}</td><td>${z.volle == null ? '–' : n2(z.volle)}</td><td>${z.abr == null ? '–' : n2(z.abr)}</td><td>${z.fw == null ? '–' : n2(z.fw)}</td><td>${z.tage}</td></tr>`).join('')}</tbody></table></div>`;
+  return `${ab('Trainings-Schnittliste', liste.length ? (S.sub.trAlle ? alle : kurz) : '<p class="leerz">Noch keine Trainingsergebnisse in dieser Saison.</p>', { rechts: `Saison ${saison.replace('/20', '/')}` })}
+    ${ab('', `${liste.length ? rz(S.sub.trAlle ? 'Kurze Liste zeigen' : 'Volle, Abräumen und Fehlwürfe zeigen', { sym: 'balken', ziel: 'data-tralle', pfeil: '' }) + rz('Liste als PDF', { sym: 'laden', ziel: 'id="pdfTraining"', pfeil: '' }) : ''}
+      <p class="fussz">Zählt nur das Training, Schnitt je Durchgang mit 120 Wurf.</p>`)}
+    ${beteiligung}
+    ${trainingsAuswertungKarte()}`;
 }
 
 // Was für Spieler und Tag schon gespeichert ist (immer frisch geladen, damit nichts doppelt eingetragen wird)
@@ -1385,7 +1422,14 @@ const DG_FELDER = ['volle', 'abr', 'fw'];
 const ergaenzbar = (alt, neu) => alt.ges === neu.ges && DG_FELDER.some(k => alt[k] == null && neu[k] != null)
   && DG_FELDER.every(k => alt[k] == null || neu[k] == null || alt[k] === neu[k]);
 
-function bindeTrainingErgebnisse(vorlage = durchgangHtml) {
+function bindeTrainingErgebnisse(vorlage = durchgangKurz) {
+  document.querySelectorAll('[data-trdel]').forEach(b => b.onclick = async () => {
+    if (!confirm('Trainingsergebnis löschen?')) return;
+    await pruef(sb.from('training_ergebnisse').delete().eq('id', b.dataset.trdel), 'Gelöscht'); training();
+  });
+  $('[data-tralle]')?.addEventListener('click', () => { S.sub.trAlle = !S.sub.trAlle; training(); });
+  for (const phase of Object.keys(TRAININGSPHASEN)) bindePdf(`trAus_${phase}`, () => trainingsAuswertungPdf($('#trAusSaison').value, phase));
+  bindePdf('pdfTraining', trainingsListePdf);
   const f = $('#trErgForm'); if (!f) return;
   const box = $('#durchgaenge');
   // Sind Volle und Abräumen eingetragen und Gesamt noch leer, füllt die App Gesamt vor
@@ -1445,12 +1489,8 @@ function bindeTrainingErgebnisse(vorlage = durchgangHtml) {
     const k = f.querySelector('button.btn:not([type="button"])'); laeuft = true; k.disabled = true;
     try { await speichern(); } finally { laeuft = false; k.disabled = false; }
   };
-  document.querySelectorAll('[data-trdel]').forEach(b => b.onclick = async () => {
-    if (!confirm('Trainingsergebnis löschen?')) return;
-    await pruef(sb.from('training_ergebnisse').delete().eq('id', b.dataset.trdel), 'Gelöscht'); training();
-  });
-  for (const phase of Object.keys(TRAININGSPHASEN)) bindePdf(`trAus_${phase}`, () => trainingsAuswertungPdf($('#trAusSaison').value, phase));
-  bindePdf('pdfTraining', async () => {
+}
+async function trainingsListePdf() {
     const { saison, daten } = S.cache.trainingErg;
     const liste = trainingsListe(daten);
     const doc = await neuesPdf(`Trainings-Schnittliste ${saison}`, `${VEREIN} · nur Training · Schnitt pro Durchgang (120 Wurf)`);
@@ -1460,18 +1500,17 @@ function bindeTrainingErgebnisse(vorlage = durchgangHtml) {
       styles: { halign: 'right' }, columnStyles: { 0: { halign: 'center' }, 1: { halign: 'left', fontStyle: 'bold' }, 7: { fontStyle: 'bold' } },
     });
     speichern(doc, `Trainings-Schnittliste_${saison.replace('/', '-')}_${dateiDatum()}.pdf`);
-  });
 }
 
 // ----- Trainingsauswertung als PDF: vor der Runde, während der Runde, gesamt (jede Saison beginnt am 1. Juli neu) -----
 function trainingsAuswertungKarte() {
   // Trainingsdaten gibt es erst seit der Saison 2026/2027
   const saisons = [0, 1, 2, 3].map(i => { const y = +saisonVon().slice(0, 4) - i; return `${y}/${y + 1}`; }).filter(x => x >= '2026/2027');
-  return `<div class="karte"><h2>Trainingsauswertung</h2>
-    <p class="klein">Wer hat wie oft trainiert, wie viele Würfe und mit welchem Schnitt. Jede Auswertung gibt es einzeln als PDF.</p>
+  return `<details class="karte"><summary>Trainingsauswertung als PDF</summary>
+    <p class="klein">Wer hat wie oft trainiert, wie viele Würfe und mit welchem Schnitt. Jede Auswertung gibt es einzeln.</p>
     <label>Saison<select id="trAusSaison">${saisons.map(x => `<option>${x}</option>`).join('')}</select></label>
-    <div class="traus">${Object.entries(TRAININGSPHASEN).map(([k, t]) => `<button class="btn zweit" id="trAus_${k}">📄 ${t}</button>`).join('')}</div>
-    <p class="klein">„Vor der Runde“ ist die Vorbereitung ab 1. Juli bis zum ersten Spiel laut Spielplan. Mit jeder neuen Saison beginnt die Zählung von vorn.</p></div>`;
+    <div class="traus">${Object.entries(TRAININGSPHASEN).map(([k, t]) => `<button type="button" class="btn zweit" id="trAus_${k}">${t}</button>`).join('')}</div>
+    <p class="klein">„Vor der Runde“ ist die Vorbereitung ab 1. Juli bis zum ersten Spiel laut Spielplan. Mit jeder neuen Saison beginnt die Zählung von vorn.</p></details>`;
 }
 
 async function trainingsAuswertungPdf(saison, phase) {
@@ -1533,8 +1572,8 @@ async function trainingStatistik() {
   for (const t of alle) { if (!pro.has(t.profile_id)) pro.set(t.profile_id, new Set()); pro.get(t.profile_id).add(t.datum); }
   const zeilen = [...pro.entries()].map(([id, d]) => ({ id, n: d.size })).sort((a, b) => b.n - a.n);
   const ich = pro.get(S.ich.id)?.size ?? 0;
-  return `<details class="karte"><summary>Trainingsbeteiligung ${saison}</summary>
-    <p class="klein">${tage} Trainingsdienstag${tage === 1 ? '' : 'e'} mit Einträgen. Du warst ${ich}-mal eingetragen.</p>
+  return `<details class="karte"><summary>Trainingsbeteiligung</summary>
+    <p class="klein">${tage} Trainingsdienstag${tage === 1 ? '' : 'e'} mit Einträgen in der Saison ${saison}. Du warst ${ich}-mal eingetragen.</p>
     <div class="tabelle"><table><thead><tr><th>Pl.</th><th class="links">Name</th><th>Dienstage</th><th>Anteil</th></tr></thead>
     <tbody>${zeilen.map((z, i) => `<tr class="${z.id === S.ich.id ? 'ich' : ''}"><td>${i + 1}</td><td class="links">${esc(name(person(z.id)))}</td><td>${z.n}</td><td>${Math.round(z.n / tage * 100)} %</td></tr>`).join('')}</tbody></table></div>
   </details>`;
@@ -1546,13 +1585,22 @@ function saisonAuswahl(daten) {
   const liste = [...new Set([saisonVon(), ...daten.filter(Boolean).map(saisonVon)])].sort().reverse();
   if (!S.sub.saison || !liste.includes(S.sub.saison)) S.sub.saison = saisonVon();
   const html = liste.length > 1
-    ? `<div class="saisonwahl"><label>Saison<select id="saisonSel">${liste.map(x => `<option ${x === S.sub.saison ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>`
+    ? `<label class="kopfteil saisonwahl"><select id="saisonSel" aria-label="Saison">${liste.map(x => `<option value="${x}" ${x === S.sub.saison ? 'selected' : ''}>${x.replace('/20', '/')}</option>`).join('')}</select>${symbol('rechts')}</label>`
     : '';
   return { saison: S.sub.saison, html };
 }
 function bindeSaison(neuZeichnen) {
   $('#saisonSel')?.addEventListener('change', e => { S.sub.saison = e.target.value; S.sub.spieltag = null; neuZeichnen(); });
 }
+// Rangliste über die volle Breite: Platz, Name mit Unterzeile, rechts bis zu drei Werte (der letzte fett). Die eigene Zeile ist orange.
+// Gezeigt werden die ersten zehn und die eigene Zeile, „Alle … anzeigen“ öffnet den Rest. Texte kommen maskiert.
+function rangliste(spalten, zeilen, was) {
+  const alle = S.sub.rlAlle || zeilen.length <= 12, zeig = alle ? zeilen : zeilen.filter((z, i) => i < 10 || z.ich);
+  const el = z => { const tag = z.ziel ? 'button' : 'div'; return `<${tag} ${z.ziel ? `type="button" ${z.ziel}` : ''} class="rlz ${z.ich ? 'ich' : ''}"><span class="pl"><b>${z.platz}</b>${z.trend ?? ''}</span><span class="t"><b>${z.name}</b><small>${z.unter}</small></span>${z.werte.map(w => `<span class="w">${w}</span>`).join('')}</${tag}>`; };
+  return `<div class="rl s${spalten.length}"><div class="rlk"><span></span><span>Name</span>${spalten.map(s => `<span class="w">${s}</span>`).join('')}</div>${zeig.map(el).join('')}</div>
+    ${alle ? '' : rz(`Alle ${zeilen.length} ${was} anzeigen`, { ziel: 'data-rlalle' })}`;
+}
+const bindeRangliste = neu => $('[data-rlalle]')?.addEventListener('click', () => { S.sub.rlAlle = true; neu(); });
 const inSaison = (datum, saison) => saisonVon(datum) === saison;
 
 // ---------- Aufstellung ----------
@@ -1583,18 +1631,15 @@ function spielStatistik(alleSpiele, berichte, ergebnisse) {
     const duelle = berichte.filter(b => b.gegner === s.gegner && b.datum < vor && b.mp_wir != null).sort((a, b) => b.datum.localeCompare(a.datum)).slice(0, 4);
     const halle = !s.heim && s.spielort_id ? ergebnisse.filter(e => ortVon.get(e.bericht_id) === s.spielort_id) : [];
     if (!duelle.length && !halle.length) return '';
-    const ausgang = b => +b.mp_wir > +b.mp_gegner ? ['S', 'gruen', 'Sieg'] : +b.mp_wir < +b.mp_gegner ? ['N', 'rot', 'Niederlage'] : ['U', 'grau', 'Unentschieden'];
-    const zeile = b => { const [k, f, t] = ausgang(b); return `<li><span><span class="badge ${f}" title="${t}">${k}</span> ${kurzDatum(b.datum)} · ${b.heim ? 'Heim' : 'Auswärts'}</span><span><strong>${zahl1(b.mp_wir)}:${zahl1(b.mp_gegner)}</strong> MP${b.holz_wir ? ` · ${b.holz_wir}:${b.holz_gegner}` : ''}</span></li>`; };
+    const zeile = b => rz(`${b.heim ? 'Daheim' : 'Auswärts'} am ${kurzDatum(b.datum)}`, { unter: b.holz_wir ? `${b.holz_wir}${b.holz_gegner ? ` zu ${b.holz_gegner}` : ''} Holz` : '', rechts: ergZahl(b) });
     const aufgestellt = new Set(leute.map(a => { const p = person(a.profile_id); return p ? `${p.nachname} ${p.vorname}`.trim() : ''; }));
     const proName = new Map();
     for (const e of halle) { const z = proName.get(e.name) ?? { name: e.name, n: 0, summe: 0, best: 0 }; z.n++; z.summe += e.ges; z.best = Math.max(z.best, e.ges); proName.set(e.name, z); }
     const hallenListe = [...proName.values()].map(z => ({ ...z, schnitt: z.summe / z.n }))
       .sort((a, b) => aufgestellt.has(b.name) - aufgestellt.has(a.name) || b.schnitt - a.schnitt);
-    const letztes = duelle[0];
-    const kurz = [letztes ? `letztes Duell ${zahl1(letztes.mp_wir)}:${zahl1(letztes.mp_gegner)}` : '', hallenListe.length ? 'Schnitt in dieser Halle' : ''].filter(Boolean).join(' · ');
-    return `<details class="statistik"><summary>📈 ${kurz}</summary>
-      ${duelle.length ? `<h4>Letzte Duelle gegen ${esc(s.gegner)}</h4><ul class="duelle">${duelle.map(zeile).join('')}</ul>` : ''}
-      ${hallenListe.length ? `<h4>Unsere Spieler in dieser Halle</h4>
+    return `<details class="karte"><summary>${duelle.length ? 'Letzte Duelle' : ''}${duelle.length && hallenListe.length ? ' und ' : ''}${hallenListe.length ? 'Schnitt in dieser Halle' : ''}</summary>
+      ${duelle.map(zeile).join('')}
+      ${hallenListe.length ? `<h3>Unsere Spieler in dieser Halle</h3>
         <div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Sp.</th><th>Ø</th><th>Bestes</th></tr></thead>
         <tbody>${hallenListe.map(z => `<tr class="${aufgestellt.has(z.name) ? 'ich' : ''}"><td class="links">${esc(z.name)}${aufgestellt.has(z.name) ? ' ★' : ''}</td><td>${z.n}</td><td class="fett">${zahl1(Math.round(z.schnitt * 10) / 10)}</td><td>${z.best}</td></tr>`).join('')}</tbody></table></div>
         <p class="klein grau">★ = aufgestellt. Nur Spiele seit es Spielberichte in der App gibt.</p>` : ''}
@@ -1602,11 +1647,10 @@ function spielStatistik(alleSpiele, berichte, ergebnisse) {
   };
 }
 
-const aufstReiter = () => {
-  const sub = S.sub.aufst ?? 'spieltag';
-  return `<div class="reiter">${[['spieltag', 'Spieltag'], ['abwesenheit', 'Abwesenheit'], ['taktik', 'Taktik']].map(([id, t]) => `<button data-aufst="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>`;
-};
-const bindeAufstReiter = () => document.querySelectorAll('[data-aufst]').forEach(b => b.onclick = () => { S.sub.aufst = b.dataset.aufst; spiele(); });
+// Ergebnis aus unserer Sicht, blau gewonnen, grau verloren
+const spielAusgang = b => b.mp_wir == null ? '' : +b.mp_wir > +b.mp_gegner ? 'S' : +b.mp_wir < +b.mp_gegner ? 'N' : 'U';
+const ergZahl = b => b.mp_wir == null ? '' : `<span class="erg ${spielAusgang(b)}">${zahl1(b.mp_wir)}:${zahl1(b.mp_gegner)}</span>`;
+const ERG_WORT = { S: 'gewonnen', U: 'unentschieden', N: 'verloren' };
 
 // Verkehrslage zur Halle (schreibt die Stau-Prüfung in die Tabelle „verkehr“), nur am Spieltag bis Spielbeginn
 const VERKEHR_AB = 10;
@@ -1618,13 +1662,15 @@ function verkehrLage(s, o, v) {
   return { mehr, stau: mehr >= VERKEHR_AB, plan, neu, sofort, frueher: neu < plan && !sofort, min: v.minuten, stand: v.stand };
 }
 const verkehrHtml = (l, o) => !l ? '' : l.stau
-  ? `<div class="verkehr stau">${symbol('warnung')}<div><b>Stau: ${l.mehr} Minuten länger</b><span>${l.sofort ? 'Am besten sofort losfahren' : l.frueher ? `Abfahrt ${fZeit(l.neu)} Uhr statt ${fZeit(l.plan)} Uhr` : 'Lieber etwas früher losfahren'}</span><small>${l.min} statt ${o.minuten_einfach} Min. · Stand ${fZeit(l.stand)} · TomTom</small></div></div>`
-  : `<div class="verkehr frei">${symbol('haken')}<div><b>Kein Stau</b><small>Fahrzeit ${l.min} Min. · Stand ${fZeit(l.stand)} · TomTom</small></div></div>`;
+  ? `<div class="verkehr stau">${symbol('warnung')}<div><b>Stau: ${l.mehr} Minuten länger</b><span>${l.sofort ? 'Am besten sofort losfahren' : l.frueher ? `Abfahrt ${fZeit(l.neu)} Uhr statt ${fZeit(l.plan)} Uhr` : 'Lieber etwas früher losfahren'}</span><small>${l.min} statt ${o.minuten_einfach} Minuten, Stand ${fZeit(l.stand)} Uhr, Daten von TomTom</small></div></div>`
+  : `<div class="verkehr frei">${symbol('haken')}<div><b>Kein Stau</b><small>Fahrzeit ${l.min} Minuten, Stand ${fZeit(l.stand)} Uhr, Daten von TomTom</small></div></div>`;
 
 async function spiele() {
   if (S.sub.aufst === 'taktik') return taktik();
-  if (S.sub.aufst === 'abwesenheit') { await abwesenheitAnsicht(aufstReiter(), spiele); bindeAufstReiter(); return; }
+  if (S.sub.aufst === 'abwesenheit') return geheZu('profil', { aufst: 'spieltag', profil: 'abwesenheit' });   // alter Reiter
   const { spiele: alleSpiele, orte, auf, fahrten } = await ladeSpiele();
+  const gewaehlt = S.sub.spiel && alleSpiele.find(s => s.id === S.sub.spiel);
+  if (gewaehlt?.anpfiff) { S.sub.saison = saisonVon(gewaehlt.anpfiff); S.sub.spieltag = gewaehlt.spieltag; }
   const sw = saisonAuswahl(alleSpiele.map(s => s.anpfiff));
   const spListe = alleSpiele.filter(s => inSaison(s.anpfiff, sw.saison));
   const tage = [...new Set(spListe.map(s => s.spieltag))].sort((a, b) => a - b);
@@ -1634,7 +1680,7 @@ async function spiele() {
   }
   const st = S.sub.spieltag;
   const ort = id => orte.find(o => o.id === id);
-  const tagesSpiele = spListe.filter(x => x.spieltag === st).map(x => x.id);
+  const tagSpiele = spListe.filter(x => x.spieltag === st).sort((a, b) => (a.anpfiff ?? '9').localeCompare(b.anpfiff ?? '9') || a.mannschaft - b.mannschaft), tagesSpiele = tagSpiele.map(x => x.id);
   const [rueckListe, angebote, mitfahrer, berAlle, ergAlle, trForm, verkehr, absGruende] = await Promise.all([
     pruef(sb.from('verfuegbarkeit').select('*').eq('saison', sw.saison).eq('spieltag', st)),
     tagesSpiele.length ? pruef(sb.from('mitfahrt_angebote').select('*').in('spiel_id', tagesSpiele)) : [],
@@ -1650,55 +1696,82 @@ async function spiele() {
   const abwGruende = await (
     rueckListe.some(r => r.abwesenheit_id) ? pruef(sb.from('abwesenheit_gruende').select('*').in('abwesenheit_id', rueckListe.filter(r => r.abwesenheit_id).map(r => r.abwesenheit_id))) : []);
   const statistik = spielStatistik(alleSpiele, berAlle, ergAlle);
-  const karten = [1, 2, 3].map(m => {
-    const s = spListe.find(x => x.spieltag === st && x.mannschaft === m);
-    if (!s) return `<div class="karte spiel frei"><div class="band"><span>${MANNSCHAFTEN[m]}</span><span class="marke ausw">Spielfrei</span></div></div>`;
-    const o = ort(s.spielort_id);
-    const leute = auf.filter(a => a.spiel_id === s.id).sort((a, b) => a.position - b.position);
-    const ab = !s.heim && o ? abfahrt(s.anpfiff, o.minuten_einfach) : null;
-    const lage = verkehrLage(s, o, verkehr.find(x => x.spiel_id === s.id));
-    const bearbeiten = S.sub.bearbeite === s.id;
-    const fakten = s.heim
-      ? [[s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Treffpunkt Kegelstüble']]
-      : [[lage?.stau && lage.frueher ? `<s>${fZeit(ab)}</s> ${fZeit(lage.neu)}` : o ? fZeit(ab) : '–', 'Abfahrt Halle'], [s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Ankunft'], [o ? `${Math.round(o.km_einfach * 2)} km` : '–', 'hin und zurück']];
-    const angS = angebote.filter(a => a.spiel_id === s.id), mitS = mitfahrer.filter(x => x.spiel_id === s.id);
-    const freiPl = angS.reduce((n, a) => n + a.plaetze - mitS.filter(x => x.fahrer_id === a.fahrer_id).length, 0);
-    const fahrerS = fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id);
-    const klapp = (key, summary, inhalt) => `<details class="statistik klapp" data-klapp="${key}" ${S.klapp?.has(key) || S.sub.fahrer === s.id && key.startsWith('fa') ? 'open' : ''}><summary>${summary}</summary>${inhalt}</details>`;
-    return `<div class="karte spiel spiel2 t${m}">
-      ${spielKopf(s)}
-      <div class="ortzeile">${o ? esc(o.name) : ''}${o?.adresse ? ` · <a href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Im Dorf 29, 77787 Nordrach')}&destination=${encodeURIComponent(o.adresse)}" target="_blank" rel="noopener">${esc(o.adresse)}</a>` : ''}${o?.telefon ? ` · <a href="tel:${esc(o.telefon.replace(/[^\d+]/g, ''))}" class="telnr">📞 ${esc(o.telefon)}</a>` : ''}</div>
-      ${s.hinweis ? `<p class="klein hinweiszeile">ℹ️ ${esc(s.hinweis)}</p>` : ''}
-      <div class="fakten">${fakten.map(([w, t]) => `<div><b>${w}</b><small>${t}</small></div>`).join('')}</div>
-      ${verkehrHtml(lage, o)}
-      ${bearbeiten ? aufstellungEditor(s, leute, rueckMitStandard(rueckListe, s.anpfiff ? berlinIso(s.anpfiff) : null)) : `
-        <ol class="namen aufst eng2">${leute.length ? leute.map(a => `<li class="${a.position === 7 ? 'ersatz' : ''}"><div class="az"><span>${a.position === 7 ? 'Ersatz: ' : ''}${nameP(a.profile_id)}${a.notiz ? ` <span class="aufn">· ${esc(a.notiz)}</span>` : ''}${eigeneNotiz(s, a)}</span>${formKurz(a.profile_id)}</div></li>`).join('')
-          : '<li class="frei">Aufstellung noch offen</li>'}</ol>`}
+  const jetzt = Date.now(), spieltage = spieltagDaten(spListe, sw.saison, st);
+  const berichtZu = s => berAlle.find(b => b.mannschaft === s.mannschaft && b.spieltag === s.spieltag && s.anpfiff && inSaison(b.datum, saisonVon(s.anpfiff)));
+  const freiePlaetze = s => angebote.filter(a => a.spiel_id === s.id).reduce((n, a) => n + a.plaetze - mitfahrer.filter(x => x.spiel_id === s.id && x.fahrer_id === a.fahrer_id).length, 0);
+  const leuteVon = s => auf.filter(a => a.spiel_id === s.id).sort((a, b) => a.position - b.position);
+  const stand = tagSpiele.some(s => s.anpfiff && new Date(s.anpfiff) > jetzt)
+    ? meinStandHtml({ saison: sw.saison, st, spiele: tagSpiele, auf, row: rueckListe.find(r => r.profile_id === S.ich.id) }) : '';
+
+  // ----- Ein Spiel mit allem, was dazugehört -----
+  const spielSeite = async s => {
+    const o = ort(s.spielort_id), leute = leuteVon(s), los = !s.heim && o && s.anpfiff ? abfahrt(s.anpfiff, o.minuten_einfach) : null;
+    const lage = verkehrLage(s, o, verkehr.find(x => x.spiel_id === s.id)), bearbeiten = S.sub.bearbeite === s.id && sportleitung();
+    const vorbei = s.anpfiff && new Date(s.anpfiff) < jetzt, deinSpiel = s.anpfiff && !vorbei && (S.ich.mannschaft === s.mannschaft || leute.some(x => x.profile_id === S.ich.id));
+    const offenTipp = !vorbei && tippWochenende(alleSpiele.filter(x => x.anpfiff && new Date(x.anpfiff) > jetzt).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff))).some(x => x.id === s.id);
+    const tipp = offenTipp ? (await sb.from('tipps').select('wir, gegner').eq('spiel_id', s.id).eq('profile_id', S.ich.id).maybeSingle()).data : null;
+    const hin = berAlle.filter(b => b.mannschaft === s.mannschaft && b.gegner === s.gegner && s.anpfiff && inSaison(b.datum, saisonVon(s.anpfiff)) && b.datum < berlinIso(s.anpfiff)).at(-1);
+    const wir = `<span class="ps"><img class="rund" src="icons/icon-192.png" alt="" width="60" height="60"><b>Nordrach<br>${MANNSCHAFTEN[s.mannschaft]}</b></span>`;
+    const sie = `<span class="ps">${gegnerBild(s.gegner, 60) || '<i class="ohnebild"></i>'}<b>${wieder(s.gegner)}</b></span>`;
+    const fakten = (s.heim ? [[s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Treffpunkt Kegelstüble']]
+      : [[lage?.stau && lage.frueher ? `<s>${fZeit(los)}</s> ${fZeit(lage.neu)}` : los ? fZeit(los) : '–', 'Abfahrt Halle'], [s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Ankunft'], [o ? `${Math.round(o.km_einfach)} km` : '–', 'je Strecke']]);
+    const angS = angebote.filter(x => x.spiel_id === s.id), mitS = mitfahrer.filter(x => x.spiel_id === s.id), fahrerS = fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id);
+    const mann = p => { const f = FORM.get(p.profile_id)?.letzte ?? []; return `<li class="${p.position >= 7 ? 'ersatz' : ''} ${p.profile_id === S.ich.id ? 'ich' : ''}"><span class="nr">${p.position >= 7 ? 'E' : p.position}</span><span class="t"><b>${nameP(p.profile_id)}</b>${p.notiz ? `<small>${esc(p.notiz)}</small>` : ''}${eigeneNotiz(s, p)}</span><span class="f3">${f.slice().reverse().map(x => x.ges).join(', ')}</span></li>`; };
+    const links = [
+      o ? rz(esc(o.name), { sym: 'ort', unter: esc(o.adresse ?? ''), ...(o.adresse && !s.heim ? { href: esc(routeUrl(o)), ziel: 'target="_blank" rel="noopener"' } : {}) }) : '',
+      o?.telefon && !s.heim ? rz('Halle anrufen', { sym: 'telefon', unter: esc(o.telefon), href: `tel:${esc(o.telefon.replace(/[^\d+]/g, ''))}` }) : '',
+      offenTipp ? rz(tipp ? `Dein Tipp: ${mp(tipp.wir)}:${mp(tipp.gegner)} für uns` : 'Dein Tipp fehlt noch', { sym: 'ziel', unter: `bis ${wochentag(s.anpfiff)}, ${fZeit(s.anpfiff)} Uhr`, ziel: zu('schnitt', { schnitt: 'tipp' }) }) : '',
+      hin ? rz(`Hinspiel ${zahl1(hin.mp_wir)}:${zahl1(hin.mp_gegner)} ${ERG_WORT[spielAusgang(hin)] ?? ''}`, { sym: 'balken', unter: hin.holz_wir ? `${hin.holz_wir}${hin.holz_gegner ? ` zu ${hin.holz_gegner}` : ''} Holz` : '', ziel: zu('schnitt', { schnitt: 'ergebnisse', bericht: hin.id }) }) : '',
+      !s.heim && !vorbei ? rz('Taktik', { sym: 'regler', unter: 'Aufstellungen durchrechnen', ziel: zu('spiele', { aufst: 'taktik', tk: { spiel: s.id, club: null, zettel: [], kader: null, wahl: null } }) }) : ''].join('');
+    return `${seitenkopf('', `Spieltag ${st}`, 'spiele', { aufst: 'spieltag', spiel: null, bearbeite: null, spielForm: null, fahrer: null })}
+      <div class="kopfteil paarfeld"><div class="paarung">${s.heim ? wir : sie}<span class="pm"><b>${s.anpfiff ? fZeit(s.anpfiff) : '–'}</b><small>${s.anpfiff ? `${wochentag(s.anpfiff).slice(0, 2)}, ${tagMonat(s.anpfiff)}` : 'Zeit offen'}</small></span>${s.heim ? sie : wir}</div>
+        <div class="pfakten">${fakten.map(([w, t]) => `<span><b>${w}</b><small>${t}</small></span>`).join('')}</div>${deinSpiel ? meinStandHtml({ saison: sw.saison, st, spiele: tagSpiele, auf, row: rueckListe.find(r => r.profile_id === S.ich.id), fuerTag: berlinIso(s.anpfiff), nurSpiel: s.id }) : ''}</div>
+      ${s.hinweis ? `<p class="ab hinweisz">${symbol('info')}${esc(s.hinweis)}</p>` : ''}${lage ? `<section class="ab">${verkehrHtml(lage, o)}</section>` : ''}
+      ${bearbeiten ? ab(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, aufstellungEditor(s, leute, rueckMitStandard(rueckListe, s.anpfiff ? berlinIso(s.anpfiff) : null)), { klasse: 'polster' })
+        : ab('Aufstellung', leute.length ? `<ol class="aufst">${leute.map(mann).join('')}</ol>` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: leute.length ? 'letzte 3 Ergebnisse' : '' })}
+      ${s.heim ? '' : ab('Mitfahren', mitfahrBlock(s, angS, mitS))}
+      ${ab('', links)}
       ${statistik(s, leute)}
-      ${s.heim ? '' : `<div class="mfoffen"><div class="mfkopf">🚗 Mitfahrbörse · ${angS.length ? `${angS.length} ${angS.length === 1 ? 'Fahrt' : 'Fahrten'}, ${freiPl} ${freiPl === 1 ? 'Platz' : 'Plätze'} frei` : 'noch keine Fahrt'}</div>${mitfahrBlock(s, angS, mitS)}</div>`}
-      ${s.heim ? '' : klapp('fa' + s.id, `💶 Fahrer: ${fahrerS.length ? fahrerS.map(id => esc(person(id)?.vorname ?? '?')).join(', ') : 'noch nicht eingetragen'}`, fahrerBlock(s, o, fahrerS, angS.map(a => a.fahrer_id)))}
-      ${!bearbeiten && sportleitung() ? `<div class="knopfzeile"><button class="btn zweit klein" data-bearb="${s.id}">✏️ Aufstellung</button>
-        <button class="btn zweit klein" data-spieledit="${s.id}">⚙️ Spieldaten</button></div>` : ''}
-    </div>`;
-  }).join('');
-  zeigeFuer('spiele')(`
-    ${aufstReiter()}
-    ${sw.html ? `<div class="werkzeugzeile">${sw.html}</div>` : ''}
-    <div class="spieltagwahl">
-      <button class="icon" data-st="-1" ${tage.indexOf(st) <= 0 ? 'disabled' : ''}>‹</button>
-      <select id="stSel">${(tage.length ? tage : [st]).map(t => `<option value="${t}" ${t === st ? 'selected' : ''}>${spieltagText(t, spListe).replace('Spieltag', 'ST')}</option>`).join('')}</select>
-      <button class="icon" data-st="1" ${tage.indexOf(st) >= tage.length - 1 ? 'disabled' : ''}>›</button>
-      ${spListe.some(x => x.spieltag === st) ? pdfKnopf('pdfAufst').replace('📄 Als PDF', 'PDF') : ''}
-    </div>
-    ${spListe.length ? verfuegbarkeitKarte(sw.saison, st, rueck, rueckListe, absGruende, abwGruende, spieltagDaten(spListe, sw.saison, st)) : ''}
-    ${spListe.length ? karten : '<p class="leer">Noch kein Spielplan eingetragen.' + (sportleitung() ? ' Unter 👤 → Verwaltung kannst du ihn importieren.' : '') + '</p>'}
-    ${sportleitung() ? `<details class="karte" id="spielFormBox" ${S.sub.spielForm ? 'open' : ''}><summary>${S.sub.spielForm?.id ? 'Spiel ändern' : 'Spiel hinzufügen'}</summary>${spielFormular(S.sub.spielForm, orte, st)}</details>` : ''}`);
+      ${s.heim ? '' : fahrerS.length && !sportleitung() ? ab('', rz(`Gefahren ${fahrerS.length === 1 ? 'ist' : 'sind'} ${esc(fahrerS.map(id => person(id)?.vorname ?? '?').join(', '))}`, { sym: 'auto' })) : ''}
+      ${sportleitung() && !bearbeiten ? `${ab('Für Vorstand und Sportwarte', `${rz(leute.length ? 'Aufstellung ändern' : 'Aufstellung eintragen', { sym: 'liste', ziel: `data-bearb="${s.id}"` })}
+        ${s.heim ? '' : fahrerBlock(s, o, fahrerS, angS.map(x => x.fahrer_id))}
+        <details class="klappz" id="spielFormBox" ${S.sub.spielForm?.id === s.id ? 'open' : ''}><summary>${symbol('regler', 'l')}Gegner, Zeit oder Ort ändern</summary>${spielFormular(s, orte, st)}</details>`)}` : ''}`;
+  };
+
+  // ----- Der Spieltag im Überblick -----
+  const spielZeile = s => {
+    const o = ort(s.spielort_id), b = berichtZu(s), leute = leuteVon(s), lage = verkehrLage(s, o, verkehr.find(x => x.spiel_id === s.id)), frei = freiePlaetze(s), vorbei = s.anpfiff && new Date(s.anpfiff) < jetzt;
+    const deins = leute.some(x => x.profile_id === S.ich.id) ? 'du spielst' : S.ich.mannschaft === s.mannschaft ? 'deine Mannschaft' : '';
+    const nachname = x => esc(person(x.profile_id)?.nachname ?? '?'), stamm = leute.filter(x => x.position < 7), ersatz = leute.filter(x => x.position >= 7);
+    return `<button type="button" class="spielz" ${b ? zu('schnitt', { schnitt: 'ergebnisse', bericht: b.id, berichtVon: 'spiele' }) : zu('spiele', { aufst: 'spieltag', spiel: s.id })}>
+      <span class="zeit">${b ? ergZahl(b) : `<b>${s.anpfiff ? fZeit(s.anpfiff) : '–'}</b>`}<small class="${s.heim ? 'heim' : ''}">${s.heim ? 'Heim' : 'Auswärts'}</small></span>
+      <span class="t"><span class="tm">${MANNSCHAFTEN[s.mannschaft]}${deins ? ` <i class="marke du">${deins}</i>` : ''}</span><b>${wieder(s.gegner)}</b>
+        <small>${b ? (b.holz_wir ? `${b.holz_wir}${b.holz_gegner ? ` zu ${b.holz_gegner}` : ''} Holz` : ERG_WORT[spielAusgang(b)] ?? '') : `${treffText(s, o)}${s.heim ? ' Kegelstüble' : o ? ' an der Halle' : ''}`}</small>
+        ${b ? '' : `<span class="wer">${stamm.length ? `${stamm.map(nachname).join(', ')}${ersatz.length ? `, Ersatz ${ersatz.map(nachname).join(', ')}` : ''}` : vorbei ? 'Der Spielbericht fehlt noch' : 'Aufstellung folgt noch'}</span>`}
+        ${s.hinweis && !b ? `<span class="wer">${esc(s.hinweis)}</span>` : ''}
+        ${lage?.stau ? `<span class="fahrt stau">${symbol('warnung')}Stau, ${lage.mehr} Minuten länger${lage.frueher ? `, Abfahrt ${fZeit(lage.neu)}` : ''}</span>` : frei > 0 && !vorbei ? `<span class="fahrt">${symbol('auto')}Noch ${frei === 1 ? 'ein Platz' : `${frei} Plätze`} frei</span>` : ''}</span>
+      ${gegnerBild(s.gegner, 40)}</button>`;
+  };
+  const frei = tagSpiele.length ? [1, 2, 3].filter(m => !tagSpiele.some(s => s.mannschaft === m) && spListe.some(s => s.mannschaft === m)).map(m => MANNSCHAFTEN[m]) : [];
+  const gruppen = [...new Set(tagSpiele.map(s => s.anpfiff ? berlinIso(s.anpfiff) : ''))];
+  const i = tage.indexOf(st), pfeil = (d, sy, t) => `<button type="button" class="pfeilk" data-st="${d}" aria-label="${t}" ${tage[i + d] == null ? 'disabled' : ''}>${symbol(sy)}</button>`;
+  const uebersicht = () => `
+    <section class="stwahl">${pfeil(-1, 'links', 'Voriger Spieltag')}<label><b>Spieltag ${st}</b><small>${tageText(spieltage)}</small>
+      <select id="stSel" aria-label="Spieltag wählen">${(tage.length ? tage : [st]).map(t => `<option value="${t}" ${t === st ? 'selected' : ''}>Spieltag ${t}${spieltagDaten(spListe, sw.saison, t).length ? `, ${tageText(spieltagDaten(spListe, sw.saison, t))}` : ''}</option>`).join('')}</select></label>${pfeil(1, 'rechts', 'Nächster Spieltag')}</section>
+    ${stand}
+    ${gruppen.map(g => ab(g ? `${wochentag(isoTag(g))}, ${tagMonat(isoTag(g))}` : 'Noch ohne Termin', tagSpiele.filter(s => (s.anpfiff ? berlinIso(s.anpfiff) : '') === g).map(spielZeile).join(''), { klasse: 'tagesspiele' })).join('')}
+    ${frei.length ? `<p class="ab leerz">${frei.join(' und ')} ${frei.length === 1 ? 'ist' : 'sind'} spielfrei.</p>` : ''}
+    ${!spListe.length ? `<p class="ab leer">Noch kein Spielplan eingetragen.${sportleitung() ? ' Importieren kannst du ihn unter Verein → Vorstand → Spielplan, Orte, Saisonwechsel.' : ''}</p>` : ''}
+    ${tagSpiele.length ? ab('', `${rz('Aufstellung als PDF', { sym: 'laden', ziel: 'id="pdfAufst"', pfeil: '' })}${rz('Tippen und Rangliste', { sym: 'ziel', ziel: zu('schnitt', { schnitt: 'tipp' }) })}`) : ''}
+    ${tagSpiele.length ? werKannHtml(sw.saison, st, rueck, rueckListe, absGruende, abwGruende, spieltage) : ''}
+    ${sportleitung() ? `<details class="karte" id="spielFormBox"><summary>Spiel hinzufügen</summary>${spielFormular(null, orte, st)}</details>` : ''}
+    ${sw.html}`;
+  const offenes = gewaehlt && tagSpiele.find(s => s.id === gewaehlt.id);
+  if (!offenes) S.sub.spiel = null;
+  zeigeFuer('spiele')(offenes ? await spielSeite(offenes) : uebersicht());
 
   bindeSaison(spiele);
-  bindeAufstReiter();
-  document.querySelectorAll('[data-klapp]').forEach(d => d.ontoggle = () => {
-    S.klapp ??= new Set(); d.open ? S.klapp.add(d.dataset.klapp) : S.klapp.delete(d.dataset.klapp);
-  });
+  bindeDoch(spiele);
   bindePdf('pdfAufst', async () => {
     const tagSp = spListe.filter(x => x.spieltag === st);
     const datum = tagSp.map(x => x.anpfiff).filter(Boolean).sort()[0];
@@ -1794,22 +1867,26 @@ async function spiele() {
   });
   // Absagen gehen nur mit Grund (Formular); zusagen nimmt eine Absage zurück. Wer kein App-Konto hat, bekommt ein ausdrückliches „ja“.
   const melde = async (pid, status) => {
-    if (status === 'nein') { S.sub.absageFuer = `${sw.saison}|${st}|${pid}`; S.sub.absageFest = null; return spiele(); }
+    if (status === 'nein') { S.sub.absageFuer = `${sw.saison}|${st}|${pid}`; return spiele(); }
     await pruef(sb.from('verfuegbarkeit').delete().eq('saison', sw.saison).eq('spieltag', st).eq('profile_id', pid), 'Absage zurückgenommen');
     zwischenWeg('verfuegbarkeit'); S.sub.absageFuer = null; spiele();
   };
-  document.querySelectorAll('[data-melde]').forEach(b => b.onclick = () => b.dataset.melde && melde(b.dataset.pid || S.ich.id, b.dataset.melde));
+  document.querySelectorAll('[data-melde]').forEach(b => b.onclick = () => melde(b.dataset.pid, b.dataset.melde));
   bindeAbsageForm(spiele);
-  bindeTagKnoepfe(spiele);
+  $('details.werkann')?.addEventListener('toggle', e => { S.sub.werKann = e.target.open; });
   document.querySelectorAll('.angebotForm').forEach(f => f.onsubmit = async e => {
     e.preventDefault(); const d = formDaten(f);
     await pruef(sb.from('mitfahrt_angebote').insert({ spiel_id: +f.dataset.spiel, fahrer_id: S.ich.id, plaetze: +d.plaetze, hinweis: d.hinweis.trim() }), 'Fahrt angeboten');
     spiele();
   });
   document.querySelectorAll('.mitForm').forEach(f => f.onsubmit = async e => {
-    e.preventDefault(); const kommentar = formDaten(f).kommentar.trim();
-    if (f.dataset.aendern) await pruef(sb.from('mitfahrer').update({ kommentar }).eq('spiel_id', +f.dataset.spiel).eq('profile_id', S.ich.id), 'Kommentar gespeichert').catch(() => {});
-    else await pruef(sb.from('mitfahrer').insert({ spiel_id: +f.dataset.spiel, fahrer_id: f.dataset.zu, profile_id: S.ich.id, kommentar }), 'Du fährst mit').catch(() => {});
+    e.preventDefault();
+    await pruef(sb.from('mitfahrer').update({ kommentar: formDaten(f).kommentar.trim() }).eq('spiel_id', +f.dataset.spiel).eq('profile_id', S.ich.id), 'Nachricht gespeichert').catch(() => {});
+    spiele();
+  });
+  document.querySelectorAll('[data-mitfahren]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    await pruef(sb.from('mitfahrer').insert({ spiel_id: +b.dataset.mitfahren, fahrer_id: b.dataset.fahrerid, profile_id: S.ich.id, kommentar: '' }), 'Du fährst mit').catch(() => {});
     spiele();
   });
   document.querySelectorAll('[data-mitraus]').forEach(b => b.onclick = async () => {
@@ -1817,17 +1894,13 @@ async function spiele() {
   });
   document.querySelectorAll('[data-angebotweg]').forEach(b => b.onclick = async () => {
     if (!confirm('Angebot löschen? Eingetragene Mitfahrer werden mit entfernt.')) return;
-    await pruef(sb.from('mitfahrt_angebote').delete().eq('spiel_id', +b.dataset.angebotweg).eq('fahrer_id', b.dataset.zu), 'Gelöscht'); spiele();
+    await pruef(sb.from('mitfahrt_angebote').delete().eq('spiel_id', +b.dataset.angebotweg).eq('fahrer_id', b.dataset.fahrerid), 'Gelöscht'); spiele();
   });
-  $('#stSel').onchange = e => { S.sub.spieltag = +e.target.value; S.sub.bearbeite = null; spiele(); };
+  $('#stSel')?.addEventListener('change', e => { S.sub.spieltag = +e.target.value; spiele(); });
   document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
-    S.sub.spieltag = tage[tage.indexOf(st) + +b.dataset.st]; S.sub.bearbeite = null; spiele();
+    S.sub.spieltag = tage[tage.indexOf(st) + +b.dataset.st]; spiele();
   });
-  document.querySelectorAll('[data-bearb]').forEach(b => b.onclick = () => { S.sub.bearbeite = +b.dataset.bearb; spiele(); });
-  document.querySelectorAll('[data-spieledit]').forEach(b => b.onclick = async () => {
-    S.sub.spielForm = spListe.find(s => s.id === +b.dataset.spieledit); await spiele();
-    $('#spielFormBox')?.scrollIntoView({ behavior: SANFT, block: 'start' });
-  });
+  document.querySelectorAll('[data-bearb]').forEach(b => b.onclick = async () => { S.sub.bearbeite = +b.dataset.bearb; await spiele(); $('#aufForm')?.closest('.ab').scrollIntoView({ behavior: SANFT, block: 'start' }); });
   $('#abbrechen')?.addEventListener('click', () => { S.sub.bearbeite = null; spiele(); });
   document.querySelectorAll('[data-fahrer]').forEach(b => b.onclick = () => { S.sub.fahrer = +b.dataset.fahrer; spiele(); });
   $('#fahrerAbbr')?.addEventListener('click', () => { S.sub.fahrer = null; spiele(); });
@@ -1896,28 +1969,36 @@ async function spiele() {
       spielort_id: f.heim === '1' ? orte.find(o => o.heim)?.id ?? null : (+f.spielort || null) };
     if (f.id) await pruef(sb.from('spiele').update(row).eq('id', +f.id), 'Gespeichert');
     else await pruef(sb.from('spiele').insert(row), 'Spiel angelegt');
-    S.sub.spielForm = null; S.sub.spieltag = row.spieltag; spiele();
+    S.sub.spieltag = row.spieltag; spiele();
   });
   $('#spielLoeschen')?.addEventListener('click', async () => {
     if (!confirm('Spiel samt Aufstellung löschen?')) return;
-    await pruef(sb.from('spiele').delete().eq('id', S.sub.spielForm.id), 'Gelöscht'); S.sub.spielForm = null; spiele();
+    await pruef(sb.from('spiele').delete().eq('id', offenes.id), 'Gelöscht'); S.sub.spiel = null; geheZu('spiele');
   });
+}
+// „9. und 10. Januar“, „31. Januar und 1. Februar“, bei einem Tag „Samstag, 9. Januar“
+function tageText(tage) {
+  if (!tage.length) return 'noch ohne Termin';
+  const [a, b] = [tage[0], tage.at(-1)].map(isoTag);
+  if (tage.length === 1) return `${wochentag(a)}, ${tagMonat(a)}`;
+  return `${a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()}.` : tagMonat(a)} ${tage.length > 2 ? 'bis' : 'und'} ${tagMonat(b)}`;
 }
 
 // ----- Abwesenheiten: Urlaub o. Ä. als Zeitraum, sagt alle Spieltage darin automatisch ab -----
 function abwesenheitenKarte(abw, gruende = new Map()) {
   const meine = abw.filter(a => a.profile_id === S.ich.id), andere = abw.filter(a => a.profile_id !== S.ich.id);
   const zeitraum = a => a.von === a.bis ? fDatum(a.von + 'T12:00:00Z') : `${fDatum(a.von + 'T12:00:00Z').replace(/\d{4}$/, '')} – ${fDatum(a.bis + 'T12:00:00Z')}`;
-  const zeile = a => `<div class="abwzeile"><span><strong>${a.profile_id === S.ich.id ? 'Du' : nameP(a.profile_id)}</strong> · ${zeitraum(a)}${gruende.get(a.id) ? ` <span class="grau">(${esc(gruende.get(a.id))})</span>` : ''}</span>
-    ${a.profile_id === S.ich.id || sportleitung() ? `<button class="link rot" data-abwweg="${a.id}">löschen</button>` : ''}</div>`;
-  return `<div class="karte abw"><h3>🏖️ Abwesenheiten${meine.length ? ' <span class="badge gruen">du bist eingetragen</span>' : ''}</h3>
-    <p class="klein">Bist du länger weg, z. B. im Urlaub, trag den Zeitraum einmal ein. Für alle Spieltage darin bist du automatisch abgesagt. Löschen nimmt die Absagen wieder zurück.</p>
-    ${abw.length ? abw.map(zeile).join('') : '<p class="klein grau">Niemand ist eingetragen.</p>'}
-    <form id="abwForm" class="abwform">
-      ${sportleitung() ? `<label>Wer<select name="pid">${personOptionen(S.ich.id, "– ich selbst –", null, spielend())}</select></label>` : ''}
+  const zeile = x => `<div class="rz"><span class="t"><b>${x.profile_id === S.ich.id ? 'Du' : nameP(x.profile_id)}</b><small>${zeitraum(x)}${gruende.get(x.id) ? `, ${esc(gruende.get(x.id))}` : ''}</small></span>
+    ${x.profile_id === S.ich.id || sportleitung() ? `<button type="button" class="weg" data-abwweg="${x.id}" aria-label="Abwesenheit löschen">${symbol('kreuz')}</button>` : ''}</div>`;
+  return `<form id="abwForm" class="karte"><h3>Zeitraum eintragen</h3>
+      <p class="klein">Für alle Spieltage in dieser Zeit bist du automatisch abgesagt. Löschen nimmt die Absagen wieder zurück.</p>
+      ${sportleitung() ? `<label>Wer<select name="pid">${personOptionen(S.ich.id, 'ich selbst', null, spielend())}</select></label>` : ''}
       <div class="zwei"><label>Von<input type="date" name="von" required min="${heuteIso()}"></label><label>Bis<input type="date" name="bis" required min="${heuteIso()}"></label></div>
-      <label>Grund (Pflicht, sehen nur Vorstände und Sportwarte)<input name="grund" required minlength="2" maxlength="60" placeholder="z. B. Urlaub, Arbeit, privat"><span class="klein grau">Bitte keine Angaben zur Gesundheit.</span></label>
-      <button class="btn klein">Abwesenheit eintragen</button></form></div>`;
+      <label>Grund (sehen nur Vorstände und Sportwarte)<input name="grund" required minlength="2" maxlength="60" placeholder="z. B. Urlaub, Arbeit, privat"></label>
+      <p class="klein">Bitte keine Angaben zur Gesundheit.</p>
+      <button class="btn voll">Eintragen</button></form>
+    ${ab('Deine Abwesenheiten', meine.map(zeile).join('') || '<p class="leerz">Du bist nicht abwesend.</p>')}
+    ${andere.length ? ab('Andere Mitglieder', andere.map(zeile).join('')) : ''}`;
 }
 async function abwesenheitAnsicht(kopf, neu) {
   const [alleSpiele, auf, abw] = await Promise.all([
@@ -1965,83 +2046,60 @@ function bindeAbwesenheiten(alleSpiele, auf, neu) {
   });
 }
 
-function verfuegbarkeitKarte(saison, st, rueck, liste, absGruende = [], abwGruende = [], tage = []) {
-  const meins = rueck.get(S.ich.id);
-  const key = pid => `${saison}|${st}|${pid}`;
-  const zeile = id => liste.find(r => r.profile_id === id);
+// Wer ist eingeplant, wer hat abgesagt; Gründe sehen nur Vorstände und Sportwarte (und jeder den eigenen)
+function werKannHtml(saison, st, rueck, liste, absGruende = [], abwGruende = [], tage = []) {
+  const key = pid => `${saison}|${st}|${pid}`, zeile = id => liste.find(r => r.profile_id === id), mehrTage = tage.length > 1;
   // Status an einem Tag: wer nur für einen anderen Tag abgesagt hat, ist an diesem eingeplant
   const amTag = (id, t) => zeile(id) ? statusAm(zeile(id), t) : rueck.get(id);
-  const mehrTage = tage.length > 1;
   const nurTag = id => rueck.get(id) === 'nein' && mehrTage ? zeile(id)?.nur_tag : null;
-  // alle sind eingeplant: es gibt nur „Absagen“ (mit Grund) und „Absage zurücknehmen“
-  const knopf = (pid = '') => (pid ? rueck.get(pid) : meins) === 'nein'
-    ? `<button class="btn klein zweit" data-melde="ja" data-pid="${pid}">${pid ? '↩' : '↩ Absage zurücknehmen'}</button>`
-    : `<button class="btn klein ${pid ? 'zweit' : 'rot'}" data-melde="nein" data-pid="${pid}">${pid ? '❌' : 'Ich kann nicht'}</button>`;
-  const leute = spielend();
-  const ja = leute.filter(m => rueck.get(m.id) === 'ja'), nein = leute.filter(m => rueck.get(m.id) === 'nein');
+  const leute = spielend(), ja = leute.filter(m => rueck.get(m.id) === 'ja'), nein = leute.filter(m => rueck.get(m.id) === 'nein');
   const abwId = new Map(liste.filter(r => r.abwesenheit_id).map(r => [r.profile_id, r.abwesenheit_id]));
   const abwG = new Map(abwGruende.map(g => [g.abwesenheit_id, g.grund])), absG = new Map(absGruende.map(g => [g.profile_id, g.grund]));
-  const grundVon = id => abwId.has(id) ? `🏖️ ${abwG.get(abwId.get(id)) ?? 'abwesend'}` : absG.get(id) ?? '';
-  const sichtbar = id => id === S.ich.id || sportleitung();
-  const klammer = (id, mitGrund) => [nurTag(id) ? `nur ${tagKurz(nurTag(id))}` : '', mitGrund && sichtbar(id) ? grundVon(id) : ''].filter(Boolean).join(', ');
-  const namen = (l, mitGrund) => l.map(m => esc(name(m)) + (klammer(m.id, mitGrund) ? ` <span class="grau">(${esc(klammer(m.id, mitGrund))})</span>` : '')).join(', ') || '–';
-  const formFuer = pid => S.sub.absageFuer === key(pid) ? absageFormHtml(key(pid), pid === S.ich.id ? '' : name(person(pid)), tage) : '';
-  return `<div class="karte verf">
-    <div class="verfkopf"><strong>${meins === 'nein' ? (nurTag(S.ich.id) ? 'Teilweise abgesagt' : 'Du hast abgesagt') : '✅ Du bist eingeplant'}</strong></div>
-    ${tage.length ? tagKnoepfeHtml(saison, st, zeile(S.ich.id) ?? (meins === 'nein' ? { status: 'nein' } : null), tage) : `<p>${knopf()}</p>`}
-    ${S.sub.absageFest ? '' : formFuer(S.ich.id)}
-    ${abwId.has(S.ich.id) ? `<p class="klein">🏖️ Automatisch abgesagt wegen deiner Abwesenheit (${esc(grundVon(S.ich.id).replace('🏖️ ', ''))}).</p>` : meins === 'nein' ? `<p class="klein">Dein Grund: ${esc(absG.get(S.ich.id) ?? '–')}.</p>` : ''}
-    <details ${S.sub.absageFuer && S.sub.absageFuer !== key(S.ich.id) ? 'open' : ''}><summary class="klein">${mehrTage
-      ? tage.map(t => `${tagKurz(t).slice(0, 2)}: ${leute.filter(m => amTag(m.id, t) !== 'nein').length} ✅ ${leute.filter(m => amTag(m.id, t) === 'nein').length} ❌`).join(' · ')
-      : `Eingeplant: ${ja.length} ✅ · abgesagt: ${nein.length} ❌`}</summary>
-      <p class="klein"><strong>Eingeplant:</strong> ${namen(ja, false)}</p>
-      <p class="klein"><strong>Abgesagt:</strong> ${namen(nein, true)}</p>
-
-      ${sportleitung() ? `<p class="klein">Als Vorstand oder Sportwart kannst du für andere absagen (❌, mit Grund) oder eine Absage zurücknehmen (↩).</p>
-        ${mehrTage ? `<div class="verfzeile verfkopfzeile"><span>Name</span><span>${tage.map(t => tagKurz(t).slice(0, 2)).join(' · ')}</span></div>` : ''}
-        ${leute.map(m => `<div class="verfzeile"><span>${mehrTage ? '' : rueck.get(m.id) === 'nein' ? '❌ ' : '✅ '}${esc(m.nachname)} ${esc(m.vorname)}${m.konto ? '' : ' <span class="grau klein">(ohne App)</span>'}</span><span>${mehrTage ? `<span class="tagstatus">${tage.map(t => amTag(m.id, t) === 'nein' ? '❌' : '✅').join(' ')}</span>` : ''}${knopf(m.id)}</span></div>${m.id === S.ich.id ? '' : formFuer(m.id)}`).join('')}` : ''}
-    </details></div>`;
+  const grundVon = id => abwId.has(id) ? abwG.get(abwId.get(id)) ?? 'abwesend' : absG.get(id) ?? '';
+  const klammer = id => [nurTag(id) ? `nur ${wochentag(isoTag(nurTag(id)))}` : '', id === S.ich.id || sportleitung() ? grundVon(id) : ''].filter(Boolean).join(', ');
+  const namen = l => l.map(m => esc(name(m)) + (klammer(m.id) ? ` <span class="grau">(${esc(klammer(m.id))})</span>` : '')).join(', ') || 'niemand';
+  const zahl = mehrTage ? tage.map(t => `${wochentag(isoTag(t))} ${leute.filter(m => amTag(m.id, t) !== 'nein').length} von ${leute.length} eingeplant`).join(', ')
+    : `${ja.length} eingeplant, ${nein.length} abgesagt`;
+  const knopf = m => `<button type="button" class="btn klein zweit" data-melde="${rueck.get(m.id) === 'nein' ? 'ja' : 'nein'}" data-pid="${m.id}">${rueck.get(m.id) === 'nein' ? 'Kann doch' : 'Absagen'}</button>`;
+  return `<details class="karte werkann" ${S.sub.werKann || S.sub.absageFuer?.startsWith(`${saison}|${st}|`) ? 'open' : ''}><summary><span class="t">Wer kann, wer nicht<small>${zahl}</small></span></summary>
+    <p><strong>Abgesagt:</strong> ${namen(nein)}</p>
+    <p><strong>Eingeplant:</strong> ${namen(ja)}</p>
+    ${sportleitung() ? `<h3>Für andere absagen</h3><p class="klein">Nur mit Grund. „Kann doch“ nimmt die Absage zurück.</p>
+      ${leute.map(m => `<div class="verfzeile"><span><b>${esc(m.nachname)} ${esc(m.vorname)}</b><small>${[m.konto ? '' : 'ohne App', mehrTage ? tage.map(t => `${tagKurz(t).slice(0, 2)} ${amTag(m.id, t) === 'nein' ? 'nein' : 'ja'}`).join(', ') : rueck.get(m.id) === 'nein' ? 'abgesagt' : 'eingeplant'].filter(Boolean).join(', ')}</small></span>${knopf(m)}</div>${S.sub.absageFuer === key(m.id) ? absageFormHtml(key(m.id), name(m), tage) : ''}`).join('')}` : ''}
+  </details>`;
 }
 
 function mitfahrBlock(s, angebote, mitfahrer) {
   const binFahrer = angebote.some(a => a.fahrer_id === S.ich.id);
   const fahreMit = mitfahrer.find(m => m.profile_id === S.ich.id);
   const vorbei = s.anpfiff && new Date(s.anpfiff) < Date.now();
-  return `<div class="mitfahrt">
-    ${angebote.length ? angebote.map(a => {
-      const mit = mitfahrer.filter(m => m.fahrer_id === a.fahrer_id);
-      const frei = a.plaetze - mit.length;
-      const ichHier = fahreMit?.fahrer_id === a.fahrer_id;
-      return `<div class="angebot"><div><strong>${esc(name(person(a.fahrer_id)))}</strong> fährt · <span class="${frei ? 'gruentext' : 'rot'}">${frei ? `${frei} von ${a.plaetze} Plätzen frei` : 'voll'}</span>
-        ${a.hinweis ? `<br><span class="klein">${esc(a.hinweis)}</span>` : ''}
-        ${mit.length ? `<ul class="mitliste">${mit.map(m => `<li>${esc(name(person(m.profile_id)))}${m.kommentar ? ` <span class="kommentar">„${esc(m.kommentar)}“</span>` : ''}</li>`).join('')}</ul>` : ''}</div>
-        ${vorbei ? '' : ichHier ? `<form class="mitForm" data-spiel="${s.id}" data-aendern="1"><input name="kommentar" maxlength="120" value="${esc(fahreMit.kommentar ?? '')}" placeholder="Kommentar, z. B. warte am Sonnenparkplatz">
-            <span><button class="btn klein">Kommentar speichern</button> <button type="button" class="btn klein zweit" data-mitraus="${s.id}">Aussteigen</button></span></form>`
-          : (!fahreMit && !binFahrer && frei) ? `<form class="mitForm einzeilig" data-spiel="${s.id}" data-zu="${a.fahrer_id}"><input name="kommentar" maxlength="120" placeholder="Kommentar, z. B. Treffpunkt">
-            <button class="btn klein">Mitfahren</button></form>` : ''}
-        ${!vorbei && (a.fahrer_id === S.ich.id || sportleitung()) ? `<button class="link rot" data-angebotweg="${s.id}" data-zu="${a.fahrer_id}">Angebot löschen</button>` : ''}
-      </div>`;
-    }).join('') : ''}
-    ${vorbei || binFahrer || fahreMit ? '' : `<details class="anbieten"><summary>＋ Ich biete eine Fahrt an</summary><form class="angebotForm" data-spiel="${s.id}"><span>Ich fahre, freie Plätze:</span>
-      <select name="plaetze">${[1, 2, 3, 4, 5, 6].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select>
-      <input name="hinweis" placeholder="Hinweis, z. B. hole in Zell ab"><button class="btn klein">Anbieten</button></form></details>`}
-  </div>`;
+  const vor = id => id === S.ich.id ? 'du' : esc(name(person(id)));
+  return `${angebote.length ? angebote.map(a => {
+      const mit = mitfahrer.filter(m => m.fahrer_id === a.fahrer_id), frei = a.plaetze - mit.length, ichHier = fahreMit?.fahrer_id === a.fahrer_id;
+      const knopf = vorbei ? '' : ichHier ? `<button type="button" class="btn zweit" data-mitraus="${s.id}">Doch nicht</button>`
+        : !fahreMit && !binFahrer && frei > 0 ? `<button type="button" class="btn" data-mitfahren="${s.id}" data-fahrerid="${a.fahrer_id}">Mitfahren</button>` : '';
+      return `<div class="rz fahrt">${symbol('auto', 'l')}<span class="t"><b>${a.fahrer_id === S.ich.id ? 'Du fährst' : `${esc(name(person(a.fahrer_id)))} fährt`}</b>
+          <small>${frei > 0 ? `noch ${frei === 1 ? '1 Platz' : `${frei} Plätze`}` : 'voll'}${a.hinweis ? `, ${esc(a.hinweis)}` : ', ab Halle'}</small>
+          ${mit.length ? `<small>Dabei: ${mit.map(m => `${vor(m.profile_id)}${m.kommentar ? ` („${esc(m.kommentar)}“)` : ''}`).join(', ')}</small>` : ''}</span>${knopf}</div>
+        ${ichHier && !vorbei ? `<form class="mitForm" data-spiel="${s.id}"><input name="kommentar" maxlength="120" value="${esc(fahreMit.kommentar ?? '')}" placeholder="Nachricht, z. B. warte am Sonnenparkplatz" aria-label="Nachricht an den Fahrer"><button class="btn zweit">Senden</button></form>` : ''}
+        ${!vorbei && (a.fahrer_id === S.ich.id || sportleitung()) ? `<button type="button" class="link rot rzlink" data-angebotweg="${s.id}" data-fahrerid="${a.fahrer_id}">${a.fahrer_id === S.ich.id ? 'Ich fahre doch nicht' : 'Angebot löschen'}</button>` : ''}`;
+    }).join('') : `<p class="leerz">Noch bietet niemand eine Fahrt an.</p>`}
+    ${vorbei || binFahrer || fahreMit ? '' : `<details class="klappz"><summary>Selbst fahren und Plätze anbieten</summary><form class="angebotForm" data-spiel="${s.id}">
+      <label>Freie Plätze<select name="plaetze">${[1, 2, 3, 4, 5, 6].map(n => `<option ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label>Hinweis (freiwillig)<input name="hinweis" maxlength="120" placeholder="z. B. hole in Zell ab"></label><button class="btn voll">Fahrt anbieten</button></form></details>`}`;
 }
 
+// Wer gefahren ist (Grundlage für das Fahrgeld), nur für Vorstände und Sportwarte
 function fahrerBlock(s, o, fahrerIds, vorschlag = []) {
-  const ab = geldAm(s.anpfiff).abSpieltag;
-  const zaehlt = s.spieltag >= ab;
-  const betrag = o ? o.km_einfach * 2 * geldAm(s.anpfiff).km : 0;
+  const ab_ = geldAm(s.anpfiff).abSpieltag, betrag = o ? o.km_einfach * 2 * geldAm(s.anpfiff).km : 0;
   if (S.sub.fahrer === s.id) return `<form id="fahrerForm" class="fahrer">
-    <h4>Wer ist gefahren?</h4>
-    ${!fahrerIds.length && vorschlag.length ? '<p class="klein">Vorausgewählt sind die Fahrer aus der Mitfahrbörse. Bitte prüfen.</p>' : ''}
+    <h3>Wer ist gefahren?</h3>
+    ${!fahrerIds.length && vorschlag.length ? '<p class="klein">Vorausgewählt sind die Fahrer aus „Mitfahren“. Bitte prüfen.</p>' : ''}
     <div class="auswahl">${spielend().map(m => `<label class="check"><input type="checkbox" name="fahrer" value="${m.id}" ${(fahrerIds.length ? fahrerIds : vorschlag).includes(m.id) ? 'checked' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</label>`).join('')}</div>
-    <button class="btn">Speichern</button> <button type="button" class="btn zweit" id="fahrerAbbr">Abbrechen</button>
+    <div class="knopfzeile"><button type="button" class="btn zweit" id="fahrerAbbr">Abbrechen</button><button class="btn">Speichern</button></div>
   </form>`;
-  return `<div class="fahrer">
-    ${fahrerIds.length ? `<p>${fahrerIds.map(id => esc(name(person(id)))).join(', ')}</p>` : ''}
-    <p class="klein">${zaehlt ? `${euro(betrag)} Fahrgeld pro Fahrer` : `Spieltag ${s.spieltag}: noch kein Fahrgeld (diese Saison erst ab Spieltag ${ab})`}</p>
-    ${sportleitung() ? `<button class="btn zweit klein" data-fahrer="${s.id}">Fahrer eintragen</button>` : ''}</div>`;
+  return rz(fahrerIds.length ? 'Fahrer ändern' : 'Fahrer eintragen', { sym: 'auto', unter: [fahrerIds.map(id => esc(name(person(id)))).join(', '),
+    s.spieltag >= ab_ ? `${euro(betrag)} Fahrgeld je Fahrer` : `noch kein Fahrgeld, diese Saison erst ab Spieltag ${ab_}`].filter(Boolean).join('<br>'), ziel: `data-fahrer="${s.id}"` });
 }
 
 // ----- Formbarometer: letzte 3 Spiele, Trend zum Saisonschnitt, Trainingsform (6 Wochen) -----
@@ -2064,16 +2122,12 @@ function formBerechnen(berAlle, ergAlle, trAlle, saison) {
 }
 const formPfeil = f => f?.diff == null ? '' : f.diff >= 8 ? `<b class="fp hoch" title="letzte 3 Spiele ${Math.round(f.diff)} Holz über dem Saisonschnitt">▲</b>`
   : f.diff <= -8 ? `<b class="fp runter" title="letzte 3 Spiele ${Math.round(-f.diff)} Holz unter dem Saisonschnitt">▼</b>` : `<b class="fp" title="im Bereich des Saisonschnitts">►</b>`;
-function formKurz(id) {
-  const f = FORM.get(id); if (!f?.letzte.length) return '';
-  return ` <span class="formb">${f.letzte.slice().reverse().map(x => `<i title="${esc((x.heim ? 'gegen ' : 'bei ') + x.gegner)}">${x.ges}</i>`).join('')}${formPfeil(f)}</span>`;
-}
 function formTabelle(rueck) {
   const z = { ja: 0, undefined: 1, nein: 2 };
   const leute = spielend().filter(m => FORM.get(m.id)?.letzte.length || FORM.get(m.id)?.tr != null)
     .sort((a, b) => (z[rueck?.get(a.id)] ?? 1) - (z[rueck?.get(b.id)] ?? 1) || (FORM.get(b.id).schnitt ?? 0) - (FORM.get(a.id).schnitt ?? 0));
   if (!leute.length) return '';
-  return `<details class="formtab" ${S.sub.formAuf ? 'open' : ''}><summary>📊 Form der Spieler</summary>
+  return `<details class="formtab klappz" ${S.sub.formAuf ? 'open' : ''}><summary>Form der Spieler</summary>
     <div class="tabelle"><table><thead><tr><th class="links">Name</th><th>letzte 3</th><th>Ø Saison</th><th>Ø Training</th></tr></thead><tbody>
     ${leute.map(m => { const f = FORM.get(m.id); return `<tr><td class="links">${rueck ? (ZEICHEN[rueck.get(m.id)] ?? '❔ ') : ''}${esc(m.vorname)} ${esc(m.nachname)}</td>
       <td>${f.letzte.slice().reverse().map(x => x.ges).join(' · ') || '–'}</td><td>${f.schnitt != null ? Math.round(f.schnitt) : '–'} ${formPfeil(f)}</td>
@@ -2084,9 +2138,9 @@ function formTabelle(rueck) {
 // Eigene Notiz eines Aufgestellten (bis Spielbeginn), z. B. „komme 15 Min später“
 function eigeneNotiz(s, a) {
   if (a.profile_id !== S.ich.id || (s.anpfiff && new Date(s.anpfiff) < new Date())) return '';
-  if (S.sub.notizOffen !== s.id) return ` <button class="link klein eignotizknopf" data-eignotiz="${s.id}">${a.notiz ? '✏️ ändern' : '✏️ Notiz'}</button>`;
-  return `<form class="eignotiz zeile" data-sid="${s.id}"><input name="t" maxlength="60" value="${esc(a.notiz ?? '')}" placeholder="z. B. komme 15 Min später" aria-label="Deine Notiz">
-    <button class="btn klein">OK</button><button type="button" class="link klein" data-notizzu>abbrechen</button></form>`;
+  if (S.sub.notizOffen !== s.id) return `<button type="button" class="link" data-eignotiz="${s.id}">${a.notiz ? 'Notiz ändern' : 'Notiz schreiben'}</button>`;
+  return `<form class="eignotiz" data-sid="${s.id}"><input name="t" maxlength="60" value="${esc(a.notiz ?? '')}" placeholder="z. B. komme 15 Min später" aria-label="Deine Notiz">
+    <button class="btn">OK</button><button type="button" class="link" data-notizzu>Abbrechen</button></form>`;
 }
 
 function aufstellungEditor(s, leute, rueck) {
@@ -2096,12 +2150,11 @@ function aufstellungEditor(s, leute, rueck) {
       <select name="p${p}">${personOptionen(bei(p)?.profile_id, p === 7 ? '– kein Ersatz –' : '– frei –', rueck)}</select>
       <input name="n${p}" class="aufnotiz" maxlength="60" placeholder="Notiz" value="${esc(bei(p)?.notiz ?? '')}" aria-label="Notiz Position ${p === 7 ? 'Ersatz' : p}">
 </div>`).join('')}
-    <p class="klein">Notiz erscheint in der App hinter dem Namen und im PDF in der Spalte „info“, z. B. „kommt 15 Min später“ oder „muss um 18 Uhr weg“.</p>
-    <p class="klein">✅ hat zugesagt · ❌ hat abgesagt · ❔ keine Rückmeldung</p>
-    <button type="button" class="btn zweit klein" id="aufVorschlag">🪄 Vorschlag nach Zusagen</button>
+    <p class="klein">✅ eingeplant, ❌ hat abgesagt. Die Notiz steht in der App unter dem Namen und im PDF in der Spalte „Info“, z. B. „kommt 15 Min später“.</p>
+    <button type="button" class="btn zweit voll" id="aufVorschlag">Vorschlag nach Zusagen</button>
     ${formTabelle(rueck)}
     <label class="check"><input type="checkbox" name="push" checked> Eingeteilte per Push benachrichtigen</label>
-    <button class="btn">Speichern</button> <button type="button" class="btn zweit" id="abbrechen">Abbrechen</button>
+    <div class="knopfzeile"><button type="button" class="btn zweit" id="abbrechen">Abbrechen</button><button class="btn">Speichern</button></div>
   </form>`;
 }
 
@@ -2129,8 +2182,8 @@ async function taktik() {
     pruef(sb.from('liga_spieler').select('*')),
     pruef(sb.from('ergebnisse').select('name,ges,gewertet,spielberichte(datum,heim)')),
   ]);
-  const kopf = aufstReiter();
-  if (!ausw.length) { zeigeFuer('spiele')(kopf + '<p class="leer">Keine Auswärtsspiele im Spielplan.</p>'); return bindeAufstReiter(); }
+  const kopf = seitenkopf('Taktik', 'Spiel', 'spiele', { aufst: 'spieltag', spiel: S.sub.tk?.spiel ?? null });
+  if (!ausw.length) return zeigeFuer('spiele')(kopf + '<p class="ab leer">Keine Auswärtsspiele im Spielplan.</p>');
   const tk = S.sub.tk ?? {};
   let s = ausw.find(x => x.id === tk.spiel);
   if (!s) {
@@ -2246,7 +2299,6 @@ async function taktik() {
       <p class="klein">PDF „Einzelschnittliste“ von kegel-sport.info, mehrere auf einmal möglich. Die bisherige Liste derselben Liga und Saison wird ersetzt.</p>
       <input type="file" id="tkUpload" accept="application/pdf" multiple></details>` : ''}`);
 
-  bindeAufstReiter();
   const neu = (aenderung) => { Object.assign(tk, aenderung); taktik(); };
   $('#tkSpiel').onchange = e => { S.sub.tk = { spiel: +e.target.value, zettel: [], kader: null, wahl: null, club: null }; taktik(); };
   $('#tkClub')?.addEventListener('change', e => neu({ club: e.target.value, zettel: [], wahl: null }));
@@ -2279,23 +2331,20 @@ async function schnitt() {
   // Der Reiter „Kasse“ nutzt dieselbe Ansicht mit den Geld-Reitern
   const kasse = S.tab === 'kasse';
   const sub = kasse ? (kassenSicht() ? S.sub.kasse ?? 'konto' : 'konto') : (S.sub.schnitt ?? 'liste');
-  const reiter = kasse ? (kassenSicht() ? [['konto', 'Mein Konto'], ['fwgeld', 'Fehlwurf-Geld'], ['fahrgeld', 'Fahrgeld']] : [])
-    : [['liste', 'Schnittliste'], ['ergebnisse', 'Ergebnisse'], ['tabelle', 'Tabelle'], ['mehr', 'Mehr']];
-  const MEHR = [['tipp', 'ziel', 'Tippspiel', 'Mannschaftspunkte tippen, Rangliste'], ['vergleich', 'leute', 'Vergleich', 'Zwei Spieler nebeneinander'],
-    ['jahr', 'stern', 'Dein Jahr', 'Dein Rückblick auf die Saison'], ['historie', 'kurve', 'Historie', 'Alle Saisons seit 2018/2019, Bestenliste']];
-  const inMehr = !kasse && MEHR.find(([id]) => id === sub);
-  const kopf = sub === 'berichte' ? '<a href="#" class="zurueck" data-zurverw>‹ Verwaltung</a><h2 class="seitentitel">📥 Spielberichte</h2>'
-    : kasse && !reiter.length ? '' : `<div class="reiter ${kasse ? '' : 'vier'}">${reiter.map(([id, t]) => `<button data-sub="${id}" class="${sub === id || id === 'mehr' && inMehr ? 'an' : ''}">${t}</button>`).join('')}</div>
-      ${inMehr ? `<h2 class="seitentitel">${inMehr[2]}</h2>` : ''}`;
-  const binde = () => {
-    document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { S.sub[kasse ? 'kasse' : 'schnitt'] = b.dataset.sub; S.sub.spieler = null; schnitt(); });
-    $('[data-zurverw]')?.addEventListener('click', e => { e.preventDefault(); S.sub.schnitt = 'liste'; S.tab = 'profil'; S.sub.profil = 'verwaltung'; render(); });
-    document.querySelector('.chipreiter .an')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  };
-  if (sub === 'mehr') { zeigeFuer('schnitt', 'kasse')(kopf + `<div class="mehrliste">${MEHR.map(([id, ic, t, u]) => `<button class="karte" data-sub="${id}"><span class="ic">${symbol(ic)}</span><span class="w"><b>${t}</b><small>${u}</small></span><span class="pfeil">›</span></button>`).join('')}</div>`); binde(); return; }
-  if (sub === 'konto') { zeigeFuer('schnitt', 'kasse')(kopf + await meinKontoHtml()); binde(); return; }
-  if (sub === 'berichte') { zeigeFuer('schnitt', 'kasse')(kopf + '<div id="berichte"></div>'); binde(); return berichte(); }
-  if (sub === 'historie') { await historieAnsicht(kopf); binde(); return; }
+  const MEHR = [['vergleich', 'leute', 'Vergleich', 'Zwei Spieler nebeneinander'], ['jahr', 'stern', 'Dein Jahr', 'Dein Rückblick auf die Saison'], ['historie', 'kurve', 'Historie', 'Alle Saisons seit 2018/2019, Bestenliste']];
+  const inMehr = MEHR.find(([id]) => id === sub);
+  const kopf = kasse ? sub === 'konto' ? seitenkopf('Mein Konto', 'Verein', 'verein') : seitenkopf('Kasse', vorstand() ? 'Vorstand' : 'Verein', vorstand() ? 'vorstand' : 'verein', { vorstand: null }) + reiterHtml('kasse', 'kopfteil')
+    : sub === 'berichte' ? seitenkopf('Spielberichte', 'Vorstand', 'vorstand', { vorstand: null })
+    : sub === 'tipp' ? seitenkopf('Tippspiel', 'Spiele', 'spiele', { aufst: 'spieltag', spiel: null })
+    : sub === 'rekorde' ? seitenkopf('Rekorde', 'Ergebnisse', 'schnitt', { schnitt: 'ergebnisse', bericht: null })
+    : inMehr ? seitenkopf(inMehr[2], 'Mehr', 'schnitt', { schnitt: 'mehr' })
+    : sub === 'liste' && S.sub.spieler ? seitenkopf(esc(schoenerName(S.sub.spieler)), 'Schnittliste', 'schnitt', { schnitt: 'liste', spieler: null })
+    : sub === 'tabelle' && S.sub.tabTeil ? seitenkopf({ mehr: 'Heim, auswärts, Form', spiele: 'Spiele der Liga', verlauf: 'Verlauf' }[S.sub.tabTeil], 'Tabelle', 'schnitt', { schnitt: 'tabelle', tabTeil: null }) : '';
+  if (sub === 'mehr') return zeigeFuer('schnitt', 'kasse')(ab('', MEHR.map(([id, ic, t, u]) => rz(t, { sym: ic, unter: u, ziel: zu('schnitt', { schnitt: id }) })).join('')));
+  if (sub === 'konto') return zeigeFuer('schnitt', 'kasse')(kopf + await meinKontoHtml());
+  if (sub === 'berichte') { zeigeFuer('schnitt', 'kasse')(kopf + '<div id="berichte" class="voll"></div>'); return berichte(); }
+  if (sub === 'historie') return historieAnsicht(kopf);
+  if (sub === 'ergebnisse' && S.sub.bericht) return berichtSeite(S.sub.bericht);
   // Einzelergebnisse schon anstoßen, statt erst nach der Saisonauswahl
   const ergP = ['fahrgeld', 'tabelle', 'tipp'].includes(sub) ? null : pruef(sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag, datum, gegner)').limit(5000));
   ergP?.catch(() => {});
@@ -2304,7 +2353,7 @@ async function schnitt() {
   ]);
   const sw = saisonAuswahl([...ber.map(b => b.datum), ...sp0.map(s => s.anpfiff)]);
   const kopfS = kopf + sw.html;
-  const fertig = () => { binde(); bindeSaison(schnitt); bindeKasse(sw.saison); };
+  const fertig = () => { bindeSaison(schnitt); bindeKasse(sw.saison); };
   if (sub === 'fahrgeld') { await fahrgeldAnsicht(kopfS, sw.saison); fertig(); return; }
   if (sub === 'tabelle') { await tabellenAnsicht(kopfS, sw.saison); fertig(); return; }
   if (sub === 'tipp') { await tippAnsicht(kopfS, sw.saison); fertig(); return; }
@@ -2318,43 +2367,33 @@ async function schnitt() {
   const letzter = Math.max(0, ...erg.map(e => e.spieltag));
 
   if (sub === 'liste' && S.sub.spieler) { spielerAnsicht(kopfS, S.sub.spieler, erg, liste, sw.saison, await ladeHistorie()); fertig(); return; }
-  if (sub === 'ergebnisse') { await ergebnisAnsicht(kopfS, sw.saison, erg); fertig(); return; }
+  if (sub === 'ergebnisse' || sub === 'rekorde') { await ergebnisAnsicht(kopfS, sw.saison, erg, sub === 'rekorde'); fertig(); return; }
   if (sub === 'vergleich') { vergleichAnsicht(kopfS, erg, liste, await ladeHistorie()); fertig(); return; }
 
   if (sub === 'liste') {
     const z = (s) => s.spiele ? `<td>${s.spiele}</td><td>${n2(s.volle)}</td><td>${n2(s.abr)}</td><td>${n2(s.fw)}</td><td class="fett">${n2(s.ges)}</td>`
       : `<td>0</td><td colspan="4" class="grau">–</td>`;
-    const pfeil = r => r.platzDelta === 'neu' ? '<span class="trend neu" title="Neu in der Liste">neu</span>'
-      : !r.platzDelta ? '' : r.platzDelta > 0
-      ? `<span class="trend hoch" title="${r.platzDelta} Platz/Plätze gestiegen (vorher ${r.platzVorher}.)">▲${r.platzDelta}</span>`
-      : `<span class="trend runter" title="${-r.platzDelta} Platz/Plätze gefallen (vorher ${r.platzVorher}.)">▼${-r.platzDelta}</span>`;
+    const pfeil = r => r.platzDelta === 'neu' ? '<small class="trend">neu</small>'
+      : !r.platzDelta ? '' : `<small class="trend" title="${Math.abs(r.platzDelta)} ${Math.abs(r.platzDelta) === 1 ? 'Platz' : 'Plätze'} ${r.platzDelta > 0 ? 'gestiegen' : 'gefallen'}, vorher ${r.platzVorher}.">${r.platzDelta > 0 ? '▲' : '▼'}${Math.abs(r.platzDelta)}</small>`;
     const alleWerte = S.sub.schnittAlle ??= (() => { try { return localStorage.getItem('skc-schnitt') === 'alle'; } catch { return false; } })();
-    const kurz = s => s.spiele ? n2(s.ges) : '–';
-    // Bei großer Schrift eine Karte pro Spieler statt der engen Tabelle; die eigene Zeile ist umrandet
-    const ichSL = `${S.ich.nachname} ${S.ich.vorname}`.trim();
-    zeigeFuer('schnitt', 'kasse')(kopfS + `<div class="karte"><div class="kopfzeile"><div><h2>${esc(VEREIN)} ${sw.saison}</h2><p class="klein">Stand nach Spieltag ${letzter || '–'} · Tippe auf einen Namen für den Verlauf</p></div>
-      ${liste.zeilen.length ? pdfKnopf('pdfSchnitt') : ''}</div>
-      <details class="hilfe"><summary>ℹ️ So liest du die Liste</summary><p class="klein">Ausgewechselte Spiele zählen nicht zum Schnitt.
-      <span class="trend hoch">▲</span>/<span class="trend runter">▼</span> zeigt, um wie viele Plätze sich jemand seit dem vorigen Spieltag verbessert oder verschlechtert hat. „Vorspr.“ ist der Abstand zum nächsten Platz.</p></details></div>
-    ${liste.zeilen.length ? `<div class="umschalter">${[['', 'Kompakt'], ['1', 'Alle Werte']].map(([id, t]) => `<button data-schnittalle="${id}" class="${!!id === alleWerte ? 'an' : ''}">${t}</button>`).join('')}</div>` : ''}
-    ${liste.zeilen.length && !alleWerte && schriftWahl() !== 'normal' ? `<div class="skarten">${liste.zeilen.map(r => `<div class="skarte ${r.name === ichSL ? 'ich' : ''}">
-        <span class="pl">${r.platz}</span><a href="#" class="n" data-spieler="${esc(r.name)}">${esc(r.name)}</a><span class="g">${kurz(r.gesamt)}</span>
-        <span class="u">${[r.mannschaft ? MANNSCHAFTEN[r.mannschaft] : '', `${r.gesamt.spiele} ${r.gesamt.spiele === 1 ? 'Spiel' : 'Spiele'}`].filter(Boolean).join(' · ')} ${pfeil(r)}</span>
-        <span class="ha">Heim ${kurz(r.heim)} · Auswärts ${kurz(r.auswaerts)}</span></div>`).join('')}</div>`
-    : liste.zeilen.length && !alleWerte ? `<div class="tabelle"><table class="schnitt eng">
-      <thead><tr><th>Pl.</th><th class="links">Name</th><th><span class="ha h">H</span>Heim</th><th><span class="ha a">A</span>Ausw.</th><th>Gesamt</th></tr></thead>
-      <tbody>${liste.zeilen.map(r => `<tr><td>${r.platz}</td><td class="links name"><a href="#" data-spieler="${esc(r.name)}">${esc(r.name)}</a><small class="unter">${[r.mannschaft ? MANNSCHAFTEN[r.mannschaft] : '', `${r.gesamt.spiele} Sp.`].filter(Boolean).join(' · ')} ${pfeil(r)}</small></td>
-        <td>${kurz(r.heim)}</td><td>${kurz(r.auswaerts)}</td><td class="fett">${kurz(r.gesamt)}</td></tr>`).join('')}</tbody></table></div>`
-    : liste.zeilen.length ? `<div class="tabelle"><table class="schnitt">
+    const kurz = s => s.spiele ? n2(s.ges) : '–', gross = schriftWahl() !== 'normal';   // bei großer Schrift stehen Heim und Auswärts unter dem Namen
+    const ichSL = `${S.ich.nachname} ${S.ich.vorname}`.trim(), zumSpieler = r => zu('schnitt', { schnitt: 'liste', spieler: r.name });
+    const listeKurz = () => rangliste(gross ? ['Gesamt'] : ['Heim', 'Ausw.', 'Gesamt'], liste.zeilen.map(r => ({ platz: r.platz, trend: pfeil(r), name: esc(schoenerName(r.name)),
+      unter: [r.mannschaft ? MANNSCHAFTEN[r.mannschaft] : '', `${r.gesamt.spiele} ${r.gesamt.spiele === 1 ? 'Spiel' : 'Spiele'}`].filter(Boolean).join(', ') + (gross ? `<br>Heim ${kurz(r.heim)}, auswärts ${kurz(r.auswaerts)}` : ''),
+      werte: gross ? [kurz(r.gesamt)] : [kurz(r.heim), kurz(r.auswaerts), kurz(r.gesamt)], ich: r.name === ichSL, ziel: zumSpieler(r) })), 'Spieler');
+    const listeAlle = () => `<div class="tabelle"><table class="schnitt">
       <thead><tr><th rowspan="2">Pl.</th><th rowspan="2" class="links">Name</th><th rowspan="2">M.</th>
-        <th colspan="5" class="gruppe heimf"><span class="ha h">H</span>Heim</th><th colspan="5" class="gruppe auswf"><span class="ha a">A</span>Auswärts</th><th colspan="6" class="gruppe">Gesamt</th></tr>
+        <th colspan="5" class="gruppe">Heim</th><th colspan="5" class="gruppe">Auswärts</th><th colspan="6" class="gruppe">Gesamt</th></tr>
         <tr>${'<th>Sp.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th>'.repeat(3)}<th>Vorspr.</th></tr></thead>
-      <tbody>${liste.zeilen.map(r => `<tr><td>${r.platz}</td><td class="links name"><a href="#" data-spieler="${esc(r.name)}">${esc(r.name)}</a> ${pfeil(r)}</td><td>${r.mannschaft ?? ''}</td>${z(r.heim)}${z(r.auswaerts)}${z(r.gesamt)}
-        <td class="grau">${r.vorsprung == null ? '' : '+' + n2(r.vorsprung)}</td></tr>`).join('')}</tbody>
-    </table></div>` : '<p class="leer">Noch keine Spielberichte hochgeladen.</p>'}`);
-    document.querySelectorAll('[data-spieler]').forEach(a => a.onclick = e => { e.preventDefault(); S.sub.spieler = a.dataset.spieler; schnitt(); scrollTo(0, 0); });
-    document.querySelectorAll('[data-schnittalle]').forEach(b => b.onclick = () => {
-      S.sub.schnittAlle = !!b.dataset.schnittalle;
+      <tbody>${liste.zeilen.map(r => `<tr class="${r.name === ichSL ? 'ich' : ''}"><td>${r.platz}</td><td class="links name"><a href="#" ${zumSpieler(r)}>${esc(r.name)}</a> ${pfeil(r)}</td><td>${r.mannschaft ?? ''}</td>${z(r.heim)}${z(r.auswaerts)}${z(r.gesamt)}
+        <td>${r.vorsprung == null ? '' : '+' + n2(r.vorsprung)}</td></tr>`).join('')}</tbody></table></div>`;
+    zeigeFuer('schnitt', 'kasse')(kopfS + (liste.zeilen.length ? `${ab('Schnittliste', alleWerte ? listeAlle() : listeKurz(), { rechts: `nach Spieltag ${letzter || '–'}` })}
+      ${ab('', `${rz(alleWerte ? 'Kurze Liste zeigen' : 'Volle, Abräumen und Fehlwürfe zeigen', { sym: 'balken', ziel: 'data-schnittalle', pfeil: '' })}${rz('Liste als PDF', { sym: 'laden', ziel: 'id="pdfSchnitt"', pfeil: '' })}
+        <p class="fussz">Ausgewechselte Spiele zählen nicht zum Schnitt. ▲ und ▼ zeigen die Plätze seit dem vorigen Spieltag.${alleWerte ? ' „Vorspr.“ ist der Abstand zum nächsten Platz.' : ''}</p>`)}`
+      : '<p class="ab leer">Noch keine Spielberichte in dieser Saison.</p>'));
+    bindeRangliste(schnitt);
+    $('[data-schnittalle]')?.addEventListener('click', () => {
+      S.sub.schnittAlle = !alleWerte;
       try { localStorage.setItem('skc-schnitt', S.sub.schnittAlle ? 'alle' : 'kompakt'); } catch { /* ohne Speicher */ }
       schnitt();
     });
@@ -2380,14 +2419,11 @@ async function schnitt() {
     const status = await ladeKasse(sw.saison, 'fehlwurf');
     const zeilen = liste.zeilen.map(r => ({ name: r.name, fw: r.fw_euro, wechsel: r.fw_wechsel_euro, summe: r.fw_euro + r.fw_wechsel_euro }))
       .filter(r => r.summe > 0).sort((a, b) => b.summe - a.summe);
-    zeigeFuer('schnitt', 'kasse')(kopfS + `
-    <div class="karte"><h2>Fehlwurf-Geld ${sw.saison}</h2><p class="klein">${euro(geldRegel(sw.saison).fehlwurf)} pro Fehlwurf. Bei Auswechslungen zählen die Fehlwürfe extra. Wird am Saisonende bei der Generalversammlung bezahlt.</p>
-      ${kasseSumme(zeilen, status)}${zeilen.length ? pdfKnopf('pdfFw') : ''}
-      ${vorstand() && zeilen.some(r => !status.has(r.name)) ? `<button class="btn zweit klein" id="fwErinnern">🔔 An offene Beträge erinnern</button>` : ''}</div>
-    ${zeilen.length ? `<div class="tabelle"><table class="eng"><thead><tr><th class="links">Name</th><th>Betrag</th><th>Bezahlt</th></tr></thead>
-      <tbody>${zeilen.map(r => `<tr class="${status.has(r.name) ? 'erledigt' : ''}"><td class="links name">${esc(r.name)}${r.wechsel ? `<br><span class="klein">davon ${euro(r.wechsel)} bei Auswechslung</span>` : ''}</td>
-        <td class="fett">${euro(r.summe)}</td><td>${kasseHaken('fehlwurf', r.name, status)}</td></tr>`).join('')}</tbody></table></div>`
-      : '<p class="leer">Noch keine Spielberichte hochgeladen.</p>'}`);
+    const offenN = zeilen.filter(r => !status.has(r.name)).length;
+    zeigeFuer('schnitt', 'kasse')(kopfS + (zeilen.length ? `${kasseSumme(zeilen, status, sw.saison, `${zeilen.length} ${zeilen.length === 1 ? 'Mitglied' : 'Mitglieder'}, ${euro(geldRegel(sw.saison).fehlwurf)} je Fehlwurf, auch bei Auswechslungen. Bezahlt wird bei der Generalversammlung.`,
+        `${vorstand() && offenN ? '<button type="button" class="btn" id="fwErinnern">Alle erinnern</button>' : ''}<button type="button" class="btn zweit" id="pdfFw">Als PDF</button>`)}
+      ${ab(vorstand() ? 'Wer hat bezahlt?' : 'Beträge', zeilen.map(r => kasseZeile('fehlwurf', r.name, r.summe, status, r.wechsel ? `davon ${euro(r.wechsel)} bei Auswechslung` : '')).join(''))}`
+      : '<p class="ab leer">Noch keine Fehlwürfe in dieser Saison.</p>'));
     $('#fwErinnern')?.addEventListener('click', async () => {
       const offen = zeilen.filter(r => !status.has(r.name)).map(r => ({ ...r, p: S.mitglieder.find(m => m.konto && m.freigegeben && `${m.nachname} ${m.vorname}`.trim() === r.name) }));
       const mit = offen.filter(r => r.p), ohne = offen.filter(r => !r.p);
@@ -2395,7 +2431,7 @@ async function schnitt() {
       if (!confirm(`${mit.length} ${mit.length === 1 ? 'Mitglied bekommt' : 'Mitglieder bekommen'} eine Push-Nachricht mit ihrem offenen Betrag (jeder sieht nur seinen eigenen).${ohne.length ? `\n\nOhne Konto, bitte persönlich ansprechen: ${ohne.map(r => r.name).join(', ')}` : ''}\n\nJetzt senden?`)) return;
       const knopf = $('#fwErinnern'); knopf.disabled = true; knopf.textContent = 'Wird gesendet …';
       for (const r of mit) await sendePush(`💶 Fehlwurf-Geld ${sw.saison}`, `Bei dir sind noch ${euro(r.summe)} offen. Bitte ${S.mitglieder.find(m => m.amt === 'kassierer')?.geschlecht === 'w' ? 'bei der Kassiererin' : 'beim Kassierer'} bezahlen. Danke!`, '?tab=kasse&sub=konto', [r.p.id], null, 'fehlwurf');
-      knopf.textContent = '✔ Erinnerung gesendet';
+      knopf.textContent = 'Erinnerung gesendet';
       toast(`Erinnerung an ${mit.length} gesendet`);
     });
     bindePdf('pdfFw', async () => {
@@ -2415,39 +2451,33 @@ async function schnitt() {
 }
 
 // ----- Mannschaftsergebnisse und Rekorde -----
-async function ergebnisAnsicht(kopf, saison, erg) {
+async function ergebnisAnsicht(kopf, saison, erg, nurRekorde = false) {
   const alleBerichte = await zwischen('ber-alle', ['spielberichte'], () => pruef(sb.from('spielberichte').select('*').order('datum')), 300000);
   const berichte = alleBerichte.filter(b => inSaison(b.datum, saison));
-  const ausgang = b => b.tp_wir == null ? (b.mp_wir == null ? null : b.mp_wir > b.mp_gegner ? 'S' : b.mp_wir < b.mp_gegner ? 'N' : 'U')
-    : b.tp_wir > b.tp_gegner ? 'S' : b.tp_wir < b.tp_gegner ? 'N' : 'U';
+  const ausgang = b => b.tp_wir == null ? spielAusgang(b) : b.tp_wir > b.tp_gegner ? 'S' : b.tp_wir < b.tp_gegner ? 'N' : 'U';
+  const zumBericht = b => zu('schnitt', { schnitt: 'ergebnisse', bericht: b.id, berichtVon: null }), mz = (n, e, m) => n ? `${n} ${n === 1 ? e : m}` : '';
   const mannschaften = [1, 2, 3].map(m => {
-    const l = berichte.filter(b => b.mannschaft === m);
-    if (!l.length) return '';
-    const mitHolz = l.filter(b => b.holz_wir);
-    const z = { S: 0, U: 0, N: 0 }; l.forEach(b => { const a = ausgang(b); if (a) z[a]++; });
-    const tp = l.reduce((a, b) => a + (b.tp_wir ?? 0), 0), tpg = l.reduce((a, b) => a + (b.tp_gegner ?? 0), 0);
-    const schnitt = mitHolz.length ? mitHolz.reduce((a, b) => a + b.holz_wir, 0) / mitHolz.length : null;
-    const fehltGegner = l.some(b => b.holz_gegner == null && !b.hinweis);
-    return `<div class="karte"><h3>${teamBadge(m)}</h3>
-      <div class="kennzahlen"><div><span>Bilanz S-U-N</span><strong>${z.S}-${z.U}-${z.N}</strong></div><div><span>Punkte</span><strong>${tp}:${tpg}</strong></div>
-        <div><span>Ø Holz</span><strong>${schnitt ? Math.round(schnitt) : '–'}</strong></div><div><span>Bestes</span><strong>${mitHolz.length ? Math.max(...mitHolz.map(b => b.holz_wir)) : '–'}</strong></div></div>
-      <div class="tabelle"><table class="eng umbr"><thead><tr><th>ST</th><th class="links">Gegner</th><th>Holz</th><th>MP</th><th></th></tr></thead><tbody>
-      ${l.slice().reverse().map(b => { const a = ausgang(b); return `<tr class="${b.heim ? 'zeile-heim' : 'zeile-ausw'}"><td>${b.spieltag}</td><td class="links">${b.heim ? '<span class="ha h">H</span>' : '<span class="ha a">A</span>'}${esc(b.gegner)}${b.hinweis ? `<br><span class="klein grau">${esc(b.hinweis)}</span>` : ''}</td>
-        <td>${b.holz_wir ?? '–'}${b.holz_gegner != null ? ':' + b.holz_gegner : ''}</td><td>${b.mp_wir != null ? zahl1(b.mp_wir) + ':' + zahl1(b.mp_gegner) : '–'}</td>
-        <td>${a ? `<span class="ergebnis ${a}">${a}</span>` : ''}</td></tr>`; }).join('')}</tbody></table></div>
-    </div>`;
+    const l = berichte.filter(b => b.mannschaft === m).sort((x, y) => x.spieltag - y.spieltag); if (!l.length) return '';
+    const mitHolz = l.filter(b => b.holz_wir), z = { S: 0, U: 0, N: 0 }; l.forEach(b => { const w = ausgang(b); if (w) z[w]++; });
+    const tp = l.reduce((x, b) => x + (b.tp_wir ?? 0), 0), tpg = l.reduce((x, b) => x + (b.tp_gegner ?? 0), 0), b = l.at(-1);
+    return ab(MANNSCHAFTEN[m], `<p class="hinw">${tp}:${tpg} Punkte${mitHolz.length ? `, im Schnitt ${Math.round(mitHolz.reduce((x, y) => x + y.holz_wir, 0) / mitHolz.length)} Holz` : ''}</p>
+      <div class="streifen">${l.map(x => { const e = x.mp_wir == null ? '–' : `${zahl1(x.mp_wir)}:${zahl1(x.mp_gegner)}`; return `<button type="button" ${zumBericht(x)} aria-label="Spieltag ${x.spieltag} ${x.heim ? 'gegen' : 'bei'} ${esc(x.gegner)}, ${e} ${ERG_WORT[ausgang(x)] ?? ''}"><b class="${ausgang(x)}">${e}</b><small>${x.spieltag}</small></button>`; }).join('')}</div>
+      ${rz(wieder(b.gegner), { links: gegnerBild(b.gegner, 40, 'l'), unter: `Zuletzt ${b.heim ? 'daheim' : 'auswärts'}${b.holz_wir ? `, ${b.holz_wir}${b.holz_gegner ? ` zu ${b.holz_gegner}` : ''} Holz` : ''}${b.hinweis ? `, ${esc(b.hinweis)}` : ''}`, rechts: ergZahl(b), ziel: zumBericht(b) })}`,
+      { rechts: [mz(z.S, 'Sieg', 'Siege'), mz(z.U, 'Remis', 'Remis'), mz(z.N, 'Niederlage', 'Niederlagen')].filter(Boolean).join(', ') });
   }).join('');
 
   // Rekorde
+  // Rekorde
   const gew = erg.filter(e => e.gewertet);
   const top = (arr, f, n = 3, asc = false) => arr.slice().sort((a, b) => asc ? f(a) - f(b) : f(b) - f(a)).slice(0, n);
-  const zeile = (e, wert) => `<li><strong>${wert}</strong> ${esc(e.name)} <span class="klein grau">ST ${e.spieltag}${e.gegner ? ', ' + esc(e.gegner) : ''}</span></li>`;
+  const platz = (i, titel, unter, wert) => `<div class="rz"><span class="lnr">${i + 1}</span><span class="t"><b>${titel}</b><small>${unter}</small></span><b class="wert">${wert}</b></div>`;
+  const zeile = (e, wert, i) => platz(i, esc(schoenerName(e.name)), `Spieltag ${e.spieltag}${e.gegner ? `, ${esc(e.gegner)}` : ''}`, wert);
   const alleErg = (await pruef(sb.from('ergebnisse').select('name, ges, gewertet, spielberichte(datum, spieltag, gegner)').eq('gewertet', true).order('ges', { ascending: false }).limit(5)))
     .map(e => ({ ...e, spieltag: e.spielberichte.spieltag, gegner: e.spielberichte.gegner, datum: e.spielberichte.datum }));
   const besteMannschaft = top(berichte.filter(b => b.holz_wir), b => b.holz_wir, 3);
   const letzterST = Math.max(0, ...gew.map(e => e.spieltag));
   const desTages = letzterST ? top(gew.filter(e => e.spieltag === letzterST), e => e.ges, 1)[0] : null;
-  const sdt = desTages ? `<div class="karte spieler-des-tages">⭐ Spieler des Spieltags ${letzterST}: <strong>${esc(desTages.name)}</strong> mit ${desTages.ges} Holz</div>` : '';
+  const sdt = desTages ? rz(esc(schoenerName(desTages.name)), { sym: 'stern', unter: `Spieler des Spieltags ${letzterST}`, rechts: `<b class="wert">${desTages.ges}</b>`, ziel: zu('schnitt', { schnitt: 'liste', spieler: desTages.name }) }) : '';
   const fehltGegner = vorstand() && berichte.some(b => b.holz_gegner == null && !b.hinweis);
   // Je Auswahl ein Block (0 = Gesamt, 1–3 = Mannschaft), der Umschalter blendet nur um
   const rekordTeams = [0, ...[1, 2, 3].filter(m => gew.some(e => e.mannschaft === m))];
@@ -2455,26 +2485,40 @@ async function ergebnisAnsicht(kopf, saison, erg) {
   const rekordBlock = m => {
     const l = m ? gew.filter(e => e.mannschaft === m) : gew;
     const mb = m ? top(berichte.filter(b => b.mannschaft === m && b.holz_wir), b => b.holz_wir) : besteMannschaft;
-    return `<div data-rekblock="${m}" ${m === rekordWahl ? '' : 'hidden'}>
-    <h4>Höchstes Einzelergebnis</h4><ol>${top(l, e => e.ges).map(e => zeile(e, e.ges)).join('')}</ol>
-    <h4>Bestes Abräumen</h4><ol>${top(l, e => e.abr).map(e => zeile(e, e.abr)).join('')}</ol>
-    <h4>Wenigste Fehlwürfe</h4><ol>${top(l, e => e.fw, 3, true).map(e => zeile(e, e.fw)).join('')}</ol>
-    ${mb.length ? `<h4>Bestes Mannschaftsergebnis</h4><ol>${mb.map(b => `<li><strong>${b.holz_wir}</strong> ${m ? '' : MANNSCHAFTEN[b.mannschaft] + ' '}<span class="klein grau">ST ${b.spieltag}, ${esc(b.gegner)}</span></li>`).join('')}</ol>` : ''}
-    ${!m && alleErg.length ? `<h4>Vereinsrekord Einzel (alle Saisons)</h4><ol>${alleErg.slice(0, 3).map(e => `<li><strong>${e.ges}</strong> ${esc(e.name)} <span class="klein grau">${new Date(e.datum).toLocaleDateString('de-DE')}, ${esc(e.gegner)}</span></li>`).join('')}</ol>` : ''}
+    return `<div class="voll" data-rekblock="${m}" ${m === rekordWahl ? '' : 'hidden'}>
+      ${ab('Höchstes Einzelergebnis', top(l, e => e.ges).map((e, i) => zeile(e, e.ges, i)).join(''))}
+      ${ab('Bestes Abräumen', top(l, e => e.abr).map((e, i) => zeile(e, e.abr, i)).join(''))}
+      ${ab('Wenigste Fehlwürfe', top(l, e => e.fw, 3, true).map((e, i) => zeile(e, e.fw, i)).join(''))}
+      ${mb.length ? ab('Bestes Mannschaftsergebnis', mb.map((b, i) => platz(i, m ? wieder(b.gegner) : MANNSCHAFTEN[b.mannschaft], `Spieltag ${b.spieltag}${m ? '' : `, ${esc(b.gegner)}`}`, b.holz_wir)).join('')) : ''}
+      ${!m && alleErg.length ? ab('Vereinsrekord, alle Saisons', alleErg.slice(0, 3).map((e, i) => platz(i, esc(schoenerName(e.name)), `${new Date(e.datum).toLocaleDateString('de-DE')}, ${esc(e.gegner)}`, e.ges)).join('')) : ''}
     </div>`;
   };
-  const rekorde = gew.length ? `<details class="karte rekorde"><summary>🏆 Rekorde ${saison}</summary>
-    <div class="umschalter">${rekordTeams.map(m => `<button data-rekm="${m}" class="${m === rekordWahl ? 'an' : ''}">${m ? MANNSCHAFTEN[m] : 'Gesamt'}</button>`).join('')}</div>
-    ${rekordTeams.map(rekordBlock).join('')}
-  </details>` : '';
-  zeigeFuer('schnitt', 'kasse')(kopf + (berichte.length ? sdt + mannschaften + rekorde
-    + (fehltGegner ? '<p class="klein">Bei einigen älteren Spielen fehlt das Gegnerergebnis. Diese Spielberichte unter Verwaltung → Spielberichte einfach noch einmal hochladen.</p>' : '')
-    : '<p class="leer">Noch keine Spielberichte für diese Saison.</p>'));
+  const rekorde = () => `<div class="umschalter">${rekordTeams.map(m => `<button type="button" data-rekm="${m}" class="${m === rekordWahl ? 'an' : ''}">${m ? MANNSCHAFTEN[m] : 'Gesamt'}</button>`).join('')}</div>${rekordTeams.map(rekordBlock).join('')}`;
+  zeigeFuer('schnitt', 'kasse')(kopf + (nurRekorde ? gew.length ? rekorde() : '<p class="ab leer">Noch keine Ergebnisse in dieser Saison.</p>' : berichte.length ? `<p class="einl">Blau ist gewonnen, dunkelgrau verloren. Antippen zeigt die Einzelergebnisse.</p>${mannschaften}
+    ${ab('', `${sdt}${gew.length ? rz('Rekorde der Saison', { sym: 'pokal', ziel: zu('schnitt', { schnitt: 'rekorde' }) }) : ''}`)}
+    ${fehltGegner ? '<p class="ab fussz">Bei einigen älteren Spielen fehlt das Gegnerergebnis. Lade diese Spielberichte unter Verein → Vorstand noch einmal hoch.</p>' : ''}`
+    : '<p class="ab leer">Noch keine Spielberichte in dieser Saison.</p>'));
   document.querySelectorAll('[data-rekm]').forEach(k => k.onclick = () => {
     S.sub.rekM = +k.dataset.rekm;
     document.querySelectorAll('[data-rekm]').forEach(x => x.classList.toggle('an', x === k));
     document.querySelectorAll('[data-rekblock]').forEach(x => { x.hidden = +x.dataset.rekblock !== S.sub.rekM; });
   });
+}
+
+// ----- Einzelergebnisse eines gespielten Spiels -----
+async function berichtSeite(id) {
+  const [b, erg] = await Promise.all([pruef(sb.from('spielberichte').select('*').eq('id', id).maybeSingle()), pruef(sb.from('ergebnisse').select('*').eq('bericht_id', id))]);
+  const vomSpieltag = S.sub.berichtVon === 'spiele', zur = vomSpieltag ? ['Spiele', 'spiele', { aufst: 'spieltag', spiel: null }] : ['Ergebnisse', 'schnitt', { schnitt: 'ergebnisse', bericht: null }];
+  if (!b) return zeigeFuer('schnitt', 'kasse')(`${seitenkopf('', ...zur)}<p class="ab leer">Diesen Spielbericht gibt es nicht mehr.</p>`);
+  const ich = `${S.ich.nachname} ${S.ich.vorname}`.trim(), l = erg.slice().sort((x, y) => y.gewertet - x.gewertet || y.ges - x.ges), w = spielAusgang(b), heute = saisonVon(b.datum) === saisonVon();
+  const wir = `<span class="ps"><img class="rund" src="icons/icon-192.png" alt="" width="60" height="60"><b>Nordrach<br>${MANNSCHAFTEN[b.mannschaft] ?? ''}</b></span>`, sie = `<span class="ps">${gegnerBild(b.gegner, 60) || '<i class="ohnebild"></i>'}<b>${wieder(b.gegner)}</b></span>`;
+  const diff = b.holz_wir && b.holz_gegner ? b.holz_wir - b.holz_gegner : null, besteId = l.find(e => e.gewertet)?.id;
+  zeigeFuer('schnitt', 'kasse')(`${seitenkopf('', ...zur)}
+    <div class="kopfteil paarfeld"><div class="paarung">${b.heim ? wir : sie}<span class="pm"><b>${b.mp_wir == null ? '–' : `${zahl1(b.mp_wir)}:${zahl1(b.mp_gegner)}`}</b><small>${ERG_WORT[w] ?? ''}</small></span>${b.heim ? sie : wir}</div>
+      <div class="pfakten"><span><b>${b.holz_wir ?? '–'}</b><small>Holz Nordrach</small></span><span><b>${b.holz_gegner ?? '–'}</b><small>Holz Gegner</small></span>${diff == null ? '' : `<span><b>${diff > 0 ? '+' : ''}${diff}</b><small>Unterschied</small></span>`}</div></div>
+    ${b.hinweis ? `<p class="ab hinweisz">${symbol('info')}${esc(b.hinweis)}</p>` : ''}
+    ${l.length ? ab('Einzelergebnisse', l.map(e => `<button type="button" class="rz ez ${e.name === ich ? 'ich' : ''}" ${zu('schnitt', { schnitt: 'liste', spieler: e.name })}><span class="t"><b>${esc(schoenerName(e.name))}</b><small>Volle ${e.volle}, Abräumen ${e.abr}, Fehlwürfe ${e.fw}${e.gewertet ? '' : ', Wechsel'}</small></span>${e.id === besteId ? symbol('stern', 'o') : ''}<b class="wert">${e.ges}</b></button>`).join(''),
+      { rechts: `Spieltag ${b.spieltag}, ${tagMonat(isoTag(b.datum))}${heute ? '' : ` ${b.datum.slice(0, 4)}`}` }) : '<p class="ab leer">Zu diesem Spiel gibt es keine Einzelergebnisse.</p>'}`);
 }
 
 // ----- Liga-Tabellen (PDF vom Verband, vom Vorstand hochgeladen) -----
@@ -2484,7 +2528,7 @@ const istWir = team => /SKC Nordrach/i.test(team ?? '');
 async function tabellenAnsicht(kopf, saison) {
   const alle = await pruef(sb.from('liga_tabellen').select('*').eq('saison', saison).order('spieltag', { ascending: false }));
   const mannschaften = [1, 2, 3].filter(m => alle.some(t => t.mannschaft === m));
-  const m = mannschaften.includes(S.sub.tabM) ? S.sub.tabM : mannschaften[0];
+  const m = mannschaften.includes(S.sub.tabM) ? S.sub.tabM : mannschaften[0]; S.sub.tabM = m ?? null;
   const stande = alle.filter(t => t.mannschaft === m);
   const t = stande.find(x => x.spieltag === S.sub.tabST) ?? stande[0];
   const ansicht = S.sub.tabSicht ?? 'gesamt';
@@ -2513,32 +2557,34 @@ async function tabellenAnsicht(kopf, saison) {
   const platzPfeil = r => {
     const alt = vorher?.daten.tabelle.find(x => x.team === r.team)?.pl;
     if (!alt || alt === r.pl) return '';
-    return alt > r.pl ? `<span class="pf hoch" title="vorher ${alt}.">▲${alt - r.pl}</span>` : `<span class="pf runter" title="vorher ${alt}.">▼${r.pl - alt}</span>`;
+    return `<small class="trend" title="vorher ${alt}.">${alt > r.pl ? '▲' : '▼'}${Math.abs(alt - r.pl)}</small>`;
   };
-  const mitForm = d?.tabelle.some(r => form(r.team).length);
+  const mitForm = d?.tabelle.some(r => form(r.team).length), teil = S.sub.tabTeil;
   const formHtml = team => `<span class="form">${form(team).map(f => `<i class="${f.a}" title="${esc(f.txt)}"></i>`).join('')}</span>`;
-  const tabelleHtml = d ? `<div class="tabelle"><table class="ligatab">
-      <thead><tr><th>Pl.</th><th class="links">Mannschaft</th><th>Sp.</th><th>Pkt.</th>${mitForm ? '<th class="links">Form</th>' : ''}<th>MP</th><th>Ø Kegel</th></tr></thead>
-      <tbody>${d.tabelle.map(r => { const w = r[ansicht] ?? {}; return `<tr class="${istWir(r.team) ? 'ich' : ''}"><td>${r.pl}${platzPfeil(r)}</td><td class="links name" title="${esc(r.team)}">${esc(r.team)}</td>
+  const standwahl = d ? stande.length > 1 ? `<label class="wahltext">nach Spieltag ${t.spieltag}${symbol('rechts')}<select id="tabST" aria-label="Stand wählen">${stande.map(x => `<option value="${x.spieltag}" ${x === t ? 'selected' : ''}>nach Spieltag ${x.spieltag}</option>`).join('')}</select></label>` : `nach Spieltag ${t.spieltag}` : '';
+  const einfach = () => `<div class="lt"><div class="ltk"><span></span><span></span><span>Mannschaft</span><span>Punkte</span><span>Kegel</span></div>${d.tabelle.map(r => { const w = r.gesamt ?? {}; return `<div class="ltz ${istWir(r.team) ? 'wir' : ''}"><b class="pl">${r.pl}</b><span class="tr">${platzPfeil(r)}</span><span class="tn">${wieder(r.team)}</span><b>${esc(w.tp ?? '')}</b><span>${w.kegel ?? ''}</span></div>`; }).join('')}</div>`;
+  const genau = () => `<div class="umschalter">${[['gesamt', 'Gesamt'], ['heim', 'Heim'], ['ausw', 'Auswärts']].map(([id, txt]) => `<button type="button" data-tabsicht="${id}" class="${ansicht === id ? 'an' : ''}">${txt}</button>`).join('')}</div>
+    ${ab(esc(d.liga), `<div class="tabelle"><table class="ligatab">
+      <thead><tr><th>Pl.</th><th class="links">Mannschaft</th><th>Sp.</th><th>Pkt.</th>${mitForm ? '<th class="links">Form</th>' : ''}<th>MP</th><th>Kegel</th></tr></thead>
+      <tbody>${d.tabelle.map(r => { const w = r[ansicht] ?? {}; return `<tr class="${istWir(r.team) ? 'ich' : ''}"><td>${r.pl}</td><td class="links name">${wieder(r.team)}</td>
         <td>${w.sp ?? ''}</td><td class="fett">${esc(w.tp ?? '')}</td>${mitForm ? `<td class="links">${formHtml(r.team)}</td>` : ''}<td title="MP-Differenz ${vz(w.diff)}">${w.mp == null ? '' : zahl1(w.mp)}</td><td>${w.kegel ?? ''}</td></tr>`; }).join('')}</tbody></table></div>
-      ${mitForm ? `<p class="klein legende-form"><span class="form"><i class="S"></i></span> Sieg <span class="form"><i class="U"></i></span> Unentschieden <span class="form"><i class="N"></i></span> Niederlage · neuestes rechts. ${vorher ? `▲▼ Plätze seit Spieltag ${vorher.spieltag}.` : ''} Die Form stammt aus den hochgeladenen Tabellen.</p>` : ''}` : '';
-  const spiel = (b, mitErg) => `<div class="zeile-karte ${istWir(b.heim) || istWir(b.gast) ? 'wir' : ''}"><span>${esc(b.heim)}<br>${esc(b.gast)}${b.ort ? `<br><span class="klein grau">${esc(b.ort)}${b.hinweis ? ' · ' + esc(b.hinweis) : ''}</span>` : ''}</span>
-    <span class="rechts">${mitErg ? (b.mp ? `<strong>${esc(b.mp)}</strong><br><span class="klein grau">${esc(b.kegel)}</span>` : `<span class="klein">${esc(b.status || 'offen')}</span>`) : `<span class="klein">${esc(b.datum)}</span>`}</span></div>`;
+      <p class="fussz">${mitForm ? '<span class="form"><i class="S"></i></span>Sieg, <span class="form"><i class="U"></i></span>unentschieden, <span class="form"><i class="N"></i></span>Niederlage, das neueste Spiel steht rechts. ' : ''}MP sind die Mannschaftspunkte, Kegel der Schnitt je Spiel.</p>`, { rechts: standwahl })}`;
+  const spiel = (b, mitErg) => `<div class="rz ${istWir(b.heim) || istWir(b.gast) ? 'wir' : ''}"><span class="t"><b>${wieder(b.heim)}</b><b>${wieder(b.gast)}</b>${b.ort ? `<small>${esc(b.ort)}${b.hinweis ? `, ${esc(b.hinweis)}` : ''}</small>` : ''}</span>
+    <span class="rechtsz">${mitErg ? (b.mp ? `<b class="wert">${esc(b.mp)}</b><small>${esc(b.kegel)}</small>` : `<small>${esc(b.status || 'offen')}</small>`) : `<small>${esc(b.datum)}</small>`}</span></div>`;
+  const mit = x => zu('schnitt', { schnitt: 'tabelle', tabTeil: x });
   zeigeFuer('schnitt', 'kasse')(kopf + `
-    ${mannschaften.length ? `<div class="reiter klein-reiter">${mannschaften.map(x => `<button data-tabm="${x}" class="${x === m ? 'an' : ''}"><i class="punkt t${x}"></i>${MANNSCHAFTEN[x]}</button>`).join('')}</div>` : ''}
-    ${d ? `<div class="karte"><h2>${esc(d.liga)}</h2>
-      <p class="klein">Stand nach dem ${d.spieltag}. Spieltag · ${esc(t.stand)}</p>
-      ${stande.length > 1 ? `<label>Stand<select id="tabST">${stande.map(x => `<option value="${x.spieltag}" ${x === t ? 'selected' : ''}>nach Spieltag ${x.spieltag}</option>`).join('')}</select></label>` : ''}
-      <div class="umschalter">${[['gesamt', 'Gesamt'], ['heim', 'Heim'], ['ausw', 'Auswärts']].map(([id, txt]) => `<button data-tabsicht="${id}" class="${ansicht === id ? 'an' : ''}">${txt}</button>`).join('')}</div></div>
-      ${tabelleHtml}
-      ${saisonVerlaufKarte(saison, vlTab, vlBer)}
-      <div class="karte"><h3>Ergebnisse ${d.spieltag}. Spieltag</h3>${d.begegnungen.map(b => spiel(b, true)).join('') || '<p class="leer">–</p>'}</div>
-      ${d.naechster.length ? `<div class="karte"><h3>Nächster Spieltag</h3>${d.naechster.map(b => spiel(b, false)).join('')}</div>` : ''}`
-    : '<p class="leer">Für diese Saison ist noch keine Tabelle hochgeladen.</p>'}
-    ${vorstand() ? `<div class="karte"><h3>Tabellen aktualisieren</h3>
-      <p class="klein">Das PDF „Tabelle“ von kegel-sport.info hochladen, mehrere Ligen auf einmal möglich. Ein Stand vom gleichen Spieltag wird ersetzt.</p>
-      <input type="file" id="tabUpload" accept="application/pdf" multiple>
-      ${t ? `<p><button class="link rot" id="tabWeg">Angezeigten Stand löschen</button></p>` : ''}</div>` : ''}`);
+    ${mannschaften.length > 1 ? `<div class="umschalter">${mannschaften.map(x => `<button type="button" data-tabm="${x}" class="${x === m ? 'an' : ''}" aria-pressed="${x === m}">${MANNSCHAFTEN[x]}</button>`).join('')}</div>` : ''}
+    ${!d ? '<p class="ab leer">Für diese Saison ist noch keine Tabelle hochgeladen.</p>'
+      : teil === 'mehr' ? genau()
+      : teil === 'spiele' ? `${ab(`Spieltag ${d.spieltag}`, d.begegnungen.map(b => spiel(b, true)).join('') || '<p class="leerz">Keine Ergebnisse in der Tabelle.</p>', { rechts: standwahl })}${d.naechster.length ? ab('Nächster Spieltag', d.naechster.map(b => spiel(b, false)).join('')) : ''}`
+      : teil === 'verlauf' ? saisonVerlaufKarte(saison, vlTab, vlBer)
+      : `${ab(esc(d.liga), einfach(), { rechts: standwahl })}
+      ${ab('', `${rz(mitForm ? 'Heim, auswärts und Form' : 'Heim und auswärts', { ziel: mit('mehr') })}${rz('Alle Spiele der Liga', { unter: `Ergebnisse Spieltag ${d.spieltag}${d.naechster.length ? `, Vorschau Spieltag ${d.spieltag + 1}` : ''}`, ziel: mit('spiele') })}${rz('Verlauf unserer Mannschaft', { unter: 'Platz und Holz je Spieltag', ziel: mit('verlauf') })}
+        <p class="fussz">Kegel ist der Schnitt je Spiel.${vorher ? ` ▲ und ▼ zeigen die Plätze seit Spieltag ${vorher.spieltag}.` : ''} Quelle: Verbandstabelle vom ${esc(t.stand)}.</p>`)}`}
+    ${vorstand() && !teil ? `<details class="karte"><summary>Tabellen aktualisieren</summary>
+      <p class="klein">Das PDF „Tabelle“ von kegel-sport.info hochladen, mehrere Ligen auf einmal sind möglich. Ein Stand vom gleichen Spieltag wird ersetzt.</p>
+      ${pdfFeld('tabUpload')}
+      ${t ? `<button type="button" class="link rot" id="tabWeg">Angezeigten Stand löschen</button>` : ''}</details>` : ''}`);
   document.querySelectorAll('[data-tabm]').forEach(b => b.onclick = () => { S.sub.tabM = +b.dataset.tabm; S.sub.tabST = null; schnitt(); });
   document.querySelectorAll('[data-tabsicht]').forEach(b => b.onclick = () => { S.sub.tabSicht = b.dataset.tabsicht; schnitt(); });
   $('#vlVorjahre')?.addEventListener('change', e => { S.sub.vlVorjahre = e.target.checked; schnitt(); });
@@ -2595,18 +2641,15 @@ async function tippAnsicht(kopf, saison) {
   const feld = (s, seite, t, m) => { const wir = seite === 'w';
     return `<label class="tippfeld"><input type="number" inputmode="decimal" step="0.5" min="0" max="${m}" name="${seite}${s.id}" data-max="${m}" data-paar="${wir ? 'g' : 'w'}${s.id}" value="${t ? +(wir ? t.wir : t.gegner) : ''}"><span>${wir ? 'Nordrach' : 'Gegner'}</span></label>`; };
   zeigeFuer('schnitt', 'kasse')(kopf + `
-    <div class="karte"><h2>🎯 Tippspiel ${saison}</h2>
-      <details class="hilfe"><summary>ℹ️ So funktioniert's</summary><p class="klein">Getippt werden die Mannschaftspunkte (MP) unserer Spiele: 8 MP bei Männer 1 und Mixed 1, 6 MP bei Mixed 2. Links steht immer die Heimmannschaft, rechts die Gastmannschaft, wie im Spielplan; unter jedem Feld steht, ob es Nordrach oder der Gegner ist. Tippst du die eine Zahl, ergänzt sich die andere. Exaktes Ergebnis 3 Punkte, richtige Tendenz (Sieg, Unentschieden, Niederlage) 1 Punkt. Getippt wird immer nur das nächste Wochenende; die Spiele danach erscheinen, sobald es vorbei ist. Tippschluss ist Spielbeginn, die Tipps der anderen siehst du ab dann. Gewertet wird, sobald der Spielbericht hochgeladen ist. Wer am Saisonende vorne liegt, bekommt den 🏆 dauerhaft an seinen Namen.</p></details></div>
     ${zeigen.length ? `<form class="karte" id="tippForm"><h3>Deine Tipps fürs Wochenende</h3>
       ${zeigen.map(s => { const t = meine.get(s.id), m = maxMP(s.mannschaft); return `<div class="tippzeile">
-        <div class="tippinfo">${teamBadge(s.mannschaft)} <span>${gegnerTxt(s)}</span><br><span class="klein grau">${kurzTag(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr · ${s.heim ? 'Heim' : 'Auswärts'}</span></div>
+        <div class="tippinfo"><small>${MANNSCHAFTEN[s.mannschaft]}, ${wochentag(s.anpfiff)} ${fZeit(s.anpfiff)}</small><span>${gegnerTxt(s)}</span></div>
         <div class="tippfelder">${feld(s, s.heim ? 'w' : 'g', t, m)}<b>:</b>${feld(s, s.heim ? 'g' : 'w', t, m)}</div></div>`; }).join('')}
-      <button class="btn voll">Tipps speichern</button></form>`
+      <button class="btn voll">Tipps speichern</button>
+      <details class="hilfe"><summary>So wird getippt und gezählt</summary><p class="klein">Getippt werden die Mannschaftspunkte (MP) unserer Spiele: 8 bei Männer 1 und Mixed 1, 6 bei Mixed 2. Links steht immer die Heimmannschaft. Tippst du die eine Zahl, ergänzt sich die andere. Das genaue Ergebnis gibt 3 Punkte, die richtige Tendenz 1 Punkt. Tippschluss ist Spielbeginn, ab dann siehst du die Tipps der anderen. Getippt wird immer nur das nächste Wochenende. Wer am Saisonende vorne liegt, bekommt den 🏆 dauerhaft an seinen Namen.</p></details></form>`
       : `<p class="leer">${sp.length ? 'Für diese Saison stehen keine Spiele mehr an.' : 'Noch kein Spielplan für diese Saison.'}</p>`}
-    <div class="karte"><h3>Rangliste</h3>
-      ${rang.length ? `<table class="tipprang"><thead><tr><th>Pl.</th><th class="links">Name</th><th>Pkt.</th><th>Exakt</th><th>Tipps</th></tr></thead>
-        <tbody>${rang.map(z => `<tr class="${z.id === S.ich.id ? 'ich' : ''}"><td>${z.pl}.</td><td class="links">${nameP(z.id)}</td><td class="fett">${z.p}</td><td>${z.exakt}</td><td>${z.n}</td></tr>`).join('')}</tbody></table>`
-        : '<p class="klein grau">Noch keine gewerteten Tipps. Die Rangliste füllt sich, sobald die ersten Spielberichte nach Tippbeginn hochgeladen sind.</p>'}</div>
+    ${ab('Rangliste', rang.length ? rangliste(['Exakt', 'Punkte'], rang.map(z => ({ platz: z.pl, name: nameP(z.id), unter: `${z.n} ${z.n === 1 ? 'Tipp' : 'Tipps'}`, werte: [z.exakt, z.p], ich: z.id === S.ich.id })), 'Mittipper')
+      : '<p class="leerz">Noch keine gewerteten Tipps. Die Rangliste füllt sich mit den ersten Spielberichten.</p>', { rechts: `Saison ${saison.replace('/20', '/')}` })}
     ${letzterTag.length ? `<details class="karte"><summary>Alle Tipps vom ${letzterTag[0].spieltag}. Spieltag</summary>
       ${letzterTag.map(s => { const e = ergebnis(s), alle = tipps.filter(t => t.spiel_id === s.id);
         return `<h4 class="tipph">${teamBadge(s.mannschaft)} ${gegnerTxt(s)} ${e ? `<strong>${hg(s, e.mp_wir, e.mp_gegner)}</strong>` : '<span class="klein grau">Ergebnis fehlt</span>'}</h4>
@@ -2616,6 +2659,7 @@ async function tippAnsicht(kopf, saison) {
         return `<li><span>${teamBadge(s.mannschaft)} ${gegnerTxt(s)}<br><span class="klein grau">ST ${s.spieltag} · Tipp ${hg(s, t.wir, t.gegner)}${e ? ` · Ergebnis ${hg(s, e.mp_wir, e.mp_gegner)}` : ''}</span></span>
         <span>${p != null ? `<span class="badge ${p === 3 ? 'gruen' : p ? 'orange' : 'grau'}">${p} P.</span>` : '<span class="klein grau">offen</span>'}</span></li>`; }).join('')}</ul></details>` : ''}
     ${sieger.length ? `<div class="karte"><h3>🏆 Tippspiel-Sieger</h3><ul class="tippliste">${sieger.map(x => `<li><span>${x.sa}</span><strong>${esc(name(person(x.id)))}</strong></li>`).join('')}</ul></div>` : ''}`);
+  bindeRangliste(schnitt);
   // Die zweite Zahl ergänzt sich auf die Gesamtpunkte
   document.querySelectorAll('.tippfelder input').forEach(i => i.oninput = () => {
     const anderes = document.querySelector(`[name="${i.dataset.paar}"]`), m = +i.dataset.max, v = parseFloat(i.value.replace(',', '.'));
@@ -2642,16 +2686,17 @@ async function ladeKasse(saison, art) {
   const l = await pruef(sb.from('kasse_status').select('*').eq('saison', saison).eq('art', art));
   return new Map(l.map(x => [x.name, x.erledigt_am]));
 }
-function kasseSumme(zeilen, status) {
-  const ges = zeilen.reduce((a, r) => a + r.summe, 0);
-  const bezahlt = zeilen.filter(r => status.has(r.name)).reduce((a, r) => a + r.summe, 0);
-  return `<p class="summe">Gesamt: <strong>${euro(ges)}</strong></p>
-    <p class="klein">Erledigt: ${euro(bezahlt)} · Offen: <strong>${euro(ges - bezahlt)}</strong></p>`;
+// Großer offener Betrag, Erklärung und Knöpfe
+function kasseSumme(zeilen, status, saison, text, knoepfe) {
+  const ges = zeilen.reduce((x, r) => x + r.summe, 0), bezahlt = zeilen.filter(r => status.has(r.name)).reduce((x, r) => x + r.summe, 0);
+  return `<section class="ab summe"><p>Noch offen in der Saison ${saison.replace('/20', '/')}</p><b class="gross">${euro(ges - bezahlt)}</b><p>${bezahlt ? `${euro(bezahlt)} von ${euro(ges)} sind erledigt. ` : ''}${text}</p>
+    <div class="zweik">${knoepfe}</div></section>`;
 }
-function kasseHaken(art, nm, status) {
-  const am = status.get(nm);
-  if (!vorstand()) return am ? `<span title="erledigt am ${fDatum(am)}">✅</span>` : '';
-  return `<input type="checkbox" class="haken" data-art="${art}" data-name="${esc(nm)}" ${am ? 'checked' : ''} title="${am ? 'erledigt am ' + fDatum(am) : 'offen'}">`;
+// Eine Person mit Betrag; Amtsträger mit Verwaltungsrechten haken ab, Kassenprüfer sehen nur den Stand
+function kasseZeile(art, nm, betrag, status, unter = '') {
+  const am = status.get(nm), klein = [unter, am ? `erledigt am ${new Date(am).toLocaleDateString('de-DE')}` : ''].filter(Boolean).join(', ');
+  return `<label class="rz kz ${am ? 'erledigt' : ''}">${vorstand() ? `<input type="checkbox" class="haken" data-art="${art}" data-name="${esc(nm)}" ${am ? 'checked' : ''}>` : am ? symbol('haken', 'l g') : '<span class="l"></span>'}
+    <span class="t"><b>${esc(schoenerName(nm))}</b>${klein ? `<small>${klein}</small>` : ''}</span><b class="wert">${euro(betrag)}</b></label>`;
 }
 function bindeKasse(saison) {
   document.querySelectorAll('input.haken').forEach(h => h.onchange = async () => {
@@ -2698,12 +2743,12 @@ function vergleichAnsicht(kopf, erg, liste, hist) {
     ${zeile('Ø Fehlwürfe', g(za)?.gesamt.fw, g(zb)?.gesamt.fw, n2, true)}
     ${zeile('Bestes Spiel', bestes(a), bestes(b), x => x)}
     ${zeile('Platz', za?.gesamt.spiele ? za.platz : null, zb?.gesamt.spiele ? zb.platz : null, x => x + '.', true)}`}
-    ${gemeinsam.length ? `<p class="duell">Im selben Spiel: <strong>${gemeinsam.length}×</strong> zusammen gespielt · mehr Holz: ${esc(a.split(' ').slice(-1)[0])} <strong>${sa}</strong> : <strong>${sb2}</strong> ${esc(b.split(' ').slice(-1)[0])}</p>` : ''}
+    ${gemeinsam.length ? `<p class="duell">In ${gemeinsam.length === 1 ? 'einem gemeinsamen Spiel' : `${gemeinsam.length} gemeinsamen Spielen`} hatte ${esc(a.split(' ').slice(-1)[0])} ${sa}-mal mehr Holz, ${esc(b.split(' ').slice(-1)[0])} ${sb2}-mal.</p>` : ''}
     </div>
     ${saisonsAlle.length ? `<div class="karte"><h3>Saisonschnitt über die Jahre</h3><div class="tabelle"><table class="eng umbrkopf"><thead><tr><th class="links">Saison</th><th>${esc(a)}</th><th>${esc(b)}</th></tr></thead>
       <tbody>${saisonsAlle.map(sa => { const x = hs(a, sa), y = hs(b, sa); const bx = x && y ? (x.schnitt > y.schnitt ? 1 : y.schnitt > x.schnitt ? 2 : 0) : 0;
-        return `<tr><td class="links">${sa}</td><td class="${bx === 1 ? 'fett gruentext' : ''}">${x ? `${n2(x.schnitt)} <span class="klein grau">(${x.sp})</span>` : '–'}</td><td class="${bx === 2 ? 'fett gruentext' : ''}">${y ? `${n2(y.schnitt)} <span class="klein grau">(${y.sp})</span>` : '–'}</td></tr>`; }).join('')}</tbody></table></div>
-      <p class="klein grau">In Klammern: Anzahl Spiele. Grün: höherer Schnitt in der Saison.</p></div>` : ''}`);
+        return `<tr><td class="links">${sa}</td><td class="${bx === 1 ? 'fett' : ''}">${x ? `${n2(x.schnitt)} <span class="klein grau">(${x.sp})</span>` : '–'}</td><td class="${bx === 2 ? 'fett' : ''}">${y ? `${n2(y.schnitt)} <span class="klein grau">(${y.sp})</span>` : '–'}</td></tr>`; }).join('')}</tbody></table></div>
+      <p class="klein">In Klammern steht die Anzahl der Spiele, fett ist der höhere Schnitt.</p></div>` : ''}`);
   document.querySelectorAll('[data-vgl]').forEach(sel => sel.onchange = () => { S.sub.vergleich[+sel.dataset.vgl] = sel.value; schnitt(); });
 }
 
@@ -2712,23 +2757,12 @@ function spielerAnsicht(kopf, nm, erg, liste, saison, hist = []) {
   const z = liste.zeilen.find(r => r.name === nm);
   const v = verlauf(nm, erg);
   const punkte = v.filter(x => x.gewertet);
+  const w = s => s?.spiele ? n2(s.ges) : '–';
   zeigeFuer('schnitt', 'kasse')(kopf + `
-    <button class="link" id="zurueck">‹ Zurück zur Schnittliste</button>
-    <div class="karte"><h2>${esc(nm)}</h2>
-      ${z ? `<p>Platz ${z.platz}${z.mannschaft ? ' · ' + MANNSCHAFTEN[z.mannschaft] : ''} · ${z.gesamt.spiele} gewertete Spiele</p>
-      <div class="kennzahlen"><div><span>Schnitt</span><strong>${z.gesamt.spiele ? n2(z.gesamt.ges) : '–'}</strong></div>
-        <div><span>Heim</span><strong>${z.heim.spiele ? n2(z.heim.ges) : '–'}</strong></div>
-        <div><span>Auswärts</span><strong>${z.auswaerts.spiele ? n2(z.auswaerts.ges) : '–'}</strong></div>
-        <div><span>Bestes Spiel</span><strong>${punkte.length ? Math.max(...punkte.map(p => p.ges)) : '–'}</strong></div></div>` : ''}
-      ${punkte.length >= 2 ? verlaufsGrafik(punkte) : '<p class="klein">Die Kurve erscheint ab zwei gewerteten Spielen.</p>'}
-    </div>
-    ${fruehereSaisonsHtml(hist.filter(z => z.saison !== saison), nm)}
-    <div class="tabelle"><table class="eng umbr"><thead><tr><th>ST</th><th class="links">Datum</th><th class="links">Gegner</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th><th>Schnitt</th></tr></thead>
-      <tbody>${v.slice().reverse().map(x => `<tr class="${x.gewertet ? '' : 'grau'} ${x.heim ? 'zeile-heim' : 'zeile-ausw'}"><td>${x.spieltag}</td>
-        <td class="links">${new Date(x.datum).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}</td>
-        <td class="links">${x.heim ? '<span class="ha h">H</span>' : '<span class="ha a">A</span>'}${esc(x.gegner)}${x.gewertet ? '' : ' <span class="badge grau">Wechsel</span>'}</td>
-        <td>${x.volle}</td><td>${x.abr}</td><td>${x.fw}</td><td class="fett">${x.ges}</td><td>${x.schnitt != null ? n2(x.schnitt) : ''}</td></tr>`).join('')}</tbody></table></div>`);
-  $('#zurueck').onclick = () => { S.sub.spieler = null; schnitt(); };
+    ${z ? `<section class="ab zahlen"><div><b>${w(z.gesamt)}</b><small>Schnitt, Platz ${z.platz}</small></div><div><b>${w(z.heim)}</b><small>daheim</small></div><div><b>${w(z.auswaerts)}</b><small>auswärts</small></div></section>` : ''}
+    ${ab('Verlauf', `${punkte.length >= 2 ? verlaufsGrafik(punkte) : '<p class="klein">Die Kurve erscheint ab zwei gewerteten Spielen.</p>'}`, { klasse: 'polster', rechts: [z?.mannschaft ? MANNSCHAFTEN[z.mannschaft] : '', punkte.length ? `bestes Spiel ${Math.max(...punkte.map(p => p.ges))}` : ''].filter(Boolean).join(', ') })}
+    ${v.length ? ab('Alle Spiele', v.slice().reverse().map(x => `<div class="rz"><span class="lz schmal"><b>${isoTag(x.datum).getUTCDate()}.${isoTag(x.datum).getUTCMonth() + 1}.</b><small>${x.heim ? 'Heim' : 'Ausw.'}</small></span><span class="t"><b>${wieder(x.gegner)}</b><small>Volle ${x.volle}, Abräumen ${x.abr}, Fehlwürfe ${x.fw}${x.gewertet ? '' : ', Wechsel'}</small></span><b class="wert ${x.gewertet ? '' : 'grau'}">${x.ges}</b></div>`).join(''), { rechts: `Saison ${saison.replace('/20', '/')}` }) : '<p class="ab leer">Noch kein Spiel in dieser Saison.</p>'}
+    ${fruehereSaisonsHtml(hist.filter(z => z.saison !== saison), nm)}`);
   bindeHistLinks();
 }
 
@@ -2785,7 +2819,7 @@ async function deinJahr(kopf, saison, erg, sl) {
   const diff = vorjahr && zeile?.gesamt.spiele ? zeile.gesamt.ges - vorjahr.schnitt : null;
   const jahre = p?.eintritt ? jahreImVerein(p.eintritt) : null;
   const kachel = (zahl, text, klein = '') => `<div class="kachel"><strong>${zahl}</strong><span>${text}</span>${klein ? `<span class="klein">${klein}</span>` : ''}</div>`;
-  const abschnitt = (icon, titel, text, art = '') => `<div class="jahr-abschnitt ${art}"><h3>${icon} ${titel}</h3><small>${text}</small></div>`;
+  const abschnitt = (titel, text) => `<div class="gruppe-titel"><h2>${titel}</h2>${text ? `<small>${text}</small>` : ''}</div>`;
   const spielInfo = e => e ? `${fDatum(e.datum)} gegen ${esc(e.gegner ?? '')}` : '';
   const vorname = p?.vorname ?? nm.split(' ').slice(-1)[0];
   const teilText = [`🎳 Mein Kegeljahr ${saison} beim SKC Nordrach`,
@@ -2793,22 +2827,22 @@ async function deinJahr(kopf, saison, erg, sl) {
     bestes ? `Bestes Spiel: ${bestes.ges} Holz` : '', training.length ? `${training.length}× beim Training` : '',
     km ? `${Math.round(km)} km zu Auswärtsspielen` : '', jahre ? `${jahre} Jahre im Verein` : ''].filter(Boolean).join('\n');
   zeigeFuer('schnitt', 'kasse')(kopf + `
-    <div class="karte jahr-kopf"><div class="meta">🎉 Saisonrückblick ${saison}</div><h2>${esc(nm === ichName ? 'Dein' : /[sßxz]$/i.test(vorname) ? vorname + '’' : vorname + 's')} Kegeljahr</h2>
+    <div class="karte"><h2>${esc(nm === ichName ? 'Dein' : /[sßxz]$/i.test(vorname) ? vorname + '’' : vorname + 's')} Kegeljahr ${saison.replace('/20', '/')}</h2>
       <label>Spieler<select id="jahrName">${namen.map(n => `<option ${n === nm ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
     ${!meine.length && !training.length && !trErg.length ? '<p class="leer">In dieser Saison noch keine Spiele oder Trainings.</p>' : `
-    ${abschnitt('🎳', 'Spiele', 'nur gewertete Spiele')}
+    ${abschnitt('Spiele', 'nur gewertete Spiele')}
     <div class="kacheln">
-      ${kachel(gew.length, 'Spiele', meine.length > gew.length ? `+${meine.length - gew.length} mit Wechsel` : `${gew.filter(e => e.heim).length} heim · ${gew.filter(e => !e.heim).length} ausw.`)}
+      ${kachel(gew.length, 'Spiele', meine.length > gew.length ? `+${meine.length - gew.length} mit Wechsel` : `${gew.filter(e => e.heim).length} daheim, ${gew.filter(e => !e.heim).length} auswärts`)}
       ${kachel(zeile?.gesamt.spiele ? n2(zeile.gesamt.ges) : '–', 'Schnitt', diff != null ? `${diff >= 0 ? '+' : '−'}${n2(Math.abs(diff))} zum Vorjahr` : '')}
       ${kachel(zeile?.gesamt.spiele ? `${zeile.platz}.` : '–', 'Platz Schnittliste', `von ${liste.filter(z => z.gesamt.spiele).length}`)}
       ${kachel(bestes ? bestes.ges : '–', 'Bestes Spiel', spielInfo(bestes))}
       ${kachel(meisteVolle ? meisteVolle.volle : '–', 'Meiste Volle', spielInfo(meisteVolle))}
       ${kachel(meisteAbr ? meisteAbr.abr : '–', 'Bestes Abräumen', spielInfo(meisteAbr))}
-      ${kachel(fw, 'Fehlwürfe', euro(fw * geldRegel(saison).fehlwurf) + (meine.length > gew.length ? ' · inkl. Wechsel' : ''))}
+      ${kachel(fw, 'Fehlwürfe', [nm === ichName || kassenSicht() ? euro(fw * geldRegel(saison).fehlwurf) : '', meine.length > gew.length ? 'mit Auswechslungen' : ''].filter(Boolean).join(', '))}
       ${auswaerts.length ? kachel(`${Math.round(km).toLocaleString('de-DE')}`, 'km zu Auswärtsspielen', `${auswaerts.length} Auswärtsspiele, hin und zurück${ohneKm ? ` · ${ohneKm} ohne Spielort` : ''}`) : ''}
       ${fg ? kachel(euro(fg.euro), 'Fahrgeld', `${fg.fahrten} ${fg.fahrten === 1 ? "Fahrt" : "Fahrten"} als Fahrer`) : ''}
     </div>
-    ${abschnitt('🏋️', 'Training', 'zählt nicht in den Spielschnitt', 'training')}
+    ${abschnitt('Training', 'zählt nicht in den Spielschnitt')}
     ${!training.length && !trErg.length ? '<p class="leer">In dieser Saison noch kein Training eingetragen.</p>' : `<div class="kacheln training">
       ${kachel(training.length, 'Trainings', 'laut Trainingsumfrage')}
       ${trErg.length ? kachel(trErg.length, trErg.length === 1 ? 'Durchgang' : 'Durchgänge', `an ${trTage} ${trTage === 1 ? 'Tag' : 'Tagen'}, je 120 Wurf`)
@@ -2820,12 +2854,12 @@ async function deinJahr(kopf, saison, erg, sl) {
     ${trListe ? `<details class="karte" ${trErg.length <= 10 ? 'open' : ''}><summary>Alle Trainingsergebnisse</summary>
       <div class="tabelle"><table class="eng"><thead><tr><th class="links">Datum</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th></tr></thead>
       <tbody>${trErg.slice().sort((a, b) => b.datum.localeCompare(a.datum) || a.id - b.id).map(x => `<tr><td class="links">${trDatum(x.datum)}</td><td>${x.volle ?? '–'}</td><td>${x.abr ?? '–'}</td><td>${x.fw ?? '–'}</td><td class="fett">${x.ges}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
-    ${einsaetze || termine || jahre != null ? `${abschnitt('🤝', 'Verein', '')}<div class="kacheln">
+    ${einsaetze || termine || jahre != null ? `${abschnitt('Verein', '')}<div class="kacheln">
       ${einsaetze ? kachel(einsaetze, 'Arbeitseinsätze') : ''}
       ${termine ? kachel(termine, 'Vereinstermine', 'zugesagt') : ''}
       ${jahre != null ? kachel(jahre, 'Jahre im Verein', `seit ${fDatum(p.eintritt)}`) : ''}
     </div>` : ''}
-    ${nm === ichName ? '<button class="btn voll" id="jahrTeilen">📤 Mein Jahr teilen</button>' : ''}`}`);
+    ${nm === ichName ? '<div class="knopfleiste"><button type="button" class="btn voll" id="jahrTeilen">Mein Jahr teilen</button></div>' : ''}`}`);
   $('#jahrName')?.addEventListener('change', e => { S.sub.jahrName = e.target.value; schnitt(); });
   $('#jahrTeilen')?.addEventListener('click', async () => {
     if (navigator.share) { try { await navigator.share({ text: teilText }); } catch { /* abgebrochen */ } }
@@ -2864,7 +2898,7 @@ function fruehereSaisonsHtml(hist, nm) {
   return `<div class="karte"><h3>Frühere Saisons</h3>
     <div class="tabelle"><table><thead><tr><th class="links">Saison</th><th>Pl.</th><th>Sp.</th><th>Schnitt</th><th>Bestes</th></tr></thead>
     <tbody>${l.slice().reverse().map(z => `<tr><td class="links">${z.saison}</td><td>${z.platz ?? '–'}</td><td>${z.sp}</td><td class="fett">${nz(z.schnitt)}</td><td>${z.max ?? '–'}</td></tr>`).join('')}</tbody></table></div>
-    <button class="link" data-histspieler="${esc(nm)}">Ganze Entwicklung ansehen ›</button></div>`;
+    ${rz('Ganze Entwicklung ansehen', { ziel: `data-histspieler="${esc(nm)}"` })}</div>`;
 }
 
 function bindeHistLinks() {
@@ -2959,9 +2993,9 @@ function saisonVerlaufKarte(saison, tabs, ber) {
     .map(t => ({ x: t.spieltag, y: (t.tabelle ?? []).find(r => istWir(r.team))?.pl })).filter(q => q.y).sort((a, b) => a.x - b.x) }));
   const holz = zeige.map(sa => ({ name: sa, aktuell: sa === saison, p: ber.filter(b => saisonVon(b.datum) === sa && b.holz_wir)
     .map(b => ({ x: b.spieltag, y: b.holz_wir })).sort((a, b) => a.x - b.x) }));
-  if (!platz.some(r => r.p.length) && !holz.some(r => r.p.length)) return '';
+  if (!platz.some(r => r.p.length) && !holz.some(r => r.p.length)) return '<p class="ab leer">Noch keine Werte für diese Saison.</p>';
   const leg = zeige.length > 1 ? `<p class="klein legende vl">${zeige.map((sa, i) => `<span class="l-vl v${i}"></span> ${sa}`).join(' ')}</p>` : '';
-  return `<div class="karte"><h3>📈 Saisonverlauf</h3>
+  return `<div class="karte"><h3>${MANNSCHAFTEN[S.sub.tabM] ?? ''} in der Saison ${saison}</h3>
     ${saisons.length > 1 ? `<label class="check"><input type="checkbox" id="vlVorjahre" ${S.sub.vlVorjahre ? 'checked' : ''}> Vorjahre zum Vergleich einblenden</label>` : ''}
     ${platz.some(r => r.p.length) ? `<p class="klein fett">Tabellenplatz</p>${linienVergleich(platz, { umgedreht: true, ganz: true })}` : ''}
     ${holz.some(r => r.p.length) ? `<p class="klein fett">Holz der Mannschaft</p>${linienVergleich(holz, {})}` : ''}
@@ -3025,17 +3059,12 @@ async function fahrgeldAnsicht(kopf, saison) {
     .sort((a, b) => a.s.spieltag - b.s.spieltag || a.s.mannschaft - b.s.mannschaft);
   const titel = `Fahrgeld ${RUNDEN[runde]} ${saison}`;
   zeigeFuer('schnitt', 'kasse')(kopf + `
-    <div class="umschalter">${Object.entries(RUNDEN).map(([r, t]) => `<button data-fgrunde="${r}" class="${runde === r ? 'an' : ''}">${t}</button>`).join('')}</div>
-    <div class="karte"><h2>${titel}</h2><p class="klein">${euro(geldRegel(saison).km)} pro km hin und zurück, je Fahrer bei Auswärtsspielen.</p>
-      <details class="hilfe"><summary>ℹ️ So wird gerechnet</summary><p class="klein">Ausgezahlt wird nach der Hinrunde (Spieltag 1–9) und nach der Rückrunde (ab Spieltag 10). In der Saison ${saison} zählt es ab Spieltag ${geldRegel(saison).abSpieltag}. Fahrer trägt der Vorstand oder Sportwart unter „Aufstellung“ beim jeweiligen Spiel ein.</p></details>
-      ${kasseSumme(zeilen, status)}<p class="klein grau">Ganze Saison bisher: ${euro(fgSaison)}</p>${zeilen.length ? pdfKnopf('pdfFahrgeld') : ''}</div>
-    ${zeilen.length ? `<div class="tabelle"><table class="eng"><thead><tr><th class="links">Fahrer</th><th>Fahrten</th><th>km</th><th>€</th><th>Ausgezahlt</th></tr></thead>
-      <tbody>${zeilen.map(r => `<tr class="${status.has(r.name) ? 'erledigt' : ''}"><td class="links name">${esc(r.name)}</td><td>${r.fahrten}</td><td>${n2(r.km)}</td><td class="fett">${euro(r.euro)}</td><td>${kasseHaken(art, r.name, status)}</td></tr>`).join('')}</tbody></table></div>
-      <details class="karte"><summary>Alle Fahrten (${fahrtenListe.length})</summary>
-        <div class="tabelle"><table><thead><tr><th>ST</th><th class="links">Mannschaft</th><th class="links">Spielort</th><th class="links">Fahrer</th><th>€</th></tr></thead>
-        <tbody>${fahrtenListe.map(f => { const o = ort(f.s.spielort_id); return `<tr><td>${f.s.spieltag}</td><td class="links">${MANNSCHAFTEN[f.s.mannschaft]}</td>
-          <td class="links">${esc(o?.name ?? '–')}</td><td class="links">${esc(kname(f.profile_id))}</td><td>${o ? euro(o.km_einfach * 2 * geldAm(f.s.anpfiff).km) : '–'}</td></tr>`; }).join('')}</tbody></table></div></details>`
-      : `<p class="leer">In der ${RUNDEN[runde]} noch keine Fahrten eingetragen.</p>`}`);
+    <div class="umschalter">${Object.entries(RUNDEN).map(([r, t]) => `<button type="button" data-fgrunde="${r}" class="${runde === r ? 'an' : ''}">${t}</button>`).join('')}</div>
+    ${zeilen.length ? `${kasseSumme(zeilen, status, saison, `${euro(geldRegel(saison).km)} je km hin und zurück für jeden Fahrer bei Auswärtsspielen. Ausgezahlt wird nach der ${RUNDEN[runde]}.`, '<button type="button" class="btn zweit" id="pdfFahrgeld">Als PDF</button>')}
+      ${ab(vorstand() ? 'Wer hat es bekommen?' : 'Beträge', zeilen.map(r => kasseZeile(art, r.name, r.euro, status, `${r.fahrten} ${r.fahrten === 1 ? 'Fahrt' : 'Fahrten'}, ${n2(r.km)} km`)).join(''))}
+      <details class="karte"><summary>Alle Fahrten (${fahrtenListe.length})</summary>${fahrtenListe.map(f => { const o = ort(f.s.spielort_id); return `<div class="rz"><span class="t"><b>${esc(kname(f.profile_id))}</b><small>Spieltag ${f.s.spieltag}, ${MANNSCHAFTEN[f.s.mannschaft]}, ${esc(o?.name ?? 'ohne Ort')}</small></span><b class="wert">${o ? euro(o.km_einfach * 2 * geldAm(f.s.anpfiff).km) : '–'}</b></div>`; }).join('')}</details>
+      <p class="ab fussz">Ganze Saison bisher: ${euro(fgSaison)}. Hinrunde ist Spieltag 1 bis 9, Rückrunde ab Spieltag 10, in der Saison ${saison} zählt es ab Spieltag ${geldRegel(saison).abSpieltag}. Fahrer tragen Vorstände und Sportwarte beim jeweiligen Spiel ein.</p>`
+      : `<p class="ab leer">In der ${RUNDEN[runde]} sind noch keine Fahrten eingetragen.</p>`}`);
   document.querySelectorAll('[data-fgrunde]').forEach(b => b.onclick = () => { S.sub.fgRunde = b.dataset.fgrunde; schnitt(); });
   bindePdf('pdfFahrgeld', async () => {
     const ges = zeilen.reduce((a, r) => a + r.euro, 0), bez = zeilen.filter(r => status.has(r.name)).reduce((a, r) => a + r.euro, 0);
@@ -3160,7 +3189,7 @@ async function pdfsVerarbeiten(dateien) {
   else if (ziel) { S.tab = 'schnitt'; S.sub.schnitt = ziel; S.sub.spieler = null; }
   render();
 }
-const pdfFeld = (id, text = 'PDF auswählen') => `<label class="btn zweit pdfwahl">📄 ${text}<input type="file" id="${id}" accept="application/pdf" multiple hidden></label>`;
+const pdfFeld = (id, text = 'PDF auswählen') => `<label class="btn zweit pdfwahl voll">${symbol('laden')}${text}<input type="file" id="${id}" accept="application/pdf" multiple hidden></label>`;
 const bindePdfFeld = id => { const i = document.getElementById(id); if (i) i.onchange = e => { const f = [...e.target.files]; if (f.length) pdfsVerarbeiten(f); }; };
 
 // „Nachname Vorname“ aus dem Spielbericht als „Vorname Nachname“ (über das Profil, sonst unverändert)
@@ -3211,7 +3240,7 @@ async function berichte() {
   box.innerHTML = `
     <div class="karte"><h3>PDF hochladen</h3>
       <p class="klein">Beliebige PDFs von kegel-sport.info, auch mehrere auf einmal. Spielberichte erscheinen hier zum Prüfen.</p>
-      ${pdfFeld('pdfDatei', 'PDF hochladen').replace('📄 ', '📥 ')}
+      ${pdfFeld('pdfDatei', 'PDF hochladen')}
       <details class="hilfe"><summary>ℹ️ Welche PDFs erkennt die App?</summary><p class="klein">Spielbericht (Einzelergebnisse) → hier zum Prüfen, Tabelle → Statistik → Tabelle, Einzelschnittliste einer Liga → Taktik, Einzelschnittliste des Vereins → Historie.</p></details></div>
     ${!e && ohneBericht.length ? `<details class="karte"><summary>Spiel ohne Spielbericht eintragen (nicht angetreten)</summary>
       <form id="kampflosForm">
@@ -3233,10 +3262,7 @@ async function berichte() {
       <label class="check"><input type="checkbox" id="pushSchnitt" checked> Push an alle</label>
       <label class="check"><input type="checkbox" id="newsBest" checked> Bestleistungen automatisch als News mit Push</label>
       <button class="btn" id="speichern">Alle speichern</button> <button class="btn zweit" id="verwerfen">Verwerfen</button></div>` : ''}
-    <h3 class="zwischen">Gespeicherte Berichte</h3>
-    ${liste.length ? liste.map(b => `<div class="karte zeile-karte"><div><strong>ST ${b.spieltag}</strong> ${MANNSCHAFTEN[b.mannschaft] ?? ''} ${b.heim ? 'gegen' : 'bei'} ${esc(b.gegner)}<br>
-      <span class="klein">${new Date(b.datum).toLocaleDateString('de-DE')} · ${esc(b.liga)}${b.hinweis ? ` · <strong>${esc(b.hinweis)}</strong>` : ''}</span></div>
-      <button class="link rot" data-delb="${b.id}">Löschen</button></div>`).join('') : '<p class="leer">Noch keine.</p>'}`;
+    ${ab('Gespeicherte Berichte', liste.map(b => `<div class="rz"><span class="t"><b>${MANNSCHAFTEN[b.mannschaft] ?? ''} ${b.heim ? 'gegen' : 'bei'} ${wieder(b.gegner)}</b><small>Spieltag ${b.spieltag}, ${new Date(b.datum).toLocaleDateString('de-DE')}${b.liga ? `, ${esc(b.liga)}` : ''}${b.hinweis ? `, <strong>${esc(b.hinweis)}</strong>` : ''}</small></span><button type="button" class="weg" data-delb="${b.id}" aria-label="Spielbericht löschen">${symbol('kreuz')}</button></div>`).join('') || '<p class="leerz">Noch keine.</p>')}`;
 
   $('#kampflosForm')?.addEventListener('submit', async ev => {
     ev.preventDefault(); const d = formDaten(ev.target);
@@ -3348,19 +3374,19 @@ function einsatzEntwurfLesen(form) {
 }
 
 // ---------- Termine: Übersicht, Vereinstermine, Arbeitseinsätze, Geburtstage ----------
-const TERMIN_REITER = [['uebersicht', 'Übersicht'], ['termine', 'Termine'], ['einsaetze', 'Einsätze'], ['geburtstage', 'Geburtstage']];
+// Übersicht nach Monaten, dahinter eigene Seiten für Vereinstermine (mit Zusagen), Arbeitseinsätze und Geburtstage
+const TERMIN_SEITEN = { termine: 'Vereinstermine', einsaetze: 'Arbeitseinsätze', geburtstage: 'Geburtstage' };
 function terminKopf() {
   const sub = S.sub.termine ?? 'uebersicht';
-  return `<div class="chipreiter">${TERMIN_REITER.map(([id, t]) => `<button data-tsub="${id}" class="${sub === id ? 'an' : ''}">${t}</button>`).join('')}</div>
-    <div class="vorstandzeile">${vorstand() ? '<button class="chip" data-tneu="termine">＋ Termin</button><button class="chip" data-tneu="einsaetze">＋ Arbeitseinsatz</button>' : ''}
-      <button class="chip" id="zumAbo">📅 Kalender-Abo</button></div>
-    ${vorstand() ? terminFormHtml(sub) : ''}`;
+  if (sub === 'uebersicht') return seitenkopf('Termine', 'Verein', 'verein');
+  return `${seitenkopf(TERMIN_SEITEN[sub], 'Termine', 'einsatz', { termine: 'uebersicht', terminEdit: null, terminNeu: false })}
+    ${sub === 'termine' && vorstand() ? `${S.sub.terminEdit || S.sub.terminNeu ? '' : `<div class="knopfleiste"><button type="button" class="btn voll" data-tneu>Neuer Termin</button></div>`}${terminFormHtml()}` : ''}`;
 }
 // Formular für neuen oder zu bearbeitenden Termin (S.sub.terminEdit)
-function terminFormHtml(sub) {
+function terminFormHtml() {
   const t = S.sub.terminEdit, w = (x, f) => t && x ? esc(f(x)) : '';
   const zeit = x => fZeit(x), tag = x => berlinIso(x);
-  return `<div class="karte vpanel" id="terminNeuBox" ${sub === 'termine' && (S.sub.terminNeu || t) ? '' : 'hidden'}><h3>${t ? 'Termin bearbeiten' : 'Neuer Termin'}</h3>
+  return `<div class="karte vpanel" id="terminNeuBox" ${S.sub.terminNeu || t ? '' : 'hidden'}><h3>${t ? 'Termin bearbeiten' : 'Neuer Termin'}</h3>
       <form id="terminForm"><label>Was<input name="titel" required maxlength="120" placeholder="z. B. Weihnachtsfeier" value="${t ? esc(t.titel) : ''}"></label>
       <div class="zwei"><label>Datum<input type="date" name="datum" required value="${w(t?.beginn, tag)}"></label><label>Uhrzeit<input type="time" name="zeit" required value="${t ? w(t.beginn, zeit) : '19:00'}"></label></div>
       <div class="zwei"><label>Endet am (optional)<input type="date" name="ende_datum" value="${w(t?.ende, tag)}"></label><label>um<input type="time" name="ende_zeit" value="${w(t?.ende, zeit)}"></label></div>
@@ -3370,27 +3396,18 @@ function terminFormHtml(sub) {
       <label>Zusagen bis (optional)<input type="date" name="zusage_bis" value="${t?.zusage_bis ?? ''}"></label>
       ${erinnerungHtml(t, t ? erinnerungStandard({ tag: berlinIso(t.beginn), frist: t.zusage_bis }) : null)}
       <label class="check"><input type="checkbox" name="push" ${t ? '' : 'checked'}> ${t ? 'Push an alle: Termin geändert' : 'Push an alle senden'}</label>
-      <div class="knopfzeile"><button class="btn">${t ? 'Speichern' : 'Termin anlegen'}</button>${t ? '<button type="button" class="btn zweit" id="terminAbbruch">Abbrechen</button>' : ''}</div></form></div>`;
+      <div class="knopfzeile"><button type="button" class="btn zweit" id="terminAbbruch">Abbrechen</button><button class="btn">${t ? 'Speichern' : 'Termin anlegen'}</button></div></form></div>`;
 }
 function bindeTerminKopf() {
+  $('[data-tneu]')?.addEventListener('click', () => { S.sub.terminNeu = true; termineTab(); });
+  if (S.sub.terminNeu) $('#terminNeuBox input')?.focus();
   S.sub.terminNeu = false;
-  document.querySelectorAll('[data-tsub]').forEach(b => b.onclick = () => { S.sub.termine = b.dataset.tsub; S.sub.terminEdit = null; scrollTo(0, 0); termineTab(); });
-  document.querySelector('.chipreiter .an')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  document.querySelectorAll('[data-tneu]').forEach(b => b.onclick = () => {
-    if (b.dataset.tneu === 'termine') {
-      if (S.sub.terminEdit) { S.sub.terminEdit = null; S.sub.terminNeu = true; return termineTab(); }
-      if ((S.sub.termine ?? 'uebersicht') !== 'termine') { S.sub.termine = 'termine'; S.sub.terminNeu = true; return termineTab(); }
-      const box = $('#terminNeuBox'); box.hidden = !box.hidden; if (!box.hidden) box.querySelector('input').focus();
-    } else { S.sub.termine = 'einsaetze'; S.sub.einsatzNeu = true; S.sub.einsatzForm = null; termineTab(); }
-  });
-  $('#zumAbo').onclick = () => { S.tab = 'profil'; S.sub.profil = 'kalender'; render(); };
-  $('#terminNeuBox:not([hidden]) input')?.focus();
 }
 function springe() {
   const sel = S.sub.springe; S.sub.springe = null;
   if (!sel) return;
   const el = document.querySelector(sel);
-  if (el) { el.style.scrollMarginTop = '72px'; el.scrollIntoView({ behavior: SANFT, block: 'start' }); el.classList.add('aufleuchten'); }
+  if (el) { el.scrollIntoView({ behavior: SANFT, block: 'start' }); el.classList.add('aufleuchten'); }
 }
 
 async function termineTab() {
@@ -3401,7 +3418,7 @@ async function termineTab() {
       pruef(sb.from('termine').select('*').order('beginn')),
       pruef(sb.from('termin_antworten').select('*')),
     ]);
-    zeigeFuer('einsatz')(terminKopf() + (termine.length ? termineHtml(termine, antworten) : '<p class="leer">Noch keine Vereinstermine.</p>'));
+    zeigeFuer('einsatz')(terminKopf() + (termine.length ? termineHtml(termine, antworten) : '<p class="ab leer">Noch keine Vereinstermine.</p>'));
     bindeTerminKopf(); bindeTermine(termine, antworten); springe();
     return;
   }
@@ -3409,14 +3426,14 @@ async function termineTab() {
     const feste = anstehendeFeste(S.mitglieder.filter(m => m.freigegeben || !m.konto), 366);
     const alter = f => f.datum.getFullYear() - Number(f.p.geburtstag.slice(0, 4));
     zeigeFuer('einsatz')(terminKopf() + (feste.length ? agendaHtml(feste.map(f => ({
-      datum: f.datum, art: 'geb', titel: f.art === 'geburtstag' ? `🎂 ${esc(name(f.p))} wird ${alter(f)}` : `🎉 ${esc(name(f.p))}: ${f.jahre} Jahre im Verein`,
+      datum: f.datum, art: 'geb', titel: f.art === 'geburtstag' ? `${esc(name(f.p))} wird ${alter(f)}` : `${esc(name(f.p))} ist ${f.jahre} Jahre im Verein`,
       info: f.inTagen === 0 ? 'heute' : f.inTagen === 1 ? 'morgen' : `in ${f.inTagen} Tagen`,
-    }))) : '<p class="leer">Keine Geburtstage eingetragen. Jeder kann seinen unter 👤 → Name und Geburtstag eintragen.</p>'));
-    bindeTerminKopf(); return;
+    }))) : '<p class="ab leer">Keine Geburtstage eingetragen. Jeder kann seinen unter Verein → Einstellungen → Meine Daten eintragen.</p>'));
+    return;
   }
   // Übersicht: alles mit Datum, nach Monat
-  const vor60 = new Date(Date.now() - 60 * 864e5).toISOString();
-  const [spAlle, orte, aufMein, verfMein, termine, antworten, einsaetze, pers] = await Promise.all([
+  const vor60 = new Date(Date.now() - 60 * 864e5).toISOString(), regel = trainingstag();
+  const [spAlle, orte, aufMein, verfMein, termine, antworten, einsaetze, pers, trTage, trMein] = await Promise.all([
     pruef(sb.from('spiele').select('*').gte('anpfiff', vor60).order('anpfiff')),
     pruef(sb.from('spielorte').select('id, name, minuten_einfach')),
     pruef(sb.from('aufstellung').select('spiel_id, position').eq('profile_id', S.ich.id)),
@@ -3425,59 +3442,62 @@ async function termineTab() {
     pruef(sb.from('termin_antworten').select('termin_id, profile_id, status, personen')),
     pruef(sb.from('einsaetze').select('*').gte('datum', vor60.slice(0, 10)).order('datum')),
     pruef(sb.from('einsatz_personen').select('einsatz_id, profile_id')),
+    pruef(sb.from('training_tage').select('*').eq('regeltag', regel)),
+    pruef(sb.from('training').select('uhrzeit, datum').eq('profile_id', S.ich.id).gte('datum', isoPlus(regel, -1)).lte('datum', isoPlus(regel, 4))),
   ]);
   const jetzt = Date.now();
   const e = [];
-  for (const s of spAlle) {
-    if (!s.anpfiff) continue;
-    const o = orte.find(x => x.id === s.spielort_id), a = aufMein.find(x => x.spiel_id === s.id);
-    const v = statusAm(verfMein.find(x => x.saison === saisonVon(s.anpfiff) && x.spieltag === s.spieltag), berlinIso(s.anpfiff)) ?? (standardZusage(S.ich) ? 'ja' : undefined);
-    const st = a ? (a.position >= 7 ? ['grau', 'Ersatz'] : ['ok', 'spielst']) : v === 'ja' ? ['ok', 'zugesagt'] : v === 'nein' ? ['grau', 'abgesagt'] : null;
-    e.push({ datum: new Date(s.anpfiff), art: 'sp t' + s.mannschaft, titel: `🎳 ${MANNSCHAFTEN[s.mannschaft]} ${s.heim ? 'gegen' : 'bei'} ${esc(s.gegner)}`,
-      info: `${fZeit(s.anpfiff)} · ${s.heim ? 'Heimspiel' : o ? `Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))}` : 'Auswärts'}`,
-      status: st, ziel: `data-zuspiel="${s.spieltag}" data-saison="${saisonVon(s.anpfiff)}"` });
+  const tr = trainingAus(regel, trTage[0]), meinTr = trMein.filter(x => x.datum === tr.tag);
+  if (S.ich.rolle !== 'passiv' && !tr.ausfall && tr.tag >= heuteIso()) e.push({ datum: new Date(`${tr.tag}T${meinTr[0]?.uhrzeit ?? Math.min(...UHRZEITEN)}:00`), art: 'training', titel: 'Training',
+    info: meinTr.length ? `du kommst um ${meinTr.map(x => x.uhrzeit).join(' und ')} Uhr` : 'noch nicht eingetragen', status: !meinTr.length && umfrageOffen(new Date(), tr.tag) ? ['off', 'antworten'] : null, ziel: zu('training', { training: 'umfrage' }) });
+  // Spiele eines Tages stehen in einer Zeile
+  const spTage = new Map();
+  for (const s of spAlle) if (s.anpfiff) { const k = `${berlinIso(s.anpfiff)}|${s.spieltag}`; spTage.set(k, [...(spTage.get(k) ?? []), s]); }
+  for (const l of spTage.values()) {
+    const s = l[0], meins = l.map(x => [x, aufMein.find(y => y.spiel_id === x.id)]).filter(([, y]) => y);
+    const v = statusAm(verfMein.find(x => x.saison === saisonVon(s.anpfiff) && x.spieltag === s.spieltag), berlinIso(s.anpfiff));
+    e.push({ datum: new Date(s.anpfiff), art: 'sp', titel: `Spieltag ${s.spieltag}`,
+      info: l.map(x => { const o = orte.find(y => y.id === x.spielort_id); return `${fZeit(x.anpfiff)} ${MANNSCHAFTEN[x.mannschaft]}${!x.heim && o ? `, Abfahrt ${fZeit(abfahrt(x.anpfiff, o.minuten_einfach))}` : ''}`; }).join('<br>'),
+      status: v === 'nein' ? ['grau', 'abgesagt'] : meins.length ? ['ok', meins.some(([, y]) => y.position < 7) ? 'du spielst' : 'Ersatz'] : null,
+      ziel: zu('spiele', { aufst: 'spieltag', spiel: null, saison: saisonVon(s.anpfiff), spieltag: s.spieltag }) });
   }
   for (const t of termine) {
     const an = antworten.filter(x => x.termin_id === t.id), m = an.find(x => x.profile_id === S.ich.id);
     const kommen = an.filter(x => x.status === 'ja').reduce((n, x) => n + x.personen, 0);
     const offen = new Date(t.beginn) > jetzt && !(t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt);
     const mehrtag = t.ende && !tagGleich(t.beginn, t.ende);
-    e.push({ datum: new Date(t.beginn), bis: t.ende ? new Date(t.ende) : null, art: 'termin', titel: `📅 ${esc(t.titel)}`,
-      info: `${fZeit(t.beginn)}${mehrtag ? ` bis ${kurzTag(t.ende).replace('.,', '')}` : t.ende ? `–${fZeit(t.ende)}` : ''}${t.ort ? ' · ' + esc(t.ort) : ''}${kommen ? ` · ${kommen} ${kommen === 1 ? 'kommt' : 'kommen'}` : ''}`,
-      status: m ? { ja: ['ok', 'komme'], vielleicht: ['grau', 'vielleicht'], nein: ['grau', 'nein'] }[m.status] : offen ? ['off', 'antworten'] : null,
-      ziel: `data-zuziel="termine" data-sel='[data-termin-karte="${t.id}"]'` });
+    e.push({ datum: new Date(t.beginn), bis: t.ende ? new Date(t.ende) : null, art: 'termin', titel: esc(t.titel),
+      info: `${fZeit(t.beginn)}${mehrtag ? ` Uhr bis ${tagMonat(t.ende)}` : t.ende ? ` bis ${fZeit(t.ende)} Uhr` : ' Uhr'}${t.ort ? `, ${esc(t.ort)}` : ''}${kommen ? `, ${kommen} ${kommen === 1 ? 'kommt' : 'kommen'}` : ''}`,
+      status: m ? { ja: ['ok', 'du kommst'], vielleicht: ['grau', 'vielleicht'], nein: ['grau', 'du kommst nicht'] }[m.status] : offen ? ['off', 'antworten'] : null,
+      ziel: zu('einsatz', { termine: 'termine', springe: `[data-termin-karte="${t.id}"]` }) });
   }
   for (const x of einsaetze) {
     const leute = pers.filter(p => p.einsatz_id === x.id);
-    e.push({ datum: new Date(x.datum + 'T' + (x.von ?? '12:00')), art: 'einsatz', titel: `🛠️ ${esc(x.titel)}`,
-      info: `${x.von ? zeitText(x) : 'ganztags'}${x.ort ? ' · ' + esc(x.ort) : ''} · ${leute.length} ${leute.length === 1 ? 'Helfer' : 'Helfer'}`,
-      status: leute.some(p => p.profile_id === S.ich.id) ? ['ok', 'eingeteilt'] : null,
-      ziel: `data-zuziel="einsaetze" data-sel='[data-einsatz-karte="${x.id}"]'` });
+    e.push({ datum: new Date(x.datum + 'T' + (x.von ?? '12:00')), art: 'einsatz', titel: esc(x.titel),
+      info: `${x.von ? zeitText(x) : 'ganztags'}${x.ort ? `, ${esc(x.ort)}` : ''}, ${leute.length} Helfer`,
+      status: leute.some(p => p.profile_id === S.ich.id) ? ['ok', 'du bist dabei'] : null,
+      ziel: zu('einsatz', { termine: 'einsaetze', springe: `[data-einsatz-karte="${x.id}"]` }) });
   }
   for (const f of anstehendeFeste(S.mitglieder.filter(m => m.freigegeben || !m.konto), 120)) {
-    e.push({ datum: f.datum, art: 'geb', titel: f.art === 'geburtstag' ? `🎂 ${esc(name(f.p))} wird ${f.datum.getFullYear() - Number(f.p.geburtstag.slice(0, 4))}` : `🎉 ${esc(name(f.p))}: ${f.jahre} Jahre im Verein`,
-      info: '', ziel: 'data-zuziel="geburtstage"' });
+    e.push({ datum: f.datum, art: 'geb', titel: f.art === 'geburtstag' ? `${esc(name(f.p))} wird ${f.datum.getFullYear() - Number(f.p.geburtstag.slice(0, 4))}` : `${esc(name(f.p))} ist ${f.jahre} Jahre im Verein`, info: '' });
   }
   const grenze = jetzt - 6 * 3600000;
   const endeVon = x => (x.bis ?? x.datum).getTime();
   const kommend = e.filter(x => endeVon(x) >= grenze || x.art === 'geb'), vorbei = e.filter(x => endeVon(x) < grenze && x.art !== 'geb').reverse();
-  zeigeFuer('einsatz')(terminKopf() + (kommend.length ? agendaHtml(kommend) : '<p class="leer">Nichts geplant.</p>')
-    + (vorbei.length ? `<details class="karte"><summary>Vergangene (${vorbei.length})</summary>${agendaHtml(vorbei, false)}</details>` : ''));
-  bindeTerminKopf();
-  document.querySelectorAll('[data-zuspiel]').forEach(el => el.onclick = () => { S.tab = 'spiele'; S.sub.aufst = 'spieltag'; S.sub.saison = el.dataset.saison; S.sub.spieltag = +el.dataset.zuspiel; render(); });
-  document.querySelectorAll('[data-zuziel]').forEach(el => el.onclick = () => { S.sub.termine = el.dataset.zuziel; S.sub.springe = el.dataset.sel ?? null; scrollTo(0, 0); termineTab(); });
+  zeigeFuer('einsatz')(terminKopf() + (kommend.length ? agendaHtml(kommend) : '<p class="ab leer">Nichts geplant.</p>')
+    + ab('', `${rz('In den Handy-Kalender', { sym: 'kalender', ziel: zu('profil', { profil: 'kalender' }) })}${rz('Vereinstermine mit Zusagen', { sym: 'haken', ziel: zu('einsatz', { termine: 'termine' }) })}${rz('Arbeitseinsätze', { sym: 'werkzeug', ziel: zu('einsatz', { termine: 'einsaetze' }) })}${rz('Alle Geburtstage', { sym: 'torte', ziel: zu('einsatz', { termine: 'geburtstage' }) })}`)
+    + (vorbei.length ? `<details class="karte"><summary>Vergangene (${vorbei.length})</summary>${agendaHtml(vorbei, false, true)}</details>` : ''));
 }
-// Liste nach Monaten: { datum, art, titel, info, status: [klasse, text], ziel }
-function agendaHtml(eintraege, sortieren = true) {
-  const l = sortieren ? eintraege.slice().sort((a, b) => a.datum - b.datum) : eintraege;
-  let monat = '', html = '';
+// Liste nach Monaten: { datum, art, titel, info, status: [klasse, text], ziel }; innen: ohne eigene Abschnitte je Monat
+function agendaHtml(eintraege, sortieren = true, innen = false) {
+  const l = sortieren ? eintraege.slice().sort((x, y) => x.datum - y.datum) : eintraege, monate = new Map();
   for (const x of l) {
-    const m = x.datum.toLocaleDateString('de-DE', { ...TZ, month: 'long', year: 'numeric' });
-    if (m !== monat) { html += `<div class="monat">${m}</div>`; monat = m; }
-    html += `<div class="ag ${x.art} ${x.ziel ? 'klickbar' : ''}" ${x.ziel ?? ''}><div class="dat"><b>${x.datum.toLocaleDateString('de-DE', { ...TZ, day: 'numeric' })}</b><small>${x.datum.toLocaleDateString('de-DE', { ...TZ, weekday: 'short' }).replace('.', '')}</small></div>
-      <div class="t"><b>${x.titel}</b>${x.info ? `<span>${x.info}</span>` : ''}</div>${x.status ? `<span class="st ${x.status[0]}">${x.status[1]}</span>` : ''}</div>`;
+    const m = x.datum.toLocaleDateString('de-DE', { ...TZ, month: 'long', year: 'numeric' }), art = { ok: '', off: 'du', grau: 'still' };
+    const z = rz(x.titel, { links: `<span class="dat"><b>${x.datum.toLocaleDateString('de-DE', { ...TZ, day: 'numeric' })}</b><small>${x.datum.toLocaleDateString('de-DE', { ...TZ, weekday: 'short' }).replace('.', '')}</small></span>`,
+      unter: x.info, rechts: x.status ? `<span class="marke ${art[x.status[0]]}">${x.status[1]}</span>` : '', ziel: x.ziel ?? '' });
+    monate.set(m, (monate.get(m) ?? '') + z);
   }
-  return html;
+  return [...monate].map(([m, h]) => innen ? `<h3>${m}</h3>${h}` : ab(m, h)).join('');
 }
 
 async function einsatz() {
@@ -3493,11 +3513,12 @@ async function einsatz() {
     const ich = leute.some(p => p.profile_id === S.ich.id);
     return `<div class="karte feed ${ich ? 'markiert' : ''}" data-einsatz-karte="${e.id}">
       ${vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue"><button class="link" data-edit="${e.id}">Bearbeiten</button><button class="link" data-kopie="${e.id}">Als Vorlage nutzen</button><button class="link rot" data-dele="${e.id}">Löschen</button></div></details>` : ''}
-      <div class="meta">${fDatum(e.datum + 'T12:00:00Z')}${e.von ? ' · ' + zeitText(e) : ''}${e.ort ? ' · ' + esc(e.ort) : ''}</div>
-      <h3>${esc(e.titel)}</h3>${e.beschreibung ? `<p class="text">${esc(e.beschreibung).replace(/\n/g, '<br>')}</p>` : ''}
-      <ul class="namen">${leute.map(p => `<li>${esc(helferName(p))}${p.profile_id ? '' : ' <span class="badge grau">Helfer</span>'}${p.aufgabe ? ` <span class="grau">– ${esc(p.aufgabe)}</span>` : ''}</li>`).join('') || '<li class="frei">Noch niemand eingeteilt</li>'}</ul>
+      <h3>${esc(e.titel)}</h3>
+      <p class="termininfo">${wochentag(isoTag(e.datum))}, ${tagMonat(isoTag(e.datum))}${e.von ? `, ${zeitText(e)}` : ''}${e.ort ? `, ${esc(e.ort)}` : ''}</p>${ich ? '<span class="marke du">du bist eingeteilt</span>' : ''}
+      ${e.beschreibung ? `<p class="text">${esc(e.beschreibung).replace(/\n/g, '<br>')}</p>` : ''}
+      <ul class="namen">${leute.map(p => `<li>${esc(helferName(p))}${p.profile_id ? '' : ' <span class="badge grau">Helfer</span>'}${p.aufgabe ? `<span class="grau">, ${esc(p.aufgabe)}</span>` : ''}</li>`).join('') || '<li class="frei">Noch niemand eingeteilt</li>'}</ul>
       ${e.datum >= heute ? erinnerungZeile(e) : ''}
-      <div class="einsatzfuss"><button class="btn zweit klein" data-epdf="${e.id}">📄 PDF</button>${ich ? '<span class="badge gruen">Du bist eingeteilt</span>' : ''}</div>
+      <div class="einsatzfuss"><button type="button" class="btn zweit klein" data-epdf="${e.id}">Als PDF</button></div>
     </div>`;
   };
   const f = S.sub.einsatzForm;
@@ -3511,7 +3532,6 @@ async function einsatz() {
   };
   if (S.sub.einsatzNeu) { S.sub.einsatzNeu = false; S.sub.einsatzOffen = true; }
   zeigeFuer('einsatz')(`${terminKopf()}
-    ${kommend.length ? `<div class="pdfzeile"><button class="btn zweit klein pdfknopf" id="pdfEinsaetze">📄 Alle anstehenden als PDF</button></div>` : ''}
     ${vorstand() ? `<details class="karte" ${f || S.sub.einsatzOffen ? 'open' : ''} id="einsatzBox"><summary>${f?.id ? 'Einsatz bearbeiten' : 'Neuer Arbeitseinsatz'}</summary>
       ${!f?.id && vorlagen.length ? `<label>Aus Vorlage<select id="vorlageWahl"><option value="">– leer beginnen –</option>${vorlagen.map(v => `<option value="${v.id}">${esc(v.name)}</option>`).join('')}</select></label>` : ''}
       <form id="einsatzForm"><input type="hidden" name="id" value="${f?.id ?? ''}">
@@ -3527,12 +3547,13 @@ async function einsatz() {
         <label class="check"><input type="checkbox" name="push" checked> Eingeteilte Mitglieder per Push benachrichtigen</label>
         <label class="check"><input type="checkbox" name="vorlage" id="alsVorlage" ${f?.vorlage ? 'checked' : ''}> Auch als Vorlage speichern</label>
         <input name="vorlageName" id="vorlageName" placeholder="Name der Vorlage, z. B. Bahnpflege" value="${esc(f?.vorlageName ?? '')}" class="${f?.vorlage ? '' : 'versteckt'}">
-        <button class="btn">Speichern</button> ${f ? '<button type="button" class="btn zweit" id="abbr">Abbrechen</button>' : ''}
+        <div class="knopfzeile">${f ? '<button type="button" class="btn zweit" id="abbr">Abbrechen</button>' : ''}<button class="btn">Speichern</button></div>
       </form></details>
       ${vorlagen.length ? `<details class="karte"><summary>Vorlagen (${vorlagen.length})</summary>
         ${vorlagen.map(v => `<div class="zeile-karte"><span><strong>${esc(v.name)}</strong><br><span class="klein grau">${esc(v.titel)}${v.von ? ' · ' + zeitText(v) : ''} · ${v.personen.length} Personen</span></span>
           <span><button class="btn klein" data-vnutzen="${v.id}">Nutzen</button> <button class="link rot" data-vweg="${v.id}">Löschen</button></span></div>`).join('')}</details>` : ''}` : ''}
-    <h3 class="zwischen">Anstehend</h3>${kommend.map(karte).join('') || '<p class="leer">Keine Einsätze geplant.</p>'}
+    ${kommend.map(karte).join('') || '<p class="ab leer">Keine Einsätze geplant.</p>'}
+    ${kommend.length > 1 ? ab('', rz('Alle anstehenden als PDF', { sym: 'laden', ziel: 'id="pdfEinsaetze"', pfeil: '' })) : ''}
     ${vorbei.length ? `<details class="karte"><summary>Vergangene Einsätze (${vorbei.length})</summary>${vorbei.map(karte).join('')}</details>` : ''}`);
   S.sub.einsatzOffen = false;
   bindeTerminKopf();
@@ -3615,7 +3636,7 @@ async function einsatz() {
 
 // ---------- Profil, Push, Verwaltung ----------
 // ----- Mein Konto: eigenes Fehlwurf-Geld und Fahrgeld -----
-async function meinKontoHtml() {
+async function meinKonto() {
   const ich = `${S.ich.nachname} ${S.ich.vorname}`.trim();
   const [ergAlle, daten, kasse] = await Promise.all([
     pruef(sb.from('ergebnisse').select('name, gewertet, fw, ges, volle, abr, bahnen, spielberichte(heim, mannschaft, spieltag, datum, gegner)').eq('name', ich).limit(2000)),
@@ -3626,7 +3647,7 @@ async function meinKontoHtml() {
   const meineFahrten = daten.fahrten.filter(f => f.profile_id === S.ich.id);
   const saisons = [...new Set([...ergAlle.map(e => saisonVon(e.spielberichte.datum)),
     ...meineFahrten.map(f => daten.spiele.find(x => x.id === f.spiel_id)?.anpfiff).filter(Boolean).map(saisonVon)])].sort().reverse();
-  const zeilen = saisons.map(saison => {
+  return saisons.map(saison => {
     const erg = ergAlle.filter(e => inSaison(e.spielberichte.datum, saison))
       .map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum, spieltag: e.spielberichte.spieltag }));
     const z = schnittliste(erg, S.mitglieder).zeilen[0];
@@ -3636,16 +3657,15 @@ async function meinKontoHtml() {
     const fgR = Object.keys(RUNDEN).map(r => ({ r, fg: fahrgeld(spS, meineFahrten, daten.orte, r).get(S.ich.id), ok: erledigt(saison, `fahrgeld_${r}`) })).filter(x => x.fg);
     return { saison, fw, fwAnzahl, fgR, fwOk: erledigt(saison, 'fehlwurf') };
   }).filter(z => z.fw > 0 || z.fgR.length);
-  const status = (ok, offenText) => ok ? `<span class="gruentext">✅ erledigt ${new Date(ok.erledigt_am).toLocaleDateString('de-DE')}</span>` : `<span class="orangetext">${offenText}</span>`;
-  return `<div class="karte"><h2>Mein Konto</h2>
-    ${zeilen.length ? zeilen.map(z => `<h4>Saison ${z.saison}</h4>
-      ${z.fw > 0 ? `<div class="zeile-karte"><span>Fehlwurf-Geld<br><span class="klein grau">${z.fwAnzahl} Fehlwürfe × ${euro(geldRegel(z.saison).fehlwurf)}</span></span>
-        <span class="rechts"><strong>${euro(z.fw)}</strong><br><span class="klein">${status(z.fwOk, 'offen, zahlst du')}</span></span></div>` : ''}
-      ${z.fgR.map(({ r, fg, ok }) => `<div class="zeile-karte"><span>Fahrgeld ${RUNDEN[r]}<br><span class="klein grau">${fg.fahrten} Fahrt${fg.fahrten === 1 ? '' : 'en'}, ${n2(fg.km)} km</span></span>
-        <span class="rechts"><strong>${euro(fg.euro)}</strong><br><span class="klein">${status(ok, 'offen, bekommst du')}</span></span></div>`).join('')}
-`).join('')
-      : '<p class="klein">Noch kein Fehlwurf-Geld und kein Fahrgeld.</p>'}
-    <p class="klein grau">Fahrgeld bekommst du nach der Hinrunde und nach der Rückrunde ausgezahlt. Fehlwurf-Geld zahlst du am Saisonende bei der Generalversammlung. Den Haken setzt der Vorstand.${kassenSicht() ? '' : ' Deine Beträge sehen nur du und die Amtsträger.'}</p></div>`;
+}
+async function meinKontoHtml() {
+  const zeilen = await meinKonto(), offen = zeilen.reduce((x, z) => x + (z.fwOk ? 0 : z.fw), 0), kriegst = zeilen.flatMap(z => z.fgR).reduce((x, r) => x + (r.ok ? 0 : r.fg.euro), 0);
+  const status = (ok, text) => ok ? `erledigt am ${new Date(ok.erledigt_am).toLocaleDateString('de-DE')}` : text;
+  const zeile = (titel, unter, betrag, ok) => rz(titel, { unter, rechts: `<b class="wert ${ok ? 'grau' : ''}">${euro(betrag)}</b>` });
+  return `${zeilen.length ? `<section class="ab summe"><p>${offen ? 'Du zahlst noch' : kriegst ? 'Du bekommst noch' : 'Alles erledigt'}</p><b class="gross">${euro(offen || kriegst)}</b>${offen && kriegst ? `<p>und bekommst noch ${euro(kriegst)} Fahrgeld.</p>` : ''}</section>` : ''}
+    ${zeilen.map(z => ab(`Saison ${z.saison.replace('/20', '/')}`, `${z.fw > 0 ? zeile('Fehlwurf-Geld', `${z.fwAnzahl} Fehlwürfe zu ${euro(geldRegel(z.saison).fehlwurf)}, ${status(z.fwOk, 'noch offen')}`, z.fw, z.fwOk) : ''}
+      ${z.fgR.map(({ r, fg, ok }) => zeile(`Fahrgeld ${RUNDEN[r]}`, `${fg.fahrten} ${fg.fahrten === 1 ? 'Fahrt' : 'Fahrten'}, ${n2(fg.km)} km, ${status(ok, 'bekommst du noch')}`, fg.euro, ok)).join('')}`)).join('') || '<p class="ab leer">Noch kein Fehlwurf-Geld und kein Fahrgeld.</p>'}
+    <p class="ab fussz">Fehlwurf-Geld zahlst du am Saisonende bei der Generalversammlung. Fahrgeld bekommst du nach der Hinrunde und nach der Rückrunde. Den Haken setzt der Vorstand.${kassenSicht() ? '' : ' Deine Beträge sehen nur du und die Amtsträger.'}</p>`;
 }
 
 // ----- Kalender-Abo -----
@@ -3655,14 +3675,14 @@ async function kalenderHtml() {
   if (!t) [t] = await pruef(sb.from('kalender_token').insert({ profile_id: S.ich.id }).select('token'));
   const https = `${KALENDER_URL}?t=${t.token}`, webcal = https.replace(/^https:/, 'webcal:');
   S.cache.kalender = https;
-  return `<div class="karte"><h2>Kalender-Abo</h2>
-    <p class="klein">Deine Spiele (Stammmannschaft und wo du aufgestellt bist, bei Auswärtsspielen ab Abfahrt), deine Trainingszeiten und deine Arbeitseinsätze erscheinen automatisch im Handy-Kalender und aktualisieren sich selbst.</p>
-    <div class="knopfzeile"><a class="btn" href="${webcal}">📅 Abonnieren</a><button class="btn zweit" id="kalKopie">Link kopieren</button></div>
-    <details><summary class="klein">Anleitung</summary><p class="klein">
+  return `<div class="karte">
+    <p>Deine Spiele (Stammmannschaft und wo du aufgestellt bist, bei Auswärtsspielen ab Abfahrt), deine Trainingszeiten und deine Arbeitseinsätze erscheinen automatisch im Handy-Kalender und aktualisieren sich selbst.</p>
+    <div class="knopfzeile"><button type="button" class="btn zweit" id="kalKopie">Link kopieren</button><a class="btn" href="${webcal}">Abonnieren</a></div></div>
+    <details class="karte"><summary>So geht es auf deinem Handy</summary><p>
       <strong>iPhone:</strong> „Abonnieren“ tippen und bestätigen.<br>
       <strong>Android / Google Kalender:</strong> Link kopieren, am PC calendar.google.com öffnen, links bei „Weitere Kalender“ auf + und „Per URL“ den Link einfügen. Danach erscheint er auch in der Kalender-App auf dem Handy. Google aktualisiert abonnierte Kalender nur alle paar Stunden.<br>
       <strong>Outlook:</strong> Kalender hinzufügen, „Aus dem Internet abonnieren“ und den Link einfügen.</p>
-      <p class="klein">Der Link ist persönlich. Wurde er weitergegeben, kannst du ihn <button class="link" id="kalNeu">neu erzeugen</button>; der alte funktioniert dann nicht mehr.</p></details></div>`;
+      <p class="klein">Der Link ist persönlich. Wurde er weitergegeben, kannst du ihn <button type="button" class="link" id="kalNeu">neu erzeugen</button>; der alte funktioniert dann nicht mehr.</p></details>`;
 }
 function bindeKalender() {
   $('#kalKopie')?.addEventListener('click', async () => {
@@ -3736,19 +3756,19 @@ function geburtstagHinweis(m) {
   const n = tageBis(naechstesDatum(m.geburtstag));
   return n === 0 ? '🎂 hat heute Geburtstag' : n === 1 ? '🎂 morgen Geburtstag' : n <= 14 ? `🎂 in ${n} Tagen Geburtstag` : '';
 }
-function mitgliedBadges(m) {
+function mitgliedBadges(m, mitTeam = true) {
   const b = [];
-  if (m.mannschaft) b.push(`<span class="badge grau">${MANNSCHAFTEN[m.mannschaft]}</span>`);
-  if (amtText(m)) b.push(`<span class="badge amt">${amtText(m)}</span>`);
+  if (m.mannschaft && mitTeam) b.push(`<span class="badge">${MANNSCHAFTEN[m.mannschaft]}</span>`);
+  if (amtText(m)) b.push(`<span class="badge amt">${amtText(m).replace(' · ', ', ')}</span>`);
   if (m.rolle === 'passiv') b.push('<span class="badge orange">Passiv</span>');
-  if (!m.konto) b.push('<span class="badge grau">ohne Konto</span>');
-  if (pushFehlt(m)) b.push('<span class="badge rot">🔕 Push aus</span>');
-  return b.join('');
+  if (!m.konto) b.push('<span class="badge">ohne Konto</span>');
+  if (pushFehlt(m)) b.push('<span class="badge rot">Push aus</span>');
+  return b.length ? `<span class="badgezeile">${b.join('')}</span>` : '';
 }
 const MFILTER = [['alle', 'Alle'], ['1', MANNSCHAFTEN[1]], ['2', MANNSCHAFTEN[2]], ['3', MANNSCHAFTEN[3]], ['passiv', 'Passiv'], ['ohne', 'Ohne Konto']];
 // Nur für den Admin: Wer hat ein Konto, aber auf keinem Gerät Push? (S.pushMit kommt aus push_uebersicht)
 const pushFehlt = m => !!S.pushMit && m.konto && m.freigegeben && !S.pushMit.has(m.id);
-const mFilter = () => S.pushMit ? [...MFILTER, ['pushaus', '🔕 Push aus']] : MFILTER;
+const mFilter = () => S.pushMit ? [...MFILTER, ['pushaus', 'Push aus']] : MFILTER;
 const passtFilter = (m, f) => f === 'alle' || (f === 'passiv' ? m.rolle === 'passiv' : f === 'ohne' ? !m.konto : f === 'pushaus' ? pushFehlt(m) : m.mannschaft === +f);
 
 // Freigabe: Gibt es einen gleichnamigen Spieler ohne App-Konto (uebernahme_von), entscheidet der Amtsträger,
@@ -3822,20 +3842,16 @@ async function mitglieder() {
       }
     } catch { namen = null; }
   }
-  zeigeFuer('mitglieder', 'profil')(`
-    ${wartend.length ? `<div class="karte markiert"><h3>Wartet auf Freigabe (${wartend.length})</h3>${wartend.map(m => freigabeZeile(m, namen)).join('<div class="freigabe-trenn"></div>')}</div>` : ''}
-    <input type="search" id="mSuche" placeholder="Name suchen …" value="${esc(S.sub.mSuche ?? '')}">
+  zeigeFuer('mitglieder', 'profil')(`${seitenkopf('Mitglieder', vorstand() ? 'Vorstand' : 'Verein', vorstand() ? 'vorstand' : 'verein', { vorstand: null })}
+    ${wartend.length ? `<div class="karte"><h3>Wartet auf Freigabe (${wartend.length})</h3>${wartend.map(m => freigabeZeile(m, namen)).join('<div class="freigabe-trenn"></div>')}</div>` : ''}
+    <div class="ab suchz"><input type="search" id="mSuche" placeholder="Name suchen …" aria-label="Name suchen" value="${esc(S.sub.mSuche ?? '')}"></div>
     <div class="chips">${mFilter().map(([id, t]) => `<button data-mfilter="${id}" class="${f === id ? 'an' : ''}">${t} (${alle.filter(m => passtFilter(m, id)).length})</button>`).join('')}</div>
-    <div class="karte mliste">${alle.map(m => `<a href="#" class="liste-zeile" data-mitglied="${m.id}" data-such="${esc((m.nachname + ' ' + m.vorname).toLowerCase())}"
-        data-m="${m.mannschaft ?? ''}" data-rolle="${m.rolle ?? 'spieler'}" data-konto="${m.konto ? 1 : 0}">
-      <span class="mitte2"><strong>${esc(m.nachname)} ${esc(m.vorname)}${pokal(m.id)}${m.id === S.ich.id ? ' <span class="klein">(du)</span>' : ''}</strong>
-        <span class="badgezeile">${mitgliedBadges(m)}</span>
-        <span class="klein">${[m.geburtstag ? `🎂 ${tTMJ(m.geburtstag)}` : '', m.eintritt ? `🏅 seit ${m.eintritt.slice(0, 4)}` : ''].filter(Boolean).join(' · ')}</span>
-        ${geburtstagHinweis(m) ? `<span class="klein gebhinweis">${geburtstagHinweis(m)}</span>` : ''}</span>
-      <span class="pfeil">›</span></a>`).join('')}
+    <div class="ab mliste">${alle.map(m => rz(`${esc(m.nachname)} ${esc(m.vorname)}${pokal(m.id)}${m.id === S.ich.id ? ' (du)' : ''}`, {
+      unter: geburtstagHinweis(m) ? `<span class="gebhinweis">${geburtstagHinweis(m).replace('🎂 ', '')}</span>` : [m.mannschaft ? MANNSCHAFTEN[m.mannschaft] : '', m.geburtstag ? `geboren ${tTMJ(m.geburtstag)}` : '', m.eintritt ? `dabei seit ${m.eintritt.slice(0, 4)}` : ''].filter(Boolean).join(', '),
+      rechts: mitgliedBadges(m, false), ziel: `data-mitglied="${m.id}" data-such="${esc((m.nachname + ' ' + m.vorname).toLowerCase())}"` })).join('')}
       <p class="leer versteckt" id="mLeer">Niemand gefunden.</p></div>
     ${vorstand() ? `
-    <details class="karte"><summary>＋ Spieler ohne Konto anlegen</summary>
+    <details class="karte"><summary>Spieler ohne Konto anlegen</summary>
       <p class="klein">„ohne Konto“ heißt: Der Spieler hat sich noch nicht in der App registriert, kann aber schon aufgestellt und als Fahrer eingetragen werden. Registriert er sich mit genau diesem Vor- und Nachnamen, wird er automatisch verknüpft und erscheint oben zur Freigabe.</p>
       <form id="neuSpieler"><div class="zwei"><input name="nachname" placeholder="Nachname" required><input name="vorname" placeholder="Vorname" required></div>
         <select name="mannschaft"><option value="">Stammmannschaft –</option>${[1, 2, 3].map(x => `<option value="${x}">${MANNSCHAFTEN[x]}</option>`).join('')}</select>
@@ -3862,7 +3878,7 @@ async function mitglieder() {
     document.querySelectorAll('[data-mfilter]').forEach(x => x.classList.toggle('an', x === b)); filtern();
   });
   filtern();
-  document.querySelectorAll('[data-mitglied]').forEach(a => a.onclick = e => { e.preventDefault(); S.sub.mitglied = a.dataset.mitglied; scrollTo(0, 0); mitglieder(); });
+  document.querySelectorAll('[data-mitglied]').forEach(a => a.onclick = e => { e.preventDefault(); geheZu('mitglieder', { mitglied: a.dataset.mitglied }); });
   if (!vorstand()) return;
   document.querySelectorAll('[data-frei]').forEach(b => b.onclick = async () => {
     await pruef(sb.from('profiles').update({ freigegeben: true }).eq('id', b.dataset.frei), 'Freigegeben'); mitglieder();
@@ -3931,18 +3947,17 @@ async function mitglieder() {
 async function mitgliedDetail(id) {
   await ladeMitglieder();
   const m = person(id);
-  const zurueck = '<a href="#" class="zurueck" id="mZurueck">‹ Mitglieder</a>';
-  if (!m) { zeigeFuer('mitglieder', 'profil')(zurueck + '<p class="leer">Mitglied nicht gefunden.</p>'); }
+  const zurueck = seitenkopf(m ? esc(name(m)) : '', 'Mitglieder', 'mitglieder', { mitglied: null });
+  if (!m) { zeigeFuer('mitglieder', 'profil')(zurueck + '<p class="ab leer">Mitglied nicht gefunden.</p>'); }
   else {
-    const kopf = `<div class="karte"><div class="liste-zeile ohne-linie">
-      <span class="mitte2"><h2 style="margin:0">${esc(m.nachname)} ${esc(m.vorname)}</h2><span class="badgezeile">${mitgliedBadges(m)}</span>
-      ${geburtstagHinweis(m) ? `<span class="klein gebhinweis">${geburtstagHinweis(m)}</span>` : ''}</span></div></div>`;
+    const kopf = mitgliedBadges(m) || geburtstagHinweis(m) ? `<div class="karte">${mitgliedBadges(m)}
+      ${geburtstagHinweis(m) ? `<span class="klein gebhinweis">${geburtstagHinweis(m)}</span>` : ''}</div>` : '';
     if (!vorstand()) {
       zeigeFuer('mitglieder', 'profil')(`${zurueck}${kopf}<div class="karte"><dl class="fakten">
         <dt>Mannschaft</dt><dd>${m.mannschaft ? MANNSCHAFTEN[m.mannschaft] : '–'}</dd>
         <dt>Spielt</dt><dd>${ROLLEN[m.rolle] ?? 'Aktiv'}</dd>
         ${amtText(m) ? `<dt>Amt</dt><dd>${amtText(m)}</dd>` : ''}
-        ${m.bestleistung ? `<dt>Bestleistung</dt><dd>🏆 ${m.bestleistung} Holz${m.bestleistung_info ? ` <span class="grau">(${esc(m.bestleistung_info)})</span>` : ''}</dd>` : ''}
+        ${m.bestleistung ? `<dt>Bestleistung</dt><dd>${m.bestleistung} Holz${m.bestleistung_info ? ` <span class="grau">(${esc(m.bestleistung_info)})</span>` : ''}</dd>` : ''}
         <dt>Geburtstag</dt><dd>${m.geburtstag ? `${tTMJ(m.geburtstag)} <span class="grau">(${alterVon(m.geburtstag)} Jahre)</span>` : '–'}</dd>
         <dt>Im Verein</dt><dd>${m.eintritt ? `seit ${tTMJ(m.eintritt)} <span class="grau">(${jahreImVerein(m.eintritt)} Jahre)</span>` : '–'}</dd></dl></div>`);
     } else {
@@ -3961,18 +3976,17 @@ async function mitgliedDetail(id) {
           <p class="klein">Ein fester Trainingsplatz trägt das Mitglied jeden Sonntag um 12 Uhr automatisch in die Trainingsumfrage ein (wenn die Uhrzeit noch frei ist); wer nicht kann, trägt sich aus. „Passiv“ heißt: Das Mitglied sieht die App, taucht aber nicht bei Aufstellung, Zu- und Absagen, Fahrern, Taktik und den Spiel- und Trainings-Erinnerungen auf; beim Arbeitseinsatz kann es weiter eingeteilt werden.</p></div>
         <div class="gruppe-titel">Daten</div>
         <div class="karte"><div class="zwei datumpaar">
-          <label>🎂 Geburtstag<input type="date" data-geb="${m.id}" value="${m.geb?.datum ?? ''}"><span class="klein grau">${m.geb ? `${alterVon(m.geb.datum)} Jahre · ${m.geb.sichtbar ? 'für alle sichtbar' : m.geb.gefragt ? 'nur Vorstand (so gewünscht)' : 'nur Vorstand, bis das Mitglied zustimmt'}` : 'nicht eingetragen'}</span></label>
-          <label>🏅 Mitglied seit<input type="date" data-eintritt="${m.id}" value="${m.eintritt ?? ''}"><span class="klein grau">${m.eintritt ? `${jahreImVerein(m.eintritt)} Jahre im Verein` : 'nicht eingetragen'}</span></label></div>
+          <label>Geburtstag<input type="date" data-geb="${m.id}" value="${m.geb?.datum ?? ''}"><span class="klein grau">${m.geb ? `${alterVon(m.geb.datum)} Jahre · ${m.geb.sichtbar ? 'für alle sichtbar' : m.geb.gefragt ? 'nur Vorstand (so gewünscht)' : 'nur Vorstand, bis das Mitglied zustimmt'}` : 'nicht eingetragen'}</span></label>
+          <label>Mitglied seit<input type="date" data-eintritt="${m.id}" value="${m.eintritt ?? ''}"><span class="klein grau">${m.eintritt ? `${jahreImVerein(m.eintritt)} Jahre im Verein` : 'nicht eingetragen'}</span></label></div>
           <form id="nameForm"><div class="zwei"><label>Nachname<input name="nachname" value="${esc(m.nachname)}" required></label><label>Vorname<input name="vorname" value="${esc(m.vorname)}" required></label></div>
           <p class="klein">Wichtig für die Schnittliste: Vor- und Nachname müssen genau so geschrieben sein wie im Spielbericht.</p>
           <button class="btn zweit klein">Name speichern</button></form></div>
         ${m.id === S.ich.id ? '' : `<div class="gruppe-titel">Aktionen</div><div class="karte">
-          ${m.konto ? (m.freigegeben ? `<button class="btn rot klein" id="mSperren">Sperren</button><p class="klein">Gesperrte Mitglieder sehen nichts mehr, bis sie wieder freigegeben werden.</p>`
-            : `<button class="btn klein" id="mFrei">Freigeben</button>`)
-          : `<button class="btn rot klein" id="mEntf">Entfernen</button><p class="klein">Seine Einträge in Aufstellungen, Fahrten und Einsätzen werden mit gelöscht.</p>`}</div>`}`);
+          ${m.konto ? (m.freigegeben ? `<button type="button" class="btn zweit" id="mSperren">Sperren</button><p class="klein">Gesperrte Mitglieder sehen nichts mehr, bis sie wieder freigegeben werden.</p>`
+            : `<button type="button" class="btn" id="mFrei">Freigeben</button>`)
+          : `<button type="button" class="btn rot" id="mEntf">Entfernen</button><p class="klein">Seine Einträge in Aufstellungen, Fahrten und Einsätzen werden mit gelöscht.</p>`}</div>`}`);
     }
   }
-  $('#mZurueck').onclick = e => { e.preventDefault(); S.sub.mitglied = null; mitglieder(); };
   if (!m || !vorstand()) return;
   const upd = async (werte, ok, neu = false) => { await pruef(sb.from('profiles').update(werte).eq('id', m.id), ok); if (neu) mitgliedDetail(id); else await ladeMitglieder(); };
   $('[data-mann]').onchange = e => upd({ mannschaft: e.target.value ? +e.target.value : null }, 'Gespeichert', true);
@@ -3998,50 +4012,130 @@ async function mitgliedDetail(id) {
   $('#mFrei')?.addEventListener('click', () => upd({ freigegeben: true }, 'Freigegeben', true));
   $('#mEntf')?.addEventListener('click', async () => {
     if (!confirm('Spieler entfernen? Seine Einträge in Aufstellungen, Fahrten und Einsätzen werden mit gelöscht.')) return;
-    await pruef(sb.from('profiles').delete().eq('id', m.id), 'Entfernt'); S.sub.mitglied = null; mitglieder();
+    await pruef(sb.from('profiles').delete().eq('id', m.id), 'Entfernt'); geheZu('mitglieder', { mitglied: null });
   });
 }
 
-// ---------- Profil: Übersicht mit Unterseiten ----------
-const PSEITEN = { daten: 'Name und Geburtstag', abwesenheit: 'Abwesenheiten', push: 'Push-Benachrichtigungen', kalender: 'Kalender-Abo', darstellung: 'Darstellung', teilen: 'App teilen', verwaltung: '⚙️ Verwaltung', aufgaben: '📋 Aufgaben', material: '📦 Material' };
-const zeigeProfilSeite = s => { S.sub.profil = s; scrollTo(0, 0); profil(); };
+// ---------- Verein: Termine, Vorstand, eigene Einstellungen und alles rund um den Verein ----------
+const datumLinks = d => `<span class="dat"><b>${d.toLocaleDateString('de-DE', { ...TZ, day: 'numeric' })}.</b><small>${d.toLocaleDateString('de-DE', { ...TZ, month: 'short' })}</small></span>`;
+const vorstandAufgaben = () => sb.from('aufgaben').select('id, titel, faellig').eq('erledigt', false).order('faellig').then(r => r.data ?? []);
+async function verein() {
+  const heute = heuteIso();
+  const [termine, antworten, einsaetze, meineE, konto, { spiele, auf }, aufg] = await Promise.all([
+    pruef(sb.from('termine').select('*').gte('beginn', heute).order('beginn').limit(10)),
+    pruef(sb.from('termin_antworten').select('termin_id, status').eq('profile_id', S.ich.id)),
+    pruef(sb.from('einsaetze').select('*').gte('datum', heute).order('datum').limit(20)),
+    pruef(sb.from('einsatz_personen').select('einsatz_id').eq('profile_id', S.ich.id)),
+    meinKonto().catch(() => []), ladeSpiele(), vorstand() ? vorstandAufgaben() : [],
+  ]);
+  const jetzt = Date.now(), offen = konto.reduce((x, z) => x + (z.fwOk ? 0 : z.fw), 0), kriegst = konto.flatMap(z => z.fgR).reduce((x, r) => x + (r.ok ? 0 : r.fg.euro), 0);
+  const naechste = [...termine.filter(t => terminEnde(t) > jetzt).map(t => {
+      const m = antworten.find(x => x.termin_id === t.id), frist = !t.zusage_bis || new Date(t.zusage_bis + 'T23:59:59') > jetzt;
+      return { d: new Date(t.beginn), html: rz(esc(t.titel), { links: datumLinks(new Date(t.beginn)), unter: `${wochentag(t.beginn)}, ${fZeit(t.beginn)} Uhr${m ? { ja: ', du kommst', nein: ', du kommst nicht', vielleicht: ', vielleicht' }[m.status] : ''}`,
+        rechts: !m && frist ? '<span class="marke du">antworten</span>' : '', ziel: zu('einsatz', { termine: 'termine', springe: `[data-termin-karte="${t.id}"]` }) }) }; }),
+    ...einsaetze.filter(x => meineE.some(p => p.einsatz_id === x.id)).map(x => ({ d: new Date(`${x.datum}T${x.von ?? '12:00'}`), html: rz(esc(x.titel), { links: datumLinks(isoTag(x.datum)),
+      unter: `${x.von ? zeitText(x) : wochentag(isoTag(x.datum))}, du bist eingeteilt`, ziel: zu('einsatz', { termine: 'einsaetze', springe: `[data-einsatz-karte="${x.id}"]` }) }) }))].sort((x, y) => x.d - y.d).slice(0, 3);
+  const amt = zuErledigen(spiele, auf, aufg.filter(x => !x.titel.startsWith('🔧')));
+  zeigeFuer('verein')(`${ab('Nächste Termine', `${naechste.map(x => x.html).join('')}${rz('Alle Termine und Geburtstage', { ziel: zu('einsatz', { termine: 'uebersicht' }), klasse: naechste.length ? '' : 'erste' })}`)}
+    ${vorstand() ? ab('', rz('Vorstand', { sym: 'schild', unter: amt.length ? `${amt.length === 1 ? 'eine Sache' : `${amt.length} Dinge`} zu erledigen` : 'Eintragen, Kasse, Verwalten', ziel: zu('vorstand', { vorstand: null }) }))
+      : kassenSicht() ? ab('', rz('Kasse', { sym: 'schild', unter: 'Fehlwurf-Geld und Fahrgeld, für Kassenprüfer', ziel: zu('kasse', { kasse: 'fwgeld' }) })) : ''}
+    ${ab('Für dich', `${rz('Mein Konto', { sym: 'euro', unter: kriegst ? `du bekommst noch ${euro(kriegst)} Fahrgeld` : '', rechts: offen ? `<b class="wert du">${euro(offen)} offen</b>` : '', ziel: zu('kasse', { kasse: 'konto' }) })}
+      ${S.ich.rolle === 'passiv' ? '' : rz('Urlaub und Abwesenheit', { sym: 'sonne', ziel: zu('profil', { profil: 'abwesenheit' }) })}
+      ${rz('Einstellungen', { sym: 'regler', unter: 'Push, Schriftgröße, Kalender, meine Daten', ziel: zu('profil', { profil: 'einstellungen' }) })}`)}
+    ${ab('Im Verein', `${rz('Mitglieder', { sym: 'leute', rechts: `<span class="wert still">${waehlbar().length}</span>`, ziel: zu('mitglieder', { mitglied: null }) })}
+      ${rz('Material', { sym: 'kiste', ziel: zu('profil', { profil: 'material' }) })}
+      ${rz('Vereinsshop', { sym: 'tasche', href: SHOP_URL, ziel: 'target="_blank" rel="noopener"' })}
+      ${rz('Anleitung und Datenschutz', { sym: 'frage', ziel: zu('profil', { profil: 'hilfe' }) })}`)}`);
+}
 
+// ---------- Vorstand: zu erledigen, eintragen, verwalten ----------
+async function vorstandSeite() {
+  if (S.sub.vorstand === 'nachricht') return nachrichtSeite();
+  if (S.sub.vorstand === 'abstimmung') return abstimmungSeite();
+  const [{ spiele, auf }, aufg] = await Promise.all([ladeSpiele(), vorstandAufgaben(), ladeMitglieder()]);
+  const tun = zuErledigen(spiele, auf, aufg.filter(x => !x.titel.startsWith('🔧'))), bahn = aufg.filter(x => x.titel.startsWith('🔧')).length;
+  const fehlend = tun.filter(x => x.art === 'auf').map(x => x.s);
+  const verf = fehlend.length ? await pruef(sb.from('verfuegbarkeit').select('*').eq('saison', saisonVon(fehlend[0].anpfiff)).in('spieltag', [...new Set(fehlend.map(s => s.spieltag))])) : [];
+  const da = s => spielend().filter(m => m.mannschaft === s.mannschaft && statusAm(verf.find(v => v.profile_id === m.id && v.spieltag === s.spieltag), berlinIso(s.anpfiff)) !== 'nein').length;
+  const zeile = x => x.art === 'frei' ? rz(esc(name(x.m)), { sym: 'person', unter: 'wartet auf Freigabe', ziel: zu('mitglieder', { mitglied: null }) })
+    : x.art === 'auf' ? rz(`${x.kurz} fehlt`, { sym: 'liste', unter: `${wochentag(x.s.anpfiff)} ${fZeit(x.s.anpfiff)}, ${da(x.s)} sind eingeplant`, ziel: zu('spiele', { aufst: 'spieltag', spiel: x.s.id, bearbeite: x.s.id }) })
+    : rz(esc(x.a.titel), { sym: 'haken', unter: x.a.faellig ? `${x.a.faellig < heuteIso() ? 'war fällig am' : 'bis'} ${wochentag(isoTag(x.a.faellig))}, ${tagMonat(isoTag(x.a.faellig))}` : 'Aufgabe ohne Termin', ziel: zu('profil', { profil: 'aufgaben' }) });
+  const kachel = (sym, text, ziel) => `<button type="button" class="tun" ${ziel}>${symbol(sym)}<span>${text}</span></button>`;
+  zeigeFuer('vorstand')(`${seitenkopf('Vorstand', 'Verein', 'verein')}
+    ${ab('Zu erledigen', tun.map(zeile).join('') || '<p class="leerz">Gerade ist nichts offen.</p>', { zahl: tun.length })}
+    ${ab('Eintragen', `<div class="tunr"><label class="tun">${symbol('laden')}<span>Spielbericht oder Tabelle (PDF)</span><input type="file" id="pdfStart" accept="application/pdf" multiple hidden></label>
+      ${kachel('liste', 'Aufstellung und Fahrer', zu('spiele', { aufst: 'spieltag', spiel: null, spieltag: null }))}${kachel('brief', 'Nachricht', zu('vorstand', { vorstand: 'nachricht' }))}${kachel('wahl', 'Abstimmung', zu('vorstand', { vorstand: 'abstimmung' }))}
+      ${kachel('kalender', 'Termin', zu('einsatz', { termine: 'termine', terminNeu: true, terminEdit: null }))}${kachel('werkzeug', 'Arbeitseinsatz', zu('einsatz', { termine: 'einsaetze', einsatzNeu: true, einsatzForm: null }))}</div>`)}
+    ${ab('Verwalten', `${rz('Kasse', { sym: 'euro', unter: 'Fehlwurf-Geld und Fahrgeld', ziel: zu('kasse', { kasse: 'fwgeld' }) })}${rz('Mitglieder und Ämter', { sym: 'leute', ziel: zu('mitglieder', { mitglied: null }) })}
+      ${rz('Aufgaben und Bahnmeldungen', { sym: 'haken', unter: bahn ? `${bahn} ${bahn === 1 ? 'Meldung' : 'Meldungen'} zur Bahn offen` : '', ziel: zu('profil', { profil: 'aufgaben' }) })}${rz('Spielberichte prüfen und speichern', { sym: 'blatt', unter: S.entwurf?.length ? `${S.entwurf.length} noch nicht gespeichert` : '', ziel: zu('schnitt', { schnitt: 'berichte' }) })}
+      ${rz('Spielplan, Orte, Saisonwechsel', { sym: 'regler', ziel: zu('profil', { profil: 'verwaltung' }) })}${S.ich.admin ? rz('Admin', { sym: 'schild', unter: 'Rechte, Push, Sicherung', ziel: zu('admin', { admin: null }) }) : ''}`)}`);
+  bindePdfFeld('pdfStart');
+}
+function nachrichtSeite() {
+  zeigeFuer('vorstand')(`${seitenkopf('Neue Nachricht', 'Vorstand', 'vorstand', { vorstand: null })}
+    <form id="newsForm" class="karte"><label>Titel<input name="titel" required></label>
+      <label>Text<textarea name="text" rows="6"></textarea></label>
+      <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
+      <button class="btn voll">Veröffentlichen</button><p class="klein">Die Nachricht erscheint auf der Startseite unter „Neues aus dem Verein“.</p></form>`);
+  $('#newsForm').onsubmit = async e => {
+    e.preventDefault(); const f = formDaten(e.target);
+    await pruef(sb.from('news').insert({ titel: f.titel, text: f.text, erstellt_von: S.ich.id }), 'Veröffentlicht');
+    if (f.push) await sendePush(f.titel, f.text.slice(0, 120), '?tab=news', null, 'news', 'news');
+    geheZu('news', { vorstand: null });
+  };
+}
+function abstimmungSeite() {
+  zeigeFuer('vorstand')(`${seitenkopf('Neue Abstimmung', 'Vorstand', 'vorstand', { vorstand: null })}
+    <form id="umfrageForm" class="karte"><label>Frage<input name="frage" required placeholder="z. B. Wann machen wir die Weihnachtsfeier?"></label>
+      <label>Antworten (eine pro Zeile)<textarea name="optionen" rows="4" required placeholder="Fr. 18.12.&#10;Sa. 19.12."></textarea></label>
+      <label class="check"><input type="checkbox" name="mehrfach"> Mehrere Antworten erlauben</label>
+      <label>Endet am (freiwillig)<input type="datetime-local" name="ende"></label>
+      <label class="check"><input type="checkbox" name="push" checked> Push an alle senden</label>
+      <button class="btn voll">Abstimmung starten</button></form>`);
+  $('#umfrageForm').onsubmit = async e => {
+    e.preventDefault(); const f = formDaten(e.target);
+    const optionen = f.optionen.split('\n').map(x => x.trim()).filter(Boolean);
+    if (optionen.length < 2) return toast('Bitte mindestens zwei Antworten eintragen.', true);
+    await pruef(sb.from('umfragen').insert({ frage: f.frage.trim(), optionen, mehrfach: !!f.mehrfach,
+      ende: f.ende ? new Date(f.ende).toISOString() : null, erstellt_von: S.ich.id }), 'Abstimmung gestartet');
+    if (f.push) await sendePush('Neue Abstimmung', f.frage.trim().slice(0, 150), '?tab=news', null, 'news', 'news');
+    geheZu('news', { vorstand: null });
+  };
+}
+
+// ---------- Einstellungen und weitere Unterseiten (S.tab „profil“) ----------
+// Je Seite: Überschrift, übergeordnete Seite
+const PSEITEN = { einstellungen: ['Einstellungen', 'verein'], daten: ['Meine Daten', 'einstellungen'], push: ['Push-Nachrichten', 'einstellungen'], darstellung: ['Schrift und Farben', 'einstellungen'], kalender: ['Handy-Kalender', 'einstellungen'],
+  abwesenheit: ['Urlaub und Abwesenheit', 'verein'], hilfe: ['Anleitung und Datenschutz', 'verein'], teilen: ['App teilen', 'hilfe'], material: ['Material', 'verein'], aufgaben: ['Aufgaben', 'vorstand'], verwaltung: ['Spielplan, Orte, Saison', 'vorstand'] };
+function pKopf(seite) {
+  const [titel, von] = PSEITEN[seite];
+  return von === 'verein' ? seitenkopf(titel, 'Verein', 'verein') : von === 'vorstand' ? seitenkopf(titel, 'Vorstand', 'vorstand', { vorstand: null }) : seitenkopf(titel, PSEITEN[von][0], 'profil', { profil: von });
+}
 async function profil() {
   const seite = S.sub.profil;
-  if (seite === 'verwaltung' && vorstand()) return verwaltung();
-  if (seite === 'aufgaben' && vorstand()) return aufgaben();
+  if (!PSEITEN[seite] || ['verwaltung', 'aufgaben'].includes(seite) && !vorstand()) return geheZu(vorstand() ? 'vorstand' : 'verein', { vorstand: null });   // früher: eigener Bereich „Profil“
+  if (seite === 'verwaltung') return verwaltung();
+  if (seite === 'aufgaben') return aufgaben();
   if (seite === 'material') return material();
-  if (seite && PSEITEN[seite]) return profilSeite(seite);
-  const punkt = (id, ic, t, unter = '', rechts = '') => `<a href="#" data-pseite="${id}"><span class="ic">${ic}</span><span class="t">${t}${unter ? `<br><span class="klein">${unter}</span>` : ''}</span>${rechts}<span class="pfeil">›</span></a>`;
-  zeigeFuer('profil')(`
-    <div class="karte"><div class="liste-zeile ohne-linie">
-      <span class="mitte2"><h2 style="margin:0">${esc(S.ich.vorname)} ${esc(S.ich.nachname)}</h2>
-      <span class="klein">${[ROLLEN[S.ich.rolle] ?? 'Aktiv', amtText(S.ich), S.ich.mannschaft ? MANNSCHAFTEN[S.ich.mannschaft] : ''].filter(Boolean).join(' · ')}</span>
-      ${S.ich.eintritt ? `<span class="klein">🏅 ${jahreImVerein(S.ich.eintritt)} Jahre im Verein</span>` : ''}</span></div></div>
-    <div class="gruppe-titel">Meine Daten</div>
-    <div class="karte menue">${punkt('daten', '✏️', 'Name und Geburtstag')}
-      ${punkt('abwesenheit', '🏖️', 'Abwesenheiten', 'Urlaub o. Ä., sagt Spieltage automatisch ab')}
-      <a href="#" id="zumKonto"><span class="ic">💶</span><span class="t">Mein Konto<br><span class="klein">Fehlwurf-Geld und Fahrgeld</span></span><span class="pfeil">›</span></a></div>
-    <div class="gruppe-titel">Einstellungen</div>
-    <div class="karte menue">${punkt('push', '🔔', 'Push-Benachrichtigungen', '', '<span id="pushBadge"></span>')}
-      ${punkt('kalender', '📅', 'Kalender-Abo', 'Spiele und Training im Handy-Kalender')}
-      ${punkt('darstellung', '🌓', 'Darstellung', { auto: 'Automatisch wie das Handy', hell: 'Immer hell', dunkel: 'Immer dunkel' }[themaWahl()])}</div>
-    <div class="gruppe-titel">Verein</div>
-    <div class="karte menue">${punkt('teilen', '🔗', 'App teilen')}
-      <a href="anleitung/mitglieder.pdf" download="SKC Nordrach Anleitung Mitglieder.pdf"><span class="ic">❔</span><span class="t">Anleitung<br><span class="klein">So funktioniert die App · PDF herunterladen</span></span><span class="pfeil">📥</span></a>
-      ${kassenSicht() ? '<a href="anleitung/vorstand.pdf" download="SKC Nordrach Anleitung Vorstand.pdf"><span class="ic">❔</span><span class="t">Anleitung für Amtsträger<br><span class="klein">Freischalten, Aufstellung, Kasse · PDF herunterladen</span></span><span class="pfeil">📥</span></a>' : ''}
-      ${punkt('material', '📦', 'Material', 'Ersatzkegel, Seile und was sonst im Lager liegt')}
-      <a href="datenschutz.html"><span class="ic">📄</span><span class="t">Datenschutz<br><span class="klein">Welche Daten die App speichert und wer sie sieht</span></span><span class="pfeil">›</span></a>
-      ${vorstand() ? punkt('aufgaben', '📋', 'Aufgaben', 'To-dos der Vorstandschaft') : ''}
-      ${vorstand() ? punkt('verwaltung', '⚙️', 'Verwaltung', 'Spielberichte, Spielorte, Spielplan, Sicherung') : ''}</div>
-    ${!installiert() && !istIOS() ? '<p class="klein">Tipp: Über das Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ liegt die App wie eine normale App auf dem Handy.</p>' : ''}
-    <button class="btn zweit voll abmelden" id="logout">Abmelden</button>
-    <p class="klein mitte">${S.ansicht ? '' : esc(S.session.user.email)}</p>
-    <p class="klein mitte grau">Der Admin sieht, wann und mit welcher Version du die App zuletzt geöffnet hast.</p>`);
-  document.querySelectorAll('[data-pseite]').forEach(a => a.onclick = e => { e.preventDefault(); zeigeProfilSeite(a.dataset.pseite); });
+  if (seite === 'einstellungen') return einstellungen();
+  if (seite === 'hilfe') return zeigeFuer('profil')(`${pKopf('hilfe')}${ab('', `${rz('Anleitung', { sym: 'blatt', unter: 'So funktioniert die App, als PDF', href: 'anleitung/mitglieder.pdf', ziel: 'download="SKC Nordrach Anleitung Mitglieder.pdf"', pfeil: 'laden' })}
+      ${kassenSicht() ? rz('Anleitung für Amtsträger', { sym: 'blatt', unter: 'Freigeben, Aufstellung, Kasse, als PDF', href: 'anleitung/vorstand.pdf', ziel: 'download="SKC Nordrach Anleitung Vorstand.pdf"', pfeil: 'laden' }) : ''}
+      ${rz('Datenschutz', { sym: 'schloss', unter: 'Welche Daten die App speichert und wer sie sieht', href: 'datenschutz.html' })}${rz('App teilen', { sym: 'link', unter: 'Link für andere Mitglieder', ziel: zu('profil', { profil: 'teilen' }) })}`)}
+    ${!installiert() && !istIOS() ? '<p class="ab fussz">Tipp: Über das Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ liegt die App wie eine normale App auf dem Handy.</p>' : ''}`);
+  return profilSeite(seite);
+}
+function einstellungen() {
+  const p = (seite, sym, titel, unter, rechts = '') => rz(titel, { sym, unter, rechts, ziel: zu('profil', { profil: seite }) });
+  zeigeFuer('profil')(`${pKopf('einstellungen')}
+    <div class="karte"><h2>${esc(name(S.ich))}</h2><p class="klein">${[ROLLEN[S.ich.rolle] ?? 'Aktiv', amtText(S.ich).replace(' · ', ', '), S.ich.mannschaft ? MANNSCHAFTEN[S.ich.mannschaft] : '', S.ich.eintritt ? `${jahreImVerein(S.ich.eintritt)} Jahre im Verein` : ''].filter(Boolean).join(', ')}${S.ansicht ? '' : `<br>${esc(S.session.user.email)}`}</p></div>
+    ${ab('', `${p('push', 'glocke', 'Push-Nachrichten', 'Welche Nachrichten auf dein Handy kommen', '<span id="pushBadge"></span>')}
+      ${p('darstellung', 'halb', 'Schrift und Farben', `Schrift ${SCHRIFTEN.find(([id]) => id === schriftWahl())[1].toLowerCase()}, ${{ auto: 'hell oder dunkel wie das Handy', hell: 'immer hell', dunkel: 'immer dunkel' }[themaWahl()]}`)}
+      ${p('kalender', 'kalender', 'Handy-Kalender', 'Spiele, Training und Einsätze im Kalender')}
+      ${p('daten', 'person', 'Meine Daten', 'Geburtstag und Bestleistung')}`)}
+    ${ab('', rz('Abmelden', { sym: 'tuer', ziel: 'id="logout"', pfeil: '' }))}
+    <p class="ab fussz">Der Admin sieht, wann und mit welcher Version du die App zuletzt geöffnet hast.</p>`);
   // Push-Status nachladen, ohne die Seite aufzuhalten
-  if (!S.ansicht) pushStatus().then(ps => { const el = $('#pushBadge'); if (el) el.outerHTML = ps === 'an' ? '<span class="badge gruen">an</span>' : ps === 'aus' ? '<span class="badge rot">aus</span>' : ''; }).catch(() => {});
-  $('#zumKonto').onclick = e => { e.preventDefault(); S.tab = 'kasse'; S.sub.kasse = 'konto'; render(); };
+  if (!S.ansicht) pushStatus().then(ps => { const el = $('#pushBadge'); if (el) el.outerHTML = ps === 'an' ? '<span class="marke">an</span>' : ps === 'aus' ? '<span class="marke du">aus</span>' : ''; }).catch(() => {});
   $('#logout').onclick = () => S.ansicht ? toast('In der Ansicht nicht möglich.') : sb.auth.signOut();
 }
 
@@ -4052,10 +4146,10 @@ async function bahnmeldungenHtml() {
   if (!l.length) return '';
   const offen = l.filter(a => !a.erledigt), erl = l.filter(a => a.erledigt);
   const wer = id => { const p = person(id); return p ? `${p.vorname} ${p.nachname}` : '?'; };
-  const z = a => `<div class="aufg ${a.erledigt ? 'erl' : ''}">${vorstand() ? `<input type="checkbox" data-bmerl="${a.id}" ${a.erledigt ? 'checked' : ''} aria-label="erledigt">` : `<span class="bmst">${a.erledigt ? '✅' : '🔧'}</span>`}
-    <div class="w"><b>${esc(a.titel.replace(/^🔧 Bahn: /, ''))}</b><small>${kurzDatum(a.erstellt.slice(0, 10))} von ${esc(wer(a.erstellt_von))}${a.erledigt && a.erledigt_am ? ` · erledigt ${kurzDatum(a.erledigt_am.slice(0, 10))}` : ''}</small></div></div>`;
-  return `<div class="karte"><h3>🔧 Meldungen zur Bahn</h3>${offen.length ? offen.map(z).join('') : '<p class="klein">Nichts offen.</p>'}
-    ${erl.length ? `<details class="bmerl"><summary class="klein">Erledigt (letzte 4 Monate, ${erl.length})</summary>${erl.map(z).join('')}</details>` : ''}</div>`;
+  const z = a => `<div class="aufg ${a.erledigt ? 'erl' : ''}">${vorstand() ? `<input type="checkbox" data-bmerl="${a.id}" ${a.erledigt ? 'checked' : ''} aria-label="erledigt">` : symbol(a.erledigt ? 'haken' : 'werkzeug', 'l')}
+    <div class="w"><b>${esc(a.titel.replace(/^🔧 Bahn: /, ''))}</b><small>${kurzDatum(a.erstellt.slice(0, 10))} von ${esc(wer(a.erstellt_von))}${a.erledigt && a.erledigt_am ? `, erledigt ${kurzDatum(a.erledigt_am.slice(0, 10))}` : ''}</small></div></div>`;
+  return `${offen.length ? ab('Meldungen zur Bahn', offen.map(z).join(''), { zahl: 0, klasse: 'polster' }) : ''}
+    ${erl.length ? `<details class="karte"><summary>Erledigte Bahnmeldungen (${erl.length})</summary>${erl.map(z).join('')}</details>` : ''}`;
 }
 // Abhaken; bei Bahnmeldungen bekommt der Melder einen Push
 async function aufgabeErledigt(a, erl) {
@@ -4076,17 +4170,16 @@ async function material() {
       <label>Mindestbestand<input name="mindest" type="number" min="0" value="${m?.mindest ?? 0}"></label></div>
       <label>Lagerort<input name="ort" maxlength="80" value="${esc(m?.ort ?? '')}" placeholder="z. B. Schrank hinter Bahn 4"></label>
       <label>Notiz<input name="notiz" maxlength="200" value="${esc(m?.notiz ?? '')}"></label>
-      <button class="btn">${m ? 'Speichern' : 'Hinzufügen'}</button>${m ? ` <button type="button" class="btn zweit" data-matab>Abbrechen</button> <button type="button" class="btn rot" data-matweg="${m.id}">Löschen</button>` : ''}</form>`;
+      <div class="knopfzeile">${m ? '<button type="button" class="btn zweit" data-matab>Abbrechen</button>' : ''}<button class="btn">${m ? 'Speichern' : 'Hinzufügen'}</button></div>${m ? `<button type="button" class="link rot" data-matweg="${m.id}">Löschen</button>` : ''}</form>`;
   const zeile = m => bearb === m.id ? `<div class="matz">${form(m)}</div>` : `<div class="matz ${knapp(m) ? 'knapp' : ''}">
-      <div class="w"><b>${esc(m.name)}</b><small>${[m.ort, m.notiz].filter(Boolean).map(esc).join(' · ')}${m.mindest ? `${m.ort || m.notiz ? ' · ' : ''}mind. ${m.mindest}` : ''}</small>
+      <div class="w"><b>${esc(m.name)}</b><small>${[m.ort, m.notiz, m.mindest ? `mindestens ${m.mindest}` : ''].filter(Boolean).map(esc).join(', ')}</small>
       <small class="grau">geändert ${kurzDatum(m.geaendert.slice(0, 10))}${wer(m.geaendert_von) ? ` von ${esc(wer(m.geaendert_von))}` : ''}</small></div>
-      ${v ? `<button class="rund" data-matplus="${m.id}" data-d="-1" aria-label="weniger">−</button>` : ''}<span class="anz">${m.bestand}</span>${v ? `<button class="rund" data-matplus="${m.id}" data-d="1" aria-label="mehr">+</button><button class="x" data-matbe="${m.id}" aria-label="bearbeiten">✏️</button>` : ''}</div>`;
-  zeigeFuer('profil')(`<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">📦 Material</h2>
-    ${liste.some(knapp) ? `<div class="karte hinweis">⚠️ Knapp: ${liste.filter(knapp).map(m => `${esc(m.name)} (${m.bestand} von mind. ${m.mindest})`).join(', ')}</div>` : ''}
+      ${v ? `<button class="rund" data-matplus="${m.id}" data-d="-1" aria-label="weniger">−</button>` : ''}<span class="anz">${m.bestand}</span>${v ? `<button class="rund" data-matplus="${m.id}" data-d="1" aria-label="mehr">+</button><button type="button" class="x" data-matbe="${m.id}" aria-label="bearbeiten">${symbol('stift')}</button>` : ''}</div>`;
+  zeigeFuer('profil')(`${pKopf('material')}
+    ${liste.some(knapp) ? `<div class="ab hinweisz">${symbol('warnung')}Knapp: ${liste.filter(knapp).map(m => `${esc(m.name)} (${m.bestand} von mind. ${m.mindest})`).join(', ')}</div>` : ''}
     <div class="karte">${liste.length ? liste.map(zeile).join('') : '<p class="klein">Noch nichts eingetragen.</p>'}</div>
-    ${v ? `<details class="karte" ${liste.length ? '' : 'open'}><summary>＋ Material hinzufügen</summary>${form(null)}</details>
-      <p class="klein">Fällt der Bestand unter den Mindestbestand, legt die App automatisch die Aufgabe „📦 Nachkaufen: …“ an.</p>` : ''}`);
-  $('#pZurueck').onclick = e => { e.preventDefault(); S.sub.matEdit = null; zeigeProfilSeite(null); };
+    ${v ? `<details class="karte" ${liste.length ? '' : 'open'}><summary>Material hinzufügen</summary>${form(null)}</details>
+      <p class="ab fussz">Fällt der Bestand unter den Mindestbestand, legt die App automatisch eine Aufgabe zum Nachkaufen an.</p>` : ''}`);
   const pruefKnapp = async m => {
     if (!knapp(m)) return;
     const titel = `📦 Nachkaufen: ${m.name}`;
@@ -4121,18 +4214,17 @@ async function aufgaben() {
   const nur = S.sub.aufgFilter ?? 'offen';
   const zeig = liste.filter(a => nur === 'alle' ? true : nur === 'bahn' ? a.titel.startsWith('🔧') : !a.erledigt);
   const zeile = a => `<div class="aufg ${a.erledigt ? 'erl' : ''}"><input type="checkbox" data-aerl="${a.id}" ${a.erledigt ? 'checked' : ''} aria-label="erledigt">
-    <div class="w"><b>${esc(a.titel)}</b><small>${a.titel.startsWith('🔧') ? 'Bahnmeldung' : 'Vorstandschaft'}${a.faellig ? ` · <span class="faellig ${!a.erledigt && a.faellig < heute ? 'ueber' : ''}">fällig ${kurzDatum(a.faellig)}</span>` : ''}</small>
-    ${a.notiz ? `<small>${esc(a.notiz)}</small>` : ''}</div><button class="x" data-aweg="${a.id}" aria-label="löschen">✕</button></div>`;
-  zeigeFuer('profil')(`<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">📋 Aufgaben</h2>
-    <div class="chipreiter">${[['offen', 'Offen'], ['bahn', '🔧 Bahn'], ['alle', 'Alle']].map(([id, t]) => `<button data-af="${id}" class="${nur === id ? 'an' : ''}">${t}</button>`).join('')}</div>
-    <div class="karte">${zeig.length ? zeig.map(zeile).join('') : '<p class="klein">Nichts offen.</p>'}</div>
+    <div class="w"><b>${esc(a.titel)}</b><small>${a.titel.startsWith('🔧') ? 'Bahnmeldung' : 'Vorstandschaft'}${a.faellig ? `, <span class="faellig ${!a.erledigt && a.faellig < heute ? 'ueber' : ''}">fällig ${kurzDatum(a.faellig)}</span>` : ''}</small>
+    ${a.notiz ? `<small>${esc(a.notiz)}</small>` : ''}</div><button type="button" class="x" data-aweg="${a.id}" aria-label="löschen">${symbol('kreuz')}</button></div>`;
+  zeigeFuer('profil')(`${pKopf('aufgaben')}
+    <div class="umschalter">${[['offen', 'Offen'], ['bahn', 'Kegelbahn'], ['alle', 'Alle']].map(([id, t]) => `<button type="button" data-af="${id}" class="${nur === id ? 'an' : ''}">${t}</button>`).join('')}</div>
+    <div class="karte">${zeig.length ? zeig.map(zeile).join('') : '<p>Gerade ist nichts offen.</p>'}</div>
     <div class="karte"><h3>Neue Aufgabe</h3><form id="aufgForm">
       <label>Was ist zu tun?<input name="titel" required maxlength="120"></label>
       <label>Fällig am (optional)<input type="date" name="faellig"></label>
       <label>Notiz<textarea name="notiz" rows="2"></textarea></label>
       <button class="btn voll">Anlegen</button></form>
       <p class="klein">Die Aufgabe gehört der ganzen Vorstandschaft. Alle Amtsträger bekommen eine Push-Nachricht, mit Datum dazu eine Erinnerung zwei Tage vorher und am Fälligkeitstag.</p></div>`);
-  $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
   document.querySelectorAll('[data-af]').forEach(b => b.onclick = () => { S.sub.aufgFilter = b.dataset.af; aufgaben(); });
   document.querySelectorAll('[data-aerl]').forEach(c => c.onchange = async () => {
     await aufgabeErledigt(liste.find(a => a.id === +c.dataset.aerl), c.checked); aufgaben();
@@ -4153,16 +4245,13 @@ async function aufgaben() {
 }
 
 async function profilSeite(seite) {
-  const zurueck = `<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">${PSEITEN[seite]}</h2>`;
+  const zurueck = pKopf(seite);
   if (S.ansicht && ['push', 'kalender'].includes(seite)) {
     zeigeFuer('profil')(`${zurueck}<div class="karte"><p>Diese Seite gehört zum Gerät und Konto des Mitglieds und ist in der Ansicht nicht verfügbar.</p></div>`);
-    $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
     return;
   }
   if (seite === 'abwesenheit') {
-    await abwesenheitAnsicht(zurueck.replace(/<h2[^]*<\/h2>/, ''), () => profilSeite('abwesenheit'));
-    $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
-    return;
+    return abwesenheitAnsicht(zurueck, () => profilSeite('abwesenheit'));
   }
   if (seite === 'daten') {
     zeigeFuer('profil')(`${zurueck}<div class="karte"><form id="profilForm">${vorstand() ? `<div class="zwei"><label>Vorname<input name="vorname" value="${esc(S.ich.vorname)}" required></label>
@@ -4171,11 +4260,10 @@ async function profilSeite(seite) {
       <label>Geburtstag (freiwillig)<input type="date" name="geburtstag" value="${eigenerGeb()?.datum ?? ''}"></label>
       <label class="check"><input type="checkbox" name="gebsichtbar" ${eigenerGeb()?.sichtbar ? 'checked' : ''}> Andere Mitglieder dürfen meinen Geburtstag sehen</label>
       <p class="klein grau">Dann erscheint er mit Alter in der Mitgliederliste und unter Termine, und die App gratuliert per Push. Ohne Haken sehen ihn nur du und der Vorstand. Jederzeit änderbar.</p>
-      <div class="zwei"><label>🏆 Persönliche Bestleistung (Holz, 120 Wurf)<input type="number" name="bestleistung" min="1" max="999" inputmode="numeric" value="${S.ich.bestleistung ?? ''}" placeholder="z. B. 545"></label>
+      <div class="zwei"><label>Persönliche Bestleistung (Holz, 120 Wurf)<input type="number" name="bestleistung" min="1" max="999" inputmode="numeric" value="${S.ich.bestleistung ?? ''}" placeholder="z. B. 545"></label>
       <label>Wann / wo (optional)<input name="bestleistung_info" maxlength="60" value="${esc(S.ich.bestleistung_info ?? '')}" placeholder="z. B. 2019 in Lahr"></label></div>
       <p class="klein grau">Wird beim Speichern von Spielberichten berücksichtigt: Schaffst du mehr, gibt es eine Glückwunsch-Meldung auf der Startseite und der Wert wird automatisch erhöht.</p>
-      ${S.ich.eintritt ? `<p class="mitgliedseit">🏅 Mitglied seit ${fDatum(S.ich.eintritt)} · <strong>${jahreImVerein(S.ich.eintritt)} Jahre</strong> im Verein</p>` : ''}
-      <p class="klein">${S.ansicht ? '' : esc(S.session.user.email) + ' · '}${[ROLLEN[S.ich.rolle] ?? 'Aktiv', amtText(S.ich)].filter(Boolean).join(' · ')}${S.ich.mannschaft ? ' · ' + MANNSCHAFTEN[S.ich.mannschaft] : ''}</p>
+      ${S.ich.eintritt ? `<p>Mitglied seit ${fDatum(S.ich.eintritt)}, <strong>${jahreImVerein(S.ich.eintritt)} Jahre</strong> im Verein</p>` : ''}
       <button class="btn voll">Speichern</button></form></div>`);
     $('#profilForm').onsubmit = async e => {
       e.preventDefault(); const f = formDaten(e.target);
@@ -4197,8 +4285,8 @@ async function profilSeite(seite) {
         ${istIOS() ? 'iPhone: <strong>Einstellungen → Mitteilungen → SKC Nordrach</strong> → „Mitteilungen erlauben“ einschalten.'
           : 'Android: das App-Symbol lange drücken → <strong>App-Info → Benachrichtigungen</strong> → erlauben. Im Browser geht es über das Symbol links neben der Adresse → Berechtigungen → Benachrichtigungen.'}
         Danach die App neu öffnen und hier Push einschalten.</p><button class="btn" id="pushAn">Erneut versuchen</button>`
-      : ps === 'an' ? '<p>Push ist auf diesem Gerät eingeschaltet.</p><button class="btn zweit" id="pushAus">Ausschalten</button> <button class="link" id="pushTest">Test senden</button>'
-      : '<p>Du bekommst Nachrichten zu News, Aufstellung, Arbeitseinsatz, Schnittliste und am Sonntag zur Trainingsumfrage.</p><button class="btn" id="pushAn">Push einschalten</button>'}</div>
+      : ps === 'an' ? `<p>Push ist auf diesem Gerät eingeschaltet.</p><div class="knopfzeile"><button type="button" class="btn zweit" id="pushAus">Ausschalten</button>${vorstand() ? '<button type="button" class="btn zweit" id="pushTest">Test senden</button>' : ''}</div>`
+      : '<p>Du bekommst dann Nachrichten zu Aufstellung, Terminen, Neuigkeiten und am Sonntag zur Trainingsumfrage.</p><button type="button" class="btn voll" id="pushAn">Push einschalten</button>'}</div>
       <div class="karte"><h3>Welche Nachrichten möchtest du?</h3>
       ${PUSH_KATEGORIEN.map(([k, t]) => `<label class="check schalterzeile"><input type="checkbox" data-pushkat="${k}" ${(S.ich.push_aus ?? []).includes(k) ? '' : 'checked'}> ${t}</label>`).join('')}
       <p class="klein grau">Gilt für alle deine Geräte. Immer kommen: deine Aufstellung, Einteilung zum Arbeitseinsatz, persönliche Erinnerungen${vorstand() ? ' und Hinweise für den Vorstand (Absagen, Registrierungen, Spielberichte)' : ''}.</p></div>`);
@@ -4209,17 +4297,17 @@ async function profilSeite(seite) {
     });
     $('#pushAn')?.addEventListener('click', async () => { await pushAn().catch(e => toast(e.message, true)); profilSeite('push'); });
     $('#pushAus')?.addEventListener('click', async () => { await pushAus(); profilSeite('push'); });
-    $('#pushTest')?.addEventListener('click', () => vorstand() ? sendePush('Test', 'Push funktioniert.', '/', [S.ich.id]) : toast('Test-Push kann nur der Vorstand senden.'));
+    $('#pushTest')?.addEventListener('click', () => sendePush('Test', 'Push funktioniert.', '/', [S.ich.id]));
   } else if (seite === 'kalender') {
     zeigeFuer('profil')(zurueck + await kalenderHtml());
     bindeKalender();
   } else if (seite === 'darstellung') {
-    zeigeFuer('profil')(`${zurueck}<div class="karte">
-      <div class="umschalter">${[['auto', 'Automatisch'], ['hell', 'Hell'], ['dunkel', 'Dunkel']].map(([id, t]) => `<button data-themawahl="${id}" class="${themaWahl() === id ? 'an' : ''}">${t}</button>`).join('')}</div>
-      <p class="klein grau">Automatisch folgt der Hell-/Dunkel-Einstellung deines Handys. Die Wahl gilt für dieses Gerät.</p></div>
-      <div class="karte"><h3>Schriftgröße</h3>
-      <div class="umschalter">${SCHRIFTEN.map(([id, t]) => `<button data-schriftwahl="${id}" class="${schriftWahl() === id ? 'an' : ''}">${t}</button>`).join('')}</div>
-      <p class="klein grau">Vergrößert die ganze App auf diesem Gerät.</p></div>`);
+    zeigeFuer('profil')(`${zurueck}<div class="karte"><h3>Schriftgröße</h3>
+      <div class="umschalter">${SCHRIFTEN.map(([id, t]) => `<button type="button" data-schriftwahl="${id}" class="${schriftWahl() === id ? 'an' : ''}">${t}</button>`).join('')}</div>
+      <p class="klein">Vergrößert die ganze App auf diesem Gerät.</p></div>
+      <div class="karte"><h3>Hell oder dunkel</h3>
+      <div class="umschalter">${[['auto', 'Automatisch'], ['hell', 'Hell'], ['dunkel', 'Dunkel']].map(([id, t]) => `<button type="button" data-themawahl="${id}" class="${themaWahl() === id ? 'an' : ''}">${t}</button>`).join('')}</div>
+      <p class="klein">Automatisch folgt der Einstellung deines Handys. Die Wahl gilt für dieses Gerät.</p></div>`);
     document.querySelectorAll('[data-schriftwahl]').forEach(b => b.onclick = () => {
       setzeSchrift(b.dataset.schriftwahl); document.querySelectorAll('[data-schriftwahl]').forEach(x => x.classList.toggle('an', x === b));
     });
@@ -4231,7 +4319,7 @@ async function profilSeite(seite) {
     zeigeFuer('profil')(`${zurueck}<div class="karte">
       <p class="klein">Schick den Link an Spieler und Mitglieder. Sie registrieren sich mit Vor- und Nachnamen und werden vom Vorstand freigeschaltet.</p>
       <p><a href="${APP_LINK}" target="_blank" rel="noopener">${APP_LINK.replace('https://', '')}</a></p>
-      <button class="btn voll" id="teilen">🔗 Link teilen</button><div class="knopfzeile ohne-abstand"><button class="btn zweit" id="kopieren">Kopieren</button>
+      <button type="button" class="btn voll" id="teilen">Link teilen</button><div class="knopfzeile ohne-abstand"><button class="btn zweit" id="kopieren">Kopieren</button>
       <a class="btn zweit" href="https://wa.me/?text=${encodeURIComponent(TEILEN_TEXT + ' ' + APP_LINK)}" target="_blank" rel="noopener">WhatsApp</a></div></div>`);
     const kopiere = async () => {
       try { await navigator.clipboard.writeText(APP_LINK); toast('Link kopiert'); }
@@ -4244,7 +4332,6 @@ async function profilSeite(seite) {
       } else kopiere();
     };
   }
-  $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
 }
 
 // ---------- Verwaltung (nur Vorstand) ----------
@@ -4260,18 +4347,18 @@ async function saisonwechsel() {
   ]);
   const hat = k => erl.find(e => e.punkt === k);
   const punkte = [
-    ['spielplan', `Spielplan ${neue} importiert`, spNeu.count > 0 ? `${spNeu.count} Spiele eingetragen` : null, 'Verwaltung → Spielplan importieren (Ligen, Mannschaften und Spielorte prüfen)'],
-    ['fehlwurf', `Fehlwurf-Geld ${alte} eingesammelt`, null, 'Kasse → Fehlwurf-Geld, Saison wählen; offene Beträge mit 🔔 erinnern'],
+    ['spielplan', `Spielplan ${neue} importiert`, spNeu.count > 0 ? `${spNeu.count} Spiele eingetragen` : null, 'Oben: Spielplan importieren (Ligen, Mannschaften und Spielorte prüfen)'],
+    ['fehlwurf', `Fehlwurf-Geld ${alte} eingesammelt`, null, 'Kasse → Fehlwurf-Geld, Saison wählen, dann „Alle erinnern“'],
     ['fahrgeld', `Fahrgeld Rückrunde ${alte} ausgezahlt`, null, 'Kasse → Fahrgeld → Rückrunde'],
     ['tippspiel', `Tippspiel-Sieger ${alte} steht fest`, [...S.sieger.values()].some(l => l.includes(alte)) ? 'Sieger ist eingetragen 🏆' : null, 'Wird 3 Tage nach dem letzten Spiel automatisch ermittelt'],
     ['jhv', `Saisonbericht ${alte} für die Jahreshauptversammlung erstellt`, null, 'Unten: Bericht für die Jahreshauptversammlung'],
-    ['sicherung', 'Datensicherung als Excel heruntergeladen und aufbewahrt', null, 'Datensicherung → Aktuellen Stand als Excel'],
-    ['mitglieder', 'Mitglieder geprüft: Aktiv/Passiv, Stammmannschaft, Ämter', null, '👥 Mitglieder'],
-    ['training', 'Trainingszeiten und feste Trainingsplätze geprüft', null, 'Verwaltung → Mitglied → Fester Trainingsplatz'],
+    ['sicherung', 'Datensicherung als Excel heruntergeladen und aufbewahrt', null, S.ich.admin ? 'Admin → Datensicherung → Aktuellen Stand als Excel' : 'Unten: Aktuellen Stand als Excel'],
+    ['mitglieder', 'Mitglieder geprüft: Aktiv/Passiv, Stammmannschaft, Ämter', null, 'Vorstand → Mitglieder und Ämter'],
+    ['training', 'Trainingszeiten und feste Trainingsplätze geprüft', null, 'Zeiten: Admin → Beträge und Regeln. Feste Plätze: beim jeweiligen Mitglied'],
   ];
   const fertig = punkte.filter(([k, , auto]) => auto || hat(k)).length;
   const offenZeigen = new Date().getMonth() >= 4 && new Date().getMonth() <= 8;   // Mai bis September aufgeklappt
-  box.innerHTML = `<details class="karte saisonwechsel" ${S.sub.swOffen ?? (offenZeigen && fertig < punkte.length) ? 'open' : ''}><summary>🔄 Saisonwechsel ${neue} <span class="badge ${fertig === punkte.length ? 'gruen' : 'orange'}">${fertig}/${punkte.length}</span></summary>
+  box.innerHTML = `<details class="karte saisonwechsel" ${S.sub.swOffen ?? (offenZeigen && fertig < punkte.length) ? 'open' : ''}><summary>Saisonwechsel ${neue} <span class="badge ${fertig === punkte.length ? 'gruen' : 'orange'}">${fertig}/${punkte.length}</span></summary>
     ${punkte.map(([k, titel, auto, hilfe]) => { const h = hat(k);
       return `<label class="swzeile ${auto || h ? 'erledigt' : ''}"><input type="checkbox" data-swpunkt="${k}" ${auto || h ? 'checked' : ''} ${auto ? 'disabled' : ''}>
         <span><strong>${titel}</strong><small>${auto ? '✔ ' + esc(auto) : h ? `✔ abgehakt von ${nameP(h.erledigt_von)} am ${fDatum(h.erledigt_am)}` : esc(hilfe)}</small></span></label>`; }).join('')}
@@ -4404,7 +4491,7 @@ async function jhvBericht(saison) {
 
 // ----- Bausteine für Verwaltung (Amtsträger) und Admin-Tab -----
 const ladeFehler = async () => (await sb.from('fehler_log').select('*').order('zeit', { ascending: false }).limit(50)).data ?? [];
-const fehlerHtml = fehler => `<details class="karte" id="fehlerBox" ${S.tab === 'admin' ? 'open' : ''}><summary>🐞 Fehlerprotokoll (${fehler.length}${fehler.length === 50 ? '+' : ''})</summary>
+const fehlerHtml = fehler => `<details class="karte" id="fehlerBox" ${S.tab === 'admin' ? 'open' : ''}><summary>Fehlerprotokoll (${fehler.length}${fehler.length === 50 ? '+' : ''})</summary>
       <p class="klein">Stürzt die App bei einem Mitglied ab, landet die Fehlermeldung hier, mit Version, Bereich und Gerät, ohne Inhalte. Je Sitzung höchstens 5 Meldungen; Funklöcher werden nicht gemeldet.</p>
       ${fehler.length ? fehler.map(f => `<div class="fehlerz"><b>${esc(f.meldung)}</b><small>${f.zeit ? new Date(f.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : 'gerade eben'} · v${esc(f.version)} · ${esc(f.seite || '–')} · ${esc(person(f.profile_id) ? person(f.profile_id).vorname : 'unbekannt')} · ${esc(geraetKurz(f.geraet))}</small>
         ${f.stack ? `<details><summary class="klein">Details</summary><pre>${esc(f.stack)}</pre></details>` : ''}</div>`).join('') + '<button class="btn zweit klein" id="fehlerLeeren">Protokoll leeren</button>' : '<p class="klein">Keine Fehler gemeldet.</p>'}</details>`;
@@ -4474,20 +4561,16 @@ function bindeSicherung() {
 // ---------- Admin-Tab (nur Admin) ----------
 // Wer hat Push an? Die Funktion push_uebersicht() liefert nur dem Admin Daten und gibt keine Geräte-Adressen heraus.
 function pushWerHtml(abos, fehler) {
-  if (fehler) return `<details class="karte" open><summary>📲 Wer hat Push aktiviert?</summary><p class="fehlertext">Konnte nicht geladen werden: ${esc(fehler.message)}</p></details>`;
+  if (fehler) return `<p class="ab fehlertext">Konnte nicht geladen werden: ${esc(fehler.message)}</p>`;
   const je = new Map(abos.map(a => [a.profile_id, a]));
   const mit = S.mitglieder.filter(m => m.konto && m.freigegeben), an = mit.filter(m => je.has(m.id)), aus = mit.filter(m => !je.has(m.id));
   const ohne = S.mitglieder.filter(m => !m.konto).length;
   const katAus = m => PUSH_KATEGORIEN.filter(([k]) => (m.push_aus ?? []).includes(k)).map(([, t]) => t);
   const zeile = m => { const a = je.get(m.id), weg = katAus(m);
-    return `<a href="#" class="liste-zeile" data-zumitglied="${m.id}"><span class="mitte2"><strong>${esc(m.nachname)} ${esc(m.vorname)}</strong>
-      ${a ? `<span class="klein">${a.geraete > 1 ? `${a.geraete} Geräte · ` : ''}${a.typen.map(esc).join(', ')} · seit ${new Date(a.seit).toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
-      ${weg.length ? `<span class="klein orangetext">Selbst abgewählt: ${weg.join(', ')}</span>` : ''}` : ''}</span>
-      <span class="badge ${a ? 'gruen' : 'grau'}">${a ? 'an' : 'aus'}</span></a>`; };
-  return `<details class="karte" id="pushWer" open><summary>📲 Wer hat Push aktiviert? <span class="badge gruen">${an.length} von ${mit.length}</span></summary>
-    <h4>Eingeschaltet (${an.length})</h4>${an.map(zeile).join('') || '<p class="klein">Noch niemand.</p>'}
-    <h4>Nicht eingeschaltet (${aus.length})</h4>${aus.map(zeile).join('') || '<p class="klein">Alle haben Push an.</p>'}
-    <p class="klein grau">${ohne ? `Dazu ${ohne} Spieler ohne App-Konto, die kein Push bekommen können. ` : ''}Wer die App löscht oder Push in den Handy-Einstellungen sperrt, steht hier eventuell noch kurz als „an“: Die App merkt das erst bei einer der nächsten Nachrichten.</p></details>`;
+    return rz(`${esc(m.nachname)} ${esc(m.vorname)}`, { unter: a ? `${a.geraete > 1 ? `${a.geraete} Geräte, ` : ''}${a.typen.map(esc).join(', ')}, seit ${new Date(a.seit).toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit', year: 'numeric' })}${weg.length ? `<br><span class="orangetext">Selbst abgewählt: ${weg.join(', ')}</span>` : ''}` : '', ziel: `data-zumitglied="${m.id}"` }); };
+  return `<div class="voll" id="pushWer">${ab('Eingeschaltet', an.map(zeile).join('') || '<p class="leerz">Noch niemand.</p>', { rechts: `${an.length} von ${mit.length}` })}
+    ${ab('Nicht eingeschaltet', aus.map(zeile).join('') || '<p class="leerz">Alle haben Push an.</p>', { rechts: String(aus.length) })}
+    <p class="ab fussz">${ohne ? `Dazu ${ohne} Spieler ohne App-Konto, die kein Push bekommen können. ` : ''}Wer die App löscht oder Push in den Handy-Einstellungen sperrt, steht hier eventuell noch kurz als eingeschaltet: Die App merkt das erst bei einer der nächsten Nachrichten.</p></div>`;
 }
 // Startseite des Admin-Tabs: Überblick, jede Funktion auf einer eigenen Unterseite (S.sub.admin)
 const ASEITEN = { pushwer: ['📲', 'Wer hat Push aktiviert?', aPushWer], pusharten: ['🔔', 'Push-Arten vereinsweit', aPushArten], pushlog: ['📨', 'Push-Protokoll', aPushLog],
@@ -4497,9 +4580,8 @@ const ASEITEN = { pushwer: ['📲', 'Wer hat Push aktiviert?', aPushWer], pushar
 const aZeit = d => new Date(d).toLocaleString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const aGeh = s => { S.sub.admin = s; scrollTo(0, 0); adminTab(); };
 function aSeite(html) {
-  const s = S.sub.admin, [ic, t] = ASEITEN[s];
-  zeigeFuer('admin')(`<a href="#" class="zurueck" id="aZurueck">‹ ${s === 'zurueck' ? 'Datensicherung' : 'Admin'}</a><h2 class="seitentitel">${ic} ${t}</h2>${html}`);
-  $('#aZurueck').onclick = e => { e.preventDefault(); aGeh(s === 'zurueck' ? 'sicherung' : null); };
+  const s = S.sub.admin, t = ASEITEN[s][1];
+  zeigeFuer('admin')(`${s === 'zurueck' ? seitenkopf(t, 'Datensicherung', 'admin', { admin: 'sicherung' }) : seitenkopf(t, 'Admin', 'admin', { admin: null })}${html}`);
   document.querySelectorAll('[data-zumitglied]').forEach(a => a.onclick = e => { e.preventDefault(); S.tab = 'mitglieder'; S.sub.mitglied = a.dataset.zumitglied; render(); });
 }
 async function adminTab() {
@@ -4514,16 +4596,13 @@ async function adminTab() {
     rechte: 'Wer hat welches Amt', passwort: 'Startpasswort vergeben', nutzung: 'Zuletzt geöffnet, Version', ansicht: 'App sehen wie ein Spieler oder Amt',
     regeln: `${euro(geldRegel(saisonVon()).fehlwurf)} je Fehlwurf, ${euro(geldRegel(saisonVon()).km)} je km, Trainingszeiten`, banner: S.banner && hinweisAktiv() ? orange('Wird gerade angezeigt') : 'Kurzer Text oben für alle',
     automatik: auto.error ? orange('Status nicht abrufbar') : rot ? `<span class="rottext">${rot} ${rot === 1 ? 'Problem' : 'Probleme'}</span>` : 'Läuft', aenderungen: 'Wer hat was geändert', fehler: fehler.length ? orange(`${fehler.length} ${fehler.length === 1 ? 'Meldung' : 'Meldungen'}`) : 'Keine Fehler', sicherung: 'Sichern, herunterladen, zurückspielen' };
-  const zeile = (k, ic, t, u) => `<a href="#" data-aseite="${k}"><span class="ic">${ic}</span><span class="t">${t}${u ? `<br><span class="klein">${u}</span>` : ''}</span><span class="pfeil">›</span></a>`;
-  const gruppe = (t, l, extra = '') => `<div class="gruppe-titel">${t}</div><div class="karte menue">${l.map(k => zeile(k, ASEITEN[k][0], ASEITEN[k][1], unter[k])).join('')}${extra}</div>`;
-  zeigeFuer('admin')(`<h2 class="seitentitel">🛡️ Admin</h2>
+  const zeile = k => rz(ASEITEN[k][1], { links: `<span class="ic">${ASEITEN[k][0]}</span>`, unter: unter[k], ziel: zu('admin', { admin: k }) });
+  const gruppe = (t, l, extra = '') => ab(t, l.map(zeile).join('') + extra);
+  zeigeFuer('admin')(`${seitenkopf('Admin', 'Vorstand', 'vorstand', { vorstand: null })}
     ${gruppe('Push', ['pushwer', 'pusharten', 'pushlog'])}
-    ${gruppe('Mitglieder', ['rechte', 'passwort', 'nutzung', 'ansicht'], zeile('>mitglieder', '👥', 'Mitglieder', wartend ? orange(`${wartend} ${wartend === 1 ? 'wartet' : 'warten'} auf Freigabe`) : 'Freigeben, anlegen, bearbeiten'))}
-    ${gruppe('Verein', ['regeln', 'banner'], zeile('>verwaltung', '⚙️', 'Verwaltung', 'Spielberichte, Spielorte, Spielplan, Saisonwechsel'))}
+    ${gruppe('Mitglieder', ['rechte', 'passwort', 'nutzung', 'ansicht'], wartend ? rz('Mitglieder', { links: `<span class="ic">${symbol('leute')}</span>`, unter: orange(`${wartend} ${wartend === 1 ? 'wartet' : 'warten'} auf Freigabe`), ziel: zu('mitglieder', { mitglied: null }) }) : '')}
+    ${gruppe('Verein', ['regeln', 'banner'])}
     ${gruppe('Daten und Technik', ['automatik', 'aenderungen', 'fehler', 'sicherung'])}`);
-  document.querySelectorAll('[data-aseite]').forEach(a => a.onclick = e => { e.preventDefault(); const k = a.dataset.aseite;
-    if (k[0] !== '>') return aGeh(k);
-    S.tab = k === '>verwaltung' ? 'profil' : 'mitglieder'; S.sub.profil = k === '>verwaltung' ? 'verwaltung' : null; S.sub.mitglied = null; render(); });
 }
 const hinweisAktiv = () => !S.banner.bis || new Date(S.banner.bis) > new Date();
 
@@ -4536,8 +4615,8 @@ async function aRechte() {
   const reihe = Object.keys(AEMTER), rang = m => m.admin ? -1 : m.amt ? reihe.indexOf(m.amt) : 99;
   const l = S.mitglieder.filter(m => m.admin || m.amt || m.rolle === 'vorstand').sort((a, b) => rang(a) - rang(b));
   const frei = reihe.filter(a => !l.some(m => m.amt === a)).map(a => AEMTER[a]);
-  aSeite(`<div class="karte">${l.map(m => `<a href="#" class="liste-zeile" data-zumitglied="${m.id}"><span class="mitte2"><strong>${esc(m.nachname)} ${esc(m.vorname)}</strong><span class="klein">${esc(amtText(m))}</span></span><span class="pfeil">›</span></a>`).join('')}
-    <p class="klein">Antippen, um Amt oder Admin-Haken beim Mitglied zu ändern.${frei.length ? ` Nicht vergeben: ${frei.join(', ')}.` : ''}</p></div>`);
+  aSeite(ab('', `${l.map(m => rz(`${esc(m.nachname)} ${esc(m.vorname)}`, { unter: esc(amtText(m).replace(' · ', ', ')), ziel: `data-zumitglied="${m.id}"` })).join('')}
+    <p class="fussz">Antippen, um Amt oder Admin-Haken beim Mitglied zu ändern.${frei.length ? ` Nicht vergeben: ${frei.join(', ')}.` : ''}</p>`));
 }
 
 // ----- Push-Protokoll -----
@@ -4774,10 +4853,8 @@ async function aZurueck() {
 async function verwaltung() {
   const orte = await pruef(sb.from('spielorte').select('*').order('name'));
   const fehler = S.ich.admin ? [] : await ladeFehler();
-  zeigeFuer('profil')(`<a href="#" class="zurueck" id="pZurueck">‹ Profil</a><h2 class="seitentitel">⚙️ Verwaltung</h2>
-    <div class="gruppe-titel">Spielbetrieb</div>
-    <div class="karte menue"><a href="#" id="zuBerichten"><span class="ic">📥</span><span class="t">Spielberichte<br><span class="klein">PDFs hochladen, prüfen und speichern</span></span><span class="pfeil">›</span></a></div>
-    <details class="karte"><summary>📍 Spielorte (${orte.length})</summary>
+  zeigeFuer('profil')(`${pKopf('verwaltung')}
+    <details class="karte"><summary>Spielorte (${orte.length})</summary>
       <input type="search" id="ortSuche" placeholder="Spielort suchen (Name oder Ort) …">
       ${orte.map(o => `<form class="ortForm" data-ort="${o.id}" data-such="${esc((o.name + ' ' + o.adresse).toLowerCase())}"><strong>${esc(o.name)}</strong>
         <input name="adresse" value="${esc(o.adresse)}">
@@ -4788,26 +4865,22 @@ async function verwaltung() {
       <form id="neuOrt"><strong>Neuer Spielort</strong><input name="name" placeholder="Name" required><input name="adresse" placeholder="Adresse"><input name="telefon" type="tel" placeholder="Telefon">
         <div class="zwei"><input name="km" type="number" step="0.1" placeholder="km einfach"><input name="min" type="number" placeholder="Min. einfach"></div>
         <button class="btn klein">Anlegen</button></form></details>
-    ${sportleitung() ? `<details class="karte"><summary>🗓️ Spielplan importieren</summary>
+    ${sportleitung() ? `<details class="karte"><summary>Spielplan importieren</summary>
       <p class="klein">Eine Zeile pro Spiel, getrennt mit Semikolon oder Tab (direkt aus Excel kopierbar):<br>
       <code>Spieltag;Datum;Uhrzeit;Mannschaft;Heim/Auswärts;Gegner;Spielort</code><br>
       Mannschaft als 1, 2, 3 oder „Männer 1“, „Mixed 1“, „Mixed 2“. Spielort genau wie in der Spielort-Liste, bei Heimspielen leer lassen.</p>
       <textarea id="csv" rows="6" placeholder="8;12.12.2026;15:30;1;Auswärts;SG Lahr 1;Ninepin Kegelcenter Lahr"></textarea>
       <label class="check"><input type="checkbox" id="csvErsetzen"> Vorhandenen Spielplan vorher löschen (Aufstellungen gehen verloren)</label>
       <button class="btn" id="csvImport">Importieren</button></details>` : ''}
-    ${S.ich.admin ? '<p class="klein">Push, Fehlerprotokoll und Datensicherung findest du oben unter 🛡️ Admin.</p>' : '<div class="gruppe-titel">Daten</div>'}
-    ${S.ich.admin ? '' : fehlerHtml(fehler) + sicherungHtml()}
-    <div class="gruppe-titel">Verein</div>
     <div id="swBox"></div>
-    <div class="karte"><h3>📑 Bericht für die Jahreshauptversammlung</h3>
+    ${S.ich.admin ? '' : fehlerHtml(fehler) + sicherungHtml()}
+    <div class="karte"><h3>Bericht für die Jahreshauptversammlung</h3>
       <p class="klein">PDF mit allem Wichtigen einer Saison: Bilanz und Tabellenplatz jeder Mannschaft, Schnittliste, Bestleistungen, Trainingsbeteiligung, Arbeitseinsätze, Kasse, Tippspiel und Jubilare.</p>
       <label>Saison<select id="jhvSaison">${[0, 1, 2].map(i => saisonVon(new Date(Date.now() - i * 365 * 864e5))).map(x => `<option>${x}</option>`).join('')}</select></label>
       ${pdfKnopf('jhvPdf')}</div>
-    <p class="klein">Mitglieder freigeben, anlegen und bearbeiten: oben im Bereich 👥 Mitglieder.</p>`);
+    <p class="ab fussz">Mitglieder freigeben und bearbeiten: Vorstand → Mitglieder und Ämter.${S.ich.admin ? ' Push, Fehlerprotokoll und Datensicherung: Vorstand → Admin.' : ''}</p>`);
   bindePdf('jhvPdf', () => jhvBericht($('#jhvSaison').value));
   saisonwechsel();
-  $('#pZurueck').onclick = e => { e.preventDefault(); zeigeProfilSeite(null); };
-  $('#zuBerichten').onclick = e => { e.preventDefault(); S.tab = 'schnitt'; S.sub.schnitt = 'berichte'; render(); };
   document.querySelectorAll('.ortForm').forEach(f => f.onsubmit = async e => {
     e.preventDefault(); const d = formDaten(f);
     await pruef(sb.from('spielorte').update({ adresse: d.adresse, telefon: (d.telefon ?? '').trim(), km_einfach: +d.km || 0, minuten_einfach: +d.min || 0 }).eq('id', +f.dataset.ort), 'Gespeichert');
