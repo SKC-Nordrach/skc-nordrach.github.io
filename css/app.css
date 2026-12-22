@@ -1107,3 +1107,15 @@ nav button span svg { width: 26px; height: 26px; }
 [data-schrift="gross"] nav button, [data-schrift="sehrgross"] nav button { font-size: 14px; }
 .todo .zk .btn { margin: 0; }
 .todo .zk .kn .btn { padding: 11px 8px; font-size: 15.5px; }
+
+/* Frage nach der Schriftgröße beim ersten Start */
+.schriftfrage { display: grid; gap: 10px; margin: 14px 0; }
+.schriftfrage button { border: 2px solid var(--linie); border-radius: 12px; background: var(--karte); color: var(--text); padding: 11px 14px; font: inherit; font-weight: 700; font-size: 16px; text-align: left; cursor: pointer; }
+.schriftfrage button span { display: block; font-weight: 400; color: var(--grau); font-size: .9em; }
+.schriftfrage button[data-schriftfrage="gross"] { font-size: 18px; } .schriftfrage button[data-schriftfrage="sehrgross"] { font-size: 20px; }
+.schriftfrage button.an { border-color: var(--orange2); box-shadow: inset 5px 0 0 var(--orange2); }
+
+/* Bedienung: Absage- und Trainingsknöpfe gut zu treffen */
+.tk { font-size: 16px; padding: 11px 4px; min-height: 46px; }
+.zeitkopf .btn { padding: 9px 12px; font-size: 15px; min-height: 42px; }
+[data-schrift="sehrgross"] .zeitkopf { gap: 7px; } [data-schrift="sehrgross"] .zeitkopf .btn { padding: 9px 8px; min-width: 0; }
