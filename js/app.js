@@ -107,7 +107,7 @@ async function pruefeUpdate() {
     if (m && m[1] !== VERSION) {
       S.update = true;
       const h = document.querySelector('#app header');
-      if (h && !document.getElementById('updateBanner')) { h.insertAdjacentHTML('afterend', updateHtml()); bindeUpdate(); }
+      if (h && !document.getElementById('updateBanner')) { h.insertAdjacentHTML('beforebegin', updateHtml()); bindeUpdate(); }
     }
   } catch { /* offline */ }
 }
@@ -624,7 +624,7 @@ function zeigeStand(stand) {
   const text = !d ? 'älterer Stand' : `Stand ${heute ? 'heute' : d.toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('de-DE', { ...TZ, hour: '2-digit', minute: '2-digit' })}`;
   let el = $('#standbanner');
   if (!el) { el = document.createElement('div'); el.id = 'standbanner'; el.className = 'standbanner'; $('#kopf').before(el); }
-  el.innerHTML = `<span>📶 Kein Netz · ${text}</span><button type="button">Neu laden</button>`;
+  el.innerHTML = `<span>Kein Netz, ${text}</span><button type="button">Neu laden</button>`;
   el.querySelector('button').onclick = () => { zwischenWeg(); render(); };
 }
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.typ === 'aus-speicher') zeigeStand(e.data.stand); });
@@ -1000,23 +1000,16 @@ function startHtml(d) {
   };
   return { html: `<div class="kopfteil"><div class="vzeile"><img src="icons/icon-192.png" alt="" width="36" height="36">${esc(VEREIN)}</div>${held}${stand}</div>
     ${offen.html ? ab('Wartet auf deine Antwort', offen.html, { zahl: offen.n, klasse: 'fragen' }) : ''}
-    ${festeHtml(true)}${vorstandZeile}${alsNaechstes}${letzteHtml}${frisch ? '' : weitere}${zahlenHtml}
+    ${festeHtml()}${vorstandZeile}${alsNaechstes}${letzteHtml}${frisch ? '' : weitere}${zahlenHtml}
     <div id="pushHinweis">${pushHinweisHtml()}</div>`, binde };
 }
 
 // ---------- Geburtstage und Jubiläen ----------
-const fTagMonat = d => d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
-function festeHtml(nurHeute = false) {
-  const feste = anstehendeFeste(S.mitglieder.filter(m => m.freigegeben || !m.konto), 30);
-  if (!feste.length) return '';
-  const heute = feste.filter(f => f.inTagen === 0), bald = feste.filter(f => f.inTagen > 0);
-  const alter = f => f.datum.getFullYear() - Number(f.p.geburtstag.slice(0, 4));
-  const zeile = f => f.art === 'geburtstag' ? `🎂 <strong>${esc(name(f.p))}</strong> ${f.inTagen === 0 ? 'wird heute' : 'wird'} ${alter(f)} <span class="klein grau">(Jg. ${f.p.geburtstag.slice(0, 4)})</span>`
-    : `🎉 <strong>${esc(name(f.p))}</strong> ist ${f.jahre} Jahre im Verein`;
-  if (nurHeute) return heute.length ? `<div class="karte feste heute">${heute.map(f => `<p>${zeile(f)}${f.art === 'jubilaeum' ? ' – heute!' : '!'} Herzlichen Glückwunsch!</p>`).join('')}</div>` : '';
-  return `${heute.length ? `<div class="karte feste heute">${heute.map(f => `<p>${zeile(f)}${f.art === 'jubilaeum' ? ' – heute!' : '!'} Herzlichen Glückwunsch!</p>`).join('')}</div>` : ''}
-    ${bald.length ? `<details class="karte feste"><summary>🎂 Geburtstage und Jubiläen in den nächsten 30 Tagen (${bald.length})</summary>
-      <ul class="festliste">${bald.map(f => `<li><span>${fTagMonat(f.datum)}</span><span>${zeile(f)}${f.inTagen === 1 ? ' (morgen)' : ''}</span></li>`).join('')}</ul></details>` : ''}`;
+// Glückwunsch auf der Startseite, nur am Tag selbst (alle anderen stehen unter Termine)
+function festeHtml() {
+  const heute = anstehendeFeste(S.mitglieder.filter(m => m.freigegeben || !m.konto), 1).filter(f => f.inTagen === 0);
+  const zeile = f => f.art === 'geburtstag' ? `🎂 <strong>${esc(name(f.p))}</strong> wird heute ${f.datum.getFullYear() - Number(f.p.geburtstag.slice(0, 4))}!` : `🎉 <strong>${esc(name(f.p))}</strong> ist seit ${f.jahre} Jahren im Verein!`;
+  return heute.length ? `<div class="karte feste heute">${heute.map(f => `<p>${zeile(f)} Herzlichen Glückwunsch!</p>`).join('')}</div>` : '';
 }
 
 // ---------- Erinnerung an Termine und Arbeitseinsätze ----------
@@ -2096,7 +2089,7 @@ function fahrerBlock(s, o, fahrerIds, vorschlag = []) {
   if (S.sub.fahrer === s.id) return `<form id="fahrerForm" class="fahrer">
     <h3>Wer ist gefahren?</h3>
     ${!fahrerIds.length && vorschlag.length ? '<p class="klein">Vorausgewählt sind die Fahrer aus „Mitfahren“. Bitte prüfen.</p>' : ''}
-    <div class="auswahl">${spielend().map(m => `<label class="check"><input type="checkbox" name="fahrer" value="${m.id}" ${(fahrerIds.length ? fahrerIds : vorschlag).includes(m.id) ? 'checked' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</label>`).join('')}</div>
+    <div class="auswahl">${spielend().map(m => `<label class="check"><input type="checkbox" name="fahrer" value="${m.id}" ${(fahrerIds.length ? fahrerIds : vorschlag).includes(m.id) ? 'checked' : ''}><span>${esc(m.nachname)} ${esc(m.vorname)}</span></label>`).join('')}</div>
     <div class="knopfzeile"><button type="button" class="btn zweit" id="fahrerAbbr">Abbrechen</button><button class="btn">Speichern</button></div>
   </form>`;
   return rz(fahrerIds.length ? 'Fahrer ändern' : 'Fahrer eintragen', { sym: 'auto', unter: [fahrerIds.map(id => esc(name(person(id)))).join(', '),
@@ -2285,7 +2278,7 @@ async function taktik() {
       ${bekannt.length ? '<button class="link" id="tkZettelLeer">Zettel leeren</button>' : ''}
     </div>` : ''}
     <details class="karte" ${tk.kaderOffen ? 'open' : ''} id="tkKaderBox"><summary>Unser Kader: ${kader.length} Spieler</summary>
-      <div class="auswahl">${[...modelle.values()].sort((a, b) => b.mu - a.mu).map(p => `<label class="check"><input type="checkbox" data-tkkader="${p.id}" ${tk.kader.includes(p.id) ? 'checked' : ''}>${esc(p.name)} <span class="klein grau">Ø ${Math.round(p.mu)}${p.inLiga ? '' : ' · ' + esc(p.quelle)}</span></label>`).join('')}</div>
+      <div class="auswahl">${[...modelle.values()].sort((a, b) => b.mu - a.mu).map(p => `<label class="check"><input type="checkbox" data-tkkader="${p.id}" ${tk.kader.includes(p.id) ? 'checked' : ''}><span>${esc(p.name)}<small>Ø ${Math.round(p.mu)}${p.inLiga ? '' : `, ${esc(p.quelle)}`}</small></span></label>`).join('')}</div>
       ${ohneDaten.length ? `<p class="klein grau">Ohne Ergebnisse: ${ohneDaten.map(m => esc(name(m))).join(', ')}</p>` : ''}
       <label class="check"><input type="checkbox" id="tkForm" ${form ? 'checked' : ''}> Form der letzten 3 Spiele stärker gewichten</label>
     </details>
@@ -3122,7 +3115,7 @@ function ergebnisMeldung(berichte) {
 
 // Neue Bestleistungen: Vereinsrekord, persönliche Bestleistung (alle Jahre inkl. Historie), Saisonbestleistung
 // ----- Ein Upload für alle PDFs von kegel-sport.info: Art wird am Inhalt erkannt -----
-// Spielbericht (Einzelergebnisse) -> Entwurf unter Verwaltung → Spielberichte zum Prüfen und Speichern
+// Spielbericht (Einzelergebnisse) -> Entwurf unter Vorstand → „Spielberichte prüfen und speichern“
 // Tabelle -> liga_tabellen · Liga-Einzelschnittliste -> Taktik · Vereins-Einzelschnittliste -> Historie
 async function pdfArt(lib, buf) {
   const doc = await lib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise;
@@ -3241,7 +3234,7 @@ async function berichte() {
     <div class="karte"><h3>PDF hochladen</h3>
       <p class="klein">Beliebige PDFs von kegel-sport.info, auch mehrere auf einmal. Spielberichte erscheinen hier zum Prüfen.</p>
       ${pdfFeld('pdfDatei', 'PDF hochladen')}
-      <details class="hilfe"><summary>ℹ️ Welche PDFs erkennt die App?</summary><p class="klein">Spielbericht (Einzelergebnisse) → hier zum Prüfen, Tabelle → Statistik → Tabelle, Einzelschnittliste einer Liga → Taktik, Einzelschnittliste des Vereins → Historie.</p></details></div>
+      <details class="hilfe"><summary>ℹ️ Welche PDFs erkennt die App?</summary><p class="klein">Spielberichte erscheinen hier zum Prüfen. Tabellen stehen unter Spiele → Tabelle, die Einzelschnittliste einer Liga unter Taktik, die des Vereins unter Statistik → Mehr → Historie.</p></details></div>
     ${!e && ohneBericht.length ? `<details class="karte"><summary>Spiel ohne Spielbericht eintragen (nicht angetreten)</summary>
       <form id="kampflosForm">
         <label>Spiel<select name="spiel">${ohneBericht.map(x => `<option value="${x.id}">ST ${x.spieltag} · ${esc(MANNSCHAFTEN[x.mannschaft])} · ${x.heim ? 'gegen' : 'bei'} ${esc(x.gegner)} · ${fDatum(x.anpfiff)}</option>`).join('')}</select></label>
@@ -3249,19 +3242,19 @@ async function berichte() {
         <p class="klein">Gewertet wird mit allen Mannschaftspunkten (8:0 bzw. 6:0 bei Mixed 2) und 2:0 Tabellenpunkten. Holz und Schnittliste bleiben unberührt.</p>
         <button class="btn">Eintragen</button></form></details>` : ''}
     ${e ? e.map((b, i) => `<div class="karte entwurf">
-      <h3>${MANNSCHAFTEN[b.mannschaft] ?? b.unser_team} · Spieltag ${b.spieltag} · ${b.datum}</h3>
-      <p class="klein">${b.seite === 'heim' ? '<span class="ha h">H</span>Heimspiel' : '<span class="ha a">A</span>Auswärts'} gegen ${esc(b.gegner)} (${esc(b.liga)}), Spiel-ID ${b.spiel_id}
+      <h3>${MANNSCHAFTEN[b.mannschaft] ?? b.unser_team}, Spieltag ${b.spieltag}, ${b.datum}</h3>
+      <p class="klein">${b.seite === 'heim' ? 'Heimspiel gegen' : 'Auswärts bei'} ${esc(b.gegner)} (${esc(b.liga)}), Spiel-ID ${b.spiel_id}
         ${b.schonDa ? '<br><strong class="rot">Dieser Bericht ist schon gespeichert und wird ersetzt.</strong>' : ''}</p>
-      ${b.mannschaftsergebnis?.holz_wir ? `<p><strong>${b.mannschaftsergebnis.holz_wir} : ${b.mannschaftsergebnis.holz_gegner} Holz</strong> · ${zahl1(b.mannschaftsergebnis.mp_wir)} : ${zahl1(b.mannschaftsergebnis.mp_gegner)} MP · ${zahl1(b.mannschaftsergebnis.sp_wir)} : ${zahl1(b.mannschaftsergebnis.sp_gegner)} SP</p>` : ''}
+      ${b.mannschaftsergebnis?.holz_wir ? `<p><strong>${b.mannschaftsergebnis.holz_wir} : ${b.mannschaftsergebnis.holz_gegner} Holz</strong>, ${zahl1(b.mannschaftsergebnis.mp_wir)} : ${zahl1(b.mannschaftsergebnis.mp_gegner)} MP, ${zahl1(b.mannschaftsergebnis.sp_wir)} : ${zahl1(b.mannschaftsergebnis.sp_gegner)} SP</p>` : ''}
       ${b.warnungen.map(w => `<p class="warnung">⚠️ ${esc(w)}</p>`).join('')}
       ${!b.mannschaft ? `<label>Mannschaft<select data-mann="${i}">${[1, 2, 3].map(m => `<option value="${m}">${MANNSCHAFTEN[m]}</option>`).join('')}</select></label>` : ''}
-      <div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Wertung</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th></tr></thead>
-      <tbody>${b.ergebnisse.map((r, j) => `<tr><td class="links">${esc(r.name)}</td><td>${r.gewertet ? 'Schnitt' : `Wechsel (${r.bahnen} Bahnen)`}</td>
+      <div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th></tr></thead>
+      <tbody>${b.ergebnisse.map((r, j) => `<tr><td class="links name">${esc(r.name)}${r.gewertet ? '' : `<small class="unter">Wechsel, ${r.bahnen} Bahnen</small>`}</td>
         <td>${r.volle}</td><td>${r.abr}</td><td>${r.pruefen ? `<input type="number" min="0" class="mini" data-fw="${i}-${j}" value="${r.fw}">` : r.fw}</td><td>${r.ges}</td></tr>`).join('')}</tbody></table></div>
     </div>`).join('') + `<div class="karte"><label class="check"><input type="checkbox" id="newsErgebnis" checked> Ergebnisse als News veröffentlichen</label>
       <label class="check"><input type="checkbox" id="pushSchnitt" checked> Push an alle</label>
       <label class="check"><input type="checkbox" id="newsBest" checked> Bestleistungen automatisch als News mit Push</label>
-      <button class="btn" id="speichern">Alle speichern</button> <button class="btn zweit" id="verwerfen">Verwerfen</button></div>` : ''}
+      <div class="knopfzeile"><button type="button" class="btn zweit" id="verwerfen">Verwerfen</button><button type="button" class="btn" id="speichern">Alle speichern</button></div></div>` : ''}
     ${ab('Gespeicherte Berichte', liste.map(b => `<div class="rz"><span class="t"><b>${MANNSCHAFTEN[b.mannschaft] ?? ''} ${b.heim ? 'gegen' : 'bei'} ${wieder(b.gegner)}</b><small>Spieltag ${b.spieltag}, ${new Date(b.datum).toLocaleDateString('de-DE')}${b.liga ? `, ${esc(b.liga)}` : ''}${b.hinweis ? `, <strong>${esc(b.hinweis)}</strong>` : ''}</small></span><button type="button" class="weg" data-delb="${b.id}" aria-label="Spielbericht löschen">${symbol('kreuz')}</button></div>`).join('') || '<p class="leerz">Noch keine.</p>')}`;
 
   $('#kampflosForm')?.addEventListener('submit', async ev => {
