@@ -1,16 +1,16 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=146';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=147';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, erinnerungStandard } from './logic.js?v=146';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=146';
-import { parseLigaTabelle } from './ligatabelle.js?v=146';
-import { parseLigaliste } from './ligaliste.js?v=146';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=146';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, erinnerungStandard } from './logic.js?v=147';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=147';
+import { parseLigaTabelle } from './ligatabelle.js?v=147';
+import { parseLigaliste } from './ligaliste.js?v=147';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=147';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=146';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=146';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=146';
-import { neuesPdf, tabelle, ueberschrift, absatz, speichern, titel, bild, NAVY, BLAU, GRAU, HELL, LINIE } from './pdf.js?v=146';
+import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=147';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=147';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=147';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=147';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -328,10 +328,13 @@ function bindePdf(id, erstellen) {
     k.disabled = false; k.innerHTML = t;
   };
 }
+// Spalte „Bezahlt“ in den Kassenlisten: Datum des Hakens, sonst ein Kästchen zum Abhaken auf Papier
+const kassenHaken = (status, wer) => status.has(wer) ? new Date(status.get(wer)).toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit', year: 'numeric' }) : KASTEN;
 const pdfZahl = x => Number(x).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const APP_LINK = 'https://skc-nordrach.github.io/';
 const TEILEN_TEXT = `Die App vom ${VEREIN}: Aufstellung, Schnittliste, Training und News.`;
 const dateiDatum = () => new Date().toISOString().slice(0, 10);
+const dateiName = t => t.replace(/[^\wäöüÄÖÜß-]+/g, '_'), saisonZeile = s => `Saison ${s.replace('/20', '/')}`;
 
 // ---------- Start / Login ----------
 async function start() {
@@ -785,7 +788,7 @@ async function heuteUnterwegs(id) {
   const [v, m] = await Promise.all([sb.from('verkehr').select('*').in('spiel_id', heute), sb.from('mitfahrer').select('spiel_id, fahrer_id').eq('profile_id', id).in('spiel_id', heute)]);
   return { verkehr: v.data ?? [], mit: m.data ?? [] };
 }
-// Lange Nachrichten zeigen zwei Zeilen, bis man „Weiterlesen“ antippt (bleibt bis zum Schließen der App offen)
+// Lange Nachrichten zeigen drei Zeilen, bis man „Weiterlesen“ antippt (bleibt bis zum Schließen der App offen)
 const langeNews = n => (n.text.length > 130 || n.text.split('\n').length > 3) && !S.newsAuf?.has(n.id);
 let newsLauf = 0;
 async function news({ leise = false } = {}) {
@@ -809,7 +812,11 @@ async function news({ leise = false } = {}) {
   start.binde();
   bindePushHinweis();
   bindeUmfragen(umfragen, stimmen);
-  document.querySelectorAll('[data-weiter]').forEach(b => b.onclick = () => { (S.newsAuf ??= new Set()).add(+b.dataset.weiter); b.previousElementSibling.classList.remove('kurz'); b.remove(); });
+  document.querySelectorAll('[data-weiter]').forEach(b => {
+    const text = b.previousElementSibling, ganz = () => { text.classList.remove('kurz'); b.remove(); };
+    if (text.scrollHeight <= text.clientHeight + 1) ganz();   // auf breiten Handys passt der Text auch so ganz hin
+    b.onclick = () => { (S.newsAuf ??= new Set()).add(+b.dataset.weiter); ganz(); };
+  });
   document.querySelectorAll('[data-reakbox]').forEach(b => bindeReaktionen(b, reak));
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('Nachricht löschen?')) return;
@@ -826,6 +833,7 @@ function vorTagen(d) {
 const wochentag = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'long' });
 const tagText = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }).replace('.,', '');   // Sa 09.01.2027
 const tagMonat = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, day: 'numeric', month: 'long' });   // 9. Januar
+const tagLang = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });   // Samstag, 9. Januar 2027
 const isoTag = iso => new Date(iso + 'T12:00:00Z');
 const gegnerBild = (g, px = 40, klasse = '') => { const l = gegnerLogo(g); return l ? `<img class="wappen ${klasse}" src="${l}" alt="" width="${px}" height="${px}">` : ''; };
 const wieder = g => esc(g).replace(/\//g, '/<wbr>');   // lange Spielgemeinschaften dürfen hinter „/“ umbrechen
@@ -833,10 +841,10 @@ const berlinIso = d => new Intl.DateTimeFormat('sv-SE', TZ).format(new Date(d));
 const tageBisDatum = d => Math.round((Date.parse(berlinIso(d)) - Date.parse(heuteIso())) / 864e5);
 // Termin-Zeitraum: „Fr., 05.12.2026, 19:00 Uhr“, gleicher Tag „… 19:00–23:00 Uhr“, mehrtägig „… bis So., 07.12.2026, 14:00 Uhr“
 const tagGleich = (a, b) => fDatum(a) === fDatum(b);
-function terminZeit(t) {
-  if (!t.ende) return `${fDatum(t.beginn)}, ${fZeit(t.beginn)} Uhr`;
-  if (tagGleich(t.beginn, t.ende)) return `${fDatum(t.beginn)}, ${fZeit(t.beginn)}–${fZeit(t.ende)} Uhr`;
-  return `${fDatum(t.beginn)}, ${fZeit(t.beginn)} Uhr bis ${fDatum(t.ende)}, ${fZeit(t.ende)} Uhr`;
+function terminZeit(t, tag = fDatum) {
+  if (!t.ende) return `${tag(t.beginn)}, ${fZeit(t.beginn)} Uhr`;
+  if (tagGleich(t.beginn, t.ende)) return `${tag(t.beginn)}, ${fZeit(t.beginn)}–${fZeit(t.ende)} Uhr`;
+  return `${tag(t.beginn)}, ${fZeit(t.beginn)} Uhr bis ${tag(t.ende)}, ${fZeit(t.ende)} Uhr`;
 }
 const terminEnde = t => new Date(t.ende ?? t.beginn).getTime();
 const kurzTag = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit' });
@@ -1112,23 +1120,22 @@ function termineHtml(termine, antworten) {
 }
 
 // Ein Vereinstermin als PDF: Angaben, Zusagen mit Personen und Kommentar, Vielleicht, Absagen, noch offen
-async function terminPdf(t, antworten) {
-  const an = antworten.filter(a => a.termin_id === t.id);
-  const nm = a => name(person(a.profile_id));
-  const sortiert = l => l.slice().sort((a, b) => nm(a).localeCompare(nm(b), 'de'));
-  const ja = sortiert(an.filter(a => a.status === 'ja')), vl = sortiert(an.filter(a => a.status === 'vielleicht')), nein = sortiert(an.filter(a => a.status === 'nein'));
-  const offen = S.mitglieder.filter(m => m.freigegeben && m.konto && !an.some(a => a.profile_id === m.id)).map(m => name(m)).sort((a, b) => a.localeCompare(b, 'de'));
-  const personen = ja.reduce((x, a) => x + a.personen, 0);
-  const doc = await neuesPdf(t.titel, VEREIN);
-  absatz(doc, [`Wann: ${terminZeit(t)}`, t.ort ? `Wo: ${t.ort}` : '', t.zusage_bis ? `Zusagen bis: ${fDatum(t.zusage_bis)}` : '', t.beschreibung ? '\n' + t.beschreibung : ''].filter(Boolean).join('\n'));
-  ueberschrift(doc, `Zusagen: ${personen} ${personen === 1 ? 'Person' : 'Personen'}`);
-  tabelle(doc, { head: [['Nr.', 'Name', 'Personen', 'Kommentar']],
-    body: ja.length ? ja.map((a, i) => [i + 1, nm(a), a.personen, a.kommentar || '']) : [['', 'noch keine Zusage', '', '']],
-    columnStyles: { 0: { cellWidth: 12, halign: 'center' }, 2: { cellWidth: 22, halign: 'center' } } });
-  if (vl.length) { ueberschrift(doc, `Vielleicht (${vl.length})`); tabelle(doc, { head: [['Name', 'Kommentar']], body: vl.map(a => [nm(a), a.kommentar || '']) }); }
-  if (nein.length) { ueberschrift(doc, `Abgesagt (${nein.length})`); tabelle(doc, { head: [['Name', 'Kommentar']], body: nein.map(a => [nm(a), a.kommentar || '']) }); }
-  if (offen.length) { ueberschrift(doc, `Noch keine Antwort (${offen.length})`); absatz(doc, offen.join(', ')); }
-  speichern(doc, `Termin_${t.titel.replace(/[^\wäöüÄÖÜß-]+/g, '_')}_${berlinIso(t.beginn)}.pdf`);
+function terminPdf(t, antworten) {
+  const nm = a => name(person(a.profile_id)), alle = antworten.filter(a => a.termin_id === t.id).sort((a, b) => nm(a).localeCompare(nm(b), 'de'));
+  const [ja, vielleicht, nein] = ['ja', 'vielleicht', 'nein'].map(x => alle.filter(a => a.status === x)), personen = ja.reduce((x, a) => x + a.personen, 0);
+  const offen = S.mitglieder.filter(m => m.freigegeben && m.konto && !alle.some(a => a.profile_id === m.id)).map(name).sort((a, b) => a.localeCompare(b, 'de'));
+  return pdf({ titel: t.titel, unter: 'Vereinstermin', rechts: tagText(t.beginn), datei: `Termin_${dateiName(t.titel)}_${berlinIso(t.beginn)}.pdf` }, doc => {
+    angaben(doc, [['Wann', terminZeit(t, tagLang)], ['Ort', t.ort], ['Zusagen bis', t.zusage_bis ? tagLang(t.zusage_bis) : '']], t.beschreibung);
+    kennzahlen(doc, [[personen, personen === 1 ? 'Person kommt' : 'Personen kommen'], [vielleicht.length, 'vielleicht'], [nein.length, 'abgesagt'], [offen.length, 'ohne Antwort']]);
+    if (ja.length) tabelle(doc, { titel: 'Zusagen', spalten: [{ kopf: 'Nr.', breite: 12, rechts: true, grau: true }, { kopf: 'Name', breite: 62, fett: true }, { kopf: 'Personen', breite: 22, mitte: true }, { kopf: 'Kommentar' }],
+      zeilen: ja.map((a, i) => [i + 1, nm(a), a.personen, a.kommentar]) });
+    // Listen ohne Kommentar brauchen keine Tabelle, da reichen die Namen
+    const namen = (was, l) => { if (l.length) { ueberschrift(doc, was); absatz(doc, l.join(', ')); } };
+    for (const [was, l] of [['Vielleicht', vielleicht], ['Abgesagt', nein]]) {
+      if (l.some(a => a.kommentar)) tabelle(doc, { titel: was, spalten: [{ kopf: 'Name', breite: 74, fett: true }, { kopf: 'Kommentar' }], zeilen: l.map(a => [nm(a), a.kommentar]) }); else namen(was, l.map(nm));
+    }
+    namen('Noch ohne Antwort', offen);
+  });
 }
 
 function bindeTermine(termine, antworten, neu = termineTab) {
@@ -1498,16 +1505,12 @@ function bindeTrainingErgebnisse(vorlage = durchgangKurz) {
     try { await speichern(); } finally { laeuft = false; k.disabled = false; }
   };
 }
-async function trainingsListePdf() {
-    const { saison, daten } = S.cache.trainingErg;
-    const liste = trainingsListe(daten);
-    const doc = await neuesPdf(`Trainings-Schnittliste ${saison}`, `${VEREIN} · nur Training · Schnitt pro Durchgang (120 Wurf)`);
-    tabelle(doc, {
-      head: [['Pl.', 'Name', 'Tage', 'Durchgänge', 'Voll', 'Abr.', 'F', 'Ges.', 'Bestes']],
-      body: liste.map(z => [z.platz, z.name, z.tage, z.n, z.volle == null ? '–' : pdfZahl(z.volle), z.abr == null ? '–' : pdfZahl(z.abr), z.fw == null ? '–' : pdfZahl(z.fw), pdfZahl(z.ges), z.bestes]),
-      styles: { halign: 'right' }, columnStyles: { 0: { halign: 'center' }, 1: { halign: 'left', fontStyle: 'bold' }, 7: { fontStyle: 'bold' } },
-    });
-    speichern(doc, `Trainings-Schnittliste_${saison.replace('/', '-')}_${dateiDatum()}.pdf`);
+function trainingsListePdf() {
+  const { saison, daten } = S.cache.trainingErg, letztes = daten.map(e => e.datum).sort().at(-1), z = x => x == null ? '–' : pdfZahl(x);
+  return pdf({ titel: 'Trainings-Schnittliste', unter: saisonZeile(saison), rechts: letztes ? `bis ${tagText(isoTag(letztes))}` : '', datei: `Trainings-Schnittliste_${saison.replace('/', '-')}_${dateiDatum()}.pdf` }, doc => tabelle(doc, {
+    spalten: [{ kopf: 'Platz', breite: 14, rechts: true, grau: true }, { kopf: 'Name', fett: true }, ...[['Trainings', 20], ['Durchgänge', 24], ['Volle', 19], ['Abräumen', 21], ['Fehlwürfe', 21], ['Bestes', 17]].map(([kopf, breite]) => ({ kopf, breite, rechts: true })), { kopf: 'Schnitt', breite: 20, rechts: true, fett: true }],
+    zeilen: trainingsListe(daten).map(e => [e.platz, schoenerName(e.name), e.tage, e.n, z(e.volle), z(e.abr), z(e.fw), e.bestes, pdfZahl(e.ges)]),
+    hinweis: 'Nur Training, ohne Spiele. Der Schnitt gilt je Durchgang mit 120 Wurf. Volle, Abräumen und Fehlwürfe sind freiwillige Angaben und zählen nur, wo sie eingetragen sind.' }));
 }
 
 // ----- Trainingsauswertung als PDF: vor der Runde, während der Runde, gesamt (jede Saison beginnt am 1. Juli neu) -----
@@ -1539,35 +1542,26 @@ async function trainingsAuswertungPdf(saison, phase) {
   const erg = ergRoh.map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum, spieltag: e.spielberichte.spieltag, gegner: e.spielberichte.gegner }));
   const spielSchnitt = new Map(schnittliste(erg, S.mitglieder).zeilen.filter(z => z.gesamt.spiele).map(z => [z.name, z.gesamt.ges]));
   const nn = id => { const p = S.mitglieder.find(m => m.id === id); return p ? `${p.nachname} ${p.vorname}`.trim() : '?'; };
-  const z = x => x == null ? '–' : pdfZahl(x), ganz = x => x.toLocaleString('de-DE');
-  const zeitraum = phase === 'vor' ? `bis zum ersten Spiel am ${datum(start)}` : phase === 'waehrend' ? `ab dem ersten Spiel am ${datum(start)}` : `${datum(von)} bis ${datum(bis)}`;
-  const titel = phase === 'gesamt' ? `Trainingsauswertung ${saison} gesamt` : `Trainingsauswertung ${saison}: ${TRAININGSPHASEN[phase]}`;
-  const doc = await neuesPdf(titel, `${VEREIN} · nur Training, ohne Spiele · ${zeitraum}`, true);
-  ueberschrift(doc, '1. Überblick');
-  tabelle(doc, {
-    head: [['Trainingswochen', 'Spieler', 'Teilnahmen', 'Durchgänge', 'Würfe', 'Ø aller Durchgänge', 'Bester Durchgang']],
-    body: [[a.wochen, a.spieler.length, a.teilnahmen, a.durchgaenge, ganz(a.wuerfe), z(a.schnitt), a.beste.length ? `${a.beste[0].ges} (${nn(a.beste[0].profile_id)})` : '–']],
-    styles: { halign: 'center', fontStyle: 'bold' },
+  const z = x => x == null ? '–' : pdfZahl(x), ganz = x => x.toLocaleString('de-DE'), beste = a.beste[0];
+  const plusminus = d => d == null ? '–' : `${d < 0 ? '−' : '+'}${pdfZahl(Math.abs(d))}`;
+  await pdf({ titel: { vor: 'Training vor der Runde', waehrend: 'Training während der Runde', gesamt: 'Training gesamt' }[phase], unter: saisonZeile(saison), quer: true,
+    rechts: phase === 'vor' ? `bis zum ersten Spiel am ${datum(start)}` : phase === 'waehrend' ? `ab dem ersten Spiel am ${datum(start)}` : `${datum(von)} bis ${datum(bis)}`,
+    datei: `Trainingsauswertung_${saison.replace('/', '-')}_${{ vor: 'vor-der-Runde', waehrend: 'waehrend-der-Runde', gesamt: 'gesamt' }[phase]}_${dateiDatum()}.pdf` }, doc => {
+    kennzahlen(doc, [[a.wochen, a.wochen === 1 ? 'Trainingswoche' : 'Trainingswochen'], [a.spieler.length, 'Spieler'], [a.teilnahmen, 'Teilnahmen'], [a.durchgaenge, 'Durchgänge'], [ganz(a.wuerfe), 'Würfe'], [z(a.schnitt), 'Schnitt je Durchgang'],
+      ...(beste ? [[beste.ges, `Bestes, ${schoenerName(nn(beste.profile_id))}`]] : [])]);
+    tabelle(doc, {
+      spalten: [{ kopf: 'Name', fett: true }, ...[['Trainings', 20], ['Beteiligung', 24], ['Durchgänge', 24], ['Würfe', 18], ['Volle', 21], ['Abräumen', 22], ['Fehlwürfe', 21], ['Bestes', 18]].map(([kopf, breite]) => ({ kopf, breite, rechts: true })),
+        { kopf: 'Ø Training', breite: 23, rechts: true, fett: true }, { kopf: 'Ø Spiele', breite: 21, rechts: true }, { kopf: 'Differenz', breite: 21, rechts: true }],
+      zeilen: a.spieler.map(x => {
+        const n = nn(x.id), sp = spielSchnitt.get(n) ?? null;
+        return [schoenerName(n), x.trainings, `${Math.round(x.beteiligung * 100)} %`, x.durchgaenge || '–', x.durchgaenge ? ganz(x.wuerfe) : '–', z(x.volle), z(x.abr), z(x.fw), x.bestes ?? '–', z(x.ges), z(sp), plusminus(x.ges != null && sp != null ? x.ges - sp : null)];
+      }),
+      hinweis: 'Trainings: Termine laut Trainingsumfrage oder mit eingetragenem Ergebnis. Beteiligung: Anteil an den Trainingswochen des Zeitraums. Ein Durchgang hat 120 Wurf; Würfe zählen nur, wenn ein Ergebnis eingetragen ist. Volle, Abräumen und Fehlwürfe sind freiwillig, der Schnitt kommt nur aus Durchgängen mit Angabe. Ø Spiele: Spielschnitt der ganzen Saison. Differenz: Trainingsschnitt gegenüber dem Spielschnitt.' });
+    // Einzelne Durchgänge anderer sieht wie im Reiter Training nur der Vorstand
+    if (beste && vorstand()) tabelle(doc, { titel: 'Beste Durchgänge', breit: 170,
+      spalten: [{ kopf: 'Platz', breite: 14, rechts: true, grau: true }, { kopf: 'Name', fett: true }, { kopf: 'Datum', breite: 28 }, ...[['Volle', 20], ['Abräumen', 22], ['Fehlwürfe', 21]].map(([kopf, breite]) => ({ kopf, breite, rechts: true })), { kopf: 'Holz', breite: 20, rechts: true, fett: true }],
+      zeilen: a.beste.map((x, i) => [i + 1, schoenerName(nn(x.profile_id)), datum(x.datum), x.volle ?? '–', x.abr ?? '–', x.fw ?? '–', x.ges]) });
   });
-  ueberschrift(doc, '2. Auswertung je Spieler');
-  tabelle(doc, {
-    head: [['Name', 'Trainings', 'Beteiligung', 'Durchgänge', 'Würfe', 'Ø Volle', 'Ø Abräumen', 'Ø Fehlwürfe', 'Bestes', 'Ø Training', 'Ø Spiele', 'Differenz']],
-    body: a.spieler.map(x => {
-      const n = nn(x.id), sp = spielSchnitt.get(n) ?? null, d = x.ges != null && sp != null ? x.ges - sp : null;
-      return [n, x.trainings, `${Math.round(x.beteiligung * 100)} %`, x.durchgaenge || '–', x.durchgaenge ? ganz(x.wuerfe) : '–', z(x.volle), z(x.abr), z(x.fw), x.bestes ?? '–',
-        z(x.ges), z(sp), d == null ? '–' : `${d < 0 ? '-' : '+'}${pdfZahl(Math.abs(d))}`];
-    }),
-    styles: { halign: 'center' }, columnStyles: { 0: { halign: 'left', fontStyle: 'bold', cellWidth: 40 }, 9: { fontStyle: 'bold', fillColor: [252, 228, 214] } },
-  });
-  absatz(doc, 'Trainings: Termine laut Trainingsumfrage oder mit eingetragenem Ergebnis. Beteiligung: Anteil an den Trainingswochen des Zeitraums. Ein Durchgang hat 120 Wurf; Würfe zählen nur, wenn ein Ergebnis eingetragen ist. Volle, Abräumen und Fehlwürfe sind freiwillig, der Schnitt kommt nur aus Durchgängen mit Angabe. Ø Spiele: Spielschnitt der ganzen Saison. Differenz: Trainingsschnitt gegenüber dem Spielschnitt.');
-  // Einzelne Durchgänge anderer sieht wie im Reiter Training nur der Vorstand
-  if (a.beste.length && vorstand()) {
-    doc.__y += 3; ueberschrift(doc, '3. Beste Durchgänge');
-    tabelle(doc, { head: [['', 'Name', 'Datum', 'Holz', 'Volle', 'Abr.', 'Fehlw.']],
-      body: a.beste.map((x, i) => [i + 1, nn(x.profile_id), datum(x.datum), x.ges, x.volle ?? '–', x.abr ?? '–', x.fw ?? '–']),
-      styles: { halign: 'center' }, columnStyles: { 0: { cellWidth: 8 }, 1: { halign: 'left', fontStyle: 'bold' }, 3: { fontStyle: 'bold' } } });
-  }
-  speichern(doc, `Trainingsauswertung_${saison.replace('/', '-')}_${{ vor: 'vor-der-Runde', waehrend: 'waehrend-der-Runde', gesamt: 'gesamt' }[phase]}_${dateiDatum()}.pdf`);
 }
 
 async function trainingStatistik() {
@@ -1781,97 +1775,22 @@ async function spiele() {
   bindeSaison(spiele);
   bindeDoch(spiele);
   bindePdf('pdfAufst', async () => {
-    const tagSp = spListe.filter(x => x.spieltag === st);
-    const datum = tagSp.map(x => x.anpfiff).filter(Boolean).sort()[0];
-    const doc = await neuesPdf(`Aufstellung Spieltag ${st}`, `${VEREIN} · Saison ${sw.saison}${datum ? ' · Wochenende ' + fDatum(datum) : ''}`);
-    const WEISS = [255, 255, 255];
-    const logos = {};
-    for (const s of [null, ...tagSp]) { const pf = s ? gegnerLogo(s.gegner) : 'icons/icon-192.png'; if (pf) try { logos[s?.id ?? 'wir'] = await bild(pf); } catch { /* ohne Logo */ } }
-    // Zelle mit Rahmen und Text
-    const zelle = (x, y, w, h, text = '', o = {}) => {
-      if (o.fill) { doc.setFillColor(...o.fill); doc.rect(x, y, w, h, 'F'); }
-      doc.setDrawColor(...LINIE); doc.setLineWidth(0.25); doc.rect(x, y, w, h);
-      if (text === '' || text == null) return;
-      doc.setFont('helvetica', o.bold ? 'bold' : 'normal'); doc.setFontSize(o.size ?? 9);
-      // passen: Schrift verkleinern, bis der Text in eine Zeile passt (Namen nie umbrechen)
-      if (o.passen) { let g = o.size ?? 9; while (g > 6.5 && doc.getTextWidth(String(text)) > w - 3) doc.setFontSize(g -= 0.5); o = { ...o, size: g }; }
-      doc.setTextColor(...(o.color ?? NAVY));
-      const zeilen = o.passen && doc.getTextWidth(String(text)) <= w - 3 ? [String(text)] : doc.splitTextToSize(String(text), w - 2);
-      const lh = (o.size ?? 9) * 0.40;
-      const ty = y + h / 2 - (zeilen.length - 1) * lh / 2 + (o.size ?? 9) * 0.13;
-      const tx = o.align === 'left' ? x + 1.5 : o.align === 'right' ? x + w - 1.5 : x + w / 2;
-      doc.text(zeilen, tx, ty, { align: o.align ?? 'center', lineHeightFactor: 1.15 });
-      doc.setTextColor(0);
+    const tagSp = spListe.filter(x => x.spieltag === st), logos = {};
+    await Promise.all([null, ...tagSp].map(async s => { const pf = s ? gegnerLogo(s.gegner) : 'icons/icon-192.png'; if (pf) try { logos[s?.id ?? 'wir'] = await bild(pf, !!s); } catch { /* ohne Logo */ } }));
+    const karte = m => {
+      const s = tagSp.find(x => x.mannschaft === m), kopfz = { name: MANNSCHAFTEN[m], nr: m }; if (!s) return kopfz;
+      const o = ort(s.spielort_id), leute = auf.filter(a => a.spiel_id === s.id).sort((a, b) => a.position - b.position), faehrt = new Set(fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id));
+      const zeile = (nr, a) => ({ nr, name: a ? name(person(a.profile_id)) : '', info: a ? [a.notiz, faehrt.has(a.profile_id) ? 'Fahrer' : ''].filter(Boolean).join(', ') : '' });
+      const stamm = Math.max(m === 3 ? 4 : 6, ...leute.filter(a => a.position < 7).map(a => a.position)), ersatz = leute.filter(a => a.position >= 7);   // Mixed 2 spielt mit 4 Spielern
+      const da = s.anpfiff && ankunft(s.anpfiff), los = s.anpfiff && o && abfahrt(s.anpfiff, o.minuten_einfach);
+      return { ...kopfz, heim: s.heim, gegner: s.gegner, logos: { wir: logos.wir, sie: logos[s.id] }, zeit: s.anpfiff ? fZeit(s.anpfiff) : '', tag: s.anpfiff ? `${wochentag(s.anpfiff).slice(0, 2)}, ${tagMonat(s.anpfiff)}` : '', hinweis: s.hinweis,
+        zeiten: !s.anpfiff ? [] : s.heim ? [[fZeit(da), 'Treffpunkt Kegelstüble']] : [...(los ? [[fZeit(los), 'Abfahrt Hansjakob-Halle']] : []), [fZeit(da), 'Ankunft']],
+        ort: [o?.name, o?.adresse, o && !s.heim ? `${zahl1(o.km_einfach * 2)} km hin und zurück, einfache Fahrt ${o.minuten_einfach} Minuten` : ''],
+        leute: [...Array.from({ length: stamm }, (_, i) => zeile(i + 1, leute.find(a => a.position === i + 1))), zeile('Ersatz', ersatz[0]), zeile('Ersatz', ersatz[1])] };
     };
-    const nn = id => { const p = person(id); return p ? `${p.nachname} ${p.vorname}` : '?'; };
-    const block = (m, x, y, w) => {
-      const s = tagSp.find(t => t.mannschaft === m);
-      const c1 = 16, c3 = w * 0.36, c2 = w - c1 - c3;
-      let yy = y;
-      // Band mit Mannschaft und Heimspiel/Auswärts, darunter die Paarung wie in der App
-      doc.setFillColor(...NAVY); doc.rect(x, yy, w, 9, 'F');
-      titel(doc, `Mannschaft ${m} · ${MANNSCHAFTEN[m]}`, x + 3, yy + 6.6, { size: 14, farbe: WEISS, max: w - 32 });
-      doc.setFillColor(...(s?.heim ? BLAU : GRAU)); doc.roundedRect(x + w - 25, yy + 2, 22.5, 5, 1, 1, 'F');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...WEISS); doc.text(!s ? 'SPIELFREI' : s.heim ? 'HEIMSPIEL' : 'AUSWÄRTS', x + w - 13.75, yy + 5.45, { align: 'center' }); yy += 9;
-      if (!s) return;
-      const o = ort(s.spielort_id), m1 = 30, mb = w - 2 * m1;
-      doc.setDrawColor(...LINIE); doc.setLineWidth(0.25); doc.rect(x, yy, w, 20);
-      const seite = (sx, text, logo) => {
-        if (logo) doc.addImage(logo, 'PNG', sx + m1 / 2 - 5, yy + 1.2, 10, 10);
-        doc.setFont(doc.__titel ?? 'helvetica', doc.__titel ? 'normal' : 'bold'); doc.setFontSize(8.5);
-        const z = doc.splitTextToSize(text.toUpperCase().replace(/\//g, '/ '), m1 - 4).slice(0, 2);
-        z.forEach((t, i) => titel(doc, t, sx + m1 / 2, (logo ? yy + 14.8 : yy + (z.length > 1 ? 9.5 : 11.3)) + i * 3.7, { size: 8.5, align: 'center' }));
-      };
-      const wir = [VEREIN, logos.wir], sie = [s.gegner, logos[s.id]];
-      seite(x, ...(s.heim ? wir : sie)); seite(x + w - m1, ...(s.heim ? sie : wir));
-      doc.setFillColor(...NAVY); doc.roundedRect(x + m1, yy + 2, mb, 16, 2, 2, 'F');
-      titel(doc, s.anpfiff ? fZeit(s.anpfiff) : '–', x + w / 2, yy + 11, { size: 23, farbe: WEISS, align: 'center' });
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...WEISS); doc.text(s.anpfiff ? tagText(s.anpfiff).toUpperCase() : '', x + w / 2, yy + 15.6, { align: 'center' }); yy += 20;
-      zelle(x, yy, c1, 4.5, 'Nr.', { size: 6.5, color: GRAU }); zelle(x + c1, yy, c2, 4.5, 'Name', { size: 6.5, color: GRAU }); zelle(x + c1 + c2, yy, c3, 4.5, 'Info', { size: 6.5, color: GRAU }); yy += 4.5;
-      const leute = auf.filter(a => a.spiel_id === s.id);
-      const fahrerIds = new Set(fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id));
-      const info = a => [a.notiz, fahrerIds.has(a.profile_id) ? 'Fahrer' : ''].filter(Boolean).join(' · ');
-      const anzahl = m === 3 ? 4 : 6;   // Mixed 2 spielt mit 4 Spielern
-      for (let p = 1; p <= 6; p++) {
-        const a = leute.find(l => l.position === p), fill = p % 2 === 0 ? HELL : null;
-        zelle(x, yy, c1, 6.3, p <= anzahl ? p : '', { bold: true, size: 13, fill });
-        zelle(x + c1, yy, c2, 6.3, a ? nn(a.profile_id) : '', { bold: true, size: 11, align: 'left', fill, passen: true });
-        zelle(x + c1 + c2, yy, c3, 6.3, a ? info(a) : '', { size: 8.5, fill, passen: true }); yy += 6.3;
-      }
-      const ersatz = leute.filter(l => l.position >= 7).sort((a, b) => a.position - b.position);
-      for (let i = 0; i < 2; i++) {
-        const a = ersatz[i];
-        zelle(x, yy, c1, 8, 'Ersatz', { bold: true, size: 9.5 });
-        zelle(x + c1, yy, c2, 8, a ? nn(a.profile_id) : '', { bold: true, size: 11, align: 'left', passen: true });
-        zelle(x + c1 + c2, yy, c3, 8, a ? info(a) : '', { size: 8.5, passen: true }); yy += 8;
-      }
-      const zeitfeld = t => { zelle(x + c1 + c2, yy, c3, 6.5, '', { fill: NAVY }); if (t) titel(doc, t, x + c1 + c2 + c3 / 2, yy + 5, { size: 13, farbe: WEISS, align: 'center' }); };
-      if (s.heim) {
-        zelle(x, yy, c1 + c2, 6.5, 'Treffpunkt Kegelstüble:', { size: 12, align: 'right' });
-        zeitfeld(s.anpfiff ? fZeit(ankunft(s.anpfiff)) : ''); yy += 6.5;
-        zelle(x, yy, w, 6, `Heimspiel${o?.name ? ' · ' + o.name : ''}`, { size: 8 }); yy += 6;
-        if (o?.adresse) zelle(x, yy, w, 7, o.adresse, { size: 7.5 });
-        return;
-      }
-      zelle(x, yy, c1 + c2, 6.5, 'Treffpunkt / Abfahrt Halle:', { size: 12, align: 'right' });
-      zeitfeld(o && s.anpfiff ? fZeit(abfahrt(s.anpfiff, o.minuten_einfach)) : ''); yy += 6.5;
-      // KM-Zeile ohne innere Linien wie im Vorbild
-      doc.setDrawColor(...LINIE); doc.rect(x, yy, w, 9); doc.setTextColor(...NAVY);
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('KM', x + 1.5, yy + 6);
-      doc.setFontSize(16); doc.text(o ? `${(o.km_einfach * 2).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km` : '–', x + c1 + c2 / 2, yy + 6.5, { align: 'center' });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5);
-      doc.text(doc.splitTextToSize(o?.name ?? '', c3 - 2), x + c1 + c2 + c3 / 2, yy + (o?.name && o.name.length > 28 ? 3.8 : 5.5), { align: 'center' }); yy += 9;
-      zelle(x, yy, c1 + c2, 5.5, 'Ankunft (1 Std. vor Spielbeginn):', { size: 7.5, align: 'left' });
-      zelle(x + c1 + c2, yy, c3, 5.5, s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '', { size: 7.5 }); yy += 5.5;
-      zelle(x, yy, c1 + c2, 5.5, 'Fahrtzeit einfach:', { size: 7.5, align: 'left' });
-      zelle(x + c1 + c2, yy, c3, 5.5, o ? `${o.minuten_einfach} Min` : '', { size: 7.5 }); yy += 5.5;
-      zelle(x, yy, w, 7, o?.adresse ?? '', { size: 7.5 });
-    };
-    const w = 92, links = 10, rechts = 210 - 10 - w;
-    block(1, links, 33, w);
-    block(3, rechts, 33, w);
-    block(2, links, 160, w);
-    speichern(doc, `Aufstellung_Spieltag-${st}_${sw.saison.replace('/', '-')}.pdf`);
+    const karten = [1, 2, 3].map(karte), jahr = spieltage.at(-1)?.slice(0, 4) ?? '';
+    await pdf({ titel: `Aufstellung Spieltag ${st}`, unter: saisonZeile(sw.saison), rechts: `${tageText(spieltage)} ${jahr}`.trim(), datei: `Aufstellung_Spieltag-${st}_${sw.saison.replace('/', '-')}.pdf` },
+      doc => aufstellung(doc, karten));
   });
   // Absagen gehen nur mit Grund (Formular); zusagen nimmt eine Absage zurück. Wer kein App-Konto hat, bekommt ein ausdrückliches „ja“.
   const melde = async (pid, status) => {
@@ -2405,24 +2324,14 @@ async function schnitt() {
       try { localStorage.setItem('skc-schnitt', S.sub.schnittAlle ? 'alle' : 'kompakt'); } catch { /* ohne Speicher */ }
       schnitt();
     });
-    bindePdf('pdfSchnitt', async () => {
-      const doc = await neuesPdf(`Schnittliste ${sw.saison}`, `Stand nach Spieltag ${letzter || '–'} · Ausgewechselte Spiele zählen nicht zum Schnitt`, true);
-      const t = s => s.spiele ? [s.spiele, pdfZahl(s.volle), pdfZahl(s.abr), pdfZahl(s.fw), pdfZahl(s.ges)] : [0, '', '', '', ''];
-      const trend = d => d === 'neu' ? 'neu' : !d ? '' : d > 0 ? `+${d}` : `${d}`;
-      tabelle(doc, {
-        head: [[{ content: 'Pl.', rowSpan: 2 }, { content: 'Name', rowSpan: 2 }, { content: '±', rowSpan: 2 }, { content: 'M.', rowSpan: 2 },
-          { content: 'Heim', colSpan: 5 }, { content: 'Auswärts', colSpan: 5 }, { content: 'Gesamt', colSpan: 5 },
-          { content: 'Vorspr.', rowSpan: 2 }],
-          ['Sp.', 'Voll', 'Abr.', 'F', 'Ges.', 'Sp.', 'Voll', 'Abr.', 'F', 'Ges.', 'Sp.', 'Voll', 'Abr.', 'F', 'Ges.']],
-        body: liste.zeilen.map(r => [r.platz, r.name, trend(r.platzDelta), r.mannschaft ?? '', ...t(r.heim), ...t(r.auswaerts), ...t(r.gesamt), r.vorsprung == null ? '' : '+' + pdfZahl(r.vorsprung)]),
-        styles: { fontSize: 7.5, cellPadding: 1.2, halign: 'right' },
-        columnStyles: { 1: { halign: 'left', fontStyle: 'bold' }, 0: { halign: 'center' }, 2: { halign: 'left', fontStyle: 'bold' }, 3: { halign: 'center' }, 18: { fontStyle: 'bold' } },
-        didParseCell: d => { if (d.section === 'body' && d.column.index === 2) { const v = String(d.cell.raw); if (v.startsWith('+')) d.cell.styles.textColor = [30, 130, 60]; else if (v.startsWith('-')) d.cell.styles.textColor = [200, 40, 40]; }
-          if (d.section === 'head' && d.row.index === 0) { if (d.column.index === 4) d.cell.styles.fillColor = BLAU; if (d.column.index === 9) d.cell.styles.fillColor = GRAU; } },
-      });
-      absatz(doc, '±: Plätze gewonnen (+) oder verloren (-) seit dem vorigen Spieltag. Vorspr.: Abstand im Gesamtschnitt zum nächsten Platz. M.: Stammmannschaft (1 = Männer 1, 2 = Mixed 1, 3 = Mixed 2).');
-      speichern(doc, `Schnittliste_${sw.saison.replace('/', '-')}_${dateiDatum()}.pdf`);
-    });
+    bindePdf('pdfSchnitt', () => pdf({ titel: 'Schnittliste', unter: saisonZeile(sw.saison), rechts: `nach Spieltag ${letzter || '–'}`, quer: true, datei: `Schnittliste_${sw.saison.replace('/', '-')}_${dateiDatum()}.pdf` }, doc => {
+      const werte = s => s.spiele ? [s.spiele, pdfZahl(s.volle), pdfZahl(s.abr), pdfZahl(s.fw), pdfZahl(s.ges)] : [0, '', '', '', ''], trend = d => d === 'neu' ? 'neu' : d ? `${d > 0 ? '▲' : '▼'}${Math.abs(d)}` : '';
+      const gruppe = [['Spiele', 10.6], ['Volle', 13], ['Abr.', 13], ['Fehlw.', 11.4], ['Schnitt', 13.5]].map(([kopf, breite]) => ({ kopf, breite, rechts: true })), fett = { ...gruppe[4], fett: true };
+      const spalten = [{ kopf: 'Platz', breite: 10, rechts: true, grau: true }, { kopf: 'Name', fett: true }, { kopf: '', breite: 8, grau: true, klein: true }, { kopf: 'Mannschaft', breite: 18, grau: true }, ...gruppe, ...gruppe, ...gruppe.slice(0, 4), fett, { kopf: 'Vorsprung', breite: 17, rechts: true, grau: true }];
+      tabelle(doc, { groesse: 8.5, seitlich: 1, spalten, koepfe: [['', '', '', '', ...['Heim', 'Auswärts', 'Gesamt'].map(content => ({ content, colSpan: 5 })), ''], spalten.map(x => x.kopf)],
+        zeilen: liste.zeilen.map(z => [z.platz, schoenerName(z.name), trend(z.platzDelta), MANNSCHAFTEN[z.mannschaft] ?? '', ...werte(z.heim), ...werte(z.auswaerts), ...werte(z.gesamt), z.vorsprung == null ? '' : `+${pdfZahl(z.vorsprung)}`.replace('+0,00', '0,00')]),
+        hinweis: 'Ausgewechselte Spiele zählen nicht zum Schnitt. ▲ und ▼ zeigen die Plätze seit dem vorigen Spieltag. Vorsprung ist der Abstand im Gesamtschnitt zum nächsten Platz.' });
+    }));
   } else {
     const status = await ladeKasse(sw.saison, 'fehlwurf');
     const zeilen = liste.zeilen.map(r => ({ name: r.name, fw: r.fw_euro, wechsel: r.fw_wechsel_euro, summe: r.fw_euro + r.fw_wechsel_euro }))
@@ -2442,18 +2351,14 @@ async function schnitt() {
       knopf.textContent = 'Erinnerung gesendet';
       toast(`Erinnerung an ${mit.length} gesendet`);
     });
-    bindePdf('pdfFw', async () => {
-      const ges = zeilen.reduce((a, r) => a + r.summe, 0), bez = zeilen.filter(r => status.has(r.name)).reduce((a, r) => a + r.summe, 0);
-      const doc = await neuesPdf(`Fehlwurf-Geld ${sw.saison}`, `${euro(geldRegel(sw.saison).fehlwurf)} pro Fehlwurf · Stand nach Spieltag ${letzter || '–'} · zu bezahlen bei der Generalversammlung am Saisonende`);
-      tabelle(doc, {
-        head: [['Name', 'Fehlwürfe €', 'F. Auswechseln €', 'Summe €', 'Bezahlt']],
-        body: zeilen.map(r => [r.name, pdfZahl(r.fw), r.wechsel ? pdfZahl(r.wechsel) : '', pdfZahl(r.summe), status.has(r.name) ? 'ja, ' + new Date(status.get(r.name)).toLocaleDateString('de-DE') : '']),
-        foot: [['Gesamt', '', '', pdfZahl(ges), `offen: ${pdfZahl(ges - bez)} €`]],
-        footStyles: { fillColor: [230, 234, 242], textColor: NAVY, fontStyle: 'bold' },
-        columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right', fontStyle: 'bold' }, 4: { halign: 'center' } },
-      });
-      speichern(doc, `Fehlwurf-Geld_${sw.saison.replace('/', '-')}_${dateiDatum()}.pdf`);
-    });
+    bindePdf('pdfFw', () => pdf({ titel: 'Fehlwurf-Geld', unter: saisonZeile(sw.saison), rechts: `nach Spieltag ${letzter || '–'}`, datei: `Fehlwurf-Geld_${sw.saison.replace('/', '-')}_${dateiDatum()}.pdf` }, doc => {
+      const summe = l => l.reduce((a, z) => a + z.summe, 0), ges = summe(zeilen), bez = summe(zeilen.filter(z => status.has(z.name)));
+      kennzahlen(doc, [[euro(ges), 'zusammen'], [euro(bez), 'bezahlt'], [euro(ges - bez), 'noch offen']]);
+      tabelle(doc, { spalten: [{ kopf: 'Name', fett: true }, { kopf: 'Gewertete Spiele', breite: 34, rechts: true }, { kopf: 'Auswechslungen', breite: 34, rechts: true }, { kopf: 'Betrag', breite: 28, rechts: true, fett: true }, { kopf: 'Bezahlt', breite: 32, rechts: true }],
+        zeilen: zeilen.map(z => [schoenerName(z.name), euro(z.fw), z.wechsel ? euro(z.wechsel) : '–', euro(z.summe), kassenHaken(status, z.name)]),
+        fuss: ['Zusammen', euro(zeilen.reduce((a, z) => a + z.fw, 0)), euro(zeilen.reduce((a, z) => a + z.wechsel, 0)), euro(ges), ''],
+        hinweis: `${euro(geldRegel(sw.saison).fehlwurf)} je Fehlwurf, auch bei Auswechslungen. Bezahlt wird bei der Generalversammlung am Saisonende.` });
+    }));
   }
   fertig();
 }
@@ -3046,6 +2951,7 @@ function verlaufsGrafik(p) {
   <p class="klein legende"><span class="l-punkt heim"></span> Heim <span class="l-punkt ausw"></span> Auswärts <span class="l-linie"></span> Schnitt, unten der Spieltag</p>`;
 }
 
+const spieltagSpanne = l => !l.length ? '' : Math.min(...l) === Math.max(...l) ? `Spieltag ${l[0]}` : `Spieltag ${Math.min(...l)} bis ${Math.max(...l)}`;
 async function fahrgeldAnsicht(kopf, saison) {
   const daten = await ladeSpiele();
   const { orte, fahrten } = daten;
@@ -3064,7 +2970,6 @@ async function fahrgeldAnsicht(kopf, saison) {
   const fahrtenListe = fahrten.map(f => ({ ...f, s: sp.find(x => x.id === f.spiel_id) }))
     .filter(f => f.s && !f.s.heim && f.s.spieltag >= geldAm(f.s.anpfiff).abSpieltag && inRunde(f.s) === runde)
     .sort((a, b) => a.s.spieltag - b.s.spieltag || a.s.mannschaft - b.s.mannschaft);
-  const titel = `Fahrgeld ${RUNDEN[runde]} ${saison}`;
   zeigeFuer('schnitt', 'kasse')(kopf + `
     <div class="umschalter">${Object.entries(RUNDEN).map(([r, t]) => `<button type="button" data-fgrunde="${r}" class="${runde === r ? 'an' : ''}">${t}</button>`).join('')}</div>
     ${zeilen.length ? `${kasseSumme(zeilen, status, saison, `${euro(geldRegel(saison).km)} je km hin und zurück für jeden Fahrer bei Auswärtsspielen. Ausgezahlt wird nach der ${RUNDEN[runde]}.`, '<button type="button" class="btn zweit" id="pdfFahrgeld">Als PDF</button>')}
@@ -3073,27 +2978,20 @@ async function fahrgeldAnsicht(kopf, saison) {
       <p class="ab fussz">Ganze Saison bisher: ${euro(fgSaison)}. Hinrunde ist Spieltag 1 bis 9, Rückrunde ab Spieltag 10, in der Saison ${saison} zählt es ab Spieltag ${geldRegel(saison).abSpieltag}. Fahrer tragen Vorstände und Sportwarte beim jeweiligen Spiel ein.</p>`
       : `<p class="ab leer">In der ${RUNDEN[runde]} sind noch keine Fahrten eingetragen.</p>`}`);
   document.querySelectorAll('[data-fgrunde]').forEach(b => b.onclick = () => { S.sub.fgRunde = b.dataset.fgrunde; schnitt(); });
-  bindePdf('pdfFahrgeld', async () => {
-    const ges = zeilen.reduce((a, r) => a + r.euro, 0), bez = zeilen.filter(r => status.has(r.name)).reduce((a, r) => a + r.euro, 0);
-    const doc = await neuesPdf(titel, `${euro(geldRegel(saison).km)} pro km hin und zurück · Auszahlung nach der ${RUNDEN[runde]}`);
-    ueberschrift(doc, 'Übersicht je Fahrer');
-    tabelle(doc, {
-      head: [['Fahrer', 'Fahrten', 'km', 'Betrag €', 'Ausgezahlt']],
-      body: zeilen.map(r => [r.name, r.fahrten, pdfZahl(r.km), pdfZahl(r.euro), status.has(r.name) ? 'ja, ' + new Date(status.get(r.name)).toLocaleDateString('de-DE') : '']),
-      foot: [['Gesamt', zeilen.reduce((a, r) => a + r.fahrten, 0), pdfZahl(zeilen.reduce((a, r) => a + r.km, 0)), pdfZahl(ges), `offen: ${pdfZahl(ges - bez)} €`]],
-      footStyles: { fillColor: [230, 234, 242], textColor: NAVY, fontStyle: 'bold' },
-      columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'center' }, 2: { halign: 'right' }, 3: { halign: 'right', fontStyle: 'bold' }, 4: { halign: 'center' } },
-    });
-    ueberschrift(doc, 'Alle Fahrten');
-    tabelle(doc, {
-      head: [['Spieltag', 'Datum', 'Mannschaft', 'Spielort', 'Fahrer', 'km', 'Betrag €']],
-      body: fahrtenListe.map(f => { const o = ort(f.s.spielort_id); return [f.s.spieltag, f.s.anpfiff ? new Date(f.s.anpfiff).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }) : '',
-        MANNSCHAFTEN[f.s.mannschaft], o?.name ?? '–', kname(f.profile_id), o ? pdfZahl(o.km_einfach * 2) : '–', o ? pdfZahl(o.km_einfach * 2 * geldAm(f.s.anpfiff).km) : '–']; }),
-      columnStyles: { 0: { halign: 'center' }, 5: { halign: 'right' }, 6: { halign: 'right' } },
-    });
-    absatz(doc, `In der Saison ${saison} zählt das Fahrgeld ab Spieltag ${geldRegel(saison).abSpieltag}. km = einfache Strecke ab Hansjakob-Halle mal 2.`);
-    speichern(doc, `Fahrgeld_${RUNDEN[runde]}_${saison.replace('/', '-')}_${dateiDatum()}.pdf`);
-  });
+  bindePdf('pdfFahrgeld', () => pdf({ titel: `Fahrgeld ${RUNDEN[runde]}`, unter: saisonZeile(saison), rechts: spieltagSpanne(fahrtenListe.map(f => f.s.spieltag)), datei: `Fahrgeld_${RUNDEN[runde]}_${saison.replace('/', '-')}_${dateiDatum()}.pdf` }, doc => {
+    const summe = l => l.reduce((a, z) => a + z.euro, 0), ges = summe(zeilen), bez = summe(zeilen.filter(z => status.has(z.name)));
+    kennzahlen(doc, [[euro(ges), 'zusammen'], [euro(bez), 'ausgezahlt'], [euro(ges - bez), 'noch offen']]);
+    tabelle(doc, { titel: 'Auszahlung je Fahrer', spalten: [{ kopf: 'Fahrer', fett: true }, { kopf: 'Fahrten', breite: 22, rechts: true }, { kopf: 'Kilometer', breite: 32, rechts: true }, { kopf: 'Betrag', breite: 32, rechts: true, fett: true }, { kopf: 'Ausgezahlt', breite: 36, rechts: true }],
+      zeilen: zeilen.map(z => [schoenerName(z.name), z.fahrten, pdfZahl(z.km), euro(z.euro), kassenHaken(status, z.name)]),
+      fuss: ['Zusammen', zeilen.reduce((a, z) => a + z.fahrten, 0), pdfZahl(zeilen.reduce((a, z) => a + z.km, 0)), euro(ges), ''],
+      hinweis: `${euro(geldRegel(saison).km)} je Kilometer für jeden Fahrer, hin und zurück ab Hansjakob-Halle. In der Saison ${saison.replace('/20', '/')} zählt das Fahrgeld ab Spieltag ${geldRegel(saison).abSpieltag}. Ausgezahlt wird nach der ${RUNDEN[runde]}.` });
+    // Ein Spiel je Zeile, mehrere Fahrer stehen zusammen
+    const spiele = [...new Set(fahrtenListe.map(f => f.s))].map(x => ({ x, o: ort(x.spielort_id), wer: fahrtenListe.filter(f => f.s === x).map(f => schoenerName(kname(f.profile_id))) }));
+    const je = z => z.o ? z.o.km_einfach * 2 * geldAm(z.x.anpfiff).km : null;
+    tabelle(doc, { titel: 'Alle Fahrten', spalten: [{ kopf: 'Spieltag', breite: 17, rechts: true, grau: true }, { kopf: 'Datum', breite: 23 }, { kopf: 'Mannschaft', breite: 21 }, { kopf: 'Spielort' }, { kopf: 'Fahrer', breite: 38, fett: true }, { kopf: 'km', breite: 16, rechts: true }, { kopf: 'je Fahrer', breite: 20, rechts: true }, { kopf: 'zusammen', breite: 21, rechts: true, fett: true }], groesse: 9,
+      zeilen: spiele.map(z => [z.x.spieltag, z.x.anpfiff ? new Date(z.x.anpfiff).toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit', year: 'numeric' }) : '', MANNSCHAFTEN[z.x.mannschaft], z.o?.name ?? '–', z.wer.join('\n'), z.o ? pdfZahl(z.o.km_einfach * 2) : '–', z.o ? euro(je(z)) : '–', z.o ? euro(je(z) * z.wer.length) : '–']),
+      fuss: [{ content: 'Zusammen', colSpan: 7 }, euro(spiele.reduce((a, z) => a + (je(z) ?? 0) * z.wer.length, 0))] });
+  }));
 }
 
 let pdfjsLib = null;
@@ -3350,22 +3248,17 @@ const FREI = '__frei';
 const helferName = p => p.profile_id ? name(person(p.profile_id)) : p.name_frei;
 const zeitText = e => e.von ? `${e.von.slice(0, 5)}${e.bis ? '–' + e.bis.slice(0, 5) : ''} Uhr` : '';
 
-async function einsatzPdf(einsaetze, pers, titel, datei) {
-  const doc = await neuesPdf(titel, `${VEREIN}`);
-  for (const e of einsaetze) {
-    ueberschrift(doc, `${e.titel} · ${fDatum(e.datum + 'T12:00:00Z')}${e.von ? ' · ' + zeitText(e) : ''}`);
-    if (e.ort || e.beschreibung) absatz(doc, [e.ort ? 'Ort: ' + e.ort : '', e.beschreibung].filter(Boolean).join('\n'));
-    const leute = pers.filter(p => p.einsatz_id === e.id);
-    const leer = Math.max(3, 8 - leute.length);
-    tabelle(doc, {
-      head: [['Nr.', 'Name', 'Aufgabe']],
-      body: [...leute.map((p, i) => [i + 1, helferName(p) + (p.profile_id ? '' : ' (Helfer)'), p.aufgabe || '']),
-             ...Array.from({ length: leer }, (_, i) => [leute.length + i + 1, '', ''])],
-      styles: { fontSize: 10, cellPadding: 2.6, minCellHeight: 9 },
-      columnStyles: { 0: { cellWidth: 12, halign: 'center' }, 1: { cellWidth: 85 } },
-    });
-  }
-  speichern(doc, datei);
+// Ein Einsatz oder alle anstehenden als PDF, mit freien Zeilen zum Nachtragen von Hand
+function einsatzPdf(einsaetze, pers, datei) {
+  const tagE = e => isoTag(e.datum), einer = einsaetze.length === 1 ? einsaetze[0] : null;
+  return pdf({ titel: einer ? einer.titel : 'Arbeitseinsätze', unter: einer ? 'Arbeitseinsatz' : '', rechts: einer ? tagText(tagE(einer)) : '', datei }, doc => einsaetze.forEach(e => {
+    const leute = pers.filter(p => p.einsatz_id === e.id), zeilen = Math.max(leute.length + 3, 8);
+    platz(doc, Math.min(28 + (e.ort ? 7 : 0) + (e.beschreibung ? 9 + e.beschreibung.length / 20 : 0) + zeilen * 9.5, 235));   // Kopf und Liste bleiben zusammen
+    if (!einer) ueberschrift(doc, e.titel);
+    angaben(doc, [['Wann', [tagLang(tagE(e)), zeitText(e)].filter(Boolean).join(', ')], ['Ort', e.ort]], e.beschreibung);
+    tabelle(doc, { groesse: 11, hoch: 9.5, spalten: [{ kopf: 'Nr.', breite: 13, rechts: true, grau: true }, { kopf: 'Name', breite: 80, fett: true }, { kopf: 'Aufgabe' }],
+      zeilen: Array.from({ length: zeilen }, (_, i) => { const p = leute[i]; return [i + 1, p ? helferName(p) + (p.profile_id ? '' : ' (Helfer)') : '', p?.aufgabe ?? '']; }) });
+  }));
 }
 
 // Formularinhalt in den Entwurf übernehmen (damit nichts verloren geht, wenn Zeilen dazukommen)
@@ -3608,9 +3501,9 @@ async function einsatz() {
   });
   document.querySelectorAll('[data-epdf]').forEach(b => bindePdf(b.id = 'epdf' + b.dataset.epdf, () => {
     const e = liste.find(x => x.id === +b.dataset.epdf);
-    return einsatzPdf([e], pers, 'Arbeitseinsatz', `Arbeitseinsatz_${e.titel.replace(/[^\wäöüÄÖÜß-]+/g, '_')}_${e.datum}.pdf`);
+    return einsatzPdf([e], pers, `Arbeitseinsatz_${dateiName(e.titel)}_${e.datum}.pdf`);
   }));
-  bindePdf('pdfEinsaetze', () => einsatzPdf(kommend, pers, 'Arbeitseinsätze', `Arbeitseinsaetze_${dateiDatum()}.pdf`));
+  bindePdf('pdfEinsaetze', () => einsatzPdf(kommend, pers, `Arbeitseinsaetze_${dateiDatum()}.pdf`));
   form?.addEventListener('submit', async ev => {
     ev.preventDefault();
     const d = einsatzEntwurfLesen(form), push = new FormData(form).get('push') === 'on';
@@ -4342,7 +4235,7 @@ async function profilSeite(seite) {
 }
 
 // ---------- Verwaltung (nur Vorstand) ----------
-// ----- Bericht für die Jahreshauptversammlung (PDF) -----
+// ----- Bericht für die Generalversammlung (PDF) -----
 // ----- Saisonwechsel: Checkliste für den Vorstand (automatisch geprüft, wo möglich; sonst abhaken) -----
 async function saisonwechsel() {
   const box = $('#swBox'); if (!box) return;
@@ -4358,7 +4251,7 @@ async function saisonwechsel() {
     ['fehlwurf', `Fehlwurf-Geld ${alte} eingesammelt`, null, 'Kasse → Fehlwurf-Geld, Saison wählen, dann „Alle erinnern“'],
     ['fahrgeld', `Fahrgeld Rückrunde ${alte} ausgezahlt`, null, 'Kasse → Fahrgeld → Rückrunde'],
     ['tippspiel', `Tippspiel-Sieger ${alte} steht fest`, [...S.sieger.values()].some(l => l.includes(alte)) ? 'Sieger ist eingetragen 🏆' : null, 'Wird 3 Tage nach dem letzten Spiel automatisch ermittelt'],
-    ['jhv', `Saisonbericht ${alte} für die Jahreshauptversammlung erstellt`, null, 'Unten: Bericht für die Jahreshauptversammlung'],
+    ['jhv', `Saisonbericht ${alte} für die Generalversammlung erstellt`, null, 'Unten: Bericht für die Generalversammlung'],
     ['sicherung', 'Datensicherung als Excel heruntergeladen und aufbewahrt', null, S.ich.admin ? 'Admin → Datensicherung → Aktuellen Stand als Excel' : 'Unten: Aktuellen Stand als Excel'],
     ['mitglieder', 'Mitglieder geprüft: Aktiv/Passiv, Stammmannschaft, Ämter', null, 'Vorstand → Mitglieder und Ämter'],
     ['training', 'Trainingszeiten und feste Trainingsplätze geprüft', null, 'Zeiten: Admin → Beträge und Regeln. Feste Plätze: beim jeweiligen Mitglied'],
@@ -4396,104 +4289,64 @@ async function jhvBericht(saison) {
     pruef(sb.from('termine').select('*').gte('beginn', von).lte('beginn', bis + 'T23:59:59')).catch(() => []),
   ]);
   const erg = ergRoh.map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum, spieltag: e.spielberichte.spieltag, gegner: e.spielberichte.gegner }));
-  const doc = await neuesPdf(`Saisonbericht ${saison}`, `${VEREIN} · für die Jahreshauptversammlung`);
-  const nn = id => { const p = person(id); return p ? `${p.nachname} ${p.vorname}` : '?'; };
+  const nn = id => name(person(id)), am = iso => tagText(isoTag(iso)), zaehle = l => [...l.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map())].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de'));
 
-  // 1. Mannschaften
-  ueberschrift(doc, '1. Mannschaften');
-  tabelle(doc, {
-    head: [['Mannschaft', 'Liga', 'Spiele', 'S', 'U', 'N', 'MP', 'Ø Holz', 'Platz']],
-    body: [1, 2, 3].map(m => {
-      const b = ber.filter(x => x.mannschaft === m && x.mp_wir != null);
-      const sum = k => b.reduce((a, x) => a + (+x[k] || 0), 0);
-      const mitHolz = b.filter(x => x.holz_wir);
-      const t = tabs.find(x => x.mannschaft === m), wir = t?.daten.tabelle.find(r => istWir(r.team));
-      return [MANNSCHAFTEN[m], t?.liga ?? (b[0]?.liga || '–'), b.length,
-        b.filter(x => +x.mp_wir > +x.mp_gegner).length, b.filter(x => +x.mp_wir === +x.mp_gegner).length, b.filter(x => +x.mp_wir < +x.mp_gegner).length,
-        `${zahl1(sum('mp_wir'))}:${zahl1(sum('mp_gegner'))}`, mitHolz.length ? Math.round(mitHolz.reduce((a, x) => a + x.holz_wir, 0) / mitHolz.length) : '–',
-        wir ? `${wir.pl}. (${wir.gesamt?.tp ?? ''}, nach ST ${t.spieltag})` : '–'];
-    }),
-    columnStyles: { 0: { fontStyle: 'bold' }, 2: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'center' }, 5: { halign: 'center' }, 6: { halign: 'center' }, 7: { halign: 'center' } },
+  // Mannschaften und ihre höchsten Ergebnisse
+  const tabelleVon = m => tabs.find(x => x.mannschaft === m), hoechste = [1, 2, 3].map(m => ber.filter(x => x.mannschaft === m && x.holz_wir).sort((a, b) => b.holz_wir - a.holz_wir)[0]).filter(Boolean);
+  const mannschaften = [1, 2, 3].map(m => {
+    const b = ber.filter(x => x.mannschaft === m && x.mp_wir != null), summe = k => b.reduce((a, x) => a + (+x[k] || 0), 0), mitHolz = b.filter(x => x.holz_wir);
+    const t = tabelleVon(m), wir = t?.daten.tabelle.find(x => istWir(x.team));
+    return [MANNSCHAFTEN[m], t?.liga ?? (b[0]?.liga || '–'), b.length, b.filter(x => +x.mp_wir > +x.mp_gegner).length, b.filter(x => +x.mp_wir === +x.mp_gegner).length, b.filter(x => +x.mp_wir < +x.mp_gegner).length,
+      `${zahl1(summe('mp_wir'))}:${zahl1(summe('mp_gegner'))}`, mitHolz.length ? Math.round(mitHolz.reduce((a, x) => a + x.holz_wir, 0) / mitHolz.length) : '–', wir?.gesamt?.tp ?? '–', wir ? `${wir.pl}.` : '–'];
   });
-  const hoechste = [1, 2, 3].map(m => ber.filter(x => x.mannschaft === m && x.holz_wir).sort((a, b) => b.holz_wir - a.holz_wir)[0]).filter(Boolean);
-  if (hoechste.length) absatz(doc, 'Höchstes Mannschaftsergebnis: ' + hoechste.map(b => `${MANNSCHAFTEN[b.mannschaft]} ${b.holz_wir} Holz ${b.heim ? 'gegen' : 'bei'} ${b.gegner} (${fDatum(b.datum + 'T12:00:00Z')})`).join('; ') + '.');
+  const staende = [...new Set([1, 2, 3].map(m => tabelleVon(m)?.spieltag).filter(Boolean))];
+  const stand = staende.length === 1 ? `Tabellenstand nach Spieltag ${staende[0]}. ` : staende.length ? `Tabellenstand: ${[1, 2, 3].filter(tabelleVon).map(m => `${MANNSCHAFTEN[m]} nach Spieltag ${tabelleVon(m).spieltag}`).join(', ')}. ` : '';
 
-  // 2. Schnittliste
-  const liste = schnittliste(erg, S.mitglieder).zeilen.filter(z => z.gesamt.spiele);
-  ueberschrift(doc, '2. Schnittliste (nur gewertete Spiele)');
-  tabelle(doc, {
-    head: [['Pl.', 'Name', 'M.', 'Spiele', 'Gesamt', 'Heim', 'Auswärts', 'Fehlw. Ø']],
-    body: liste.map((z, i) => [i + 1, z.name, z.mannschaft ? MANNSCHAFTEN[z.mannschaft] : '', z.gesamt.spiele, pdfZahl(z.gesamt.ges),
-      z.heim.spiele ? pdfZahl(z.heim.ges) : '–', z.auswaerts.spiele ? pdfZahl(z.auswaerts.ges) : '–', pdfZahl(z.gesamt.fw)]),
-    columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 3: { halign: 'center' }, 4: { halign: 'right', fontStyle: 'bold' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' } },
-  });
-
-  // 3. Bestleistungen
+  // Schnittliste, beste Ergebnisse, Training, Arbeitseinsätze
+  const wertung = schnittliste(erg, S.mitglieder), liste = wertung.zeilen.filter(z => z.gesamt.spiele), wert = (z, k = 'ges') => z.spiele ? pdfZahl(z[k]) : '–';
   const top = erg.filter(e => e.gewertet).sort((a, b) => b.ges - a.ges).slice(0, 5);
-  if (top.length) {
-    ueberschrift(doc, '3. Beste Einzelergebnisse');
-    tabelle(doc, { head: [['', 'Name', 'Holz', 'Volle', 'Abr.', 'Spiel']],
-      body: top.map((e, i) => [i + 1, e.name, e.ges, e.volle, e.abr, `${MANNSCHAFTEN[e.mannschaft] ?? ''} ${e.heim ? 'gegen' : 'bei'} ${e.gegner}, ${fDatum(e.datum + 'T12:00:00Z')}`]),
-      columnStyles: { 0: { halign: 'center', cellWidth: 8 }, 2: { halign: 'center', fontStyle: 'bold' }, 3: { halign: 'center' }, 4: { halign: 'center' } } });
-  }
+  const abende = new Set(train.map(t => t.datum)).size, helfer = pers.filter(p => eins.some(e => e.id === p.einsatz_id));
 
-  // 4. Training
-  const abende = new Set(train.map(t => t.datum)).size;
-  const proT = new Map(); for (const t of train) proT.set(t.profile_id, (proT.get(t.profile_id) ?? 0) + 1);
-  ueberschrift(doc, '4. Training');
-  absatz(doc, `${abende} Trainingsabende mit zusammen ${train.length} Einträgen über die Trainingsumfrage.`);
-  if (proT.size) tabelle(doc, { head: [['Name', 'Trainings']], body: [...proT.entries()].sort((a, b) => b[1] - a[1]).map(([id, n]) => [nn(id), n]),
-    columnStyles: { 1: { halign: 'center' } } });
+  // Kasse
+  const spSaison = spAlle.filter(x => x.anpfiff && saisonVon(x.anpfiff) === saison), fg = [...fahrgeld(spSaison, fahrten, orte).values()], abgehakt = kasse.filter(k => k.art.startsWith('fehlwurf')).length;
 
-  // 5. Arbeitseinsätze
-  ueberschrift(doc, '5. Arbeitseinsätze');
-  if (eins.length) {
-    const ids = new Set(eins.map(e => e.id)), helfer = pers.filter(p => ids.has(p.einsatz_id));
-    const proE = new Map(); for (const p of helfer) { const n = p.profile_id ? nn(p.profile_id) : `${p.name_frei} (Helfer)`; proE.set(n, (proE.get(n) ?? 0) + 1); }
-    tabelle(doc, { head: [['Datum', 'Einsatz', 'Helfer']], body: eins.sort((a, b) => a.datum.localeCompare(b.datum)).map(e => [fDatum(e.datum + 'T12:00:00Z'), e.titel, helfer.filter(p => p.einsatz_id === e.id).length]),
-      columnStyles: { 2: { halign: 'center' } } });
-    tabelle(doc, { head: [['Name', 'Einsätze']], body: [...proE.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de')), columnStyles: { 1: { halign: 'center' } } });
-  } else absatz(doc, 'Keine Arbeitseinsätze in dieser Saison eingetragen.');
-
-  // 6. Kasse
-  const fwSumme = schnittliste(erg, S.mitglieder).summe;
-  const spSaison = spAlle.filter(x => x.anpfiff && saisonVon(x.anpfiff) === saison);
-  const fg = [...fahrgeld(spSaison, fahrten, orte).values()];
-  const fgSumme = Math.round(fg.reduce((a, p) => a + p.euro, 0) * 100) / 100, fgKm = fg.reduce((a, p) => a + p.km, 0);
-  const erl = art => kasse.filter(k => k.art === art || k.art.startsWith(art)).length;
-  ueberschrift(doc, '6. Kasse');
-  tabelle(doc, { head: [['Posten', 'Betrag', 'Hinweis']], body: [
-    ['Fehlwurf-Geld (Einnahmen)', euro(fwSumme), `${erl('fehlwurf')} Spieler als bezahlt abgehakt`],
-    ['Fahrgeld (Ausgaben)', euro(fgSumme), `${fg.reduce((a, p) => a + p.fahrten, 0)} Fahrten, ${n2(fgKm)} km`],
-  ], columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } } });
-
-  // 7. Tippspiel
-  const spIds = new Map(spSaison.map(x => [x.id, x]));
-  const stand = new Map();
+  // Tippspiel
+  const spIds = new Map(spSaison.map(x => [x.id, x])), punkte = new Map();
   for (const t of tipps) {
     const sp = spIds.get(t.spiel_id); if (!sp) continue;
     const e = ber.find(b => b.mannschaft === sp.mannschaft && b.spieltag === sp.spieltag && b.mp_wir != null); if (!e) continue;
     const p = (+t.wir === +e.mp_wir && +t.gegner === +e.mp_gegner) ? 3 : Math.sign(t.wir - t.gegner) === Math.sign(e.mp_wir - e.mp_gegner) ? 1 : 0;
-    const z = stand.get(t.profile_id) ?? { p: 0, n: 0 }; z.p += p; z.n++; stand.set(t.profile_id, z);
-  }
-  if (stand.size) {
-    ueberschrift(doc, '7. Tippspiel');
-    tabelle(doc, { head: [['Pl.', 'Name', 'Punkte', 'Tipps']], body: [...stand.entries()].sort((a, b) => b[1].p - a[1].p).slice(0, 10).map(([id, z], i) => [i + 1, nn(id), z.p, z.n]),
-      columnStyles: { 0: { halign: 'center', cellWidth: 10 }, 2: { halign: 'center', fontStyle: 'bold' }, 3: { halign: 'center' } } });
+    const z = punkte.get(t.profile_id) ?? { p: 0, n: 0 }; z.p += p; z.n++; punkte.set(t.profile_id, z);
   }
 
-  // 8. Jubilare (runde Vereinsjubiläen im Zeitraum der Saison) und Vereinstermine
-  const jubilare = S.mitglieder.filter(p => p.eintritt).map(p => {
-    const md = p.eintritt.slice(5), jahr = md >= '07-01' ? y1 : y2, jahre = jahr - +p.eintritt.slice(0, 4);
-    return { p, jahre, datum: `${jahr}-${md}` };
-  }).filter(j => JUBILAEEN.includes(j.jahre)).sort((a, b) => b.jahre - a.jahre || a.p.nachname.localeCompare(b.p.nachname, 'de'));
-  ueberschrift(doc, `${stand.size ? 8 : 7}. Jubilare und Termine`);
-  if (jubilare.length) tabelle(doc, { head: [['Name', 'Jahre im Verein', 'Mitglied seit']],
-    body: jubilare.map(j => [`${j.p.nachname} ${j.p.vorname}`, j.jahre, fDatum(j.p.eintritt + 'T12:00:00Z')]), columnStyles: { 1: { halign: 'center', fontStyle: 'bold' } } });
-  else absatz(doc, 'Keine runden Vereinsjubiläen in dieser Saison (Eintrittsdaten laut App).');
-  if (termine.length) absatz(doc, 'Vereinstermine: ' + termine.sort((a, b) => a.beginn.localeCompare(b.beginn)).map(t => `${t.titel} (${fDatum(t.beginn)})`).join(', ') + '.');
-  absatz(doc, 'Alle Zahlen aus der Vereins-App; Spiele zählen nur, wenn der Spielbericht hochgeladen wurde. Platzierungen laut zuletzt hochgeladener Tabelle.');
-  speichern(doc, `Saisonbericht_${saison.replace('/', '-')}_${dateiDatum()}.pdf`);
+  // Jubilare: runde Vereinsjubiläen im Zeitraum der Saison
+  const jubilare = S.mitglieder.filter(p => p.eintritt).map(p => ({ p, jahre: (p.eintritt.slice(5) >= '07-01' ? y1 : y2) - +p.eintritt.slice(0, 4) }))
+    .filter(j => JUBILAEEN.includes(j.jahre)).sort((a, b) => b.jahre - a.jahre || a.p.nachname.localeCompare(b.p.nachname, 'de'));
+
+  await pdf({ titel: 'Saisonbericht', unter: saisonZeile(saison), rechts: 'Generalversammlung', datei: `Saisonbericht_${saison.replace('/', '-')}_${dateiDatum()}.pdf` }, doc => {
+    let nr = 0; const kapitel = t => `${++nr}. ${t}`, ohne = (t, satz) => { ueberschrift(doc, kapitel(t)); absatz(doc, satz); }, zahlen = l => l.map(([kopf, breite]) => ({ kopf, breite, rechts: true })), platzNr = { kopf: 'Platz', breite: 14, rechts: true, grau: true };
+    tabelle(doc, { titel: kapitel('Mannschaften'), spalten: [{ kopf: 'Mannschaft', breite: 23, fett: true }, { kopf: 'Liga' }, ...zahlen([['Spiele', 15], ['Siege', 14], ['Remis', 14], ['Niederl.', 17], ['Mannschafts-\npunkte', 25], ['Ø Holz', 16], ['Tabellen-\npunkte', 19]]), { kopf: 'Platz', breite: 13, rechts: true, fett: true }], zeilen: mannschaften,
+      hinweis: `${stand}Alle Zahlen in diesem Bericht stammen aus der Vereins-App. Spiele zählen nur, wenn der Spielbericht hochgeladen ist.` });
+    tabelle(doc, { titel: kapitel('Schnittliste'), rechts: 'nur gewertete Spiele', spalten: [platzNr, { kopf: 'Name', fett: true }, { kopf: 'Mannschaft', breite: 26 }, ...zahlen([['Spiele', 16], ['Fehlwürfe', 21], ['Heim', 20], ['Auswärts', 20]]), { kopf: 'Gesamt', breite: 20, rechts: true, fett: true }],
+      zeilen: liste.map((z, i) => [i + 1, schoenerName(z.name), MANNSCHAFTEN[z.mannschaft] ?? '', z.gesamt.spiele, wert(z.gesamt, 'fw'), wert(z.heim), wert(z.auswaerts), wert(z.gesamt)]) });
+    if (top.length) tabelle(doc, { titel: kapitel('Beste Ergebnisse'), groesse: 9, spalten: [platzNr, { kopf: 'Name', breite: 37, fett: true }, { kopf: 'Mannschaft', breite: 21 }, { kopf: 'Spiel' }, { kopf: 'Datum', breite: 27 }, ...zahlen([['Volle', 13], ['Abräumen', 19]]), { kopf: 'Holz', breite: 12, rechts: true, fett: true }],
+      zeilen: top.map((e, i) => [i + 1, schoenerName(e.name), MANNSCHAFTEN[e.mannschaft] ?? '', `${e.heim ? 'gegen' : 'bei'} ${e.gegner}`, am(e.datum), e.volle, e.abr, e.ges]) });
+    if (hoechste.length) tabelle(doc, { titel: 'Höchstes Ergebnis je Mannschaft', spalten: [{ breite: 23, fett: true }, { breite: 24, fett: true }, {}, { breite: 34, rechts: true, grau: true }], zeilen: hoechste.map(b => [MANNSCHAFTEN[b.mannschaft], `${b.holz_wir} Holz`, `${b.heim ? 'gegen' : 'bei'} ${b.gegner}`, am(b.datum)]) });
+    if (train.length) namensliste(doc, { titel: kapitel('Training'), rechts: `${abende} ${abende === 1 ? 'Trainingsabend' : 'Trainingsabende'}, ${train.length} Teilnahmen laut Umfrage`, eintraege: zaehle(train.map(t => nn(t.profile_id))) });
+    else ohne('Training', 'In dieser Saison hat sich noch niemand zum Training eingetragen.');
+    if (eins.length) {
+      tabelle(doc, { titel: kapitel('Arbeitseinsätze'), spalten: [{ kopf: 'Datum', breite: 30 }, { kopf: 'Einsatz', fett: true }, { kopf: 'Helfer', breite: 20, rechts: true }], zeilen: eins.slice().sort((a, b) => a.datum.localeCompare(b.datum)).map(e => [am(e.datum), e.titel, helfer.filter(p => p.einsatz_id === e.id).length]) });
+      if (helfer.length) namensliste(doc, { titel: 'Einsätze je Helfer', eintraege: zaehle(helfer.map(p => p.profile_id ? nn(p.profile_id) : `${p.name_frei} (Helfer)`)) });
+    } else ohne('Arbeitseinsätze', 'In dieser Saison sind keine Arbeitseinsätze eingetragen.');
+    tabelle(doc, { titel: kapitel('Kasse'), spalten: [{ kopf: 'Posten', breite: 60, fett: true }, { kopf: 'Grundlage' }, { kopf: 'Betrag', breite: 32, rechts: true, fett: true }], zeilen: [
+      ['Fehlwurf-Geld, Einnahmen', `${abgehakt} Spieler als bezahlt abgehakt`, euro(wertung.summe)],
+      ['Fahrgeld, Ausgaben', `${fg.reduce((a, p) => a + p.fahrten, 0)} Fahrten, ${n2(fg.reduce((a, p) => a + p.km, 0))} km`, euro(Math.round(fg.reduce((a, p) => a + p.euro, 0) * 100) / 100)]] });
+    if (punkte.size) namensliste(doc, { titel: kapitel('Tippspiel'), rechts: punkte.size > 10 ? 'die besten zehn' : '', spalten: 2, wert: 40,
+      eintraege: [...punkte].sort((a, b) => b[1].p - a[1].p).slice(0, 10).map(([id, z], i) => [`${i + 1}. ${nn(id)}`, `${z.p} ${z.p === 1 ? 'Punkt' : 'Punkte'} aus ${z.n} ${z.n === 1 ? 'Tipp' : 'Tipps'}`]) });
+    if (jubilare.length) tabelle(doc, { titel: kapitel('Jubilare'), spalten: [{ kopf: 'Name', fett: true }, { kopf: 'Mitglied seit', breite: 34 }, { kopf: 'Jahre im Verein', breite: 34, rechts: true, fett: true }], zeilen: jubilare.map(j => [name(j.p), am(j.p.eintritt), j.jahre]) });
+    else ohne('Jubilare', 'Keine runden Vereinsjubiläen in dieser Saison, laut Eintrittsdaten in der App.');
+    if (termine.length) tabelle(doc, { titel: kapitel('Vereinstermine'), spalten: [{ kopf: 'Datum', breite: 30 }, { kopf: 'Termin', fett: true }, { kopf: 'Ort', breite: 60 }], zeilen: termine.slice().sort((a, b) => a.beginn.localeCompare(b.beginn)).map(t => [tagText(t.beginn), t.titel, t.ort]) });
+  });
 }
 
 // ----- Bausteine für Verwaltung (Amtsträger) und Admin-Tab -----
@@ -4880,7 +4733,7 @@ async function verwaltung() {
       <button class="btn" id="csvImport">Importieren</button></details>` : ''}
     <div id="swBox"></div>
     ${S.ich.admin ? '' : fehlerHtml(fehler) + sicherungHtml()}
-    <div class="karte"><h3>Bericht für die Jahreshauptversammlung</h3>
+    <div class="karte"><h3>Bericht für die Generalversammlung</h3>
       <p class="klein">PDF mit allem Wichtigen einer Saison: Bilanz und Tabellenplatz jeder Mannschaft, Schnittliste, Bestleistungen, Trainingsbeteiligung, Arbeitseinsätze, Kasse, Tippspiel und Jubilare.</p>
       <label>Saison<select id="jhvSaison">${[0, 1, 2].map(i => saisonVon(new Date(Date.now() - i * 365 * 864e5))).map(x => `<option>${x}</option>`).join('')}</select></label>
       ${pdfKnopf('jhvPdf')}</div>

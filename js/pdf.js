@@ -1,95 +1,238 @@
-// PDF-Export mit jsPDF und jsPDF-AutoTable (werden erst beim ersten Export geladen)
-const JSPDF_URL = new URL('./vendor/jspdf.umd.min.js', import.meta.url).href;   // Version 2.5.2, siehe js/vendor/README.md
-const AUTOTABLE_URL = new URL('./vendor/jspdf.plugin.autotable.min.js', import.meta.url).href;   // Version 3.8.4
-// Farben und Titelschrift wie in der App (js/design.js, css/app.css)
-export const NAVY = [10, 31, 68], BLAU = [21, 70, 216], ORANGE = [255, 106, 19], GRAU = [91, 100, 114], HELL = [242, 244, 247], LINIE = [205, 211, 221];
+// PDF-Export mit jsPDF 2.5.2 und jsPDF-AutoTable 3.8.4 (js/vendor/README.md), beide werden erst beim ersten Export geladen.
+// Gestaltung wie die App und die Beitragsgrafiken: dunkler Kopf mit orangem Titelbalken, darunter ruhige Listen mit waagrechten Linien.
+const hier = pfad => new URL(pfad, import.meta.url).href;
+const SKRIPTE = [hier('./vendor/jspdf.umd.min.js'), hier('./vendor/jspdf.plugin.autotable.min.js')];
+const SCHRIFTEN = [['Anton', 'normal', hier('../css/fonts/anton.ttf')], ['Inter', 'normal', hier('../css/fonts/inter-400.ttf')], ['Inter', 'bold', hier('../css/fonts/inter-700.ttf')]];
+const NAVY = [10, 31, 68], BLAU = [21, 70, 216], ORANGE = [255, 106, 19], GRAU = [91, 100, 114], HELL = [242, 244, 247], LINIE = [200, 206, 217], AUFNAVY = [207, 216, 232], WEISS = [255, 255, 255];
+const RAND = 10, OBEN = 41, OBEN2 = 20, UNTEN = 16;   // mm: Seitenrand, Beginn auf Seite 1 und auf Folgeseiten, Platz für die Fußzeile
+export const KASTEN = '☐';   // Tabellenzelle mit einem Kästchen zum Abhaken auf Papier
 let geladen = null;
 
-function ladeSkript(src) {
-  return new Promise((ok, fehler) => {
-    const s = document.createElement('script');
-    s.src = src; s.onload = ok; s.onerror = () => fehler(new Error('PDF-Werkzeug konnte nicht geladen werden. Bitte die App einmal mit Netz öffnen.'));
-    document.head.append(s);
-  });
-}
-
-// Bild als PNG (jsPDF kann kein WebP)
-export async function bild(pfad) {
-  const b = new Image(); b.src = pfad; await b.decode();
-  const c = document.createElement('canvas'); c.width = b.naturalWidth; c.height = b.naturalHeight;
-  c.getContext('2d').drawImage(b, 0, 0); return c.toDataURL('image/png');
-}
+const ladeSkript = src => new Promise((ok, fehler) => {
+  const s = document.createElement('script');
+  s.src = src; s.onload = ok; s.onerror = fehler; document.head.append(s);
+});
 async function base64(pfad) {
-  const b = new Uint8Array(await (await fetch(pfad)).arrayBuffer()); let t = '';
+  const a = await fetch(pfad); if (!a.ok) throw new Error(pfad);
+  const b = new Uint8Array(await a.arrayBuffer()); let t = '';
   for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192));
   return btoa(t);
 }
-// Titelschrift Anton in Großbuchstaben; max: Schrift verkleinern, bis der Text in diese Breite (mm) passt
-export function titel(doc, text, x, y, { size = 12, farbe = NAVY, max = 0, align = 'left' } = {}) {
-  const t = String(text).toUpperCase();
-  doc.setFont(doc.__titel ?? 'helvetica', doc.__titel ? 'normal' : 'bold'); doc.setFontSize(size);
-  while (max && size > 6 && doc.getTextWidth(t) > max) doc.setFontSize(size -= 0.5);
-  doc.setTextColor(...farbe); doc.text(t, x, y, { align });
-  doc.setFont('helvetica', 'normal'); doc.setTextColor(0);
+// Bild als PNG (jsPDF kann kein WebP); 220 Punkte reichen für den Druck und halten die Datei klein. Gegnerlogos stehen wie im Beitrag auf einem weißen Kreis.
+export async function bild(pfad, kreis = false) {
+  const b = new Image(); b.src = pfad; await b.decode();
+  const n = Math.min(220, Math.max(b.naturalWidth, b.naturalHeight)), f = n * (kreis ? 0.94 : 1) / Math.max(b.naturalWidth, b.naturalHeight), w = b.naturalWidth * f, h = b.naturalHeight * f;
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = n; g.imageSmoothingQuality = 'high';
+  if (kreis) { g.arc(n / 2, n / 2, n / 2, 0, 7); g.fillStyle = '#fff'; g.fill(); g.clip(); }
+  g.drawImage(b, (n - w) / 2, (n - h) / 2, w, h);
+  return { daten: c.toDataURL('image/png'), name: pfad };
+}
+async function laden() {
+  for (const s of SKRIPTE) await ladeSkript(s);
+  const [logo, ...dateien] = await Promise.all([bild('icons/icon-192.png'), ...SCHRIFTEN.map(s => base64(s[2]))]);
+  return { logo, schriften: SCHRIFTEN.map(([name, stil], i) => [name, stil, dateien[i]]) };
 }
 
-// Neues Dokument: dunkler Kopf mit Logo und Vereinsname, darunter oranger Balken mit dem Titel
-export async function neuesPdf(ueber, untertitel = '', quer = false) {
-  if (!geladen) geladen = (async () => { await ladeSkript(JSPDF_URL); await ladeSkript(AUTOTABLE_URL); })();
-  try { await geladen; } catch (e) { geladen = null; throw e; }
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ orientation: quer ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' }), w = doc.internal.pageSize.getWidth();
-  try { doc.addFileToVFS('anton.ttf', await base64('css/fonts/anton.ttf')); doc.addFont('anton.ttf', 'Anton', 'normal'); doc.__titel = 'Anton'; } catch { /* ohne Titelschrift weiter */ }
-  doc.setFillColor(...NAVY); doc.rect(0, 0, w, 18, 'F'); doc.setFillColor(...ORANGE); doc.rect(0, 18, w, 10, 'F');
-  doc.setFillColor(255, 255, 255); doc.circle(17, 9, 7, 'F');
-  try { doc.addImage(await bild('icons/icon-192.png'), 'PNG', 10, 2, 14, 14); } catch { /* ohne Logo weiter */ }
-  const unter = untertitel.replace(/^SKC Nordrach( · )?/, '');
-  titel(doc, 'SKC Nordrach', 28, unter ? 9.2 : 11.6, { size: 17, farbe: [255, 255, 255] });
-  if (unter) { let g = 9; doc.setFontSize(g); while (g > 6.5 && doc.getTextWidth(unter) > w - 38) doc.setFontSize(g -= 0.5); doc.setTextColor(215, 223, 236); doc.text(unter, 28, 14.2); }
-  titel(doc, ueber, 10, 25.4, { size: 17, farbe: [255, 255, 255], max: w - 20 });
-  doc.__y = 34;
+const breite = doc => doc.internal.pageSize.getWidth(), hoehe = doc => doc.internal.pageSize.getHeight();
+const abstand = doc => 4.4 + 2.1 * doc.__luft;   // Luft zwischen zwei Blöcken, wird mit den Zeilen enger
+const flaeche = (doc, farbe, x, y, b, h, rund = 0) => { doc.setFillColor(...farbe); doc.roundedRect(x, y, b, h, rund, rund, 'F'); };
+const linie = (doc, x1, x2, y, farbe = LINIE, dicke = 0.2) => { doc.setDrawColor(...farbe); doc.setLineWidth(dicke); doc.line(x1, y, x2, y); };
+const setzeBild = (doc, b, x, y, g) => doc.addImage(b.daten, 'PNG', x, y, g, g, b.name, 'FAST');
+// Zeichen ohne Bild in der Schrift (z. B. Emojis) weglassen, sonst stehen leere Kästchen im PDF
+const rein = (doc, t) => {
+  const s = doc.getFont().metadata, alt = String(t ?? '').trim(), neu = [...alt].filter(z => z === '\n' || s.characterToGlyph(z.codePointAt(0))).join('');
+  return neu === alt ? alt : neu.replace(/ {2,}/g, ' ').replace(/ (?=[,.;:!?)])/g, '').trim();
+};
+const schrift = (doc, { size = 10, fett = false, farbe = NAVY } = {}) => { doc.setFont('Inter', fett ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...farbe); };
+// Text setzen; max: Schrift verkleinern, bis er in diese Breite (mm) passt. Gibt die Breite zurück.
+function setze(doc, t, x, y, { size, max = 0, align = 'left' }) {
+  while (max && size > 6 && doc.getTextWidth(t) > max) doc.setFontSize(size -= 0.5);
+  if (t) doc.text(t, x, y, { align });
+  return doc.getTextWidth(t);
+}
+function text(doc, t, x, y, o = {}) { schrift(doc, o); return setze(doc, rein(doc, t), x, y, { size: 10, ...o }); }
+// Titelschrift Anton in Großbuchstaben
+function titel(doc, t, x, y, o = {}) {
+  doc.setFont('Anton', 'normal'); doc.setFontSize(o.size ?? 12); doc.setTextColor(...(o.farbe ?? NAVY));
+  return setze(doc, rein(doc, String(t).toUpperCase()), x, y, { size: 12, ...o });
+}
+const umbruch = (doc, t, b, o) => { schrift(doc, o); return doc.splitTextToSize(rein(doc, t), b); };
+
+function blatt({ titel: ueber, rechts = '', unter = '', quer = false }, { logo, schriften }) {
+  const doc = new window.jspdf.jsPDF({ orientation: quer ? 'landscape' : 'portrait', unit: 'mm', format: 'a4', compress: true }), w = breite(doc);
+  schriften.forEach(([name, stil, daten]) => { doc.addFileToVFS(`${name}-${stil}.ttf`, daten); doc.addFont(`${name}-${stil}.ttf`, name, stil); });
+  doc.setProperties({ title: [ueber, unter].filter(Boolean).join(', '), author: 'SKC Nordrach', creator: 'Vereins-App SKC Nordrach' }); doc.setLanguage('de');
+  flaeche(doc, NAVY, 0, 0, w, 22); flaeche(doc, ORANGE, 0, 22, w, 11);
+  doc.setFillColor(...WEISS); doc.circle(17.2, 11.4, 7.2, 'F'); setzeBild(doc, logo, 10, 4.2, 14.4);
+  titel(doc, 'SKC Nordrach', 28.5, unter ? 12 : 14.4, { size: 19, farbe: WEISS });
+  if (unter) text(doc, unter, 28.5, 17.4, { size: 10, fett: true, farbe: AUFNAVY, max: w - 40 });
+  const r = rechts ? text(doc, rechts, w - RAND, 29, { size: 11.5, fett: true, align: 'right', max: w / 2 }) + 8 : 0;
+  titel(doc, ueber, RAND, 30.7, { size: 20, farbe: WEISS, max: w - 2 * RAND - r });
+  doc.__titel = ueber; doc.__unter = unter; doc.__y = OBEN;
   return doc;
 }
+function neueSeite(doc) { doc.addPage(); doc.__y = OBEN2; }
+export const platz = (doc, mm) => { if (doc.__y + mm > hoehe(doc) - UNTEN) neueSeite(doc); };
 
-// Tabelle unter den bisherigen Inhalt setzen
-export function tabelle(doc, optionen) {
-  doc.autoTable({
-    startY: doc.__y, theme: 'grid', margin: { left: 10, right: 10 },
-    styles: { fontSize: 8.5, cellPadding: 1.6, lineColor: LINIE, textColor: NAVY, lineWidth: 0.2, valign: 'middle' },
-    headStyles: { fillColor: NAVY, textColor: 255, fontStyle: 'bold', halign: 'center' },
-    alternateRowStyles: { fillColor: HELL },
-    ...optionen,
-    ...(optionen.styles ? { styles: { lineColor: LINIE, textColor: NAVY, ...optionen.styles } } : {}),
-  });
-  doc.__y = doc.lastAutoTable.finalY + 6;
-}
-
-export function ueberschrift(doc, text) {
-  doc.__y += 3;
-  if (doc.__y > doc.internal.pageSize.getHeight() - 30) { doc.addPage(); doc.__y = 15; }
-  doc.setFillColor(...ORANGE); doc.rect(10, doc.__y - 4.4, 1.6, 5.2, 'F');
-  titel(doc, text, 13.6, doc.__y, { size: 13, max: doc.internal.pageSize.getWidth() - 24 });
-  doc.__y += 3;
-}
-
-export function absatz(doc, text) {
-  doc.setFontSize(8.5); doc.setTextColor(90);
-  const zeilen = doc.splitTextToSize(text, doc.internal.pageSize.getWidth() - 20);
-  if (doc.__y > 20 && doc.__y + zeilen.length * 4 > doc.internal.pageSize.getHeight() - 14) { doc.addPage(); doc.__y = 15; }
-  doc.text(zeilen, 10, doc.__y + 3); doc.__y += zeilen.length * 4 + 3; doc.setTextColor(0);
-}
-
-// Fußzeile mit Datum und Seitenzahl, dann herunterladen
-export function speichern(doc, dateiname) {
-  const n = doc.getNumberOfPages(), w = doc.internal.pageSize.getWidth(), h = doc.internal.pageSize.getHeight();
-  const stand = new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+// Kopf der Folgeseiten und Fußzeile
+function abschluss(doc) {
+  const n = doc.getNumberOfPages(), w = breite(doc), h = hoehe(doc);
+  const am = new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' }), um = new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
   for (let i = 1; i <= n; i++) {
     doc.setPage(i);
-    if (i > 1) { doc.setFillColor(...NAVY); doc.rect(0, 0, w, 4, 'F'); doc.setFillColor(...ORANGE); doc.rect(0, 4, w, 1.2, 'F'); }
-    doc.setFillColor(...ORANGE); doc.rect(10, h - 11, w - 20, 0.5, 'F');
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...GRAU);
-    doc.text(`SKC Nordrach · erstellt am ${stand} Uhr`, 10, h - 6);
-    doc.text(`Seite ${i} von ${n}`, w - 10, h - 6, { align: 'right' });
+    if (i > 1) {
+      flaeche(doc, NAVY, 0, 0, w, 12); flaeche(doc, ORANGE, 0, 12, w, 1.4);
+      const r = doc.__unter ? text(doc, doc.__unter, w - RAND, 8.6, { size: 9, fett: true, farbe: AUFNAVY, align: 'right' }) + 8 : 0;
+      titel(doc, doc.__titel, RAND, 9, { size: 12, farbe: WEISS, max: w - 2 * RAND - r });
+    }
+    linie(doc, RAND, w - RAND, h - 11.5);
+    text(doc, `SKC Nordrach, erstellt am ${am} um ${um} Uhr`, RAND, h - 7, { size: 8, farbe: GRAU });
+    text(doc, `Seite ${i} von ${n}`, w - RAND, h - 7, { size: 8, farbe: GRAU, align: 'right' });
   }
-  doc.save(dateiname);
+}
+
+// Ein PDF erzeugen und herunterladen. inhalt(doc) zeichnet unter den Kopf. Es läuft mit immer engeren Zeilen, solange das eine Seite spart:
+// So bleibt keine Folgeseite mit zwei Zeilen übrig.
+export async function pdf({ datei, ...kopf }, inhalt) {
+  let mittel;
+  try { mittel = await (geladen ??= laden()); } catch (e) { geladen = null; console.error(e); throw new Error('PDF-Werkzeug konnte nicht geladen werden. Bitte die App einmal mit Netz öffnen.'); }
+  let doc = null;
+  for (const luft of [1.7, 1.45, 1.2, 0.95]) {
+    const neu = blatt(kopf, mittel); neu.__luft = luft; inhalt(neu);
+    if (!doc || neu.getNumberOfPages() < doc.getNumberOfPages()) doc = neu;
+    if (doc.getNumberOfPages() === 1) break;
+  }
+  abschluss(doc); doc.save(datei);
+}
+
+// ----- Bausteine; jeder beginnt bei doc.__y und setzt es ans eigene Ende -----
+export function ueberschrift(doc, t, rechts = '') {
+  platz(doc, 25);
+  const r = rechts ? text(doc, rechts, breite(doc) - RAND, doc.__y + 4, { size: 9.5, farbe: GRAU, align: 'right' }) + 6 : 0;
+  text(doc, t, RAND, doc.__y + 4, { size: 13.5, fett: true, max: breite(doc) - 2 * RAND - r }); doc.__y += 7;
+}
+export function absatz(doc, t) {
+  const z = umbruch(doc, t, breite(doc) - 2 * RAND, { size: 10 }); platz(doc, z.length * 4.8);
+  schrift(doc, { size: 10 }); doc.text(z, RAND, doc.__y + 3.6, { lineHeightFactor: 1.36 }); doc.__y += z.length * 4.8 + abstand(doc) - 2;
+}
+// Kleine graue Erklärung
+const hinweisHoehe = (doc, t) => umbruch(doc, t, breite(doc) - 2 * RAND, { size: 8.5 }).length * 4 + 1;
+function hinweis(doc, t) {
+  platz(doc, hinweisHoehe(doc, t));
+  const z = umbruch(doc, t, breite(doc) - 2 * RAND, { size: 8.5, farbe: GRAU }); doc.text(z, RAND, doc.__y + 3, { lineHeightFactor: 1.33 }); doc.__y += z.length * 4 + abstand(doc) - 1;
+}
+// Große Zahlen nebeneinander, darunter klein, was sie bedeuten: [['115,75 €', 'noch offen'], …]
+export function kennzahlen(doc, werte) {
+  const b = (breite(doc) - 2 * RAND) / werte.length;
+  werte.forEach(([zahl, was], i) => { titel(doc, zahl, RAND + i * b, doc.__y + 8.4, { size: 25, max: b - 4 }); text(doc, was, RAND + i * b, doc.__y + 13.6, { size: 9.5, farbe: GRAU, max: b - 4 }); });
+  doc.__y += 14 + abstand(doc);
+}
+// Angaben untereinander: links klein, was es ist, rechts fett der Wert; darunter freier Text
+export function angaben(doc, paare, frei = '') {
+  for (const [was, wert] of paare) {
+    if (!wert) continue;
+    const z = umbruch(doc, wert, breite(doc) - 2 * RAND - 28, { size: 11.5, fett: true });
+    text(doc, was, RAND, doc.__y + 4, { size: 10, farbe: GRAU }); schrift(doc, { size: 11.5, fett: true }); doc.text(z, RAND + 28, doc.__y + 4, { lineHeightFactor: 1.25 });
+    doc.__y += z.length * 5.1 + 1.7;
+  }
+  if (frei) { doc.__y += 1.5; absatz(doc, frei); } else doc.__y += abstand(doc) - 3;
+}
+
+// Tabelle: Linien nur waagrecht, Überschriften und Summen stehen so wie ihre Spalte.
+// spalten: { kopf, breite, rechts, mitte, fett, grau, klein, leer }; koepfe: eigene Kopfzeilen, sonst aus „kopf“; fuss: Summenzeile; hoch: Zeilenhöhe zum Beschreiben;
+// hinweis: Erklärung direkt darunter. Passt die Tabelle auch enger gesetzt nicht mehr auf die Seite, beginnt sie auf der nächsten, außer hier ist noch viel Platz.
+export function tabelle(doc, { titel: t = '', rechts = '', spalten, zeilen, koepfe, fuss, hinweis: h = '', groesse = 9.5, hoch = 0, breit = 'auto', seitlich = 1.6 }) {
+  const sauber = z => { schrift(doc); return z.map(c => c === KASTEN ? c : c != null && typeof c === 'object' ? { ...c, content: rein(doc, c.content) } : rein(doc, c)); };
+  if (!zeilen.length) zeilen = [[{ content: 'Noch nichts eingetragen', colSpan: spalten.length, styles: { textColor: GRAU, fontStyle: 'normal', halign: 'left' } }]];
+  const lage = s => s.rechts ? 'right' : s.mitte ? 'center' : 'left', kopf = koepfe ?? (spalten.some(s => s.kopf) ? [spalten.map(s => s.kopf ?? '')] : []);
+  const optionen = luft => ({
+    theme: 'plain', margin: { left: RAND, right: RAND, top: OBEN2, bottom: UNTEN }, tableWidth: breit, rowPageBreak: 'avoid', showFoot: 'lastPage',
+    head: kopf.map(sauber), body: zeilen.map(sauber), foot: fuss ? [sauber(fuss)] : [],
+    styles: { font: 'Inter', fontSize: groesse, textColor: NAVY, cellPadding: { top: luft + 0.3, bottom: luft - 0.3, left: seitlich, right: seitlich }, lineColor: LINIE, lineWidth: { bottom: 0.2 }, valign: 'middle', minCellHeight: hoch },
+    headStyles: { fillColor: HELL, textColor: GRAU, fontStyle: 'bold', fontSize: groesse - 1, lineWidth: 0, minCellHeight: 0 },
+    footStyles: { fontStyle: 'bold', lineColor: NAVY, lineWidth: { top: 0.5 }, minCellHeight: 0 },
+    columnStyles: Object.fromEntries(spalten.map((s, i) => [i, { halign: lage(s), cellWidth: s.breite ?? 'auto', fontStyle: s.fett ? 'bold' : 'normal', ...(s.grau ? { textColor: GRAU } : {}), ...(s.klein ? { fontSize: groesse - 1.5 } : {}), ...(s.leer ? { lineWidth: 0 } : {}) }])),
+    didParseCell(d) {
+      if (d.section !== 'body') d.cell.styles.halign = d.section === 'head' && d.cell.colSpan > 1 ? 'center' : lage(spalten[d.column.index]);
+      if (d.cell.raw === KASTEN) d.cell.text = [''];
+    },
+    didDrawCell(d) {
+      const c = d.cell;
+      if (c.raw === KASTEN) { doc.setDrawColor(...GRAU); doc.setLineWidth(0.3); doc.roundedRect(c.styles.halign === 'right' ? c.x + c.width - seitlich - 4 : c.styles.halign === 'center' ? c.x + c.width / 2 - 2 : c.x + seitlich, c.y + c.height / 2 - 2, 4, 4, 0.6, 0.6, 'S'); }
+      if (d.section === 'head' && c.colSpan > 1) linie(doc, c.x + 1.2, c.x + c.width - 1.2, c.y + c.height, GRAU, 0.35);
+    },
+  });
+  // Höhe vorher ausmessen: Fehlt nur wenig, werden die Zeilen enger, erst dann beginnt die Tabelle auf der nächsten Seite
+  let luft = doc.__luft;
+  const mass = window.__createTable(doc, { ...optionen(luft), startY: doc.__y }), summe = l => l.reduce((a, z) => a + z.height, 0), oben = (t ? 7 : 0) + summe(mass.head), n = mass.head.length + mass.body.length + mass.foot.length;
+  const braucht = oben + summe(mass.body) + summe(mass.foot) + (h ? 2 + hinweisHoehe(doc, h) : 0), ganz = hoehe(doc) - UNTEN - OBEN2, eng = frei => luft - Math.max(0, braucht - frei) / (2 * n) - 0.001;
+  let rest = hoehe(doc) - UNTEN - doc.__y;
+  if (eng(rest) < 0.9 && doc.__y > OBEN2 && (oben + summe(mass.body.slice(0, 3)) > rest || (eng(ganz) >= 0.9 && rest < ganz * 0.45))) { neueSeite(doc); rest = ganz; }
+  if (eng(rest) >= 0.9) luft = eng(rest);
+  if (t) ueberschrift(doc, t, rechts);
+  doc.autoTable({ ...optionen(luft), startY: doc.__y });
+  doc.__y = doc.lastAutoTable.finalY + (h ? 2 : abstand(doc));
+  if (h) hinweis(doc, h);
+}
+// Kurze Paare „Name, Wert“ platzsparend in mehreren Spalten, Reihenfolge von oben nach unten
+export function namensliste(doc, { eintraege, spalten: n = 3, wert = 12, ...rest }) {
+  const je = Math.ceil(eintraege.length / n), w = breite(doc) - 2 * RAND, luecke = 8, name = (w - (n - 1) * luecke) / n - wert;
+  tabelle(doc, { ...rest, seitlich: 0.5,
+    spalten: Array.from({ length: n }, (_, s) => [...(s ? [{ breite: luecke, leer: true }] : []), { breite: name }, { breite: wert, rechts: true, fett: true }]).flat(),
+    zeilen: Array.from({ length: je }, (_, i) => Array.from({ length: n }, (_, s) => { const e = eintraege[s * je + i]; return [...(s ? [''] : []), ...(e ?? [{ content: '', styles: { lineWidth: 0 } }, { content: '', styles: { lineWidth: 0 } }])]; }).flat()) });
+}
+
+// Vereinsnamen umbrechen: auch hinter „/“, die Mannschaftsnummer am Ende („1“, „X3“) steht nie allein
+function namenszeilen(doc, t, b, size) {
+  doc.setFont('Anton', 'normal'); doc.setFontSize(size);
+  const zeilen = [];
+  for (const wort of rein(doc, t.toUpperCase()).replace(/\/ ?/g, '/ ').replace(/ (?=\S{1,2}$)/, '\u00a0').split(' ')) {
+    const alt = zeilen.at(-1), neu = alt == null ? wort : alt.endsWith('/') ? alt + wort : `${alt} ${wort}`;
+    if (alt != null && doc.getTextWidth(neu) <= b) zeilen[zeilen.length - 1] = neu; else zeilen.push(wort);
+  }
+  return zeilen;
+}
+// Aufstellung eines Spieltags, je Mannschaft ein Block über die ganze Breite: links Paarung, Zeiten und Ort, rechts die Namen. Ohne „gegner“ ist sie spielfrei.
+// karten: { name, nr, heim, gegner, zeit, tag, zeiten: [['12:45', 'Abfahrt Halle'], …], ort: [Name, Adresse, Weg], hinweis, leute: [{ nr, name, info }], logos: { wir, sie } }
+export function aufstellung(doc, karten) {
+  const x = RAND, w = breite(doc) - 2 * RAND, links = 80, band = 9.5, luecke = 5, streifen = k => k.hinweis ? 7 : 0;
+  // Zeilenhöhe so, dass alle Blöcke zusammen genau eine Seite füllen
+  const spiele = karten.filter(k => k.gegner), frei = hoehe(doc) - UNTEN - doc.__y - karten.length * (band + luecke) + luecke - spiele.reduce((a, k) => a + streifen(k), 0), zh = Math.min(9, frei / spiele.length / 8);
+  for (const k of karten) {
+    const y = doc.__y, oben = y + band, unten = oben + zh * 8;
+    flaeche(doc, NAVY, x, y, w, band);
+    const b = titel(doc, k.name, x + 4, y + 7.2, { size: 16, farbe: WEISS }); text(doc, `Mannschaft ${k.nr}`, x + b + 8, y + 6.9, { size: 9.5, farbe: AUFNAVY });
+    if (!k.gegner) { text(doc, 'spielfrei', x + w - 4, y + 6.4, { size: 10, fett: true, farbe: AUFNAVY, align: 'right' }); doc.__y += band + luecke; continue; }
+    flaeche(doc, k.heim ? BLAU : GRAU, x + w - 29, y + 2, 26, 5.5, 1); text(doc, k.heim ? 'HEIMSPIEL' : 'AUSWÄRTS', x + w - 16, y + 5.95, { size: 8.5, fett: true, farbe: WEISS, align: 'center' });
+    flaeche(doc, HELL, x, oben, links, zh * 8);
+    // Paarung wie im Beitrag: Heim links, Gast rechts, dazwischen die Uhrzeit
+    const m = 25, seite = (sx, verein, logo) => {
+      if (logo) setzeBild(doc, logo, sx + m / 2 - 6.5, oben + 3.5, 13);
+      const z = namenszeilen(doc, verein, m - 1, 8.5).slice(0, 3); z.forEach((t, i) => titel(doc, t, sx + m / 2, oben + (logo ? 20.4 : 13.5 - z.length * 1.8) + i * 3.7, { size: 8.5, align: 'center', max: m }));
+    };
+    seite(x + 1, k.heim ? 'SKC Nordrach' : k.gegner, k.heim ? k.logos.wir : k.logos.sie); seite(x + links - m - 1, k.heim ? k.gegner : 'SKC Nordrach', k.heim ? k.logos.sie : k.logos.wir);
+    flaeche(doc, NAVY, x + 27.5, oben + 3.5, links - 55, 17.5, 2);
+    titel(doc, k.zeit || 'Zeit offen', x + links / 2, oben + (k.zeit ? 13.2 : 13.8), { size: k.zeit ? 22 : 13, farbe: WEISS, align: 'center' }); if (k.tag) text(doc, k.tag, x + links / 2, oben + 18.2, { size: 8, fett: true, farbe: WEISS, align: 'center', max: links - 57 });
+    // Zeiten nebeneinander, der Ort steht unten im grauen Feld
+    linie(doc, x + 4, x + links - 4, oben + 30.5);
+    k.zeiten.forEach(([uhr, was], i) => { titel(doc, uhr, x + 4 + i * 47, oben + 39, { size: 19 }); text(doc, was, x + 4 + i * 47, oben + 43.8, { size: 9.5, fett: true, max: 44 }); });
+    k.ort.filter(Boolean).reverse().forEach((t, i, l) => { const kopf = i === l.length - 1; text(doc, t, x + 4, unten - 3.6 - i * 4.2, { size: 9, fett: kopf, farbe: kopf ? NAVY : GRAU, max: links - 8 }); });
+    // Namen; eine Notiz steht rechts daneben, lange auf zwei Zeilen
+    const lx = x + links + 5, rx = x + w, platzN = rx - lx - 14;
+    k.leute.forEach((p, i) => {
+      const mitte = oben + zh * (i + 0.5);
+      if (typeof p.nr === 'number') titel(doc, p.nr, lx, mitte + 2.2, { size: 15, farbe: GRAU }); else text(doc, p.nr, lx, mitte + 1.3, { size: 9, farbe: GRAU });
+      schrift(doc, { size: 13, fett: true });
+      const daneben = p.info ? Math.max(32, platzN - doc.getTextWidth(rein(doc, p.name)) - 4) : 0, notiz = p.info ? umbruch(doc, p.info, daneben, { size: 9 }).slice(0, 2) : [];
+      notiz.forEach((t, j) => text(doc, t, rx, mitte + 1.2 + (j - (notiz.length - 1) / 2) * 3.5, { size: 9, farbe: GRAU, align: 'right' }));
+      text(doc, p.name, lx + 14, mitte + 1.6, { size: 13, fett: true, max: platzN - (daneben ? Math.min(daneben, 32) + 3 : 0) });
+      linie(doc, lx, rx, oben + zh * (i + 1));
+    });
+    if (k.hinweis) {
+      flaeche(doc, HELL, x, unten, w, streifen(k)); linie(doc, x, x + w, unten);
+      const z = umbruch(doc, `Hinweis: ${k.hinweis}`, w - 8, { size: 9.5, fett: true }), eng = z.length > 1;   // höchstens zwei Zeilen
+      (eng ? umbruch(doc, `Hinweis: ${k.hinweis}`, w - 8, { size: 8, fett: true }).slice(0, 2) : z).forEach((t, i, l) => text(doc, t, x + 4, unten + (l.length > 1 ? 3.1 + i * 3 : 4.6), { size: eng ? 8 : 9.5, fett: true }));
+    }
+    doc.__y = unten + streifen(k) + luecke;
+  }
 }
