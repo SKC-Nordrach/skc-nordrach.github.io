@@ -131,7 +131,7 @@ const darfAemter = () => hatAmt(S.ich, ['vorstand1', 'vorstand2']);
 // weibliche Amtsbezeichnungen (Geschlecht pflegt der Vorstand bei „Im Verein“)
 const AEMTER_W = { ...AEMTER, sportwart1: '1. Sportwartin', sportwart2: '2. Sportwartin', kassierer: 'Kassiererin', schriftfuehrer: 'Schriftführerin', eventmanager: 'Eventmanagerin', kassenpruefer1: '1. Kassenprüferin', kassenpruefer2: '2. Kassenprüferin' };
 const amtName = (amt, p) => (p?.geschlecht === 'w' ? AEMTER_W : AEMTER)[amt];
-const amtText = p => [p.amt ? amtName(p.amt, p) : p.rolle === 'vorstand' ? 'Vorstand (Amt noch offen)' : '', p.admin ? 'Admin' : ''].filter(Boolean).join(' · ');
+const amtText = p => [p.amt ? amtName(p.amt, p) : p.rolle === 'vorstand' ? 'Vorstand (Amt noch offen)' : '', p.admin ? 'Admin' : ''].filter(Boolean).join(', ');
 const name = p => p ? `${p.vorname} ${p.nachname}`.trim() : '?';
 const person = id => S.mitglieder.find(m => m.id === id);
 // Pokal für Tippspiel-Sieger früherer Saisons
@@ -1091,7 +1091,7 @@ function termineHtml(termine, antworten) {
           <label>Kommentar<input name="kommentar" maxlength="120" value="${esc(meine.kommentar)}" placeholder="z. B. komme später"></label><button class="btn zweit klein">Speichern</button></form>` : ''}`
         : meine ? `<p class="klein">Deine Antwort: ${STATUS_TERMIN[meine.status][0]} ${STATUS_TERMIN[meine.status][1]}</p>` : ''}
       ${aktiv ? erinnerungZeile(t) : ''}
-      <details class="hilfe wer"><summary><strong>${personen}</strong> ${personen === 1 ? 'kommt' : 'kommen'}${vl.length ? ` · ${vl.length} vielleicht` : ''}${nein.length ? ` · ${nein.length} nein` : ''} · ${offen.length} offen</summary>
+      <details class="hilfe wer"><summary><strong>${personen}</strong> ${personen === 1 ? 'kommt' : 'kommen'}${vl.length ? `, ${vl.length} vielleicht` : ''}${nein.length ? `, ${nein.length} nein` : ''}, ${offen.length} offen</summary>
         ${ja.length ? `<p class="klein"><strong>✅ Zusagen:</strong> ${ja.map(nameMit).join(', ')}</p>` : ''}
         ${vl.length ? `<p class="klein"><strong>🤔 Vielleicht:</strong> ${vl.map(nameMit).join(', ')}</p>` : ''}
         ${nein.length ? `<p class="klein"><strong>❌ Absagen:</strong> ${nein.map(nameMit).join(', ')}</p>` : ''}
@@ -1188,7 +1188,7 @@ function umfragenHtml(umfragen, stimmen) {
           <span class="otext">${ich ? '✔ ' : ''}${esc(o)}</span><span class="ozahl">${wer.length}</span></button>
 `;
       }).join('')}
-      <details class="hilfe wer"><summary><strong>${teilnehmer}</strong> ${teilnehmer === 1 ? 'Mitglied hat' : 'Mitglieder haben'} abgestimmt${u.mehrfach ? ' · mehrere Antworten möglich' : ''}</summary>
+      <details class="hilfe wer"><summary><strong>${teilnehmer}</strong> ${teilnehmer === 1 ? 'Mitglied hat' : 'Mitglieder haben'} abgestimmt${u.mehrfach ? ', mehrere Antworten möglich' : ''}</summary>
         ${u.optionen.map((o, i) => `<p class="klein"><strong>${esc(o)}:</strong> ${st.filter(x => x.option === i).map(x => esc(name(person(x.profile_id)))).join(', ') || '–'}</p>`).join('')}${offen ? '<p class="klein grau">Nochmal tippen nimmt die Antwort zurück.</p>' : ''}</details>
     </article>`;
   };
@@ -2253,8 +2253,8 @@ async function taktik() {
         <div><span class="gross">${pz(sim.remis)}</span><span class="klein">Unentschieden</span></div>
         <div><span class="gross">${pz(sim.niederlage)}</span><span class="klein">Niederlage</span></div>
       </div>
-      <p class="klein">Erwartet ${zahl1(sim.mp)} von ${k + 2} Mannschaftspunkten · Chance auf mehr Gesamtholz (2 MP): ${pz(bew.holz)}
-        · Holz erwartet ${Math.round(wir.reduce((a, p) => a + p.mu, 0))} : ${Math.round(gegner.reduce((a, p) => a + p.mu, 0))}</p>
+      <p class="klein">Erwartet ${zahl1(sim.mp)} von ${k + 2} Mannschaftspunkten. Chance auf mehr Gesamtholz (2 MP): ${pz(bew.holz)}.
+        Holz erwartet ${Math.round(wir.reduce((a, p) => a + p.mu, 0))} : ${Math.round(gegner.reduce((a, p) => a + p.mu, 0))}</p>
       ${manuell ? `<p class="hinweis">Von Hand geändert. Die statistisch beste Aufstellung hätte ${pz(beste.sieg)} Siegchance.
         <button class="link" id="tkBeste">Beste Aufstellung wiederherstellen</button></p>` : '<p class="klein gruentext">Das ist die statistisch beste Aufstellung.</p>'}
       <div class="tabelle"><table class="taktik"><thead><tr><th>Pos.</th><th>Gegner</th><th>Unser Spieler</th><th>Sieg</th></tr></thead><tbody>
@@ -2656,7 +2656,7 @@ async function tippAnsicht(kopf, saison) {
         ${alle.length ? `<ul class="tippliste">${alle.map(t => { const p = punkte(t, e); return `<li><span>${nameP(t.profile_id)}</span><span>${hg(s, t.wir, t.gegner)}${p != null ? ` <span class="badge ${p === 3 ? 'gruen' : p ? 'orange' : 'grau'}">${p} P.</span>` : ''}</span></li>`; }).join('')}</ul>` : '<p class="klein grau">Keine Tipps.</p>'}`; }).join('')}</details>` : ''}
     ${vergangen.some(s => meine.has(s.id)) ? `<details class="karte"><summary>Deine bisherigen Tipps</summary><ul class="tippliste">
       ${vergangen.filter(s => meine.has(s.id)).map(s => { const t = meine.get(s.id), e = ergebnis(s), p = punkte(t, e);
-        return `<li><span>${teamBadge(s.mannschaft)} ${gegnerTxt(s)}<br><span class="klein grau">ST ${s.spieltag} · Tipp ${hg(s, t.wir, t.gegner)}${e ? ` · Ergebnis ${hg(s, e.mp_wir, e.mp_gegner)}` : ''}</span></span>
+        return `<li><span>${teamBadge(s.mannschaft)} ${gegnerTxt(s)}<br><span class="klein grau">Spieltag ${s.spieltag}, Tipp ${hg(s, t.wir, t.gegner)}${e ? `, Ergebnis ${hg(s, e.mp_wir, e.mp_gegner)}` : ''}</span></span>
         <span>${p != null ? `<span class="badge ${p === 3 ? 'gruen' : p ? 'orange' : 'grau'}">${p} P.</span>` : '<span class="klein grau">offen</span>'}</span></li>`; }).join('')}</ul></details>` : ''}
     ${sieger.length ? `<div class="karte"><h3>🏆 Tippspiel-Sieger</h3><ul class="tippliste">${sieger.map(x => `<li><span>${x.sa}</span><strong>${esc(name(person(x.id)))}</strong></li>`).join('')}</ul></div>` : ''}`);
   bindeRangliste(schnitt);
@@ -2839,7 +2839,7 @@ async function deinJahr(kopf, saison, erg, sl) {
       ${kachel(meisteVolle ? meisteVolle.volle : '–', 'Meiste Volle', spielInfo(meisteVolle))}
       ${kachel(meisteAbr ? meisteAbr.abr : '–', 'Bestes Abräumen', spielInfo(meisteAbr))}
       ${kachel(fw, 'Fehlwürfe', [nm === ichName || kassenSicht() ? euro(fw * geldRegel(saison).fehlwurf) : '', meine.length > gew.length ? 'mit Auswechslungen' : ''].filter(Boolean).join(', '))}
-      ${auswaerts.length ? kachel(`${Math.round(km).toLocaleString('de-DE')}`, 'km zu Auswärtsspielen', `${auswaerts.length} Auswärtsspiele, hin und zurück${ohneKm ? ` · ${ohneKm} ohne Spielort` : ''}`) : ''}
+      ${auswaerts.length ? kachel(`${Math.round(km).toLocaleString('de-DE')}`, 'km zu Auswärtsspielen', `${auswaerts.length} Auswärtsspiele, hin und zurück${ohneKm ? `, ${ohneKm} ohne Spielort` : ''}`) : ''}
       ${fg ? kachel(euro(fg.euro), 'Fahrgeld', `${fg.fahrten} ${fg.fahrten === 1 ? "Fahrt" : "Fahrten"} als Fahrer`) : ''}
     </div>
     ${abschnitt('Training', 'zählt nicht in den Spielschnitt')}
@@ -2943,7 +2943,7 @@ async function historieAnsicht(kopf) {
     html = `<div class="karte"><label>Saison<select id="histSaison">${liste.map(x => `<option ${x === sa ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <p class="klein">${laufend ? 'Laufende Saison aus den Spielberichten der App, ohne ausgewechselte Spiele. ' : 'Quelle: Einzelschnittliste von kegel-sport.info, Plätze nach Vereinsregel. '}In der Wertung ist, wer mindestens ${MIN_SPIELE} Spiele hat.${zeilen.some(z => z.platz) || laufend ? '' : ' <strong>In dieser Saison kam niemand auf die Mindestanzahl.</strong>'}</p></div>
       <div class="tabelle"><table class="eng klammer"><thead><tr><th>Pl.</th><th class="links">Name</th><th>Schnitt</th><th>Heim</th><th>Ausw.</th></tr></thead>
-      <tbody>${zeilen.map(z => `<tr class="${z.platz ? '' : 'grau'}"><td>${z.platz ?? '–'}</td><td class="links name">${nameLink(z.name)}<small class="unter">${z.sp} Sp. · Bestes ${z.max ?? '–'}</small></td><td class="fett">${nz(z.schnitt)}</td>
+      <tbody>${zeilen.map(z => `<tr class="${z.platz ? '' : 'grau'}"><td>${z.platz ?? '–'}</td><td class="links name">${nameLink(z.name)}<small class="unter">${z.sp} Spiele, Bestes ${z.max ?? '–'}</small></td><td class="fett">${nz(z.schnitt)}</td>
         <td>${nz(z.h_schnitt)}<small class="unter">${z.h_sp} Sp.</small></td><td>${nz(z.a_schnitt)}<small class="unter">${z.a_sp} Sp.</small></td></tr>`).join('')}</tbody></table></div>`;
   } else if (ansicht === 'spieler') {
     const nm = S.sub.histSpieler, l = spielerSaisons(alle, nm), gew = l.filter(z => z.platz != null);
@@ -2999,7 +2999,7 @@ function saisonVerlaufKarte(saison, tabs, ber) {
     ${saisons.length > 1 ? `<label class="check"><input type="checkbox" id="vlVorjahre" ${S.sub.vlVorjahre ? 'checked' : ''}> Vorjahre zum Vergleich einblenden</label>` : ''}
     ${platz.some(r => r.p.length) ? `<p class="klein fett">Tabellenplatz</p>${linienVergleich(platz, { umgedreht: true, ganz: true })}` : ''}
     ${holz.some(r => r.p.length) ? `<p class="klein fett">Holz der Mannschaft</p>${linienVergleich(holz, {})}` : ''}
-    ${leg}<p class="klein grau">unten: Spieltag${S.sub.vlVorjahre ? ' · Achtung: nach Auf- oder Abstieg ist die Liga eine andere' : ''}</p></div>`;
+    ${leg}<p class="klein grau">Unten steht der Spieltag.${S.sub.vlVorjahre ? ' Nach Auf- oder Abstieg ist die Liga eine andere.' : ''}</p></div>`;
 }
 function linienVergleich(reihen, { umgedreht = false, ganz = false }) {
   const W = 340, H = 160, L = 34, R = 12, T = 12, B = 30;
@@ -3036,7 +3036,7 @@ function verlaufsGrafik(p) {
     ${p.map((q, i) => `<circle cx="${x(i)}" cy="${y(q.ges)}" r="4.5" class="punkt ${q.heim ? 'heim' : 'ausw'}"><title>ST ${q.spieltag} ${q.heim ? 'Heim' : 'Auswärts'}: ${q.ges}</title></circle>`).join('')}
     ${p.map((q, i) => `<text x="${x(i)}" y="${H - 6}" class="achse" text-anchor="middle">${q.spieltag}</text>`).join('')}
   </svg>
-  <p class="klein legende"><span class="l-punkt heim"></span> Heim <span class="l-punkt ausw"></span> Auswärts <span class="l-linie"></span> Schnitt · unten: Spieltag</p>`;
+  <p class="klein legende"><span class="l-punkt heim"></span> Heim <span class="l-punkt ausw"></span> Auswärts <span class="l-linie"></span> Schnitt, unten der Spieltag</p>`;
 }
 
 async function fahrgeldAnsicht(kopf, saison) {
@@ -3759,7 +3759,7 @@ function geburtstagHinweis(m) {
 function mitgliedBadges(m, mitTeam = true) {
   const b = [];
   if (m.mannschaft && mitTeam) b.push(`<span class="badge">${MANNSCHAFTEN[m.mannschaft]}</span>`);
-  if (amtText(m)) b.push(`<span class="badge amt">${amtText(m).replace(' · ', ', ')}</span>`);
+  if (amtText(m)) b.push(`<span class="badge amt">${amtText(m)}</span>`);
   if (m.rolle === 'passiv') b.push('<span class="badge orange">Passiv</span>');
   if (!m.konto) b.push('<span class="badge">ohne Konto</span>');
   if (pushFehlt(m)) b.push('<span class="badge rot">Push aus</span>');
@@ -3799,7 +3799,7 @@ const freigabeZeile = (m, namen) => {
   const p = kandidatVon(m);
   if (!p) {
     const a = berichtAbgleich(m, namen);
-    const info = !a ? '' : a.ok ? `<span class="freiname ok">✓ Im Spielbericht gefunden · ${spieleText(a)}</span>`
+    const info = !a ? '' : a.ok ? `<span class="freiname ok">✓ Im Spielbericht gefunden, ${spieleText(a)}</span>`
       : a.vorschlag ? `<span class="freiname warn">⚠️ So in keinem Spielbericht gefunden. Gemeint ist wohl:</span>
         <div class="freivorschlag"><span>${esc(a.vorschlag.name)}<small>${spieleText(a.vorschlag)}</small></span><button class="btn klein" data-namevorschlag="${m.id}" data-name="${esc(a.vorschlag.name)}">Übernehmen</button></div>`
       : `<span class="freiname">Noch in keinem Spielbericht, also wohl neu im Verein.</span>`;
@@ -4127,7 +4127,7 @@ async function profil() {
 function einstellungen() {
   const p = (seite, sym, titel, unter, rechts = '') => rz(titel, { sym, unter, rechts, ziel: zu('profil', { profil: seite }) });
   zeigeFuer('profil')(`${pKopf('einstellungen')}
-    <div class="karte"><h2>${esc(name(S.ich))}</h2><p class="klein">${[ROLLEN[S.ich.rolle] ?? 'Aktiv', amtText(S.ich).replace(' · ', ', '), S.ich.mannschaft ? MANNSCHAFTEN[S.ich.mannschaft] : '', S.ich.eintritt ? `${jahreImVerein(S.ich.eintritt)} Jahre im Verein` : ''].filter(Boolean).join(', ')}${S.ansicht ? '' : `<br>${esc(S.session.user.email)}`}</p></div>
+    <div class="karte"><h2>${esc(name(S.ich))}</h2><p class="klein">${[ROLLEN[S.ich.rolle] ?? 'Aktiv', amtText(S.ich), S.ich.mannschaft ? MANNSCHAFTEN[S.ich.mannschaft] : '', S.ich.eintritt ? `${jahreImVerein(S.ich.eintritt)} Jahre im Verein` : ''].filter(Boolean).join(', ')}${S.ansicht ? '' : `<br>${esc(S.session.user.email)}`}</p></div>
     ${ab('', `${p('push', 'glocke', 'Push-Nachrichten', 'Welche Nachrichten auf dein Handy kommen', '<span id="pushBadge"></span>')}
       ${p('darstellung', 'halb', 'Schrift und Farben', `Schrift ${SCHRIFTEN.find(([id]) => id === schriftWahl())[1].toLowerCase()}, ${{ auto: 'hell oder dunkel wie das Handy', hell: 'immer hell', dunkel: 'immer dunkel' }[themaWahl()]}`)}
       ${p('kalender', 'kalender', 'Handy-Kalender', 'Spiele, Training und Einsätze im Kalender')}
@@ -4615,7 +4615,7 @@ async function aRechte() {
   const reihe = Object.keys(AEMTER), rang = m => m.admin ? -1 : m.amt ? reihe.indexOf(m.amt) : 99;
   const l = S.mitglieder.filter(m => m.admin || m.amt || m.rolle === 'vorstand').sort((a, b) => rang(a) - rang(b));
   const frei = reihe.filter(a => !l.some(m => m.amt === a)).map(a => AEMTER[a]);
-  aSeite(ab('', `${l.map(m => rz(`${esc(m.nachname)} ${esc(m.vorname)}`, { unter: esc(amtText(m).replace(' · ', ', ')), ziel: `data-zumitglied="${m.id}"` })).join('')}
+  aSeite(ab('', `${l.map(m => rz(`${esc(m.nachname)} ${esc(m.vorname)}`, { unter: esc(amtText(m)), ziel: `data-zumitglied="${m.id}"` })).join('')}
     <p class="fussz">Antippen, um Amt oder Admin-Haken beim Mitglied zu ändern.${frei.length ? ` Nicht vergeben: ${frei.join(', ')}.` : ''}</p>`));
 }
 
