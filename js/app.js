@@ -454,7 +454,7 @@ async function ladeEinstellungen() {
   const b = data.find(e => e.schluessel === 'banner');
   S.banner = b?.wert?.text ? { ...b.wert, id: b.geaendert } : null;
 }
-// Letzter Aufruf mit Version, höchstens einmal pro Stunde (nur der Admin sieht das, Hinweis steht im Profil)
+// Letzter Aufruf mit Version, höchstens einmal pro Stunde (nur der Admin sieht das, Hinweis steht unter „Einstellungen“)
 let nutzungZuletzt = 0;
 function nutzungMelden() {
   if (S.ansicht || !S.ich?.freigegeben || Date.now() - nutzungZuletzt < 3600e3) return;
@@ -810,6 +810,7 @@ function vorTagen(d) {
 
 // ---------- Startseite: alles Wichtige auf einen Blick ----------
 const wochentag = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'long' });
+const tagText = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }).replace('.,', '');   // Sa 09.01.2027
 const tagMonat = d => new Date(d).toLocaleDateString('de-DE', { ...TZ, day: 'numeric', month: 'long' });   // 9. Januar
 const isoTag = iso => new Date(iso + 'T12:00:00Z');
 const gegnerBild = (g, px = 40, klasse = '') => { const l = gegnerLogo(g); return l ? `<img class="wappen ${klasse}" src="${l}" alt="" width="${px}" height="${px}">` : ''; };
@@ -859,7 +860,7 @@ function meinStandHtml({ saison, st, spiele, auf, row, fuerTag = null, nurSpiel 
   }
   const steht = spiele.length && spiele.every(s => auf.some(a => a.spiel_id === s.id));
   if (nurSpiel && auf.some(a => a.spiel_id === nurSpiel)) return '';   // andere sind aufgestellt
-  return standBalken(steht ? 'Nicht aufgestellt' : 'Du bist eingeplant', nicht || (steht ? 'die Aufstellung steht' : fuerTag ? 'Aufstellung folgt' : tage.length > 1 ? 'an beiden Tagen' : 'Aufstellung folgt'), { knopf: teil ? 'Ändern' : 'Ich kann nicht', ...aendern });
+  return standBalken(steht ? 'Nicht aufgestellt' : teil ? `${wt(tage.find(t => t !== teil))} eingeplant` : 'Du bist eingeplant', nicht || (steht ? 'die Aufstellung steht' : fuerTag ? 'Aufstellung folgt' : tage.length > 1 ? 'an beiden Tagen' : 'Aufstellung folgt'), { knopf: teil ? 'Ändern' : 'Ich kann nicht', ...aendern });
 }
 // „Ich kann doch“: nimmt die Absage für den Spieltag zurück
 function bindeDoch(nachher) {
@@ -951,7 +952,7 @@ function startHtml(d) {
   const letzte = rb?.zeilen ?? [], frisch = letzte.length && -tageBisDatum(letzte.at(-1).datum + 'T12:00:00Z') <= 2 && !(naechst && tageBisDatum(naechst.anpfiff) <= 1);
   const ich = `${S.ich.nachname} ${S.ich.vorname}`.trim(), zumBericht = b => zu('schnitt', { schnitt: 'ergebnisse', bericht: b.id });
   const wort = { S: 'gewonnen', U: 'unentschieden', N: 'verloren' };
-  const naechstesHeld = held, naechsterStand = stand;
+  const naechsterStand = stand;
   let meinLetztes = null;
   if (frisch) {
     const x = meinLetztes = letzte.find(b => b.erg.some(e => e.name === ich)) ?? letzte.find(b => b.mannschaft === team) ?? letzte[0], e = x.erg.find(r => r.name === ich);
@@ -1387,7 +1388,7 @@ async function meineTrainingsHtml() {
   const nr = new Map(); const zaehl = {};
   for (const e of daten.slice().sort((x, y) => x.id - y.id)) { const k = e.profile_id + e.datum; zaehl[k] = (zaehl[k] ?? 0) + 1; nr.set(e.id, zaehl[k]); }
   const zeile = (e, mitName) => `<div class="rz"><span class="t"><b>${mitName ? esc(name(person(e.profile_id))) : `${wochentag(isoTag(e.datum))}, ${tagMonat(isoTag(e.datum))}`}</b>
-      <small>${[mitName ? tagMonat(isoTag(e.datum)) : '', `${nr.get(e.id)}. Durchgang`, e.volle != null ? `Volle ${e.volle}` : '', e.abr != null ? `Abräumen ${e.abr}` : '', e.fw != null ? `Fehlwürfe ${e.fw}` : ''].filter(Boolean).join(', ')}</small></span>
+      <small>${[mitName ? tagMonat(isoTag(e.datum)) : '', `${nr.get(e.id)}. Durchgang`, e.volle != null ? `Volle ${e.volle}` : '', e.abr != null ? `Abräumen ${e.abr}` : '', e.fw != null ? `Fehlwürfe ${e.fw}` : ''].filter(Boolean).join(', ')}</small></span>
     <b class="wert">${e.ges}</b><button type="button" class="weg" data-trdel="${e.id}" aria-label="Ergebnis löschen">${symbol('kreuz')}</button></div>`;
   return `${ich ? `<section class="ab zahlen"><div><b>${n2(ich.ges)}</b><small>dein Schnitt im Training</small></div><div><b>${ich.bestes}</b><small>bester Durchgang</small></div><div><b>${ich.n}</b><small>${ich.n === 1 ? 'Durchgang' : 'Durchgänge'} an ${ich.tage} ${ich.tage === 1 ? 'Tag' : 'Tagen'}</small></div></section>` : ''}
     ${ab('Ergebnis eintragen', `<form id="trErgForm">
@@ -2517,7 +2518,7 @@ async function berichtSeite(id) {
     <div class="kopfteil paarfeld"><div class="paarung">${b.heim ? wir : sie}<span class="pm"><b>${b.mp_wir == null ? '–' : `${zahl1(b.mp_wir)}:${zahl1(b.mp_gegner)}`}</b><small>${ERG_WORT[w] ?? ''}</small></span>${b.heim ? sie : wir}</div>
       <div class="pfakten"><span><b>${b.holz_wir ?? '–'}</b><small>Holz Nordrach</small></span><span><b>${b.holz_gegner ?? '–'}</b><small>Holz Gegner</small></span>${diff == null ? '' : `<span><b>${diff > 0 ? '+' : ''}${diff}</b><small>Unterschied</small></span>`}</div></div>
     ${b.hinweis ? `<p class="ab hinweisz">${symbol('info')}${esc(b.hinweis)}</p>` : ''}
-    ${l.length ? ab('Einzelergebnisse', l.map(e => `<button type="button" class="rz ez ${e.name === ich ? 'ich' : ''}" ${zu('schnitt', { schnitt: 'liste', spieler: e.name })}><span class="t"><b>${esc(schoenerName(e.name))}</b><small>Volle ${e.volle}, Abräumen ${e.abr}, Fehlwürfe ${e.fw}${e.gewertet ? '' : ', Wechsel'}</small></span>${e.id === besteId ? symbol('stern', 'o') : ''}<b class="wert">${e.ges}</b></button>`).join(''),
+    ${l.length ? ab('Einzelergebnisse', l.map(e => `<button type="button" class="rz ez ${e.name === ich ? 'ich' : ''}" ${zu('schnitt', { schnitt: 'liste', spieler: e.name })}><span class="t"><b>${esc(schoenerName(e.name))}</b><small>Volle ${e.volle}, Abräumen ${e.abr}, Fehlwürfe ${e.fw}${e.gewertet ? '' : ', Wechsel'}</small></span>${e.id === besteId ? symbol('stern', 'o') : ''}<b class="wert">${e.ges}</b></button>`).join(''),
       { rechts: `Spieltag ${b.spieltag}, ${tagMonat(isoTag(b.datum))}${heute ? '' : ` ${b.datum.slice(0, 4)}`}` }) : '<p class="ab leer">Zu diesem Spiel gibt es keine Einzelergebnisse.</p>'}`);
 }
 
@@ -2761,7 +2762,7 @@ function spielerAnsicht(kopf, nm, erg, liste, saison, hist = []) {
   zeigeFuer('schnitt', 'kasse')(kopf + `
     ${z ? `<section class="ab zahlen"><div><b>${w(z.gesamt)}</b><small>Schnitt, Platz ${z.platz}</small></div><div><b>${w(z.heim)}</b><small>daheim</small></div><div><b>${w(z.auswaerts)}</b><small>auswärts</small></div></section>` : ''}
     ${ab('Verlauf', `${punkte.length >= 2 ? verlaufsGrafik(punkte) : '<p class="klein">Die Kurve erscheint ab zwei gewerteten Spielen.</p>'}`, { klasse: 'polster', rechts: [z?.mannschaft ? MANNSCHAFTEN[z.mannschaft] : '', punkte.length ? `bestes Spiel ${Math.max(...punkte.map(p => p.ges))}` : ''].filter(Boolean).join(', ') })}
-    ${v.length ? ab('Alle Spiele', v.slice().reverse().map(x => `<div class="rz"><span class="lz schmal"><b>${isoTag(x.datum).getUTCDate()}.${isoTag(x.datum).getUTCMonth() + 1}.</b><small>${x.heim ? 'Heim' : 'Ausw.'}</small></span><span class="t"><b>${wieder(x.gegner)}</b><small>Volle ${x.volle}, Abräumen ${x.abr}, Fehlwürfe ${x.fw}${x.gewertet ? '' : ', Wechsel'}</small></span><b class="wert ${x.gewertet ? '' : 'grau'}">${x.ges}</b></div>`).join(''), { rechts: `Saison ${saison.replace('/20', '/')}` }) : '<p class="ab leer">Noch kein Spiel in dieser Saison.</p>'}
+    ${v.length ? ab('Alle Spiele', v.slice().reverse().map(x => `<div class="rz"><span class="lz schmal"><b>${isoTag(x.datum).getUTCDate()}.${isoTag(x.datum).getUTCMonth() + 1}.</b><small>${x.heim ? 'Heim' : 'Ausw.'}</small></span><span class="t"><b>${wieder(x.gegner)}</b><small>Volle ${x.volle}, Abräumen ${x.abr}, Fehlwürfe ${x.fw}${x.gewertet ? '' : ', Wechsel'}</small></span><b class="wert ${x.gewertet ? '' : 'grau'}">${x.ges}</b></div>`).join(''), { rechts: `Saison ${saison.replace('/20', '/')}` }) : '<p class="ab leer">Noch kein Spiel in dieser Saison.</p>'}
     ${fruehereSaisonsHtml(hist.filter(z => z.saison !== saison), nm)}`);
   bindeHistLinks();
 }
@@ -2952,8 +2953,8 @@ async function historieAnsicht(kopf) {
     html = `<div class="karte"><label>Spieler<select id="histSpieler">${namen.map(n => `<option ${n === nm ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <div class="kennzahlen"><div><span>Saisons</span><strong>${l.length}</strong></div>
         <div><span>Spiele</span><strong>${l.reduce((a, z) => a + z.sp, 0)}</strong></div>
-        <div><span>Bester Schnitt</span><strong>${besteS ? n2(besteS.schnitt) : '–'}</strong>${besteS ? `<span class="klein">${besteS.saison}</span>` : ''}</div>
-        <div><span>Bestes Spiel</span><strong>${bestesSp?.max ?? '–'}</strong>${bestesSp ? `<span class="klein">${bestesSp.saison}</span>` : ''}</div></div>
+        <div><span>Bester Schnitt</span><strong>${besteS ? n2(besteS.schnitt) : '–'}</strong>${besteS ? `<span class="klein">${besteS.saison.replace('/20', '/')}</span>` : ''}</div>
+        <div><span>Bestes Spiel</span><strong>${bestesSp?.max ?? '–'}</strong>${bestesSp ? `<span class="klein">${bestesSp.saison.replace('/20', '/')}</span>` : ''}</div></div>
       ${saisonGrafik(l)}</div>
       <div class="tabelle"><table><thead><tr><th class="links">Saison</th><th>Pl.</th><th>Sp.</th><th>Schnitt</th><th>±</th><th>Heim</th><th>Ausw.</th><th>Bestes</th></tr></thead>
       <tbody>${l.slice().reverse().map((z, i, arr) => {
@@ -4609,7 +4610,7 @@ const hinweisAktiv = () => !S.banner.bis || new Date(S.banner.bis) > new Date();
 async function aPushWer() { const r = await sb.rpc('push_uebersicht'); await ladeMitglieder(); aSeite(pushWerHtml(r.data ?? [], r.error)); }
 async function aPushArten() { aSeite(await pushSchalterHtml()); bindePushSchalter(); }
 async function aFehler() { aSeite(fehlerHtml(await ladeFehler())); bindeFehler(aFehler); }
-async function aSicherung() { aSeite(sicherungHtml()); bindeSicherung(); }
+async function aSicherung() { aSeite(sicherungHtml().replace('<h3>Datensicherung</h3>', '')); bindeSicherung(); }
 async function aRechte() {
   await ladeMitglieder();
   const reihe = Object.keys(AEMTER), rang = m => m.admin ? -1 : m.amt ? reihe.indexOf(m.amt) : 99;
@@ -4676,7 +4677,6 @@ async function aAutomatik() {
 
 // ----- Änderungsprotokoll -----
 const AE_FILTER = [['alle', 'Alle'], ['aufstellung', 'Aufstellung'], ['spiele', 'Spielplan'], ['kasse', 'Kasse'], ['profiles', 'Mitglieder'], ['sonst', 'Admin']];
-const aeGruppe = t => t === 'kasse_status' || t === 'fahrten' ? 'kasse' : ['aufstellung', 'spiele', 'profiles'].includes(t) ? t : 'sonst';
 const AE_TABELLEN = { aufstellung: ['aufstellung'], spiele: ['spiele'], kasse: ['kasse_status', 'fahrten'], profiles: ['profiles'], sonst: ['einstellungen', 'konto', 'sicherung'] };
 async function aAenderungen() {
   const f = S.sub.aeFilter ?? 'alle';
@@ -4749,7 +4749,7 @@ async function aNutzung() {
   aSeite(`<div class="karte"><p><strong>${woche} von ${konten.length}</strong> haben die App in den letzten 7 Tagen geöffnet.</p>
     ${konten.map(m => { const x = je.get(m.id); return `<a href="#" class="liste-zeile" data-zumitglied="${m.id}"><span class="mitte2"><strong>${esc(m.nachname)} ${esc(m.vorname)}</strong>
       <span class="klein">${x ? `${aZeit(x.zuletzt)} · ${esc(x.geraet)} · <span class="${alt(x) ? 'orangetext' : ''}">Version ${esc(x.version || '?')}</span>` : 'noch nicht erfasst'}</span></span></a>`; }).join('')}
-    <p class="klein grau">Erfasst ab Version 109, gespeichert wird nur der jeweils letzte Aufruf. Orange: ältere Version als deine. Im Profil steht für alle ein Hinweis, dass der Admin das sieht.</p></div>`);
+    <p class="klein grau">Erfasst ab Version 109, gespeichert wird nur der jeweils letzte Aufruf. Orange: ältere Version als deine. Unter „Einstellungen“ steht für alle ein Hinweis, dass der Admin das sieht.</p></div>`);
 }
 
 // ----- Ansicht als Mitglied -----
@@ -4839,7 +4839,7 @@ async function aZurueck() {
     ${mit.map(b => `<details class="karte"><summary>${BEREICHE[b.bereich]} <span class="badge orange">${[b.fehlt ? `${b.fehlt} ＋` : '', b.anders ? `${b.anders} ✎` : ''].filter(Boolean).join(' · ')}</span></summary>
       <ul class="zurliste">${b.beispiele.slice(0, 30).map(x => `<li>${zeile(x)}</li>`).join('')}${b.fehlt + b.anders > Math.min(30, b.beispiele.length) ? '<li>…</li>' : ''}</ul>
       <div class="knopfzeile">${b.fehlt ? `<button class="btn klein" data-zurb="${b.bereich}">${b.fehlt} fehlende zurückholen</button>` : ''}${b.anders ? `<button class="btn zweit klein" data-zurb="${b.bereich}" data-auch="1">Alles auf diesen Stand</button>` : ''}</div></details>`).join('') || '<div class="karte"><p>Alles aus dieser Sicherung ist unverändert vorhanden.</p></div>'}
-    <p class="klein grau">Mitglieder, Absagen mit Gründen, Trainingsumfrage und Spielorte lassen sich hier nicht zurückspielen; sie stehen in der Excel-Datei.</p>`);
+    <p class="ab fussz">Mitglieder, Absagen mit Gründen, Trainingsumfrage und Spielorte lassen sich hier nicht zurückspielen; sie stehen in der Excel-Datei.</p>`);
   document.querySelectorAll('[data-zurb]').forEach(k => k.onclick = async () => {
     const b = mit.find(x => x.bereich === k.dataset.zurb), auch = !!k.dataset.auch;
     if (!confirm(`${BEREICHE[b.bereich]}: ${b.fehlt} fehlende Einträge wiederherstellen${auch ? ` und ${b.anders} geänderte auf den Stand der Sicherung zurücksetzen` : ''}?`)) return;

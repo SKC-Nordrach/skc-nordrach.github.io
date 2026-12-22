@@ -109,7 +109,6 @@ export function symboleAn() {   // läuft vor dem nächsten Zeichnen, es blitzt 
     .observe(document.body, { childList: true, subtree: true, characterData: true });
   symbole(document.body);
 }
-export const ohneSymbol = t => t.replace(new RegExp(MUSTER.source, 'gu'), '').trim();
 
 // Gegnerlogos: erster Treffer zählt, daher genaue Muster vor allgemeinen. Ohne Logo steht nur der Name.
 const LOGOS = [['Rottweil', 'esv_rottweil'], ['ESV Villingen', 'esv_villingen'], ['ESV (FR|Freiburg)|Buggingen', 'sg_esv_freiburg_buggingen'], ['Breisach|Denzlingen', 'sg_breisach_denzlingen'], ['Waldkirch', 'skv_waldkirch'],
@@ -121,11 +120,3 @@ const LOGOS = [['Rottweil', 'esv_rottweil'], ['ESV Villingen', 'esv_villingen'],
   ['Hrvatska', 'ksk_hrvatska'], ['SKC Berg\\b', 'skc_berg'], ['77 Singen|SKG Singen', 'skg_77_singen'],
   ['Scherzheim|Helmlingen', 'skc_scherzheim_helmlingen'], ['Bühl\\b|Buehl\\b', 'skc_rw_buehl']].map(([m, d]) => [new RegExp(m, 'i'), d]);
 export const gegnerLogo = n => { const l = LOGOS.find(([m]) => m.test(n ?? '')); return l ? `icons/gegner/${l[1]}.webp` : ''; };
-
-// Kopf einer Spielkarte: dunkles Band mit Mannschaft, darunter Heim – Uhrzeit – Gast. Texte kommen bereits maskiert (esc).
-export function paarung({ mannschaft, heim, verein, gegner, gegnerRoh, zeit, tag }) {
-  const seite = (n, logo) => `<div class="pa-seite">${logo ? `<img src="${logo}" alt="" width="44" height="44">` : ''}<b>${n}</b></div>`;
-  const wir = seite(verein, 'icons/icon-192.png'), sie = seite(gegner.replace(/\//g, '/<wbr>'), gegnerLogo(gegnerRoh));
-  return `<div class="band"><span>${mannschaft}</span><span class="marke ${heim ? '' : 'ausw'}">${heim ? 'Heimspiel' : 'Auswärts'}</span></div>
-    <div class="paarung">${heim ? wir : sie}<div class="pa-mitte"><b>${zeit}</b><small>${tag}</small></div>${heim ? sie : wir}</div>`;
-}
