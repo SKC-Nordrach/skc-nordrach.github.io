@@ -1,5 +1,5 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=149';
+import { EINSTELLUNGEN } from './config.js?v=150';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
 export function saisonVon(datum) {
@@ -222,6 +222,19 @@ export function trainingsAuswertung(umfrage, ergebnisse, phase, start, heute) {
   })).sort((a, b) => b.trainings - a.trainings || b.durchgaenge - a.durchgaenge || (b.ges ?? 0) - (a.ges ?? 0));
   return { wochen: wochen.size, spieler, teilnahmen: spieler.reduce((a, x) => a + x.trainings, 0),
     durchgaenge: e.length, wuerfe: e.length * 120, schnitt: avg(e, 'ges'), beste: e.slice().sort((a, b) => b.ges - a.ges).slice(0, 5) };
+}
+
+// ----- Die Fleißigsten einer Saison: meiste Würfe im Training, meiste Trainings, meiste Spiele -----
+// spiele: [{name, mannschaft}] aus allen Spielberichten, Einwechslungen zählen mit. nameVon(profile_id) = „Nachname Vorname“ wie im Spielbericht.
+// Gleiche Zahl heißt gleicher Platz, danach geht es mit der übersprungenen Nummer weiter (1, 1, 3).
+export function fleissigste({ umfrage, ergebnisse, spiele, nameVon, heute }) {
+  const rang = l => { l.sort((a, b) => b.wert - a.wert || a.name.localeCompare(b.name, 'de')); return l.map(x => ({ ...x, platz: l.findIndex(y => y.wert === x.wert) + 1 })); };
+  const a = trainingsAuswertung(umfrage, ergebnisse, 'gesamt', null, heute), je = new Map();
+  for (const e of spiele) { if (!je.has(e.name)) je.set(e.name, { 1: 0, 2: 0, 3: 0 }); je.get(e.name)[e.mannschaft]++; }
+  return { wochen: a.wochen, summe: a.wuerfe,
+    wuerfe: rang(a.spieler.filter(x => x.durchgaenge).map(x => ({ name: nameVon(x.id), wert: x.wuerfe, durchgaenge: x.durchgaenge }))),
+    trainings: rang(a.spieler.map(x => ({ name: nameVon(x.id), wert: x.trainings }))),
+    spiele: rang([...je].map(([name, m]) => ({ name, wert: m[1] + m[2] + m[3], je: m }))) };
 }
 
 // Standard-Zeitpunkt der Erinnerung (deutsche Ortszeit, JJJJ-MM-TTTHH:MM), immer 18 Uhr:

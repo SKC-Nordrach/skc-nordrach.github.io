@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   saisonVon, geldRegel, setzeRegeln, trainingstag, umfrageOffen, abfahrt,
-  schnittliste, rundeVon, fahrgeld, parseSpielplanCsv, verlauf, trainingsAuswertung, erinnerungStandard,
+  schnittliste, rundeVon, fahrgeld, parseSpielplanCsv, verlauf, trainingsAuswertung, fleissigste, erinnerungStandard,
 } from '../js/logic.js';
 import { naechstesDatum, jahreImVerein, anstehendeFeste } from '../js/feste.js';
 
@@ -137,6 +137,26 @@ test('Trainingsauswertung: vor der Runde, während der Runde, gesamt', () => {
   assert.equal(waehrend.wuerfe, 240);
   assert.equal(waehrend.schnitt, 510);
   assert.equal(waehrend.spieler.find(s => s.id === 'a').volle, 330, 'freiwillige Felder nur aus vorhandenen Werten');
+});
+
+// ---------- Die Fleißigsten ----------
+test('Die Fleißigsten: Würfe, Trainings und Spiele über alle Mannschaften, gleiche Zahl teilt den Platz', () => {
+  const namen = { a: 'Muster Max', b: 'Becker Peter', c: 'Wolf Sabine' };
+  const f = fleissigste({
+    umfrage: [['a', '2026-12-01'], ['a', '2026-12-01'], ['b', '2026-12-01'], ['b', '2026-12-08'], ['c', '2026-12-08'], ['c', '2026-12-22']].map(([profile_id, datum]) => ({ profile_id, datum })),
+    ergebnisse: [['a', '2026-12-01'], ['a', '2026-12-01'], ['a', '2026-12-09'], ['b', '2026-12-01']].map(([profile_id, datum]) => ({ profile_id, datum, ges: 500 })),
+    spiele: [['Muster Max', 1], ['Muster Max', 1], ['Muster Max', 2], ['Becker Peter', 3], ['Wolf Sabine', 2]].map(([name, mannschaft], i) => ({ name, mannschaft, gewertet: i > 0 })),
+    nameVon: id => namen[id], heute: '2026-12-22' });
+  assert.deepEqual(f.wuerfe.map(x => [x.platz, x.name, x.wert, x.durchgaenge]), [[1, 'Muster Max', 360, 3], [2, 'Becker Peter', 120, 1]], 'ohne Ergebnis keine Würfe');
+  assert.deepEqual(f.trainings.map(x => [x.platz, x.name, x.wert]), [[1, 'Becker Peter', 2], [1, 'Muster Max', 2], [3, 'Wolf Sabine', 1]], 'zwei Uhrzeiten sind ein Training, heute zählt noch nicht');
+  assert.deepEqual(f.spiele.map(x => [x.platz, x.name, x.wert]), [[1, 'Muster Max', 3], [2, 'Becker Peter', 1], [2, 'Wolf Sabine', 1]], 'Einwechslungen zählen mit');
+  assert.deepEqual(f.spiele[0].je, { 1: 2, 2: 1, 3: 0 });
+  assert.deepEqual([f.wochen, f.summe], [2, 480]);
+});
+
+test('Die Fleißigsten: ohne Daten leere Listen', () => {
+  const f = fleissigste({ umfrage: [], ergebnisse: [], spiele: [], nameVon: () => '?', heute: '2026-12-22' });
+  assert.deepEqual([f.wuerfe, f.trainings, f.spiele, f.summe], [[], [], [], 0]);
 });
 
 // ---------- Spielplan-Import ----------

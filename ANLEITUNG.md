@@ -125,6 +125,8 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Trainingsbeteiligung:** Unter Statistik → Training steht, wer in dieser Saison wie oft eingetragen war.
 
+**Die Fleißigsten:** Unter Statistik → Mehr → „Die Fleißigsten“ stehen drei Ranglisten der laufenden Saison: meiste Würfe im Training (nur Durchgänge mit eingetragenem Ergebnis, je 120 Wurf), meiste Trainings (laut Umfrage oder mit Ergebnis, zwei Uhrzeiten am selben Abend zählen einmal) und meiste Spiele (alle Mannschaften zusammen, Einwechslungen zählen mit). Bei gleicher Zahl teilen sich die Spieler den Platz. Unter Training → Eintragen sieht jeder in „Dein Fleiß“ seine eigenen Zahlen, seinen Platz und wie viele Durchgänge bis zum nächsten Platz fehlen.
+
 **Erinnerung:** Am Vortag um 18 Uhr bekommt jeder Aufgestellte eine Push-Nachricht mit Spielbeginn und Abfahrt.
 
 **Schnittliste:** Unter Statistik → Spiele stehen Platz, Name, Mannschaft, Spiele sowie Heim-, Auswärts- und Gesamtschnitt, immer alle Spieler; die eigene Zeile ist hellgrau mit einem orangen Strich links (ebenso in der Trainings-Schnittliste und der Rangliste im Tippspiel). „Volle, Abräumen und Fehlwürfe zeigen“ öffnet die volle Tabelle; die Wahl merkt sich das Gerät. ▲ bzw. ▼ mit Zahl zeigt, um wie viele Plätze sich jemand seit dem vorigen Spieltag verbessert oder verschlechtert hat. „Vorspr.“ ist der Abstand zum nächsten Platz. Ein Tipp auf den Namen öffnet den Verlauf mit allen Spielen und einer Kurve.
@@ -227,7 +229,7 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Startseite:** Oben steht groß das nächste Spiel: die eigene Mannschaft oder das Spiel, in dem man aufgestellt ist, mit Tag, Uhrzeit, Gegner und Treffpunkt bzw. Abfahrt. Am Spieltag wechselt das Feld bei Auswärtsspielen auf die Abfahrt mit Restzeit und Verkehrslage. Der Balken mit dem orangen Strich darunter zeigt den eigenen Stand (eingeplant, Position, Ersatz, abgesagt) mit „Ich kann nicht“ bzw. „Ich kann doch“. „Wartet auf deine Antwort“ sammelt alles, was noch offen ist: das Training am Dienstag mit freien Plätzen je Uhrzeit (ein Tipp trägt ein), Vereinstermine („Ich komme“ / „Ich komme nicht“), laufende Abstimmungen und offene Tipps; eben Beantwortetes bleibt mit „Ändern“ stehen. Amtsträger sehen eine Zeile „Vorstand“ mit der Zahl der offenen Dinge. Danach folgen die übrigen Spiele des Spieltags, drei Zahlen (Tabellenplatz, eigener Schnitt, nächster Geburtstag) und „Neues aus dem Verein“ mit Abstimmungen und Nachrichten. Passive sehen kein „Ich kann nicht“ und kein Training. Löschen steckt beim Vorstand im Menü „···“ am Eintrag.
 
-**Statistik:** „Spiele“ zeigt die Schnittliste, „Training“ die Trainings-Schnittliste mit Beteiligung und Auswertung, „Mehr“ Vergleich, Dein Jahr und Historie. Ergebnisse, Tabelle und Tippspiel stehen unter „Spiele“.
+**Statistik:** „Spiele“ zeigt die Schnittliste, „Training“ die Trainings-Schnittliste mit Beteiligung und Auswertung, „Mehr“ Die Fleißigsten, Vergleich, Dein Jahr und Historie. Ergebnisse, Tabelle und Tippspiel stehen unter „Spiele“.
 
 **Mannschaften:** Welche Mannschaft spielt, steht seit v145 ausgeschrieben am Spiel („Männer 1“, „Mixed 1“, „Mixed 2“); eigene Farben je Mannschaft gibt es nicht mehr. „Heim“ ist blau, „Auswärts“ grau.
 
@@ -239,7 +241,7 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Bestleistungen:** Beim Speichern von Spielberichten prüft die App jedes gewertete Ergebnis: neuer Vereinsrekord (über alle Jahre inkl. Historie), persönliche Bestleistung (ab 5 bisherigen Spielen, inkl. Historie) oder beste Leistung der Saison (ab 3 bisherigen Saisonspielen). Gibt es eine, entsteht automatisch eine Glückwunsch-News mit Push an alle. Abschaltbar mit dem Haken „Bestleistungen automatisch als News mit Push“.
 
-**Saisonbericht für die Generalversammlung:** Unter Verein → Vorstand → Spielplan, Orte, Saisonwechsel → „Bericht für die Generalversammlung“ Saison wählen und „Als PDF“ tippen. Das PDF enthält Bilanz, Mannschaftspunkte, Holzschnitt und Tabellenplatz jeder Mannschaft, höchstes Mannschaftsergebnis, Schnittliste, die fünf besten Einzelergebnisse, Trainingsbeteiligung, Arbeitseinsätze mit Helfern, Fehlwurf-Geld und Fahrgeld, die Tippspiel-Rangliste, runde Vereinsjubiläen der Saison und die Vereinstermine.
+**Saisonbericht für die Generalversammlung:** Unter Verein → Vorstand → Spielplan, Orte, Saisonwechsel → „Bericht für die Generalversammlung“ Saison wählen und „Als PDF“ tippen. Das PDF enthält Bilanz, Mannschaftspunkte, Holzschnitt und Tabellenplatz jeder Mannschaft, höchstes Mannschaftsergebnis, Schnittliste, die fünf besten Einzelergebnisse, die Fleißigsten (meiste Würfe, Trainings und Spiele), Arbeitseinsätze mit Helfern, Fehlwurf-Geld und Fahrgeld, die Tippspiel-Rangliste, runde Vereinsjubiläen der Saison und die Vereinstermine.
 
 **Dunkelmodus:** Die App folgt automatisch der Hell-/Dunkel-Einstellung des Handys. Unter Verein → Einstellungen → Schrift und Farben lässt sich Automatisch, Hell oder Dunkel fest wählen (gilt pro Gerät).
 
