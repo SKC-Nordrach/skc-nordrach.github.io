@@ -1701,7 +1701,7 @@ function spielStatistik(alleSpiele, berichte, ergebnisse) {
       ${duelle.map(zeile).join('')}
       ${hallenListe.length ? `<h3>Unsere Spieler in dieser Halle</h3>
         <div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Sp.</th><th>Ø</th><th>Bestes</th></tr></thead>
-        <tbody>${hallenListe.map(z => `<tr class="${aufgestellt.has(z.name) ? 'wir' : ''}"><td class="links">${esc(z.name)}${aufgestellt.has(z.name) ? ' ★' : ''}</td><td>${z.n}</td><td class="fett">${zahl1(Math.round(z.schnitt * 10) / 10)}</td><td>${z.best}</td></tr>`).join('')}</tbody></table></div>
+        <tbody>${hallenListe.map(z => `<tr class="${aufgestellt.has(z.name) ? 'ich' : ''}"><td class="links">${esc(z.name)}${aufgestellt.has(z.name) ? ' ★' : ''}</td><td>${z.n}</td><td class="fett">${zahl1(Math.round(z.schnitt * 10) / 10)}</td><td>${z.best}</td></tr>`).join('')}</tbody></table></div>
         <p class="klein grau">★ = aufgestellt. Nur Spiele seit es Spielberichte in der App gibt.</p>` : ''}
     </details>`;
   };
@@ -2539,7 +2539,7 @@ async function tabellenAnsicht(kopf, saison) {
   const genau = () => `<div class="umschalter">${[['gesamt', 'Gesamt'], ['heim', 'Heim'], ['ausw', 'Auswärts']].map(([id, txt]) => `<button type="button" data-tabsicht="${id}" class="${ansicht === id ? 'an' : ''}">${txt}</button>`).join('')}</div>
     ${ab(esc(d.liga), `<div class="tabelle"><table class="ligatab">
       <thead><tr><th>Pl.</th><th class="links">Mannschaft</th><th>Sp.</th><th>Pkt.</th>${mitForm ? '<th class="links">Form</th>' : ''}<th>MP</th><th>Kegel</th></tr></thead>
-      <tbody>${d.tabelle.map(r => { const w = r[ansicht] ?? {}; return `<tr class="${istWir(r.team) ? 'wir' : ''}"><td>${r.pl}</td><td class="links name">${wieder(r.team)}</td>
+      <tbody>${d.tabelle.map(r => { const w = r[ansicht] ?? {}; return `<tr class="${istWir(r.team) ? 'ich' : ''}"><td>${r.pl}</td><td class="links name">${wieder(r.team)}</td>
         <td>${w.sp ?? ''}</td><td class="fett">${esc(w.tp ?? '')}</td>${mitForm ? `<td class="links">${formHtml(r.team)}</td>` : ''}<td title="MP-Differenz ${vz(w.diff)}">${w.mp == null ? '' : zahl1(w.mp)}</td><td>${w.kegel ?? ''}</td></tr>`; }).join('')}</tbody></table></div>
       <p class="fussz">${mitForm ? '<span class="form"><i class="S"></i></span>Sieg, <span class="form"><i class="U"></i></span>unentschieden, <span class="form"><i class="N"></i></span>Niederlage, das neueste Spiel steht rechts. ' : ''}MP sind die Mannschaftspunkte, Kegel der Schnitt je Spiel.</p>`, { rechts: standwahl })}`;
   const spiel = (b, mitErg) => `<div class="rz ${istWir(b.heim) || istWir(b.gast) ? 'wir' : ''}"><span class="t"><b>${wieder(b.heim)}</b><b>${wieder(b.gast)}</b>${b.ort ? `<small>${esc(b.ort)}${b.hinweis ? `, ${esc(b.hinweis)}` : ''}</small>` : ''}</span>

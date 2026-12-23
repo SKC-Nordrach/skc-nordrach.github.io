@@ -112,7 +112,7 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Ergebnisse:** Unter Spiele → Ergebnisse stehen pro Mannschaft Bilanz, Punkte, Holzschnitt und alle Spiele, dazu Rekorde und der Spieler des Spieltags. Die Rekorde der Saison lassen sich mit dem Umschalter für alle zusammen (Gesamt) oder einzeln für Männer 1, Mixed 1 und Mixed 2 anzeigen; gezählt wird ein Ergebnis bei der Mannschaft, in der es gespielt wurde. Den Vereinsrekord über alle Saisons gibt es nur unter Gesamt.
 
-**Tabelle:** Unter Spiele → Tabelle steht für jede Mannschaft die aktuelle Ligatabelle; unsere Mannschaft ist orange hervorgehoben. Darunter führen drei Zeilen weiter: „Heim, auswärts und Form“, „Alle Spiele der Liga“ (Ergebnisse des Spieltags und nächster Spieltag) und „Verlauf unserer Mannschaft“. Ältere Stände bleiben über „nach Spieltag …“ auswählbar.
+**Tabelle:** Unter Spiele → Tabelle steht für jede Mannschaft die aktuelle Ligatabelle; unsere Mannschaft ist hellgrau mit einem orangen Strich links hervorgehoben. Darunter führen drei Zeilen weiter: „Heim, auswärts und Form“, „Alle Spiele der Liga“ (Ergebnisse des Spieltags und nächster Spieltag) und „Verlauf unserer Mannschaft“. Ältere Stände bleiben über „nach Spieltag …“ auswählbar.
 
 **Tabellen und Spielberichte von kegel-sport.info:** Beides lädt der Vorstand als PDF hoch (Verein → Vorstand → „Spielbericht oder Tabelle (PDF)“). Den früheren automatischen Abruf (Edge Function `tabellen-abruf`, Cron-Jobs `tabellen-abruf-sa/-so/-mo`) gibt es seit Dezember 2026 nicht mehr; die Cron-Jobs sind gelöscht, der Code ist seit 18.12.2026 aus dem Repository entfernt; in Supabase kann die Funktion im Dashboard gelöscht werden.
 
