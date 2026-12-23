@@ -127,7 +127,7 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Erinnerung:** Am Vortag um 18 Uhr bekommt jeder Aufgestellte eine Push-Nachricht mit Spielbeginn und Abfahrt.
 
-**Schnittliste:** Unter Statistik → Spiele stehen Platz, Name, Mannschaft, Spiele sowie Heim-, Auswärts- und Gesamtschnitt, zuerst die ersten zehn; die eigene Zeile ist orange. „Volle, Abräumen und Fehlwürfe zeigen“ öffnet die volle Tabelle; die Wahl merkt sich das Gerät. ▲ bzw. ▼ mit Zahl zeigt, um wie viele Plätze sich jemand seit dem vorigen Spieltag verbessert oder verschlechtert hat. „Vorspr.“ ist der Abstand zum nächsten Platz. Ein Tipp auf den Namen öffnet den Verlauf mit allen Spielen und einer Kurve.
+**Schnittliste:** Unter Statistik → Spiele stehen Platz, Name, Mannschaft, Spiele sowie Heim-, Auswärts- und Gesamtschnitt, immer alle Spieler; die eigene Zeile ist hellgrau mit einem orangen Strich links (ebenso in der Trainings-Schnittliste und der Rangliste im Tippspiel). „Volle, Abräumen und Fehlwürfe zeigen“ öffnet die volle Tabelle; die Wahl merkt sich das Gerät. ▲ bzw. ▼ mit Zahl zeigt, um wie viele Plätze sich jemand seit dem vorigen Spieltag verbessert oder verschlechtert hat. „Vorspr.“ ist der Abstand zum nächsten Platz. Ein Tipp auf den Namen öffnet den Verlauf mit allen Spielen und einer Kurve.
 
 **Erinnerung an offenes Fehlwurf-Geld:** Unter Verein → Vorstand → Kasse → Fehlwurf-Geld haben Amtsträger den Knopf „Alle erinnern“. Jeder ohne Bezahlt-Haken bekommt eine Push-Nachricht mit seinem eigenen offenen Betrag; andere sehen davon nichts. Wer kein Konto in der App hat, wird vor dem Senden genannt und muss persönlich angesprochen werden.
 

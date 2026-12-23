@@ -1,17 +1,17 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=148';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=149';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, erinnerungStandard } from './logic.js?v=148';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=148';
-import { parseLigaTabelle } from './ligatabelle.js?v=148';
-import { parseLigaliste } from './ligaliste.js?v=148';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=148';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, erinnerungStandard } from './logic.js?v=149';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=149';
+import { parseLigaTabelle } from './ligatabelle.js?v=149';
+import { parseLigaliste } from './ligaliste.js?v=149';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=149';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=148';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=148';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=148';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=148';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=148';
+import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=149';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=149';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=149';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=149';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=149';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1598,7 +1598,7 @@ function saisonAuswahl(daten) {
 function bindeSaison(neuZeichnen) {
   $('#saisonSel')?.addEventListener('change', e => { S.sub.saison = e.target.value; S.sub.spieltag = null; neuZeichnen(); });
 }
-// Rangliste über die volle Breite: Platz, Name mit Unterzeile, rechts bis zu drei Werte (der letzte fett). Die eigene Zeile ist orange.
+// Rangliste über die volle Breite: Platz, Name mit Unterzeile, rechts bis zu drei Werte (der letzte fett). Die eigene Zeile ist grau mit orangem Strich.
 // Es stehen immer alle Zeilen da. Texte kommen maskiert.
 function rangliste(spalten, zeilen) {
   const el = z => { const tag = z.ziel ? 'button' : 'div'; return `<${tag} ${z.ziel ? `type="button" ${z.ziel}` : ''} class="rlz ${z.ich ? 'ich' : ''}"><span class="pl"><b>${z.platz}</b>${z.trend ?? ''}</span><span class="t"><b>${z.name}</b><small>${z.unter}</small></span>${z.werte.map(w => `<span class="w">${w}</span>`).join('')}</${tag}>`; };
@@ -1701,7 +1701,7 @@ function spielStatistik(alleSpiele, berichte, ergebnisse) {
       ${duelle.map(zeile).join('')}
       ${hallenListe.length ? `<h3>Unsere Spieler in dieser Halle</h3>
         <div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Sp.</th><th>Ø</th><th>Bestes</th></tr></thead>
-        <tbody>${hallenListe.map(z => `<tr class="${aufgestellt.has(z.name) ? 'ich' : ''}"><td class="links">${esc(z.name)}${aufgestellt.has(z.name) ? ' ★' : ''}</td><td>${z.n}</td><td class="fett">${zahl1(Math.round(z.schnitt * 10) / 10)}</td><td>${z.best}</td></tr>`).join('')}</tbody></table></div>
+        <tbody>${hallenListe.map(z => `<tr class="${aufgestellt.has(z.name) ? 'wir' : ''}"><td class="links">${esc(z.name)}${aufgestellt.has(z.name) ? ' ★' : ''}</td><td>${z.n}</td><td class="fett">${zahl1(Math.round(z.schnitt * 10) / 10)}</td><td>${z.best}</td></tr>`).join('')}</tbody></table></div>
         <p class="klein grau">★ = aufgestellt. Nur Spiele seit es Spielberichte in der App gibt.</p>` : ''}
     </details>`;
   };
@@ -2539,7 +2539,7 @@ async function tabellenAnsicht(kopf, saison) {
   const genau = () => `<div class="umschalter">${[['gesamt', 'Gesamt'], ['heim', 'Heim'], ['ausw', 'Auswärts']].map(([id, txt]) => `<button type="button" data-tabsicht="${id}" class="${ansicht === id ? 'an' : ''}">${txt}</button>`).join('')}</div>
     ${ab(esc(d.liga), `<div class="tabelle"><table class="ligatab">
       <thead><tr><th>Pl.</th><th class="links">Mannschaft</th><th>Sp.</th><th>Pkt.</th>${mitForm ? '<th class="links">Form</th>' : ''}<th>MP</th><th>Kegel</th></tr></thead>
-      <tbody>${d.tabelle.map(r => { const w = r[ansicht] ?? {}; return `<tr class="${istWir(r.team) ? 'ich' : ''}"><td>${r.pl}</td><td class="links name">${wieder(r.team)}</td>
+      <tbody>${d.tabelle.map(r => { const w = r[ansicht] ?? {}; return `<tr class="${istWir(r.team) ? 'wir' : ''}"><td>${r.pl}</td><td class="links name">${wieder(r.team)}</td>
         <td>${w.sp ?? ''}</td><td class="fett">${esc(w.tp ?? '')}</td>${mitForm ? `<td class="links">${formHtml(r.team)}</td>` : ''}<td title="MP-Differenz ${vz(w.diff)}">${w.mp == null ? '' : zahl1(w.mp)}</td><td>${w.kegel ?? ''}</td></tr>`; }).join('')}</tbody></table></div>
       <p class="fussz">${mitForm ? '<span class="form"><i class="S"></i></span>Sieg, <span class="form"><i class="U"></i></span>unentschieden, <span class="form"><i class="N"></i></span>Niederlage, das neueste Spiel steht rechts. ' : ''}MP sind die Mannschaftspunkte, Kegel der Schnitt je Spiel.</p>`, { rechts: standwahl })}`;
   const spiel = (b, mitErg) => `<div class="rz ${istWir(b.heim) || istWir(b.gast) ? 'wir' : ''}"><span class="t"><b>${wieder(b.heim)}</b><b>${wieder(b.gast)}</b>${b.ort ? `<small>${esc(b.ort)}${b.hinweis ? `, ${esc(b.hinweis)}` : ''}</small>` : ''}</span>
