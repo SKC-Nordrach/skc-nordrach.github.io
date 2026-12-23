@@ -68,8 +68,8 @@ h2 { font-size: 20px; line-height: 1.25; font-weight: 700; } h3 { font-size: 17p
 .held .z1 { font-size: 18px; font-weight: 700; line-height: 1.35; } .held .z2 { margin-top: 3px; line-height: 1.35; color: var(--aufnavy); } .held .z2 strong { color: #fff; }
 .wappen { display: block; flex: none; object-fit: contain; } [data-thema="dunkel"] #inhalt .wappen { border-radius: 8px; background: #fff; } #kopf .wappen, .rund { border-radius: 50%; background: #fff; }
 /* Dein Stand */
-.meinstand { display: flex; align-items: center; gap: 9px; min-height: 66px; padding: 9px var(--rand); background: var(--akzent); color: var(--aufakzent); }
-.meinstand.abgesagt { background: #cfd8e8; }
+.meinstand { display: flex; align-items: center; gap: 9px; min-height: 66px; padding: 9px var(--rand); background: var(--ich); box-shadow: inset 5px 0 0 var(--akzent); color: var(--text); }
+.meinstand.abgesagt { background: #cfd8e8; box-shadow: none; color: #0a1f44; } #kopf .meinstand:not(.abgesagt) :focus-visible { outline-color: var(--link); } #kopf .abgesagt :focus-visible { outline-color: #0a1f44; }
 .meinstand > .sym { width: 24px; height: 24px; stroke-width: 2.8; }
 .meinstand .t { flex: 1; min-width: 0; } .meinstand b { display: block; font-size: 17px; line-height: 1.25; } .meinstand small { display: block; font-size: 15px; font-weight: 500; line-height: 1.35; }
 .meinstand .sk { flex: none; display: flex; align-items: center; min-height: 46px; padding: 0 10px; border: 2px solid currentColor; border-radius: 10px; background: none; color: inherit; font-size: 16px; font-weight: 700; text-decoration: none; }

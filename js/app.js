@@ -490,7 +490,7 @@ function setzeAnsicht(a) {
 // Kurze Einführung beim ersten Öffnen nach der Freischaltung
 const EINFUEHRUNG = () => [
   ['👋', 'Willkommen beim SKC Nordrach!', 'Hier findest du alles rund um Spiele, Training und Verein. Vier kurze Hinweise, dann geht es los.'],
-  ['🏠', 'Start', 'Ganz oben steht dein nächstes Spiel. Kannst du nicht, tippst du im orangen Balken auf „Ich kann nicht“. Darunter steht, was noch eine Antwort von dir braucht.'],
+  ['🏠', 'Start', 'Ganz oben steht dein nächstes Spiel. Kannst du nicht, tippst du im Balken darunter auf „Ich kann nicht“. Darunter steht, was noch eine Antwort von dir braucht.'],
   ['🎳', 'Training', 'Ab Sonntag 12 Uhr trägst du dich für Dienstag ein, auf der Startseite oder unter „Training“. Die Plätze je Uhrzeit sind begrenzt.'],
   ['👥', 'Verein', 'Unter „Verein“ findest du Termine, dein Konto, Mitglieder und die Einstellungen. Bist du im Urlaub, trag es dort unter „Urlaub und Abwesenheit“ ein, dann bist du automatisch abgesagt.'],
   ['🔔', 'Push einschalten', 'Damit du nichts verpasst: Schalte die Benachrichtigungen ein. Welche du bekommst, kannst du unter Verein → Einstellungen einzeln wählen.'],
@@ -940,7 +940,7 @@ function zuErledigen(spiele, auf, aufgaben) {
     ...aufgaben.filter(a => !a.faellig || a.faellig <= bis7).map(a => ({ art: 'aufg', a, kurz: a.titel }))];
 }
 
-// Startfeld: großes Feld im dunklen Kopf mit deinem nächsten Spiel (oder dem letzten Ergebnis), darunter der orange Balken mit deinem Stand
+// Startfeld: großes Feld im dunklen Kopf mit deinem nächsten Spiel (oder dem letzten Ergebnis), darunter der Balken mit deinem Stand
 const heldHtml = ({ ueber, gross, z1, z2, logo, ziel = '' }) => `<div class="held" ${ziel ? `role="link" tabindex="0" ${ziel}` : ''}><p class="ue">${ueber}</p><h1 style="--n:${Math.max(13, gross.length)}">${gross}</h1>
   <div class="hz"><div><p class="z1">${z1}</p><p class="z2">${z2}</p></div>${logo ?? ''}</div></div>`;
 function startHtml(d) {
