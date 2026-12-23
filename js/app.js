@@ -1,17 +1,17 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=149';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=150';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, erinnerungStandard } from './logic.js?v=149';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=149';
-import { parseLigaTabelle } from './ligatabelle.js?v=149';
-import { parseLigaliste } from './ligaliste.js?v=149';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=149';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=150';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=150';
+import { parseLigaTabelle } from './ligatabelle.js?v=150';
+import { parseLigaliste } from './ligaliste.js?v=150';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=150';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=149';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=149';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=149';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=149';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=149';
+import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=150';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=150';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=150';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=150';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=150';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1240,11 +1240,11 @@ async function training() {
   if (sub === 'schnitt') { zeigeFuer('training')(await meineTrainingsHtml()); bindeTrainingErgebnisse(); return; }
   if (sub === 'liste') { zeigeFuer('training')(await trainingsListeHtml()); bindeTrainingErgebnisse(); return; }
   const regel = trainingstag(), von = isoPlus(regel, -1), bis = isoPlus(regel, 4), y1 = +saisonVon().slice(0, 4);   // verlegt wird auf Mo–Sa
-  const [planAlle, woche, ergMein, bahnHtml] = await Promise.all([
+  const [planAlle, woche, ergMein, bahnHtml, fleissHtml] = await Promise.all([
     pruef(sb.from('training_tage').select('*').gte('regeltag', regel).order('regeltag')),
     pruef(sb.from('training').select('*').gte('datum', von).lte('datum', bis).order('created_at')),
     pruef(sb.from('training_ergebnisse').select('id, datum, ges').eq('profile_id', S.ich.id).gte('datum', `${y1}-07-01`).order('id')),
-    bahnmeldungenHtml(),
+    bahnmeldungenHtml(), fleissKarte(),
   ]);
   const tr = trainingAus(regel, planAlle.find(t => t.regeltag === regel)), plan = vorstand() ? planAlle : [];
   const tag = tr.tag, eintraege = woche.filter(e => e.datum === tag), wt = wochentag(isoTag(tag));
@@ -1273,6 +1273,7 @@ async function training() {
     <section class="ab trtagk"><h2 class="gross">${tr.ausfall ? 'Kein Training' : `${wt}, ${tagMonat(isoTag(tag))}`}</h2>
       ${tr.ausfall ? `<p class="hinw">Das Training am ${fTag(tr.regel)} fällt aus. Die nächste Umfrage startet am Sonntag um 12 Uhr.</p>${hinweise}`
         : `${hinweise}<p class="hinw">${offen ? `Eintragen geht bis ${wt}, ${Math.max(...UHRZEITEN)} Uhr.` : 'Die Umfrage ist geschlossen. Die nächste startet am Sonntag um 12 Uhr.'}</p>${uhren.map(uhr).join('')}`}</section>
+    ${fleissHtml}
     ${ab('Nach dem Training', `${ergebnisKarte ? '' : rz('Ergebnis eintragen', { sym: 'stift', unter: schnittTr ? `Dein Schnitt im Training liegt bei ${schnittTr}` : 'Gesamt je Durchgang, der Rest ist freiwillig', ziel: zu('training', { training: 'schnitt' }) })}
       <details class="klappz bahnmeld"><summary>${symbol('werkzeug', 'l')}Problem an der Bahn melden</summary>
         <form id="bahnForm"><p class="klein">Klemmt ein Kegel, spinnt die Anzeige oder fehlt etwas? Der Vorstand bekommt es als Aufgabe mit Push.</p>
@@ -1566,6 +1567,38 @@ async function trainingsAuswertungPdf(saison, phase) {
       spalten: [{ kopf: 'Platz', breite: 14, rechts: true, grau: true }, { kopf: 'Name', fett: true }, { kopf: 'Datum', breite: 28 }, ...[['Volle', 20], ['Abräumen', 22], ['Fehlwürfe', 21]].map(([kopf, breite]) => ({ kopf, breite, rechts: true })), { kopf: 'Holz', breite: 20, rechts: true, fett: true }],
       zeilen: a.beste.map((x, i) => [i + 1, schoenerName(nn(x.profile_id)), datum(x.datum), x.volle ?? '–', x.abr ?? '–', x.fw ?? '–', x.ges]) });
   });
+}
+
+// ----- Die Fleißigsten: meiste Würfe, Trainings und Spiele einer Saison, alle Mannschaften zusammen -----
+const FLEISS = { wuerfe: ['Würfe', 'Meiste Würfe', 'Würfe', 'Zählt jeden eingetragenen Durchgang im Training mit 120 Wurf. Ohne eingetragenes Ergebnis zählen keine Würfe.'],
+  trainings: ['Trainings', 'Meiste Trainings', 'Anzahl', 'Zählt jedes Training, zu dem jemand eingetragen war oder ein Ergebnis gespeichert hat.'],
+  spiele: ['Spiele', 'Meiste Spiele', 'Spiele', 'Alle Mannschaften zusammen, Einwechslungen zählen mit.'] };
+const profilName = id => { const p = S.mitglieder.find(m => m.id === id); return p ? `${p.nachname} ${p.vorname}`.trim() : '?'; };
+async function ladeFleiss() {
+  const saison = saisonVon(), y = +saison.slice(0, 4), von = `${y}-07-01`, bis = `${y + 1}-06-30`;
+  const [umfrage, ergebnisse, spiele] = await Promise.all([
+    pruef(sb.from('training').select('profile_id, datum').gte('datum', von).lte('datum', bis).limit(10000)),
+    pruef(sb.from('training_ergebnisse').select('*').gte('datum', von).lte('datum', bis).order('id').limit(10000)),
+    pruef(sb.from('ergebnisse').select('name, spielberichte!inner(mannschaft, datum)').gte('spielberichte.datum', von).lte('spielberichte.datum', bis).limit(10000)),
+  ]);
+  return { saison, ...fleissigste({ umfrage, ergebnisse, spiele: spiele.map(e => ({ name: e.name, mannschaft: e.spielberichte.mannschaft })), nameVon: profilName, heute: heuteIso() }) };
+}
+async function fleissAnsicht(kopf) {
+  const f = await ladeFleiss(), art = FLEISS[S.sub.fleiss] ? S.sub.fleiss : 'wuerfe', [, titel, spalte, hinweis] = FLEISS[art], ich = profilName(S.ich.id);
+  const unter = { wuerfe: x => `${x.durchgaenge} ${x.durchgaenge === 1 ? 'Durchgang' : 'Durchgänge'} mit Ergebnis`, trainings: () => `in ${f.wochen} ${f.wochen === 1 ? 'Trainingswoche' : 'Trainingswochen'}`,
+    spiele: x => [1, 2, 3].filter(m => x.je[m]).map(m => `${x.je[m]} in ${MANNSCHAFTEN[m]}`).join(', ') }[art];
+  zeigeFuer('schnitt', 'kasse')(`${kopf}<div class="umschalter">${Object.entries(FLEISS).map(([k, [t]]) => `<button type="button" class="${k === art ? 'an' : ''}" ${zu('schnitt', { fleiss: k })}>${t}</button>`).join('')}</div>
+    ${ab(titel, f[art].length ? rangliste([spalte], f[art].map(x => ({ platz: x.platz, name: esc(schoenerName(x.name)), unter: unter(x), werte: [x.wert.toLocaleString('de-DE')], ich: x.name === ich })))
+      : '<p class="leerz">In dieser Saison noch nichts eingetragen.</p>', { rechts: `Saison ${f.saison.replace('/20', '/')}` })}
+    <p class="ab fussz">${hinweis}</p>`);
+}
+// Eigener Stand beim Eintragen fürs Training; wer noch nichts hat (z. B. passive Mitglieder), sieht nur den Weg zur Liste
+async function fleissKarte() {
+  const f = await ladeFleiss(), ich = profilName(S.ich.id), mein = Object.fromEntries(Object.keys(FLEISS).map(k => [k, f[k].find(x => x.name === ich)]));
+  const vor = mein.wuerfe && f.wuerfe.filter(x => x.wert > mein.wuerfe.wert).at(-1), fehlt = vor ? (vor.wert - mein.wuerfe.wert) / 120 : 0;
+  const unter = vor ? `Noch ${fehlt === 1 ? 'ein Durchgang' : `${fehlt} Durchgänge`} bis Platz ${vor.platz} bei den Würfen` : mein.wuerfe ? 'Bei den Würfen liegst du vorn' : 'Meiste Würfe, Trainings und Spiele';
+  const zahlen = Object.values(mein).some(Boolean) ? `<div class="zahlen">${Object.entries(FLEISS).map(([k, [t]]) => `<div><b>${(mein[k]?.wert ?? 0).toLocaleString('de-DE')}</b><small>${t}${mein[k] ? `<br>Platz ${mein[k].platz}` : ''}</small></div>`).join('')}</div>` : '';
+  return ab(zahlen ? 'Dein Fleiß' : '', `${zahlen}${rz('Die Fleißigsten der Saison', { sym: 'pokal', unter, ziel: zu('schnitt', { schnitt: 'fleiss' }) })}`, zahlen ? { rechts: `Saison ${f.saison.replace('/20', '/')}` } : {});
 }
 
 async function trainingStatistik() {
@@ -2320,7 +2353,7 @@ async function schnitt() {
   // Der Reiter „Kasse“ nutzt dieselbe Ansicht mit den Geld-Reitern
   const kasse = S.tab === 'kasse';
   const sub = kasse ? (kassenSicht() ? S.sub.kasse ?? 'konto' : 'konto') : (S.sub.schnitt ?? 'liste');
-  const MEHR = [['vergleich', 'leute', 'Vergleich', 'Zwei Spieler nebeneinander'], ['jahr', 'stern', 'Dein Jahr', 'Dein Rückblick auf die Saison'], ['historie', 'kurve', 'Historie', 'Alle Saisons seit 2018/2019, Bestenliste']];
+  const MEHR = [['fleiss', 'pokal', 'Die Fleißigsten', 'Meiste Würfe, Trainings und Spiele'], ['vergleich', 'leute', 'Vergleich', 'Zwei Spieler nebeneinander'], ['jahr', 'stern', 'Dein Jahr', 'Dein Rückblick auf die Saison'], ['historie', 'kurve', 'Historie', 'Alle Saisons seit 2018/2019, Bestenliste']];
   const inMehr = MEHR.find(([id]) => id === sub);
   const kopf = kasse ? sub === 'konto' ? seitenkopf('Mein Konto', 'Verein', 'verein') : seitenkopf('Kasse', vorstand() ? 'Vorstand' : 'Verein', vorstand() ? 'vorstand' : 'verein', { vorstand: null }) + reiterHtml('kasse', 'kopfteil')
     : sub === 'berichte' ? seitenkopf('Spielberichte', 'Vorstand', 'vorstand', { vorstand: null })
@@ -2333,6 +2366,7 @@ async function schnitt() {
   if (sub === 'konto') return zeigeFuer('schnitt', 'kasse')(kopf + await meinKontoHtml());
   if (sub === 'berichte') { zeigeFuer('schnitt', 'kasse')(kopf + '<div id="berichte" class="voll"></div>'); return berichte(); }
   if (sub === 'historie') return historieAnsicht(kopf);
+  if (sub === 'fleiss') return fleissAnsicht(kopf);
   if (sub === 'ergebnisse' && S.sub.bericht) return berichtSeite(S.sub.bericht);
   // Einzelergebnisse schon anstoßen, statt erst nach der Saisonauswahl
   const ergP = ['fahrgeld', 'tabelle', 'tipp'].includes(sub) ? null : pruef(sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag, datum, gegner)').limit(5000));
@@ -4334,7 +4368,7 @@ async function saisonwechsel() {
 async function jhvBericht(saison) {
   const [y1, y2] = saison.split('/').map(Number);
   const von = `${y1}-07-01`, bis = `${y2}-06-30`;
-  const [ber, ergRoh, spAlle, orte, fahrten, tabs, train, eins, pers, kasse, tipps, termine] = await Promise.all([
+  const [ber, ergRoh, spAlle, orte, fahrten, tabs, train, trErg, eins, pers, kasse, tipps, termine] = await Promise.all([
     pruef(sb.from('spielberichte').select('*').gte('datum', von).lte('datum', bis)),
     pruef(sb.from('ergebnisse').select('*, spielberichte!inner(heim, mannschaft, spieltag, datum, gegner)').gte('spielberichte.datum', von).lte('spielberichte.datum', bis).limit(10000)),
     pruef(sb.from('spiele').select('*')),
@@ -4342,6 +4376,7 @@ async function jhvBericht(saison) {
     pruef(sb.from('fahrten').select('*')),
     pruef(sb.from('liga_tabellen').select('*').eq('saison', saison).order('spieltag', { ascending: false })),
     pruef(sb.from('training').select('profile_id, datum').gte('datum', von).lte('datum', bis).limit(10000)),
+    pruef(sb.from('training_ergebnisse').select('*').gte('datum', von).lte('datum', bis).limit(10000)),
     pruef(sb.from('einsaetze').select('*').gte('datum', von).lte('datum', bis)),
     pruef(sb.from('einsatz_personen').select('*')),
     pruef(sb.from('kasse_status').select('*').eq('saison', saison)),
@@ -4365,7 +4400,7 @@ async function jhvBericht(saison) {
   // Schnittliste, beste Ergebnisse, Training, Arbeitseinsätze
   const wertung = schnittliste(erg, S.mitglieder), liste = wertung.zeilen.filter(z => z.gesamt.spiele), wert = (z, k = 'ges') => z.spiele ? pdfZahl(z[k]) : '–';
   const top = erg.filter(e => e.gewertet).sort((a, b) => b.ges - a.ges).slice(0, 5);
-  const abende = new Set(train.map(t => t.datum)).size, helfer = pers.filter(p => eins.some(e => e.id === p.einsatz_id));
+  const fleiss = fleissigste({ umfrage: train, ergebnisse: trErg, spiele: erg, nameVon: profilName, heute: heuteIso() }), helfer = pers.filter(p => eins.some(e => e.id === p.einsatz_id));
 
   // Kasse
   const spSaison = spAlle.filter(x => x.anpfiff && saisonVon(x.anpfiff) === saison), fg = [...fahrgeld(spSaison, fahrten, orte).values()], abgehakt = kasse.filter(k => k.art.startsWith('fehlwurf')).length;
@@ -4392,8 +4427,16 @@ async function jhvBericht(saison) {
     if (top.length) tabelle(doc, { titel: kapitel('Beste Ergebnisse'), groesse: 9, spalten: [platzNr, { kopf: 'Name', breite: 37, fett: true }, { kopf: 'Mannschaft', breite: 21 }, { kopf: 'Spiel' }, { kopf: 'Datum', breite: 27 }, ...zahlen([['Volle', 13], ['Abräumen', 19]]), { kopf: 'Holz', breite: 12, rechts: true, fett: true }],
       zeilen: top.map((e, i) => [i + 1, schoenerName(e.name), MANNSCHAFTEN[e.mannschaft] ?? '', `${e.heim ? 'gegen' : 'bei'} ${e.gegner}`, am(e.datum), e.volle, e.abr, e.ges]) });
     if (hoechste.length) tabelle(doc, { titel: 'Höchstes Ergebnis je Mannschaft', spalten: [{ breite: 23, fett: true }, { breite: 24, fett: true }, {}, { breite: 34, rechts: true, grau: true }], zeilen: hoechste.map(b => [MANNSCHAFTEN[b.mannschaft], `${b.holz_wir} Holz`, `${b.heim ? 'gegen' : 'bei'} ${b.gegner}`, am(b.datum)]) });
-    if (train.length) namensliste(doc, { titel: kapitel('Training'), rechts: `${abende} ${abende === 1 ? 'Trainingsabend' : 'Trainingsabende'}, ${train.length} Teilnahmen laut Umfrage`, eintraege: zaehle(train.map(t => nn(t.profile_id))) });
-    else ohne('Training', 'In dieser Saison hat sich noch niemand zum Training eingetragen.');
+    const { wuerfe: w, trainings: t, spiele: sp } = fleiss, ganz = x => x.toLocaleString('de-DE'), leer = [1, 2, 3].map(() => ({ content: '', styles: { lineWidth: 0 } })), nz = kopf => [platzNr, { kopf: 'Name', fett: true }, { kopf, breite: 24, rechts: true, fett: true }];
+    const vorn = (l, eins, mehr) => { const e = l.filter(x => x.platz === 1); return e.length ? [[`${ganz(e[0].wert)} ${e[0].wert === 1 ? eins : mehr}`, e.length > 2 ? `${e.length} Spieler gleichauf` : e.map(x => schoenerName(x.name)).join(', ')]] : []; };
+    if (w.length || t.length || sp.length) {
+      platz(doc, Math.min(200, 50 + 6 * t.length)); ueberschrift(doc, kapitel('Die Fleißigsten der Saison')); doc.__y += 2; kennzahlen(doc, [...vorn(w, 'Wurf', 'Würfe'), ...vorn(t, 'Training', 'Trainings'), ...vorn(sp, 'Spiel', 'Spiele')]);
+      if (t.length) tabelle(doc, { titel: 'Meiste Würfe und meiste Trainings', rechts: `${ganz(fleiss.summe)} Würfe in ${fleiss.wochen} ${fleiss.wochen === 1 ? 'Trainingswoche' : 'Trainingswochen'}`, spalten: [...nz('Würfe'), { breite: 8, leer: true }, ...nz('Trainings')],
+        zeilen: t.map((x, i) => [...(w[i] ? [w[i].platz, schoenerName(w[i].name), ganz(w[i].wert)] : leer), '', x.platz, schoenerName(x.name), x.wert]),
+        hinweis: 'Ein Durchgang hat 120 Wurf, Würfe zählen nur mit eingetragenem Ergebnis. Trainings: laut Trainingsumfrage oder mit eingetragenem Ergebnis, zwei Uhrzeiten am selben Abend zählen einmal.' });
+      if (sp.length) tabelle(doc, { titel: 'Meiste Spiele der Runde', rechts: 'alle Mannschaften zusammen', spalten: [platzNr, { kopf: 'Name', fett: true }, ...zahlen([1, 2, 3].map(m => [MANNSCHAFTEN[m], 26])), { kopf: 'Spiele', breite: 22, rechts: true, fett: true }],
+        zeilen: sp.map(x => [x.platz, schoenerName(x.name), ...[1, 2, 3].map(m => x.je[m] || '–'), x.wert]), hinweis: 'Einwechslungen zählen mit. Bei gleicher Zahl teilen sich die Spieler den Platz.' });
+    } else ohne('Die Fleißigsten der Saison', 'In dieser Saison ist noch kein Training und kein Spiel eingetragen.');
     if (eins.length) {
       tabelle(doc, { titel: kapitel('Arbeitseinsätze'), spalten: [{ kopf: 'Datum', breite: 30 }, { kopf: 'Einsatz', fett: true }, { kopf: 'Helfer', breite: 20, rechts: true }], zeilen: eins.slice().sort((a, b) => a.datum.localeCompare(b.datum)).map(e => [am(e.datum), e.titel, helfer.filter(p => p.einsatz_id === e.id).length]) });
       if (helfer.length) namensliste(doc, { titel: 'Einsätze je Helfer', eintraege: zaehle(helfer.map(p => p.profile_id ? nn(p.profile_id) : `${p.name_frei} (Helfer)`)) });
@@ -4794,7 +4837,7 @@ async function verwaltung() {
     <div id="swBox"></div>
     ${S.ich.admin ? '' : fehlerHtml(fehler) + sicherungHtml()}
     <div class="karte"><h3>Bericht für die Generalversammlung</h3>
-      <p class="klein">PDF mit allem Wichtigen einer Saison: Bilanz und Tabellenplatz jeder Mannschaft, Schnittliste, Bestleistungen, Trainingsbeteiligung, Arbeitseinsätze, Kasse, Tippspiel und Jubilare.</p>
+      <p class="klein">PDF mit allem Wichtigen einer Saison: Bilanz und Tabellenplatz jeder Mannschaft, Schnittliste, Bestleistungen, die Fleißigsten im Training und in den Spielen, Arbeitseinsätze, Kasse, Tippspiel und Jubilare.</p>
       <label>Saison<select id="jhvSaison">${[0, 1, 2].map(i => saisonVon(new Date(Date.now() - i * 365 * 864e5))).map(x => `<option>${x}</option>`).join('')}</select></label>
       ${pdfKnopf('jhvPdf')}</div>
     <p class="ab fussz">Mitglieder freigeben und bearbeiten: Vorstand → Mitglieder und Ämter.${S.ich.admin ? ' Push, Fehlerprotokoll und Datensicherung: Vorstand → Admin.' : ''}</p>`);
