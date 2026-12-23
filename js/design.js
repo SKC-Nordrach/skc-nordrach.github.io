@@ -69,7 +69,7 @@ export function rz(titel, { sym = '', links = '', unter = '', rechts = '', ziel 
   const innen = `${links || (sym ? symbol(sym, 'l') : '')}<span class="t"><b>${titel}</b>${unter ? `<small>${unter}</small>` : ''}</span>${rechts}${(ziel || href) && pfeil ? symbol(pfeil, 'pf') : ''}`;
   return href ? `<a class="rz ${klasse}" href="${href}" ${ziel}>${innen}</a>` : ziel ? `<button type="button" class="rz ${klasse}" ${ziel}>${innen}</button>` : `<div class="rz ${klasse}">${innen}</div>`;
 }
-// Oranger Balken „dein Stand“, überall gleich; art 'abgesagt' ist hell statt orange
+// Balken „dein Stand“ (hellgrau mit orangem Strich), überall gleich; art 'abgesagt' ist graublau ohne Strich
 export const standBalken = (text, unter = '', { sym = 'haken', knopf = '', ziel = '', art = '', href = '' } = {}) => `<div class="meinstand ${art}">${symbol(sym)}<span class="t"><b>${text}</b>${unter ? `<small>${unter}</small>` : ''}</span>${
   !knopf ? '' : href ? `<a class="sk" href="${href}" ${ziel}>${knopf}</a>` : `<button type="button" class="sk" ${ziel}>${knopf}</button>`}</div>`;
 // Kopf einer Unterseite: „‹ Verein“ und Überschrift (wandern beim Zeichnen in den dunklen Kopf)

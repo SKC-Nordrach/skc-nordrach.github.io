@@ -1,17 +1,17 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=148';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=149';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, erinnerungStandard } from './logic.js?v=148';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=148';
-import { parseLigaTabelle } from './ligatabelle.js?v=148';
-import { parseLigaliste } from './ligaliste.js?v=148';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=148';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, erinnerungStandard } from './logic.js?v=149';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=149';
+import { parseLigaTabelle } from './ligatabelle.js?v=149';
+import { parseLigaliste } from './ligaliste.js?v=149';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=149';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=148';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=148';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=148';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=148';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=148';
+import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=149';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=149';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=149';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=149';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=149';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -490,7 +490,7 @@ function setzeAnsicht(a) {
 // Kurze Einführung beim ersten Öffnen nach der Freischaltung
 const EINFUEHRUNG = () => [
   ['👋', 'Willkommen beim SKC Nordrach!', 'Hier findest du alles rund um Spiele, Training und Verein. Vier kurze Hinweise, dann geht es los.'],
-  ['🏠', 'Start', 'Ganz oben steht dein nächstes Spiel. Kannst du nicht, tippst du im orangen Balken auf „Ich kann nicht“. Darunter steht, was noch eine Antwort von dir braucht.'],
+  ['🏠', 'Start', 'Ganz oben steht dein nächstes Spiel. Kannst du nicht, tippst du im Balken darunter auf „Ich kann nicht“. Darunter steht, was noch eine Antwort von dir braucht.'],
   ['🎳', 'Training', 'Ab Sonntag 12 Uhr trägst du dich für Dienstag ein, auf der Startseite oder unter „Training“. Die Plätze je Uhrzeit sind begrenzt.'],
   ['👥', 'Verein', 'Unter „Verein“ findest du Termine, dein Konto, Mitglieder und die Einstellungen. Bist du im Urlaub, trag es dort unter „Urlaub und Abwesenheit“ ein, dann bist du automatisch abgesagt.'],
   ['🔔', 'Push einschalten', 'Damit du nichts verpasst: Schalte die Benachrichtigungen ein. Welche du bekommst, kannst du unter Verein → Einstellungen einzeln wählen.'],
@@ -940,7 +940,7 @@ function zuErledigen(spiele, auf, aufgaben) {
     ...aufgaben.filter(a => !a.faellig || a.faellig <= bis7).map(a => ({ art: 'aufg', a, kurz: a.titel }))];
 }
 
-// Startfeld: großes Feld im dunklen Kopf mit deinem nächsten Spiel (oder dem letzten Ergebnis), darunter der orange Balken mit deinem Stand
+// Startfeld: großes Feld im dunklen Kopf mit deinem nächsten Spiel (oder dem letzten Ergebnis), darunter der Balken mit deinem Stand
 const heldHtml = ({ ueber, gross, z1, z2, logo, ziel = '' }) => `<div class="held" ${ziel ? `role="link" tabindex="0" ${ziel}` : ''}><p class="ue">${ueber}</p><h1 style="--n:${Math.max(13, gross.length)}">${gross}</h1>
   <div class="hz"><div><p class="z1">${z1}</p><p class="z2">${z2}</p></div>${logo ?? ''}</div></div>`;
 function startHtml(d) {
@@ -1238,7 +1238,7 @@ function bindeUmfragen(umfragen, stimmen) {
 async function training() {
   const sub = S.sub.training ?? 'umfrage';
   if (sub === 'schnitt') { zeigeFuer('training')(await meineTrainingsHtml()); bindeTrainingErgebnisse(); return; }
-  if (sub === 'liste') { zeigeFuer('training')(await trainingsListeHtml()); bindeTrainingErgebnisse(); bindeRangliste(training); return; }
+  if (sub === 'liste') { zeigeFuer('training')(await trainingsListeHtml()); bindeTrainingErgebnisse(); return; }
   const regel = trainingstag(), von = isoPlus(regel, -1), bis = isoPlus(regel, 4), y1 = +saisonVon().slice(0, 4);   // verlegt wird auf Mo–Sa
   const [planAlle, woche, ergMein, bahnHtml] = await Promise.all([
     pruef(sb.from('training_tage').select('*').gte('regeltag', regel).order('regeltag')),
@@ -1424,7 +1424,7 @@ async function meineTrainingsHtml() {
 async function trainingsListeHtml() {
   const [{ saison, daten }, beteiligung] = await Promise.all([ladeTrainings(), trainingStatistik()]);
   const liste = trainingsListe(daten);
-  const kurz = rangliste(['Bester', 'Schnitt'], liste.map(z => ({ platz: z.platz, name: nameP(z.id), unter: `${z.n} ${z.n === 1 ? 'Durchgang' : 'Durchgänge'} an ${z.tage} ${z.tage === 1 ? 'Tag' : 'Tagen'}`, werte: [z.bestes, n2(z.ges)], ich: z.id === S.ich.id })), 'Spieler');
+  const kurz = rangliste(['Bester', 'Schnitt'], liste.map(z => ({ platz: z.platz, name: nameP(z.id), unter: `${z.n} ${z.n === 1 ? 'Durchgang' : 'Durchgänge'} an ${z.tage} ${z.tage === 1 ? 'Tag' : 'Tagen'}`, werte: [z.bestes, n2(z.ges)], ich: z.id === S.ich.id })));
   const alle = `<div class="tabelle"><table class="schnitt eng trliste"><thead><tr><th>Pl.</th><th class="links">Name</th><th>Ges.</th><th>Bestes</th><th>Dg.</th><th>Voll</th><th>Abr.</th><th>F</th><th>Tage</th></tr></thead>
       <tbody>${liste.map(z => `<tr class="${z.id === S.ich.id ? 'ich' : ''}"><td>${z.platz}</td><td class="links name">${esc(z.name)}</td><td class="fett">${n2(z.ges)}</td><td>${z.bestes}</td><td>${z.n}</td><td>${z.volle == null ? '–' : n2(z.volle)}</td><td>${z.abr == null ? '–' : n2(z.abr)}</td><td>${z.fw == null ? '–' : n2(z.fw)}</td><td>${z.tage}</td></tr>`).join('')}</tbody></table></div>`;
   return `${ab('Trainings-Schnittliste', liste.length ? (S.sub.trAlle ? alle : kurz) : '<p class="leerz">Noch keine Trainingsergebnisse in dieser Saison.</p>', { rechts: `Saison ${saison.replace('/20', '/')}` })}
@@ -1598,15 +1598,12 @@ function saisonAuswahl(daten) {
 function bindeSaison(neuZeichnen) {
   $('#saisonSel')?.addEventListener('change', e => { S.sub.saison = e.target.value; S.sub.spieltag = null; neuZeichnen(); });
 }
-// Rangliste über die volle Breite: Platz, Name mit Unterzeile, rechts bis zu drei Werte (der letzte fett). Die eigene Zeile ist orange.
-// Gezeigt werden die ersten zehn und die eigene Zeile, „Alle … anzeigen“ öffnet den Rest. Texte kommen maskiert.
-function rangliste(spalten, zeilen, was) {
-  const alle = S.sub.rlAlle || zeilen.length <= 12, zeig = alle ? zeilen : zeilen.filter((z, i) => i < 10 || z.ich);
+// Rangliste über die volle Breite: Platz, Name mit Unterzeile, rechts bis zu drei Werte (der letzte fett). Die eigene Zeile ist grau mit orangem Strich.
+// Es stehen immer alle Zeilen da. Texte kommen maskiert.
+function rangliste(spalten, zeilen) {
   const el = z => { const tag = z.ziel ? 'button' : 'div'; return `<${tag} ${z.ziel ? `type="button" ${z.ziel}` : ''} class="rlz ${z.ich ? 'ich' : ''}"><span class="pl"><b>${z.platz}</b>${z.trend ?? ''}</span><span class="t"><b>${z.name}</b><small>${z.unter}</small></span>${z.werte.map(w => `<span class="w">${w}</span>`).join('')}</${tag}>`; };
-  return `<div class="rl s${spalten.length}"><div class="rlk"><span></span><span>Name</span>${spalten.map(s => `<span class="w">${s}</span>`).join('')}</div>${zeig.map(el).join('')}</div>
-    ${alle ? '' : rz(`Alle ${zeilen.length} ${was} anzeigen`, { ziel: 'data-rlalle' })}`;
+  return `<div class="rl s${spalten.length}"><div class="rlk"><span></span><span>Name</span>${spalten.map(s => `<span class="w">${s}</span>`).join('')}</div>${zeilen.map(el).join('')}</div>`;
 }
-const bindeRangliste = neu => $('[data-rlalle]')?.addEventListener('click', () => { S.sub.rlAlle = true; neu(); });
 const inSaison = (datum, saison) => saisonVon(datum) === saison;
 
 // ---------- Aufstellung ----------
@@ -2372,7 +2369,7 @@ async function schnitt() {
     const ichSL = `${S.ich.nachname} ${S.ich.vorname}`.trim(), zumSpieler = r => zu('schnitt', { schnitt: 'liste', spieler: r.name });
     const listeKurz = () => rangliste(gross ? ['Gesamt'] : ['Heim', 'Ausw.', 'Gesamt'], liste.zeilen.map(r => ({ platz: r.platz, trend: pfeil(r), name: esc(schoenerName(r.name)),
       unter: [r.mannschaft ? MANNSCHAFTEN[r.mannschaft] : '', `${r.gesamt.spiele} ${r.gesamt.spiele === 1 ? 'Spiel' : 'Spiele'}`].filter(Boolean).join(', ') + (gross ? `<br>Heim ${kurz(r.heim)}, auswärts ${kurz(r.auswaerts)}` : ''),
-      werte: gross ? [kurz(r.gesamt)] : [kurz(r.heim), kurz(r.auswaerts), kurz(r.gesamt)], ich: r.name === ichSL, ziel: zumSpieler(r) })), 'Spieler');
+      werte: gross ? [kurz(r.gesamt)] : [kurz(r.heim), kurz(r.auswaerts), kurz(r.gesamt)], ich: r.name === ichSL, ziel: zumSpieler(r) })));
     const listeAlle = () => `<div class="tabelle"><table class="schnitt">
       <thead><tr><th rowspan="2">Pl.</th><th rowspan="2" class="links">Name</th><th rowspan="2">M.</th>
         <th colspan="5" class="gruppe">Heim</th><th colspan="5" class="gruppe">Auswärts</th><th colspan="6" class="gruppe">Gesamt</th></tr>
@@ -2383,7 +2380,6 @@ async function schnitt() {
       ${ab('', `${rz(alleWerte ? 'Kurze Liste zeigen' : 'Volle, Abräumen und Fehlwürfe zeigen', { sym: 'balken', ziel: 'data-schnittalle', pfeil: '' })}${rz('Liste als PDF', { sym: 'laden', ziel: 'id="pdfSchnitt"', pfeil: '' })}
         <p class="fussz">Ausgewechselte Spiele zählen nicht zum Schnitt. ▲ und ▼ zeigen die Plätze seit dem vorigen Spieltag.${alleWerte ? ' „Vorspr.“ ist der Abstand zum nächsten Platz.' : ''}</p>`)}`
       : '<p class="ab leer">Noch keine Spielberichte in dieser Saison.</p>'));
-    bindeRangliste(schnitt);
     $('[data-schnittalle]')?.addEventListener('click', () => {
       S.sub.schnittAlle = !alleWerte;
       try { localStorage.setItem('skc-schnitt', S.sub.schnittAlle ? 'alle' : 'kompakt'); } catch { /* ohne Speicher */ }
@@ -2625,7 +2621,7 @@ async function tippAnsicht(kopf, saison) {
       <button class="btn voll">Tipps speichern</button>
       <details class="hilfe"><summary>So wird getippt und gezählt</summary><p class="klein">Getippt werden die Mannschaftspunkte (MP) unserer Spiele: 8 bei Männer 1 und Mixed 1, 6 bei Mixed 2. Links steht immer die Heimmannschaft. Tippst du die eine Zahl, ergänzt sich die andere. Das genaue Ergebnis gibt 3 Punkte, die richtige Tendenz 1 Punkt. Tippschluss ist Spielbeginn, ab dann siehst du die Tipps der anderen. Getippt wird immer nur das nächste Wochenende. Wer am Saisonende vorne liegt, bekommt den 🏆 dauerhaft an seinen Namen.</p></details></form>`
       : `<p class="leer">${sp.length ? 'Für diese Saison stehen keine Spiele mehr an.' : 'Noch kein Spielplan für diese Saison.'}</p>`}
-    ${ab('Rangliste', rang.length ? rangliste(['Exakt', 'Punkte'], rang.map(z => ({ platz: z.pl, name: nameP(z.id), unter: `${z.n} ${z.n === 1 ? 'Tipp' : 'Tipps'}`, werte: [z.exakt, z.p], ich: z.id === S.ich.id })), 'Mittipper')
+    ${ab('Rangliste', rang.length ? rangliste(['Exakt', 'Punkte'], rang.map(z => ({ platz: z.pl, name: nameP(z.id), unter: `${z.n} ${z.n === 1 ? 'Tipp' : 'Tipps'}`, werte: [z.exakt, z.p], ich: z.id === S.ich.id })))
       : '<p class="leerz">Noch keine gewerteten Tipps. Die Rangliste füllt sich mit den ersten Spielberichten.</p>', { rechts: `Saison ${saison.replace('/20', '/')}` })}
     ${letzterTag.length ? `<details class="karte"><summary>Alle Tipps vom ${letzterTag[0].spieltag}. Spieltag</summary>
       ${letzterTag.map(s => { const e = ergebnis(s), alle = tipps.filter(t => t.spiel_id === s.id);
@@ -2636,7 +2632,6 @@ async function tippAnsicht(kopf, saison) {
         return `<li><span>${teamBadge(s.mannschaft)} ${gegnerTxt(s)}<br><span class="klein grau">Spieltag ${s.spieltag}, Tipp ${hg(s, t.wir, t.gegner)}${e ? `, Ergebnis ${hg(s, e.mp_wir, e.mp_gegner)}` : ''}</span></span>
         <span>${p != null ? `<span class="badge ${p === 3 ? 'gruen' : p ? 'orange' : 'grau'}">${p} P.</span>` : '<span class="klein grau">offen</span>'}</span></li>`; }).join('')}</ul></details>` : ''}
     ${sieger.length ? `<div class="karte"><h3>🏆 Tippspiel-Sieger</h3><ul class="tippliste">${sieger.map(x => `<li><span>${x.sa}</span><strong>${esc(name(person(x.id)))}</strong></li>`).join('')}</ul></div>` : ''}`);
-  bindeRangliste(schnitt);
   // Die zweite Zahl ergänzt sich auf die Gesamtpunkte
   document.querySelectorAll('.tippfelder input').forEach(i => i.oninput = () => {
     const anderes = document.querySelector(`[name="${i.dataset.paar}"]`), m = +i.dataset.max, v = parseFloat(i.value.replace(',', '.'));
