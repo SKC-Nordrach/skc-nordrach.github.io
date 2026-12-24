@@ -10,7 +10,7 @@ const alterVon = geb => jahreImVerein(geb);
 import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=151';
 import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=151';
 import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=151';
-import { werte, tipps, prozent, komma, GASSEN } from './wurfauswertung.js?v=151';
+import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=151';
 import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=151';
 import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=151';
 
@@ -1459,7 +1459,7 @@ async function meineWuerfeListe() {
   const l = await meineWuerfe();
   if (!l.length) return '';
   const zeile = d => rz(wurfTag(d), { unter: `${d.art === 'spiel' ? esc(d.titel || 'Heimspiel') : 'Training'}, ${wurfWerte(d)}`, rechts: `<b class="erg">${d.ges}</b>`, ziel: zu('training', { training: 'wuerfe', wurf: d.id }) });
-  return ab('Deine Würfe', `${l.length > 1 ? rz(`Die letzten ${Math.min(5, l.length)} zusammen`, { sym: 'ziel', unter: 'Gasse, stehende Kegel und Tipps', ziel: zu('training', { training: 'wuerfe', wurf: 'letzte' }) }) : ''}${l.map(zeile).join('')}<p class="fussz">Die einzelnen Würfe siehst nur du.</p>`);
+  return ab('Deine Würfe', `${l.length > 1 ? rz(`Die letzten ${Math.min(5, l.length)} zusammen`, { sym: 'ziel', unter: 'Gasse, stehende Kegel und Abräumen', ziel: zu('training', { training: 'wuerfe', wurf: 'letzte' }) }) : ''}${l.map(zeile).join('')}<p class="fussz">Die einzelnen Würfe siehst nur du.</p>`);
 }
 // Kegelbild von oben, der Vordere unten
 const KEGELPLATZ = { 1: [50, 92], 2: [29, 71], 3: [71, 71], 4: [8, 50], 5: [50, 50], 6: [92, 50], 7: [29, 29], 8: [71, 29], 9: [50, 8] };
@@ -1469,11 +1469,10 @@ async function wurfSeite(welche) {
   const details = l.length ? await pruef(sb.from('wurf_details').select('*').in('durchgang_id', l.map(d => d.id))) : [];
   const saetze = l.flatMap(d => details.find(x => x.durchgang_id === d.id)?.saetze ?? []).filter(s => s.length);
   if (!saetze.length) return `${kopf}<p class="ab leerz">Zu diesem Durchgang gibt es keine einzelnen Würfe.</p>`;
-  const a = werte(saetze), t = tipps(saetze), g = a.gasse, d = l.length === 1 ? l[0] : null, hoechste = Math.max(1, ...Object.values(a.bleibt));
+  const a = werte(saetze), g = a.gasse, d = l.length === 1 ? l[0] : null, hoechste = Math.max(1, ...Object.values(a.bleibt));
   const quote = (titel, x) => rz(titel, { unter: `${x.t} von ${x.n} Würfen`, rechts: `<b class="wert">${x.n ? `${prozent(x.t, x.n)} %` : '–'}</b>` });
   return `${kopf}
     <section class="ab zahlen"><div><b>${a.neuner}</b><small>Neuner</small></div><div><b>${d ? a.kegel : Math.round(a.kegel / l.length)}</b><small>${d ? 'Holz' : 'Holz im Schnitt'}</small></div><div><b>${d ? a.fehl : komma(a.fehl / l.length)}</b><small>${d ? 'Fehlwürfe' : 'Fehlwürfe im Schnitt'}</small></div></section>
-    ${ab('Darauf achten', t.tipps.length ? t.tipps.map((x, i) => `<div class="wtipp"><b>${i + 1}. ${esc(x.titel)}</b><p>${esc(x.befund)}</p><p class="klein">${esc(x.uebung)}</p></div>`).join('') : `<p class="leerz">${esc(t.hinweis)}</p>`)}
     ${ab('Gasse', g ? `<div class="wbalken" aria-hidden="true">${Object.keys(GASSEN).map(k => g[k].n ? `<i class="g${k}" style="flex:${g[k].n}">${g[k].anteil >= 8 ? g[k].anteil : ''}</i>` : '').join('')}</div>${Object.keys(GASSEN).map(k => rz(GASSEN[k], { links: `<i class="gpunkt g${k}"></i>`, unter: `${g[k].n} Würfe, ${g[k].neuner} Neuner, im Schnitt ${komma(g[k].schnitt)}`, rechts: `<b class="wert">${g[k].anteil} %</b>` })).join('')}` : '<p class="leerz">In diesen Würfen war die Kugel nicht klar genug zu sehen.</p>')}
     ${a.gesehen ? ab('Diese Kegel bleiben stehen', `<svg class="wkegel" viewBox="-6 -6 112 112" role="img" aria-label="${Object.entries(a.bleibt).map(([k, x]) => `Kegel ${k}: ${x} Prozent`).join(', ')}">${Object.entries(KEGELPLATZ).map(([k, [x, y]]) => `<circle cx="${x}" cy="${y}" r="13" style="fill-opacity:${(.08 + .92 * a.bleibt[k] / hoechste).toFixed(2)}"/><text x="${x}" y="${y + 3.5}" class="${a.bleibt[k] / hoechste > .5 ? 'hell' : ''}">${a.bleibt[k]}%</text>`).join('')}</svg><p class="fussz">Von oben gesehen, der Vordere unten. Anteil der Würfe auf neun Kegel.</p>`) : ''}
     ${ab('Abräumen', `${rz('Bild ganz abgeräumt', { rechts: `<b class="wert">${a.geraeumt} mal</b>` })}${quote('Reste links (2, 4, 7)', a.links)}${quote('Reste rechts (3, 6, 8)', a.rechts)}${quote('Alle anderen Reste', a.andere)}`)}

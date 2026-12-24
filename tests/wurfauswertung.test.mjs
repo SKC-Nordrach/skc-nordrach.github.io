@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { werte, tipps } from '../js/wurfauswertung.js';
+import { werte } from '../js/wurfauswertung.js';
 
 const ALLE = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 // Baut einen Satz aus den Kegeln, die je Wurf fallen
@@ -27,12 +27,4 @@ test('Nicht gesehene Würfe zählen nicht als Fehlwurf', () => {
   const s = satz(volle); s[3] = { ...s[3], k: null, vor: null, steht: null };
   assert.equal(werte([s]).fehl, 0);
   assert.equal(werte([[], s]).kegel, 105);
-});
-
-test('Tipps erst ab 60 Würfen, höchstens drei', () => {
-  const abr = Array.from({ length: 5 }, () => [[1, 2, 3, 5, 6, 8, 9], [], [4, 7]]).flat(), s = satz([...volle, ...abr]);
-  assert.match(tipps([s]).hinweis, /ab 60/);
-  const t = tipps([s, s, s, s]).tipps;
-  assert.ok(t.length >= 1 && t.length <= 3);
-  assert.ok(t.some(x => /nach links/.test(x.titel)));
 });
