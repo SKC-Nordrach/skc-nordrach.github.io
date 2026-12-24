@@ -13,7 +13,7 @@ export function werte(saetze) {
   // Kegel nach dem Stand der Tafel, damit ein übersehener Wurf nicht fehlt
   const kegel = gespielt.map(s => s.at(-1).s), volle = gespielt.map(s => s.filter(w => w.n <= 15).at(-1)?.s ?? 0);
   const abr = alle.filter(w => w.n > 15);
-  const neun = alle.filter(w => w.n <= 15 || w.vor?.length === 9), gesehen = neun.filter(w => w.steht);
+  const neun = alle.filter(w => w.n <= 15 || w.vor?.length === 9);
   const rest = abr.filter(w => w.vor && w.vor.length < 9);
   const treffer = f => { const l = rest.filter(w => f(w.vor)); return { n: l.length, t: l.filter(w => w.k).length }; };
   const mitGasse = neun.filter(w => GASSEN[w.g]);
@@ -21,9 +21,7 @@ export function werte(saetze) {
     wurf: summe(gespielt, s => s.at(-1).n), kegel: summe(kegel, x => x), volle: summe(volle, x => x), abr: summe(kegel, x => x) - summe(volle, x => x),
     neuner: neun.filter(w => w.k === 9).length, fehl: alle.filter(w => !w.k).length,
     saetze: gespielt.map((s, i) => ({ wurf: s.at(-1).n, kegel: kegel[i] })),
-    neun: neun.length, gesehen: gesehen.length, schnitt: schnitt(neun),
-    // Anteil, mit dem ein Kegel nach einem Wurf auf neun Kegel stehen bleibt
-    bleibt: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => [k, prozent(gesehen.filter(w => w.steht.includes(k)).length, gesehen.length)])),
+    neun: neun.length, schnitt: schnitt(neun),
     geraeumt: abr.filter(w => w.steht && !w.steht.length).length, anwurf: schnitt(abr.filter(w => w.vor?.length === 9)),
     links: treffer(v => nur(v, LINKS)), rechts: treffer(v => nur(v, RECHTS)), andere: treffer(v => !nur(v, LINKS) && !nur(v, RECHTS)),
     gasse: mitGasse.length ? Object.fromEntries(Object.keys(GASSEN).map(g => { const l = mitGasse.filter(w => w.g === g); return [g, { n: l.length, anteil: prozent(l.length, mitGasse.length), neuner: l.filter(w => w.k === 9).length, schnitt: schnitt(l) }]; })) : null,

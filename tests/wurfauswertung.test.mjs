@@ -19,7 +19,6 @@ test('Summen, Neuner, Fehlwürfe und Kegelbild', () => {
   assert.deepEqual([a.wurf, a.volle, a.abr, a.kegel], [20, 107, 18, 125]);
   assert.deepEqual([a.neuner, a.fehl, a.geraeumt], [2, 1, 2]);
   assert.deepEqual(a.links, { n: 3, t: 2 });
-  assert.equal(a.bleibt[4], Math.round(100 * 15 / 17));
   assert.deepEqual([a.gasse.r.anteil, a.gasse.l.anteil], [50, 50]);
 });
 
