@@ -1,17 +1,18 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=150';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=151';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=150';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=150';
-import { parseLigaTabelle } from './ligatabelle.js?v=150';
-import { parseLigaliste } from './ligaliste.js?v=150';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=150';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=151';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=151';
+import { parseLigaTabelle } from './ligatabelle.js?v=151';
+import { parseLigaliste } from './ligaliste.js?v=151';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=151';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=150';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=150';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=150';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=150';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=150';
+import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=151';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=151';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=151';
+import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=151';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=151';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=151';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1239,12 +1240,13 @@ async function training() {
   const sub = S.sub.training ?? 'umfrage';
   if (sub === 'schnitt') { zeigeFuer('training')(await meineTrainingsHtml()); bindeTrainingErgebnisse(); return; }
   if (sub === 'liste') { zeigeFuer('training')(await trainingsListeHtml()); bindeTrainingErgebnisse(); return; }
+  if (sub === 'wuerfe') { zeigeFuer('training')(await wurfSeite(S.sub.wurf)); bindeWuerfe(); return; }
   const regel = trainingstag(), von = isoPlus(regel, -1), bis = isoPlus(regel, 4), y1 = +saisonVon().slice(0, 4);   // verlegt wird auf Mo–Sa
-  const [planAlle, woche, ergMein, bahnHtml, fleissHtml] = await Promise.all([
+  const [planAlle, woche, ergMein, bahnHtml, fleissHtml, wurfHtml] = await Promise.all([
     pruef(sb.from('training_tage').select('*').gte('regeltag', regel).order('regeltag')),
     pruef(sb.from('training').select('*').gte('datum', von).lte('datum', bis).order('created_at')),
     pruef(sb.from('training_ergebnisse').select('id, datum, ges').eq('profile_id', S.ich.id).gte('datum', `${y1}-07-01`).order('id')),
-    bahnmeldungenHtml(), fleissKarte(),
+    bahnmeldungenHtml(), fleissKarte(), wurfKarte(),
   ]);
   const tr = trainingAus(regel, planAlle.find(t => t.regeltag === regel)), plan = vorstand() ? planAlle : [];
   const tag = tr.tag, eintraege = woche.filter(e => e.datum === tag), wt = wochentag(isoTag(tag));
@@ -1269,12 +1271,12 @@ async function training() {
   };
   const uhren = [...new Set([...UHRZEITEN, ...eintraege.map(e => e.uhrzeit)])].sort((x, y) => x - y);
   const schnittTr = ergMein.length ? n2(ergMein.reduce((s, e) => s + e.ges, 0) / ergMein.length) : '', andereDa = eintraege.filter(e => e.profile_id !== S.ich.id);
-  zeigeFuer('training')(`${ergebnisKarte}
+  zeigeFuer('training')(`${wurfHtml || ergebnisKarte}
     <section class="ab trtagk"><h2 class="gross">${tr.ausfall ? 'Kein Training' : `${wt}, ${tagMonat(isoTag(tag))}`}</h2>
       ${tr.ausfall ? `<p class="hinw">Das Training am ${fTag(tr.regel)} fällt aus. Die nächste Umfrage startet am Sonntag um 12 Uhr.</p>${hinweise}`
         : `${hinweise}<p class="hinw">${offen ? `Eintragen geht bis ${wt}, ${Math.max(...UHRZEITEN)} Uhr.` : 'Die Umfrage ist geschlossen. Die nächste startet am Sonntag um 12 Uhr.'}</p>${uhren.map(uhr).join('')}`}</section>
     ${fleissHtml}
-    ${ab('Nach dem Training', `${ergebnisKarte ? '' : rz('Ergebnis eintragen', { sym: 'stift', unter: schnittTr ? `Dein Schnitt im Training liegt bei ${schnittTr}` : 'Gesamt je Durchgang, der Rest ist freiwillig', ziel: zu('training', { training: 'schnitt' }) })}
+    ${ab('Nach dem Training', `${ergebnisKarte && !wurfHtml ? '' : rz('Ergebnis eintragen', { sym: 'stift', unter: schnittTr ? `Dein Schnitt im Training liegt bei ${schnittTr}` : 'Gesamt je Durchgang, der Rest ist freiwillig', ziel: zu('training', { training: 'schnitt' }) })}
       <details class="klappz bahnmeld"><summary>${symbol('werkzeug', 'l')}Problem an der Bahn melden</summary>
         <form id="bahnForm"><p class="klein">Klemmt ein Kegel, spinnt die Anzeige oder fehlt etwas? Der Vorstand bekommt es als Aufgabe mit Push.</p>
         <textarea name="text" rows="2" maxlength="400" required placeholder="z. B. Bahn 3: Kegel 5 bleibt hängen" aria-label="Was ist kaputt?"></textarea>
@@ -1282,7 +1284,7 @@ async function training() {
     ${bahnHtml}
     ${vorstand() ? ab('Für den Vorstand', `${offen && andereDa.length ? `<details class="klappz"><summary>${symbol('leute', 'l')}Andere austragen</summary>${andereDa.sort((x, y) => x.uhrzeit - y.uhrzeit).map(e => `<div class="verfzeile"><span><b>${nameP(e.profile_id)}</b><small>${e.uhrzeit} Uhr</small></span><button type="button" class="btn klein zweit" data-raus="${e.id}">Austragen</button></div>`).join('')}</details>` : ''}
       ${trainingsplanHtml(tr, plan)}`) : ''}`);
-  bindeTrainingsplan();
+  bindeTrainingsplan(); bindeWuerfe();
   bindeTrainingErgebnisse(durchgangKurz);
   $('#bahnForm')?.addEventListener('submit', async e => {
     e.preventDefault(); const k = e.target.querySelector('button'); k.disabled = true;
@@ -1401,7 +1403,7 @@ async function ladeTrainings() {
   return { saison, daten };
 }
 async function meineTrainingsHtml() {
-  const [{ saison, daten }, letztes] = await Promise.all([ladeTrainings(), letztesTraining()]);
+  const [{ saison, daten }, letztes, wurfHtml, wurfListe] = await Promise.all([ladeTrainings(), letztesTraining(), wurfKarte(), meineWuerfeListe()]);
   const meine = daten.filter(e => e.profile_id === S.ich.id), ich = trainingsListe(meine)[0];
   // Nummer des Durchgangs je Spieler und Tag für die Übersicht
   const nr = new Map(); const zaehl = {};
@@ -1410,6 +1412,7 @@ async function meineTrainingsHtml() {
       <small>${[mitName ? tagMonat(isoTag(e.datum)) : '', `${nr.get(e.id)}. Durchgang`, e.volle != null ? `Volle ${e.volle}` : '', e.abr != null ? `Abräumen ${e.abr}` : '', e.fw != null ? `Fehlwürfe ${e.fw}` : ''].filter(Boolean).join(', ')}</small></span>
     <b class="wert">${e.ges}</b><button type="button" class="weg" data-trdel="${e.id}" aria-label="Ergebnis löschen">${symbol('kreuz')}</button></div>`;
   return `${ich ? `<section class="ab zahlen"><div><b>${n2(ich.ges)}</b><small>dein Schnitt im Training</small></div><div><b>${ich.bestes}</b><small>bester Durchgang</small></div><div><b>${ich.n}</b><small>${ich.n === 1 ? 'Durchgang' : 'Durchgänge'} an ${ich.tage} ${ich.tage === 1 ? 'Tag' : 'Tagen'}</small></div></section>` : ''}
+    ${wurfHtml}${wurfListe}
     ${ab('Ergebnis eintragen', `<form id="trErgForm">
         ${vorstand() ? `<label>Spieler<select name="profile_id">${waehlbar().map(m => `<option value="${m.id}" ${m.id === S.ich.id ? 'selected' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('')}</select></label>` : ''}
         <label>Trainingstag<input type="date" name="datum" value="${letztes.tag}" max="${heuteIso()}" required></label>
@@ -1435,6 +1438,59 @@ async function trainingsListeHtml() {
     ${trainingsAuswertungKarte()}`;
 }
 
+// ----- Würfe von der Kegelbahn: das Programm am Streaming-PC liest die Anzeigetafeln mit und meldet jeden Durchgang (Tabelle wurf_durchgaenge) -----
+const wurfTag = d => `${wochentag(isoTag(d.datum))}, ${tagMonat(isoTag(d.datum))}`;
+const wurfWerte = d => `Volle ${d.volle}, Abräumen ${d.abr}, Fehlwürfe ${d.fw}`;
+// Durchgänge aus dem Training, die noch keinem Namen zugeordnet sind, und eigene Zuordnungen für andere zum Zurücknehmen
+async function wurfKarte() {
+  const { data } = await sb.from('wurf_durchgaenge').select('*').eq('art', 'training').gte('datum', isoPlus(heuteIso(), -14)).order('datum', { ascending: false }).order('id').limit(200);
+  const offen = (data ?? []).filter(d => !d.profile_id), fuerAndere = (data ?? []).filter(d => d.zugeordnet_von === S.ich.id && d.profile_id && d.profile_id !== S.ich.id);
+  if (!offen.length && !fuerAndere.length) return '';
+  const wahl = waehlbar().filter(m => m.id !== S.ich.id).map(m => `<option value="${m.id}">${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('');
+  return ab('Wer hat das gespielt?', `${offen.length ? '<p class="hinw">Von den Anzeigetafeln gelesen. Du kannst auch für andere zuordnen.</p>' : ''}${offen.map(d => `<div class="wurfz"><div class="wk"><span class="t"><b>${wurfTag(d)}</b><small>${wurfWerte(d)}${d.wurf < 120 ? `, nur ${d.wurf} Wurf` : ''}</small></span><b class="erg">${d.ges}</b></div>
+      <div class="wknopf"><button type="button" class="btn" data-wzu="${d.id}">Das war ich</button><select data-wwer="${d.id}" aria-label="Anderer Name, ${d.ges} Holz"><option value="">Anderer Name</option>${wahl}</select></div></div>`).join('')}${
+    fuerAndere.map(d => `<div class="rz"><span class="t"><b>${nameP(d.profile_id)}: ${d.ges}</b><small>${wurfTag(d)}, von dir zugeordnet</small></span><button type="button" class="link" data-wweg="${d.id}">Zurücknehmen</button></div>`).join('')}`, { zahl: offen.length });
+}
+async function meineWuerfe() {
+  const { data } = await sb.from('wurf_durchgaenge').select('*').eq('profile_id', S.ich.id).order('datum', { ascending: false }).order('id', { ascending: false }).limit(200);
+  return data ?? [];
+}
+async function meineWuerfeListe() {
+  const l = await meineWuerfe();
+  if (!l.length) return '';
+  const zeile = d => rz(wurfTag(d), { unter: `${d.art === 'spiel' ? esc(d.titel || 'Heimspiel') : 'Training'}, ${wurfWerte(d)}`, rechts: `<b class="erg">${d.ges}</b>`, ziel: zu('training', { training: 'wuerfe', wurf: d.id }) });
+  return ab('Deine Würfe', `${l.length > 1 ? rz(`Die letzten ${Math.min(5, l.length)} zusammen`, { sym: 'ziel', unter: 'Gasse, stehende Kegel und Abräumen', ziel: zu('training', { training: 'wuerfe', wurf: 'letzte' }) }) : ''}${l.map(zeile).join('')}<p class="fussz">Die einzelnen Würfe siehst nur du.</p>`);
+}
+// Kegelbild von oben, der Vordere unten
+const KEGELPLATZ = { 1: [50, 92], 2: [29, 71], 3: [71, 71], 4: [8, 50], 5: [50, 50], 6: [92, 50], 7: [29, 29], 8: [71, 29], 9: [50, 8] };
+async function wurfSeite(welche) {
+  const kopf = seitenkopf('Deine Würfe', 'Meine Ergebnisse', 'training', { training: 'schnitt' });
+  const alle = await meineWuerfe(), l = welche === 'letzte' ? alle.slice(0, 5) : alle.filter(d => d.id === +welche);
+  const details = l.length ? await pruef(sb.from('wurf_details').select('*').in('durchgang_id', l.map(d => d.id))) : [];
+  const saetze = l.flatMap(d => details.find(x => x.durchgang_id === d.id)?.saetze ?? []).filter(s => s.length);
+  if (!saetze.length) return `${kopf}<p class="ab leerz">Zu diesem Durchgang gibt es keine einzelnen Würfe.</p>`;
+  const a = werte(saetze), g = a.gasse, d = l.length === 1 ? l[0] : null, hoechste = Math.max(1, ...Object.values(a.bleibt));
+  const quote = (titel, x) => rz(titel, { unter: `${x.t} von ${x.n} Würfen`, rechts: `<b class="wert">${x.n ? `${prozent(x.t, x.n)} %` : '–'}</b>` });
+  return `${kopf}
+    <section class="ab zahlen"><div><b>${a.neuner}</b><small>Neuner</small></div><div><b>${d ? a.kegel : Math.round(a.kegel / l.length)}</b><small>${d ? 'Holz' : 'Holz im Schnitt'}</small></div><div><b>${d ? a.fehl : komma(a.fehl / l.length)}</b><small>${d ? 'Fehlwürfe' : 'Fehlwürfe im Schnitt'}</small></div></section>
+    ${ab('Gasse', g ? `<div class="wbalken" aria-hidden="true">${Object.keys(GASSEN).map(k => g[k].n ? `<i class="g${k}" style="flex:${g[k].n}">${g[k].anteil >= 8 ? g[k].anteil : ''}</i>` : '').join('')}</div>${Object.keys(GASSEN).map(k => rz(GASSEN[k], { links: `<i class="gpunkt g${k}"></i>`, unter: `${g[k].n} Würfe, ${g[k].neuner} Neuner, im Schnitt ${komma(g[k].schnitt)}`, rechts: `<b class="wert">${g[k].anteil} %</b>` })).join('')}` : '<p class="leerz">In diesen Würfen war die Kugel nicht klar genug zu sehen.</p>')}
+    ${a.gesehen ? ab('Diese Kegel bleiben stehen', `<svg class="wkegel" viewBox="-6 -6 112 112" role="img" aria-label="${Object.entries(a.bleibt).map(([k, x]) => `Kegel ${k}: ${x} Prozent`).join(', ')}">${Object.entries(KEGELPLATZ).map(([k, [x, y]]) => `<circle cx="${x}" cy="${y}" r="13" style="fill-opacity:${(.08 + .92 * a.bleibt[k] / hoechste).toFixed(2)}"/><text x="${x}" y="${y + 3.5}" class="${a.bleibt[k] / hoechste > .5 ? 'hell' : ''}">${a.bleibt[k]}%</text>`).join('')}</svg><p class="fussz">Von oben gesehen, der Vordere unten. Anteil der Würfe auf neun Kegel.</p>`) : ''}
+    ${ab('Abräumen', `${rz('Bild ganz abgeräumt', { rechts: `<b class="wert">${a.geraeumt} mal</b>` })}${quote('Reste links (2, 4, 7)', a.links)}${quote('Reste rechts (3, 6, 8)', a.rechts)}${quote('Alle anderen Reste', a.andere)}`)}
+    ${d ? ab('Jeder Wurf', `<div class="wsaetze">${saetze.map((s, i) => { const m = new Map(s.map(w => [w.n, w])); return `<div class="wkopf"><b>Satz ${i + 1}</b><b>${s.at(-1).s}</b></div><div class="wreihe">${Array.from({ length: s.at(-1).n }, (_, n) => { const k = m.get(n + 1)?.k; return `<span class="${k === 9 ? 'neun' : k === 0 ? 'null' : ''}">${k ?? '–'}</span>`; }).join('')}</div>`; }).join('')}</div><p class="fussz">Dunkel ist eine Neun, rot umrandet ein Fehlwurf. Obere Zeile Volle, untere Zeile Abräumen.</p>`) : ''}
+    ${d?.art === 'training' ? `<p class="ab leerz"><button type="button" class="link" data-wweg="${d.id}">Das war nicht ich</button></p>` : ''}`;
+}
+function bindeWuerfe() {
+  const ordne = async (id, profil, ok) => {
+    const { error } = await sb.rpc('wurf_zuordnen', { durchgang: +id, profil });
+    toast(error ? error.message : ok, !!error);
+    if (S.sub.training === 'wuerfe') S.sub.training = 'schnitt';
+    training();
+  };
+  document.querySelectorAll('[data-wzu]').forEach(b => b.onclick = () => { b.disabled = true; ordne(b.dataset.wzu, S.ich.id, 'Bei dir eingetragen'); });
+  document.querySelectorAll('[data-wwer]').forEach(s => s.onchange = () => { if (s.value) { s.disabled = true; ordne(s.dataset.wwer, s.value, `Eingetragen für ${name(person(s.value))}`); } });
+  document.querySelectorAll('[data-wweg]').forEach(b => b.onclick = () => { if (confirm('Zuordnung zurücknehmen?')) ordne(b.dataset.wweg, null, 'Zurückgenommen'); });
+}
+
 // Was für Spieler und Tag schon gespeichert ist (immer frisch geladen, damit nichts doppelt eingetragen wird)
 const trainingVomTag = (datum, pid) => pruef(sb.from('training_ergebnisse').select('*').eq('datum', datum).eq('profile_id', pid).order('id'));
 const DG_FELDER = ['volle', 'abr', 'fw'];
@@ -1443,6 +1499,7 @@ const ergaenzbar = (alt, neu) => alt.ges === neu.ges && DG_FELDER.some(k => alt[
   && DG_FELDER.every(k => alt[k] == null || neu[k] == null || alt[k] === neu[k]);
 
 function bindeTrainingErgebnisse(vorlage = durchgangKurz) {
+  bindeWuerfe();
   document.querySelectorAll('[data-trdel]').forEach(b => b.onclick = async () => {
     if (!confirm('Trainingsergebnis löschen?')) return;
     await pruef(sb.from('training_ergebnisse').delete().eq('id', b.dataset.trdel), 'Gelöscht'); training();
