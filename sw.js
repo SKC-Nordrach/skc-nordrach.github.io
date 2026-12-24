@@ -1,5 +1,5 @@
 // Service Worker: Offline-Grundgerüst und Push-Nachrichten
-const CACHE = 'skc-v153';
+const CACHE = 'skc-v154';
 const V = CACHE.slice(5);
 // Module mit Versionsnummer: Sonst liefert der Service Worker der alten Version beim ersten Öffnen nach einem Update alte Module zur neuen js/app.js, und die App startet nicht
 const MODULE = ['app', 'logic', 'design', 'config', 'spielbericht', 'pdf', 'taktik', 'ligaliste', 'ligatabelle', 'historie', 'feste', 'liveticker', 'wurfauswertung'].map(m => `./js/${m}.js?v=${V}`);
