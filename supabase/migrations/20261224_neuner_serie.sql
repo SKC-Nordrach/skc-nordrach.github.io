@@ -12,7 +12,7 @@ language sql immutable set search_path to '' as $$
     select count(*) as laenge from (
       select nr - row_number() over (order by nr) as folge from (
         select distinct s.ord * 1000 + (w ->> 'n')::int as nr
-        from jsonb_array_elements(saetze) with ordinality s(satz, ord), 
+        from jsonb_array_elements(saetze) with ordinality s(satz, ord),
              jsonb_array_elements(case when jsonb_typeof(s.satz) = 'array' then s.satz else '[]'::jsonb end) w
         where w ->> 'k' = '9') neuner) x
     group by folge) f
