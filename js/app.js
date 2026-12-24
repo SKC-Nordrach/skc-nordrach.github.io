@@ -902,7 +902,7 @@ const ZEILE_ZEIT = (gross, klein) => `<span class="lz"><b>${gross}</b><small>${k
 function offeneAntworten({ termine, antworten, tr, training, umfragen, stimmen, tipps, sp }) {
   const jetzt = Date.now(), fertig = S.beantwortet ??= new Set(), zeilen = [];
   let n = 0;
-  const erledigt = (titel, unter, attr) => `<div class="rz erl"><span class="ok">${symbol('haken')}</span><span class="t"><b>${titel}</b><small>${unter}</small></span><button type="button" class="link" ${attr}>Ändern</button></div>`;
+  const erledigt = (titel, unter, attr, ziel) => `<div class="rz erl"><span class="ok">${symbol('haken')}</span>${ziel ? `<button type="button" class="t" ${ziel}>` : '<span class="t">'}<b>${titel}</b><small>${unter}</small>${ziel ? '</button>' : '</span>'}<button type="button" class="link" ${attr}>Ändern</button></div>`;
   // Training: freie Plätze je Uhrzeit, ein Tipp trägt ein
   if (S.ich.rolle !== 'passiv' && !tr.ausfall && umfrageOffen(new Date(), tr.tag)) {
     const mein = training.filter(t => t.profile_id === S.ich.id), titel = `Training am ${wochentag(isoTag(tr.tag))}`;
@@ -916,9 +916,10 @@ function offeneAntworten({ termine, antworten, tr, training, umfragen, stimmen, 
   for (const t of termine) {
     if (new Date(t.beginn) <= jetzt || (t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt)) continue;
     const key = `termin:${t.id}`, m = antworten.find(a => a.termin_id === t.id && a.profile_id === S.ich.id);
-    if (m && S.aendern !== key) { if (fertig.has(key)) zeilen.push(erledigt(esc(t.titel), { ja: 'du kommst', nein: 'du kommst nicht', vielleicht: 'vielleicht' }[m.status], `data-neuwahl="${key}"`)); continue; }
+    const ziel = zu('einsatz', { termine: 'termine', springe: `[data-termin-karte="${t.id}"]` });
+    if (m && S.aendern !== key) { if (fertig.has(key)) zeilen.push(erledigt(esc(t.titel), { ja: 'du kommst', nein: 'du kommst nicht', vielleicht: 'vielleicht' }[m.status], `data-neuwahl="${key}"`, ziel)); continue; }
     if (!m) n++;
-    zeilen.push(`<div class="frage"><b>${esc(t.titel)} am ${wochentag(t.beginn)}, ${tagMonat(t.beginn)}</b><small>${fZeit(t.beginn)} Uhr${t.ort ? `, ${esc(t.ort)}` : ''}${t.zusage_bis ? `, Antwort bis ${tagMonat(isoTag(t.zusage_bis))}` : ''}</small>
+    zeilen.push(`<div class="frage"><button type="button" class="terminlink" ${ziel}><b>${esc(t.titel)} am ${wochentag(t.beginn)}, ${tagMonat(t.beginn)}</b>${symbol('rechts', 'pf')}<small>${fZeit(t.beginn)} Uhr${t.ort ? `, ${esc(t.ort)}` : ''}${t.zusage_bis ? `, Antwort bis ${tagMonat(isoTag(t.zusage_bis))}` : ''}</small>${t.beschreibung ? `<span class="tx">${esc(t.beschreibung)}</span>` : ''}</button>
       <div class="zweik"><button type="button" class="btn" data-startantwort="${t.id}" data-status="ja">Ich komme</button><button type="button" class="btn zweit" data-startantwort="${t.id}" data-status="nein">Ich komme nicht</button></div></div>`);
   }
   // Abstimmungen: stehen weiter unten bei „Neues aus dem Verein“
