@@ -51,7 +51,7 @@ Alle 47 Tabellen haben RLS aktiviert [L]. Spalte „Lesen/Schreiben“ beschreib
 | `verkehr` | 0 | PK `spiel_id` | M / SR | letzte Stauprüfung |
 | `liveticker` | neu | PK `spiel_id` (FK `spiele`, Löschen kaskadierend) | M / nur über `liveticker_melden()`, Löschen Sportleitung | Zwischenstand eines Heimspiels von den Anzeigetafeln, nach 14 Tagen gelöscht, nicht in den Sicherungen |
 | `liveticker_geraet` | neu | PK `id` (höchstens eine Zeile) | Sportleitung ohne Prüfsumme / über `liveticker_code()`, Löschen Sportleitung | Prüfsumme des Codes für den Streaming-PC |
-| `wurf_durchgaenge` | neu | PK `id`, `quelle` eindeutig, FK `profiles`, `training_ergebnisse` | M / nur über `wurf_melden()` und `wurf_zuordnen()` | Durchgänge aus Training und Heimspielen mit Summen und längster Folge von Neunern (`serie`, setzt der Trigger `wurf_serie_setzen`), ohne Zuordnung nach 14 Tagen gelöscht, nicht in den Sicherungen |
+| `wurf_durchgaenge` | neu | PK `id`, `quelle` eindeutig, FK `profiles`, `training_ergebnisse`, `spiele` | M / nur über `wurf_melden()` und `wurf_zuordnen()` | Durchgänge aus Training und Heimspielen mit Summen und längster Folge von Neunern (`serie`, setzt der Trigger `wurf_serie_setzen`), ohne Zuordnung nach 14 Tagen gelöscht, nicht in den Sicherungen |
 | `wurf_details` | neu | PK `durchgang_id` | zugeordnete Person, Admin, nach Freigabe M / nur über `wurf_melden()` | einzelne Würfe, nach einem Jahr gelöscht, nicht in den Sicherungen |
 | `wurf_freigaben` | neu | PK `profile_id` | M / nur die Person selbst | wer seine einzelnen Würfe für alle freigegeben hat |
 | `tipps` | 41 | PK (`spiel_id`,`profile_id`) | eigene immer, fremde ab Anpfiff / selbst bis Anpfiff | Tippspiel |
