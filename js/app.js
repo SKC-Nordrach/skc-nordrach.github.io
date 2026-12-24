@@ -1,18 +1,18 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=152';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=153';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=152';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=152';
-import { parseLigaTabelle } from './ligatabelle.js?v=152';
-import { parseLigaliste } from './ligaliste.js?v=152';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=152';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=153';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=153';
+import { parseLigaTabelle } from './ligatabelle.js?v=153';
+import { parseLigaliste } from './ligaliste.js?v=153';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=153';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=152';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=152';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=152';
-import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=152';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=152';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=152';
+import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=153';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=153';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=153';
+import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=153';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=153';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=153';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1457,7 +1457,7 @@ async function wuerfeVon(wer) {
   const q = sb.from('wurf_durchgaenge').select('*');
   return await pruef((wer === 'offen' ? q.is('profile_id', null) : q.eq('profile_id', wer)).order('datum', { ascending: false }).order('id', { ascending: false }).limit(200));
 }
-const wurfZeilen = (l, wer = null) => `${l.length > 1 && wer !== 'offen' ? rz(`Die letzten ${Math.min(5, l.length)} zusammen`, { sym: 'ziel', unter: 'Gasse, stehende Kegel und Abräumen', ziel: zu('training', { training: 'wuerfe', wurf: 'letzte', wer }) }) : ''}${
+const wurfZeilen = (l, wer = null) => `${l.length > 1 && wer !== 'offen' ? rz(`Die letzten ${Math.min(5, l.length)} zusammen`, { sym: 'ziel', unter: 'Gasse und Abräumen', ziel: zu('training', { training: 'wuerfe', wurf: 'letzte', wer }) }) : ''}${
   l.map(d => rz(wurfTag(d), { unter: `${d.art === 'spiel' ? esc(d.titel || 'Heimspiel') : 'Training'}, ${wurfWerte(d)}`, rechts: `<b class="erg">${d.ges}</b>`, ziel: zu('training', { training: 'wuerfe', wurf: d.id, wer }) })).join('')}`;
 async function meineWuerfeListe() {
   const [l, frei] = await Promise.all([wuerfeVon(S.ich.id), pruef(sb.from('wurf_freigaben').select('profile_id').eq('profile_id', S.ich.id))]);
@@ -1484,20 +1484,17 @@ async function wurfPerson(wer) {
   const l = await wuerfeVon(wer);
   return `${seitenkopf(wurfName(wer), 'Statistik', 'training', { training: 'liste', wurf: null, wer: null })}${l.length ? ab('Durchgänge', wurfZeilen(l, wer)) : '<p class="ab leerz">Keine Durchgänge.</p>'}`;
 }
-// Kegelbild von oben, der Vordere unten
-const KEGELPLATZ = { 1: [50, 92], 2: [29, 71], 3: [71, 71], 4: [8, 50], 5: [50, 50], 6: [92, 50], 7: [29, 29], 8: [71, 29], 9: [50, 8] };
 async function wurfSeite(welche, wer) {
   const kopf = wer ? seitenkopf(wurfName(wer), 'Durchgänge', 'training', { training: 'wuerfe', wurf: null, wer }) : seitenkopf('Deine Würfe', 'Meine Ergebnisse', 'training', { training: 'schnitt', wurf: null, wer: null });
   const alle = await wuerfeVon(wer ?? S.ich.id), l = welche === 'letzte' ? alle.slice(0, 5) : alle.filter(d => d.id === +welche);
   const details = l.length ? await pruef(sb.from('wurf_details').select('*').in('durchgang_id', l.map(d => d.id))) : [];
   const saetze = l.flatMap(d => details.find(x => x.durchgang_id === d.id)?.saetze ?? []).filter(s => s.length);
   if (!saetze.length) return `${kopf}<p class="ab leerz">Zu diesem Durchgang gibt es keine einzelnen Würfe.</p>`;
-  const a = werte(saetze), g = a.gasse, d = l.length === 1 ? l[0] : null, hoechste = Math.max(1, ...Object.values(a.bleibt));
+  const a = werte(saetze), g = a.gasse, d = l.length === 1 ? l[0] : null;
   const quote = (titel, x) => rz(titel, { unter: `${x.t} von ${x.n} Würfen`, rechts: `<b class="wert">${x.n ? `${prozent(x.t, x.n)} %` : '–'}</b>` });
   return `${kopf}
     <section class="ab zahlen"><div><b>${a.neuner}</b><small>Neuner</small></div><div><b>${d ? a.kegel : Math.round(a.kegel / l.length)}</b><small>${d ? 'Holz' : 'Holz im Schnitt'}</small></div><div><b>${d ? a.fehl : komma(a.fehl / l.length)}</b><small>${d ? 'Fehlwürfe' : 'Fehlwürfe im Schnitt'}</small></div></section>
     ${ab('Gasse', g ? `<div class="wbalken" aria-hidden="true">${Object.keys(GASSEN).map(k => g[k].n ? `<i class="g${k}" style="flex:${g[k].n}">${g[k].anteil >= 8 ? g[k].anteil : ''}</i>` : '').join('')}</div>${Object.keys(GASSEN).map(k => rz(GASSEN[k], { links: `<i class="gpunkt g${k}"></i>`, unter: `${g[k].n} Würfe, ${g[k].neuner} Neuner, im Schnitt ${komma(g[k].schnitt)}`, rechts: `<b class="wert">${g[k].anteil} %</b>` })).join('')}` : '<p class="leerz">In diesen Würfen war die Kugel nicht klar genug zu sehen.</p>')}
-    ${a.gesehen ? ab('Diese Kegel bleiben stehen', `<svg class="wkegel" viewBox="-6 -6 112 112" role="img" aria-label="${Object.entries(a.bleibt).map(([k, x]) => `Kegel ${k}: ${x} Prozent`).join(', ')}">${Object.entries(KEGELPLATZ).map(([k, [x, y]]) => `<circle cx="${x}" cy="${y}" r="13" style="fill-opacity:${(.08 + .92 * a.bleibt[k] / hoechste).toFixed(2)}"/><text x="${x}" y="${y + 3.5}" class="${a.bleibt[k] / hoechste > .5 ? 'hell' : ''}">${a.bleibt[k]}%</text>`).join('')}</svg><p class="fussz">Von oben gesehen, der Vordere unten. Anteil der Würfe auf neun Kegel.</p>`) : ''}
     ${ab('Abräumen', `${rz('Bild ganz abgeräumt', { rechts: `<b class="wert">${a.geraeumt} mal</b>` })}${quote('Reste links (2, 4, 7)', a.links)}${quote('Reste rechts (3, 6, 8)', a.rechts)}${quote('Alle anderen Reste', a.andere)}`)}
     ${d ? ab('Jeder Wurf', `<div class="wsaetze">${saetze.map((s, i) => { const m = new Map(s.map(w => [w.n, w])); return `<div class="wkopf"><b>Satz ${i + 1}</b><b>${s.at(-1).s}</b></div><div class="wreihe">${Array.from({ length: s.at(-1).n }, (_, n) => { const k = m.get(n + 1)?.k; return `<span class="${k === 9 ? 'neun' : k === 0 ? 'null' : ''}">${k ?? '–'}</span>`; }).join('')}</div>`; }).join('')}</div><p class="fussz">Dunkel ist eine Neun, rot umrandet ein Fehlwurf. Obere Zeile Volle, untere Zeile Abräumen.</p>`) : ''}
     ${d?.art === 'training' && d.profile_id && (!wer || S.ich.admin) ? `<p class="ab leerz"><button type="button" class="link" data-wweg="${d.id}">${wer ? 'Zuordnung zurücknehmen' : 'Das war nicht ich'}</button></p>` : ''}`;
