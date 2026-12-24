@@ -152,7 +152,6 @@ form > .btn, form > .knopfzeile { margin-top: 16px; } form > p, .btn + p.klein {
 .kopflink { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; text-align: left; } .kopflink b { flex: 1; font-size: 17px; font-weight: 600; } .kopflink + small { margin: -6px 0 6px; }
 .terminlink { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); text-align: left; }
 .terminlink b { font-size: 17px; font-weight: 600; line-height: 1.35; } .terminlink small { grid-column: 1; font-size: 15px; color: var(--grau); } .terminlink .tx { grid-column: 1 / -1; margin-top: 6px; font-size: 16px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
-button.t { min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); text-align: left; }
 .zeiten { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .zeiten button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60px; padding: 0; border: 0; border-radius: 10px; background: var(--tint); color: var(--tinttext); }
 .zeiten b { font-size: 18px; line-height: 1.2; } .zeiten small { font-size: 15px; font-weight: 500; line-height: 1.2; } .zeiten button:disabled { background: var(--stumm); color: var(--grau); cursor: default; }

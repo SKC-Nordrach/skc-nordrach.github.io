@@ -1,18 +1,18 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=157';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=158';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=157';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=157';
-import { parseLigaTabelle } from './ligatabelle.js?v=157';
-import { parseLigaliste } from './ligaliste.js?v=157';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=157';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=158';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=158';
+import { parseLigaTabelle } from './ligatabelle.js?v=158';
+import { parseLigaliste } from './ligaliste.js?v=158';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=158';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=157';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=157';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=157';
-import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=157';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=157';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=157';
+import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=158';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=158';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=158';
+import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=158';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=158';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=158';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -898,11 +898,12 @@ const routeUrl = o => `https://www.google.com/maps/dir/?api=1&origin=${encodeURI
 const treffText = (s, o) => s.heim ? `Treffpunkt ${fZeit(ankunft(s.anpfiff))}` : o ? `Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))}` : 'auswärts';
 const ZEILE_ZEIT = (gross, klein) => `<span class="lz"><b>${gross}</b><small>${klein}</small></span>`;
 
-// Was gerade eine Antwort braucht. Eben Beantwortetes bleibt bis zum Schließen der App mit „Ändern“ stehen (S.beantwortet).
+// Was gerade eine Antwort braucht. Beantwortete Vereinstermine verschwinden sofort (ändern unter Verein → Termine),
+// das Training bleibt nach dem Eintragen bis zum Schließen der App mit „Ändern“ stehen (S.beantwortet).
 function offeneAntworten({ termine, antworten, tr, training, umfragen, stimmen, tipps, sp }) {
   const jetzt = Date.now(), fertig = S.beantwortet ??= new Set(), zeilen = [];
   let n = 0;
-  const erledigt = (titel, unter, attr, ziel) => `<div class="rz erl"><span class="ok">${symbol('haken')}</span>${ziel ? `<button type="button" class="t" ${ziel}>` : '<span class="t">'}<b>${titel}</b><small>${unter}</small>${ziel ? '</button>' : '</span>'}<button type="button" class="link" ${attr}>Ändern</button></div>`;
+  const erledigt = (titel, unter, attr) => `<div class="rz erl"><span class="ok">${symbol('haken')}</span><span class="t"><b>${titel}</b><small>${unter}</small></span><button type="button" class="link" ${attr}>Ändern</button></div>`;
   // Training: freie Plätze je Uhrzeit, ein Tipp trägt ein
   if (S.ich.rolle !== 'passiv' && !tr.ausfall && umfrageOffen(new Date(), tr.tag)) {
     const mein = training.filter(t => t.profile_id === S.ich.id), titel = `Training am ${wochentag(isoTag(tr.tag))}`;
@@ -915,10 +916,9 @@ function offeneAntworten({ termine, antworten, tr, training, umfragen, stimmen, 
   // Vereinstermine
   for (const t of termine) {
     if (new Date(t.beginn) <= jetzt || (t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt)) continue;
-    const key = `termin:${t.id}`, m = antworten.find(a => a.termin_id === t.id && a.profile_id === S.ich.id);
+    if (antworten.some(a => a.termin_id === t.id && a.profile_id === S.ich.id)) continue;
     const ziel = zu('einsatz', { termine: 'termine', springe: `[data-termin-karte="${t.id}"]` });
-    if (m && S.aendern !== key) { if (fertig.has(key)) zeilen.push(erledigt(esc(t.titel), { ja: 'du kommst', nein: 'du kommst nicht', vielleicht: 'vielleicht' }[m.status], `data-neuwahl="${key}"`, ziel)); continue; }
-    if (!m) n++;
+    n++;
     zeilen.push(`<div class="frage"><button type="button" class="terminlink" ${ziel}><b>${esc(t.titel)} am ${wochentag(t.beginn)}, ${tagMonat(t.beginn)}</b>${symbol('rechts', 'pf')}<small>${fZeit(t.beginn)} Uhr${t.ort ? `, ${esc(t.ort)}` : ''}${t.zusage_bis ? `, Antwort bis ${tagMonat(isoTag(t.zusage_bis))}` : ''}</small>${t.beschreibung ? `<span class="tx">${esc(t.beschreibung)}</span>` : ''}</button>
       <div class="zweik"><button type="button" class="btn" data-startantwort="${t.id}" data-status="ja">Ich komme</button><button type="button" class="btn zweit" data-startantwort="${t.id}" data-status="nein">Ich komme nicht</button></div></div>`);
   }
@@ -1020,10 +1020,9 @@ function startHtml(d) {
       b.disabled = true;
       const id = +b.dataset.startantwort, alt = d.antworten.find(a => a.termin_id === id && a.profile_id === S.ich.id);
       await pruef(sb.from('termin_antworten').upsert({ termin_id: id, profile_id: S.ich.id, status: b.dataset.status, personen: alt?.personen ?? 1,
-        kommentar: alt?.kommentar ?? '', geaendert: new Date().toISOString() }, { onConflict: 'termin_id,profile_id' }), 'Antwort gespeichert').then(() => { S.beantwortet.add(`termin:${id}`); S.aendern = null; }, () => {});
+        kommentar: alt?.kommentar ?? '', geaendert: new Date().toISOString() }, { onConflict: 'termin_id,profile_id' }), `${b.dataset.status === 'ja' ? 'Du kommst' : 'Du kommst nicht'}. Ändern unter Verein → Termine`).catch(() => {});
       news();
     });
-    document.querySelectorAll('[data-neuwahl]').forEach(b => b.onclick = () => { S.aendern = b.dataset.neuwahl; news(); });
     document.querySelectorAll('[data-zeig]').forEach(b => b.onclick = () => { S.sub.springe = b.dataset.zeig; springe(); });
   };
   return { html: `<div class="kopfteil"><div class="vzeile"><img src="icons/icon-192.png" alt="" width="36" height="36">${esc(VEREIN)}</div>${held}${stand}</div>
