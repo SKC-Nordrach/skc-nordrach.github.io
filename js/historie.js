@@ -47,6 +47,15 @@ export function spielerNamen(alle) {
   return [...new Set(alle.map(z => z.name))].sort((a, b) => a.localeCompare(b, 'de'));
 }
 
+// Meiste Neuner in Folge: der beste Durchgang je Person, bei Gleichstand der frühere; gleiche Zahl, gleicher Platz
+export function neunerListe(durchgaenge) {
+  const beste = new Map();
+  for (const d of durchgaenge.filter(d => d.profile_id && d.serie >= 2).sort((a, b) => b.serie - a.serie || a.datum.localeCompare(b.datum)))
+    if (!beste.has(d.profile_id)) beste.set(d.profile_id, d);
+  const l = [...beste.values()];
+  return l.map(d => ({ ...d, platz: 1 + l.filter(x => x.serie > d.serie).length }));
+}
+
 const top = (l, n = 10) => l.slice(0, n);
 
 export function bestenliste(alle) {

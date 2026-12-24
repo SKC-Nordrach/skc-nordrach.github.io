@@ -1,18 +1,18 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=153';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=154';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=153';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=153';
-import { parseLigaTabelle } from './ligatabelle.js?v=153';
-import { parseLigaliste } from './ligaliste.js?v=153';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=153';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=154';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=154';
+import { parseLigaTabelle } from './ligatabelle.js?v=154';
+import { parseLigaliste } from './ligaliste.js?v=154';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=154';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste } from './historie.js?v=153';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=153';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=153';
-import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=153';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=153';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=153';
+import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=154';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=154';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=154';
+import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=154';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=154';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=154';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1452,6 +1452,12 @@ async function wurfKarte() {
       <div class="wknopf"><button type="button" class="btn" data-wzu="${d.id}">Das war ich</button><select data-wwer="${d.id}" aria-label="Anderer Name, ${d.ges} Holz"><option value="">Anderer Name</option>${wahl}</select></div></div>`).join('')}${
     fuerAndere.map(d => `<div class="rz"><span class="t"><b>${nameP(d.profile_id)}: ${d.ges}</b><small>${wurfTag(d)}, von dir zugeordnet</small></span><button type="button" class="link" data-wweg="${d.id}">Zurücknehmen</button></div>`).join('')}`, { zahl: offen.length });
 }
+// Längste Folge von Neunern je Durchgang (Spalte serie, berechnet die Datenbank); ohne wer alle Mitglieder
+async function ladeSerien(wer = null) {
+  const q = sb.from('wurf_durchgaenge').select('profile_id, datum, art, titel, serie').gte('serie', 2);
+  return await pruef((wer ? q.eq('profile_id', wer) : q).order('serie', { ascending: false }).order('datum').limit(5000));
+}
+const wurfWo = d => `${d.art === 'spiel' ? esc(d.titel || 'Heimspiel') : 'Training'}, ${tTMJ(d.datum)}`;
 // wer: Profil oder „offen“ für Durchgänge ohne Namen
 async function wuerfeVon(wer) {
   const q = sb.from('wurf_durchgaenge').select('*');
@@ -1460,9 +1466,10 @@ async function wuerfeVon(wer) {
 const wurfZeilen = (l, wer = null) => `${l.length > 1 && wer !== 'offen' ? rz(`Die letzten ${Math.min(5, l.length)} zusammen`, { sym: 'ziel', unter: 'Gasse und Abräumen', ziel: zu('training', { training: 'wuerfe', wurf: 'letzte', wer }) }) : ''}${
   l.map(d => rz(wurfTag(d), { unter: `${d.art === 'spiel' ? esc(d.titel || 'Heimspiel') : 'Training'}, ${wurfWerte(d)}`, rechts: `<b class="erg">${d.ges}</b>`, ziel: zu('training', { training: 'wuerfe', wurf: d.id, wer }) })).join('')}`;
 async function meineWuerfeListe() {
-  const [l, frei] = await Promise.all([wuerfeVon(S.ich.id), pruef(sb.from('wurf_freigaben').select('profile_id').eq('profile_id', S.ich.id))]);
+  const [l, frei, serien] = await Promise.all([wuerfeVon(S.ich.id), pruef(sb.from('wurf_freigaben').select('profile_id').eq('profile_id', S.ich.id)), ladeSerien(S.ich.id)]);
   if (!l.length) return '';
-  return ab('Deine Würfe', `${wurfZeilen(l)}<label class="check wfrei"><input type="checkbox" id="wFrei" ${frei.length ? 'checked' : ''}> Für alle Mitglieder freigeben</label>
+  const best = neunerListe(serien)[0];
+  return ab('Deine Würfe', `${best ? rz('Meiste Neuner in Folge', { sym: 'pokal', unter: `${wurfWo(best)}, zur Bestenliste`, rechts: `<b class="erg">${best.serie}</b>`, ziel: zu('schnitt', { schnitt: 'historie', hist: 'besten', spieler: null }) }) : ''}${wurfZeilen(l)}<label class="check wfrei"><input type="checkbox" id="wFrei" ${frei.length ? 'checked' : ''}> Für alle Mitglieder freigeben</label>
     <p class="fussz">${frei.length ? 'Alle Mitglieder sehen deine einzelnen Würfe unter Statistik, Training.' : 'Deine einzelnen Würfe sehen nur du und der Admin, falls etwas falsch erkannt wurde.'}</p>`);
 }
 // Unter Statistik: Personen mit Freigabe; der Admin sieht alle, um Erkennungsfehler zu prüfen (die Datenbank gibt anderen nichts heraus)
@@ -3051,12 +3058,13 @@ async function historieAnsicht(kopf) {
         <td>${nz(z.h_schnitt)}</td><td>${nz(z.a_schnitt)}</td><td>${z.max ?? '–'}</td></tr>`; }).join('')}</tbody></table></div>
       <p class="klein">Grau: weniger als ${MIN_SPIELE} Spiele in der Saison. ± ist die Veränderung zur vorigen Saison.</p>`;
   } else {
-    const b = bestenliste(alle);
+    const b = bestenliste(alle), serien = neunerListe(await ladeSerien());
     const tab = (titel, kopfz, zeilen) => `<div class="karte"><h3>${titel}</h3><div class="tabelle"><table><thead><tr><th>#</th>${kopfz}</tr></thead><tbody>${zeilen.join('')}</tbody></table></div></div>`;
     const nrz = (i, rest) => `<tr><td>${i + 1}</td>${rest}</tr>`;
     html = `<p class="klein">Alle Saisons ab ${liste[liste.length - 1]}. Saisonschnitte zählen nur mit mindestens ${MIN_SPIELE} Spielen, Heim und Auswärts mit mindestens 4 Spielen.</p>
       ${tab('🏆 Bester Saisonschnitt', '<th class="links">Name</th><th class="links">Saison</th><th>Sp.</th><th>Schnitt</th>', b.saisonschnitt.map((z, i) => nrz(i, `<td class="links">${nameLink(z.name)}</td><td class="links">${z.saison}${laufendHinweis(z)}</td><td>${z.sp}</td><td class="fett">${n2(z.schnitt)}</td>`)))}
       ${tab('🎯 Höchstes Einzelergebnis', '<th class="links">Name</th><th class="links">Saison</th><th>Holz</th>', b.einzel.map((z, i) => nrz(i, `<td class="links">${nameLink(z.name)}</td><td class="links">${z.saison}${laufendHinweis(z)}</td><td class="fett">${z.max}</td>`)))}
+      ${serien.length ? tab('🎳 Meiste Neuner in Folge', '<th class="links">Name</th><th>Neuner</th>', serien.map(d => `<tr><td>${d.platz}</td><td class="links">${esc(`${person(d.profile_id).nachname} ${person(d.profile_id).vorname}`)}<small class="unter">${wurfWo(d)}</small></td><td class="fett">${d.serie}</td></tr>`)) : ''}
       ${b.titel.length ? tab('🥇 Vereinsbester der Saison', '<th class="links">Name</th><th>Mal</th>', b.titel.map((p, i) => nrz(i, `<td class="links">${nameLink(p.name)}</td><td class="fett">${p.titel}</td>`))) : ''}
       ${tab('🏠 Bester Heimschnitt', '<th class="links">Name</th><th class="links">Saison</th><th>Sp.</th><th>Schnitt</th>', b.heim.map((z, i) => nrz(i, `<td class="links">${nameLink(z.name)}</td><td class="links">${z.saison}</td><td>${z.h_sp}</td><td class="fett">${n2(z.h_schnitt)}</td>`)))}
       ${tab('🚗 Bester Auswärtsschnitt', '<th class="links">Name</th><th class="links">Saison</th><th>Sp.</th><th>Schnitt</th>', b.auswaerts.map((z, i) => nrz(i, `<td class="links">${nameLink(z.name)}</td><td class="links">${z.saison}</td><td>${z.a_sp}</td><td class="fett">${n2(z.a_schnitt)}</td>`)))}
