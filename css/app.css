@@ -318,6 +318,8 @@ nav button.an { color: var(--text); font-weight: 700; } nav button.an span { bac
 
 /* ---------- Würfe von der Kegelbahn ---------- */
 .wurfz { margin: 0 var(--rand); padding: 12px 0 14px; border-top: 1px solid var(--linie); } .wk { display: flex; align-items: center; gap: 11px; } .wk .t { flex: 1; min-width: 0; } .wk .t b { font-size: 17px; font-weight: 600; } .wk small { display: block; font-size: 15px; color: var(--grau); } .wk .erg { font-size: 28px; color: var(--text); }
+/* Freigabe unter „Deine Würfe“ */
+label.check.wfrei { margin: 0 var(--rand); padding: 6px 0; border-top: 1px solid var(--linie); }
 .wknopf { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; } .wknopf > * { width: 100%; margin: 0; } .wknopf select { padding-left: 11px; }
 .wbalken { display: flex; gap: 2px; height: 34px; margin: 4px var(--rand) 8px; border-radius: 6px; overflow: hidden; } .wbalken i { display: grid; place-items: center; min-width: 0; font-style: normal; font-weight: 700; }
 .gr { background: var(--text); color: var(--karte); } .gl { background: var(--link); color: var(--karte); } .gv { background: var(--grau); color: var(--karte); } .gx { background: var(--rottext); color: var(--karte); } .gpunkt { flex: none; width: 16px; height: 16px; border-radius: 4px; }
