@@ -1,5 +1,5 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=173';
+import { EINSTELLUNGEN } from './config.js?v=174';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
 export function saisonVon(datum) {
@@ -183,11 +183,33 @@ export function parseSpielplanCsv(text, spielorte) {
     let anpfiff = null;
     if (dm) anpfiff = new Date(+dm[3], +dm[2] - 1, +dm[1], zm ? +zm[1] : 0, zm ? +zm[2] : 0).toISOString();
     const spielort_id = heim ? spielorte.find(o => o.heim)?.id : ortNachName.get(ortName.toLowerCase());
+    if (!(+st > 0)) fehler.push(`Zeile ${i + 1}: Spieltag "${st}" ist keine Zahl`);
+    if (!dm) fehler.push(`Zeile ${i + 1}: Datum "${datum}" bitte als TT.MM.JJJJ`);
     if (!mannschaft) fehler.push(`Zeile ${i + 1}: Mannschaft "${mann}" unbekannt`);
     if (!spielort_id) fehler.push(`Zeile ${i + 1}: Spielort "${ortName}" nicht in der Spielort-Liste`);
-    zeilen.push({ spieltag: +st, anpfiff: zm ? anpfiff : (dm ? anpfiff : null), mannschaft, heim, gegner, spielort_id: spielort_id ?? null });
+    zeilen.push({ spieltag: +st, anpfiff, mannschaft, heim, gegner, spielort_id: spielort_id ?? null });
   });
+  const schon = new Set();
+  for (const z of zeilen) {
+    const k = importSchluessel(z);
+    if (z.anpfiff && schon.has(k)) fehler.push(`${MANNSCHAFTEN[z.mannschaft]}, Spieltag ${z.spieltag}: steht doppelt in der Liste`);
+    schon.add(k);
+  }
   return { zeilen, fehler };
+}
+// Ein Spiel ist dasselbe, wenn Saison, Mannschaft und Spieltag gleich sind
+const importSchluessel = s => `${s.anpfiff ? saisonVon(s.anpfiff) : ''}|${s.mannschaft}|${s.spieltag}`;
+// Vergleicht die Import-Zeilen mit dem vorhandenen Spielplan: neue Spiele, geänderte (mit id, damit Aufstellung, Fahrer und Tipps bleiben) und die Zahl der unveränderten
+export function importAbgleich(zeilen, vorhanden) {
+  const da = new Map(vorhanden.map(s => [importSchluessel(s), s])), neu = [], anders = []; let gleich = 0;
+  for (const z of zeilen) {
+    const alt = da.get(importSchluessel(z));
+    if (!alt) { neu.push(z); continue; }
+    const was = [Date.parse(alt.anpfiff) !== Date.parse(z.anpfiff) && 'Termin', alt.heim !== z.heim && 'Heim/Auswärts', alt.gegner !== z.gegner && 'Gegner', alt.spielort_id !== z.spielort_id && 'Spielort'].filter(Boolean);
+    if (was.length) anders.push({ id: alt.id, mannschaft: z.mannschaft, spieltag: z.spieltag, was, werte: { anpfiff: z.anpfiff, heim: z.heim, gegner: z.gegner, spielort_id: z.spielort_id } });
+    else gleich++;
+  }
+  return { neu, anders, gleich };
 }
 
 // Verlauf eines Spielers: alle Spiele chronologisch mit laufendem Schnitt (nur gewertete zählen)

@@ -42,16 +42,17 @@ Deno.serve(async (req) => {
     const { data: kt } = await db.from("kalender_token").select("profile_id").eq("token", token).maybeSingle();
     if (!kt) return new Response("Link ungültig oder erneuert", { status: 404 });
     const pid = kt.profile_id as string;
-    const { data: ich } = await db.from("profiles").select("id, mannschaft, freigegeben").eq("id", pid).single();
+    const { data: ich } = await db.from("profiles").select("id, mannschaft, freigegeben, rolle").eq("id", pid).single();
     if (!ich?.freigegeben) return new Response("Nicht freigeschaltet", { status: 403 });
 
     const ab = new Date(Date.now() - 90 * 864e5);
-    const [{ data: spiele }, { data: training }, { data: einsatzP }, { data: termine }] = await Promise.all([
+    const [{ data: spiele }, { data: training }, { data: einsatzP }, { data: termine }, { data: pokal }] = await Promise.all([
       db.from("spiele").select("id, spieltag, mannschaft, heim, gegner, anpfiff, hinweis, spielorte(name, adresse, minuten_einfach), aufstellung(profile_id, position)")
         .gte("anpfiff", ab.toISOString()).order("anpfiff"),
       db.from("training").select("id, datum, uhrzeit").eq("profile_id", pid).gte("datum", ab.toISOString().slice(0, 10)),
       db.from("einsatz_personen").select("aufgabe, einsaetze(id, titel, datum, von, bis, ort, beschreibung)").eq("profile_id", pid),
       db.from("termine").select("id, titel, beginn, ende, ort, beschreibung, termin_antworten(profile_id, status)").gte("beginn", ab.toISOString()),
+      ich.rolle === "passiv" ? { data: [] } : db.from("pokalspiele").select("id, anpfiff, runde, ort, gegner").eq("test", false).gte("anpfiff", ab.toISOString()),
     ]);
 
     const stamp = utc(new Date());
@@ -79,6 +80,12 @@ Deno.serve(async (req) => {
         `DESCRIPTION:${esc(text)}`,
       ]);
     }
+    for (const p of pokal ?? []) {
+      const beginn = new Date(p.anpfiff), gegner = ((p.gegner ?? []) as { n: string }[]).map((g) => g.n).filter(Boolean);
+      event(`pokal-${p.id}`, [`DTSTART:${utc(beginn)}`, `DTEND:${utc(new Date(beginn.getTime() + 4 * 3600000))}`,
+        `SUMMARY:${esc(`Pokal${p.runde ? `: ${p.runde}` : ""}`)}`, `LOCATION:${esc(p.ort ?? "")}`,
+        `DESCRIPTION:${esc(gegner.length ? `Gegner: ${gegner.join(", ")}` : "")}`]);
+    }
     for (const t of training ?? []) {
       if (!t.datum) continue;
       const h = String(t.uhrzeit).padStart(2, "0");
@@ -90,8 +97,10 @@ Deno.serve(async (req) => {
     for (const p of einsatzP ?? []) {
       const e = p.einsaetze as unknown as { id: number; titel: string; datum: string; von: string | null; bis: string | null; ort: string; beschreibung: string } | null;
       if (!e || e.datum < ab.toISOString().slice(0, 10)) continue;
+      // Ende vor dem Beginn heißt: am nächsten Tag (z. B. 18 bis 1 Uhr)
+      const endTag = e.von && e.bis && e.bis <= e.von ? new Date(Date.parse(`${e.datum}T12:00:00Z`) + 864e5).toISOString().slice(0, 10) : e.datum;
       const zeit = e.von
-        ? [`DTSTART;TZID=Europe/Berlin:${lokal(e.datum, e.von)}`, `DTEND;TZID=Europe/Berlin:${lokal(e.datum, e.bis ?? e.von)}`]
+        ? [`DTSTART;TZID=Europe/Berlin:${lokal(e.datum, e.von)}`, `DTEND;TZID=Europe/Berlin:${lokal(endTag, e.bis ?? e.von)}`]
         : [`DTSTART;VALUE=DATE:${e.datum.replace(/-/g, "")}`];
       event(`einsatz-${e.id}`, [...zeit, `SUMMARY:${esc(`Arbeitseinsatz: ${e.titel}`)}`, `LOCATION:${esc(e.ort ?? "")}`,
         `DESCRIPTION:${esc([p.aufgabe ? `Deine Aufgabe: ${p.aufgabe}` : "", e.beschreibung].filter(Boolean).join("\n"))}`]);

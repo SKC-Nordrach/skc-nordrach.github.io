@@ -1,5 +1,5 @@
 // Service Worker: Offline-Grundgerüst und Push-Nachrichten
-const CACHE = 'skc-v173';
+const CACHE = 'skc-v174';
 const V = CACHE.slice(5);
 // Module mit Versionsnummer: Sonst liefert der Service Worker der alten Version beim ersten Öffnen nach einem Update alte Module zur neuen js/app.js, und die App startet nicht
 const MODULE = ['app', 'logic', 'design', 'config', 'spielbericht', 'pdf', 'taktik', 'ligaliste', 'ligatabelle', 'historie', 'feste', 'liveticker', 'pokal', 'wurfauswertung'].map(m => `./js/${m}.js?v=${V}`);
@@ -21,6 +21,8 @@ const ablegen = async (req, r) => {
   const k = new Response(await r.blob(), { status: r.status, statusText: r.statusText, headers: h });
   (await caches.open(DATEN)).put(req, k);
 };
+// Nur gültige Antworten ablegen: Eine Fehlerseite des Servers würde sonst bis zum nächsten Update statt der App erscheinen
+const merken = schluessel => r => { if (r.ok) { const k = r.clone(); caches.open(CACHE).then(c => c.put(schluessel, k)); } return r; };
 const aufraeumen = async () => { const c = await caches.open(DATEN), k = await c.keys(); if (k.length > 150) await Promise.all(k.slice(0, k.length - 100).map(x => c.delete(x))); };
 self.addEventListener('message', e => { if (e.data === 'daten-leeren') caches.delete(DATEN); });
 self.addEventListener('fetch', e => {
@@ -42,18 +44,18 @@ self.addEventListener('fetch', e => {
   const istStart = url.pathname.endsWith('/') || url.pathname.endsWith('index.html');
   // Andere Seiten (z. B. datenschutz.html): erst Netz, offline aus dem Cache; nie als Startseite ablegen
   if (e.request.mode === 'navigate' && !istStart) {
-    e.respondWith(fetch(e.request).then(n => { const k = n.clone(); caches.open(CACHE).then(c => c.put(e.request, k)); return n; })
+    e.respondWith(fetch(e.request).then(merken(e.request))
       .catch(() => caches.match(e.request)));
     return;
   }
   if (!istStart) {
-    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(n => { const k = n.clone(); caches.open(CACHE).then(c => c.put(e.request, k)); return n; })));
+    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(merken(e.request))));
     return;
   }
-  // Startseite: erst Netz (damit Updates ankommen), nach 1,5 s oder offline aus dem Cache
+  // Startseite: erst Netz (damit Updates ankommen), nach 1,5 s, offline oder bei einer Störung des Servers aus dem Cache
   e.waitUntil(aufraeumen().catch(() => {}));
-  const netz = fetch(e.request, { cache: 'no-cache' }).then(r => { const k = r.clone(); caches.open(CACHE).then(c => c.put('./index.html', k)); return r; });
-  e.respondWith(mitZeitlimit(netz, 1500).catch(() => caches.match('./index.html').then(r => r || netz)));
+  const netz = fetch(e.request, { cache: 'no-cache' }).then(merken('./index.html'));
+  e.respondWith(mitZeitlimit(netz.then(r => { if (!r.ok) throw new Error('störung'); return r; }), 1500).catch(() => caches.match('./index.html').then(r => r || netz)));
 });
 
 self.addEventListener('push', e => {

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   saisonVon, geldRegel, setzeRegeln, trainingstag, umfrageOffen, abfahrt,
-  schnittliste, rundeVon, fahrgeld, kasseStand, parseSpielplanCsv, verlauf, trainingsAuswertung, fleissigste, erinnerungStandard,
+  schnittliste, rundeVon, fahrgeld, kasseStand, parseSpielplanCsv, importAbgleich, verlauf, trainingsAuswertung, fleissigste, erinnerungStandard,
 } from '../js/logic.js';
 import { naechstesDatum, jahreImVerein, anstehendeFeste } from '../js/feste.js';
 
@@ -171,6 +171,22 @@ test('Spielplan-Import aus der Excel-Zeile', () => {
   assert.deepEqual([zeilen[0].mannschaft, zeilen[0].heim, zeilen[0].spielort_id], [1, true, 1]);
   assert.deepEqual([zeilen[1].mannschaft, zeilen[1].heim, zeilen[1].spielort_id], [2, false, 7]);
   assert.equal(fehler.length, 2, 'unbekannte Mannschaft und unbekannter Spielort werden gemeldet');
+});
+
+test('Spielplan-Import meldet fehlendes Datum und doppelte Zeilen', () => {
+  const orte = [{ id: 1, name: 'Nordrach', heim: true }];
+  const { fehler } = parseSpielplanCsv('9;;13:00;1;H;A;\n9;12.12.2026;13:00;1;H;A;\n9;13.12.2026;13:00;1;H;B;', orte);
+  assert.equal(fehler.length, 2); assert.match(fehler[0], /Datum/); assert.match(fehler[1], /doppelt/);
+});
+test('Zweiter Import ändert vorhandene Spiele statt sie doppelt anzulegen', () => {
+  const orte = [{ id: 1, name: 'Nordrach', heim: true }, { id: 7, name: 'Lahr' }];
+  const lies = t => parseSpielplanCsv(t, orte).zeilen;
+  const plan = lies('9;12.12.2026;13:00;1;Heim;SG A;\n10;09.01.2027;13:00;1;A;SG B;Lahr').map((s, i) => ({ ...s, id: i + 100, hinweis: 'x', anpfiff: s.anpfiff.replace('.000Z', '+00:00') }));
+  assert.deepEqual(importAbgleich(lies('9;12.12.2026;13:00;1;Heim;SG A;'), plan), { neu: [], anders: [], gleich: 1 });
+  const a = importAbgleich(lies('10;16.01.2027;13:00;1;A;SG B;Lahr\n10;09.01.2027;13:00;2;A;SG C;Lahr\n9;11.12.2027;13:00;1;H;SG A;'), plan);
+  assert.deepEqual([a.anders.length, a.anders[0].id, a.anders[0].was], [1, 101, ['Termin']]);
+  assert.ok(!('hinweis' in a.anders[0].werte), 'der Hinweis bleibt');
+  assert.equal(a.neu.length, 2, 'andere Mannschaft und nächste Saison sind neue Spiele');
 });
 
 // ---------- Geburtstage und Jubiläen ----------
