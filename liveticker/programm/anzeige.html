@@ -1,0 +1,83 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Live-Tabelle SKC Nordrach</title>
+<!-- /tv: ganzer Bildschirm fuer den Fernseher, /obs-heim und /obs-gast: je eine Tafel fuer den Stream, fuellt die Breite der OBS-Quelle -->
+<style>
+@font-face{font-family:Anton;src:url(/bilder/anton.woff2)}@font-face{font-family:Inter;src:url(/bilder/inter.woff2);font-weight:100 900}
+:root{--navy:#0A1F44;--blau:#1546D8;--gruen:#2E7D32;--grau:#5B6472;--hell:#E3E7EE}
+*{box-sizing:border-box;margin:0}html,body{overflow:hidden;background:transparent}
+#b{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;font-family:Inter,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:var(--navy);white-space:nowrap}
+.A{font-family:Anton,Impact,sans-serif;font-weight:400}
+.s{font-weight:700}.nieder{color:var(--grau);font-weight:500}
+/* Ueberall dieselbe Bedeutung: Gruen gewonnen, Grau verloren, Blau unentschieden, unterstrichen laeuft gerade */
+.sieg{color:#1F6B25;font-weight:800}.gleich{color:var(--blau);font-weight:800}.live{box-shadow:inset 0 -.12em var(--navy)}
+.hinten{color:var(--grau)}img{object-fit:contain;border-radius:50%;background:#fff}
+/* Fernseher */
+#tv{height:100%;display:flex;flex-direction:column;background:#fff}
+.th{height:164px;display:grid;grid-template-columns:minmax(0,1fr) 260px minmax(0,1fr);align-items:center;padding:0 40px;background:var(--navy);color:#fff}
+.th div{display:flex;align-items:center;gap:26px;min-width:0}.th .r{flex-direction:row-reverse}.th img{width:128px;height:128px}.th .nn{min-width:0;overflow:hidden;font-size:58px;line-height:1.2;text-transform:uppercase}
+.th{column-gap:24px}.th p{text-align:center;font-size:30px;font-weight:700;line-height:1.25}.lm{display:inline-flex;align-items:center;gap:.45em;margin-bottom:.2em;padding:.24em .55em;border-radius:.4em;background:#fff;color:var(--navy);line-height:1}.lm::before{content:"";width:.55em;height:.55em;border-radius:50%;background:var(--gruen)}
+.tz{flex:1;max-height:150px;display:grid;grid-template-columns:minmax(0,1fr) 62px repeat(4,80px) 62px 132px 118px 132px 62px repeat(4,80px) 62px minmax(0,1fr);column-gap:7px;align-items:center;padding:0 40px;border-top:2px solid var(--hell);text-align:center}
+.tz.kl{flex:0 0 46px;border:0;font-size:24px;font-weight:700;color:var(--grau)}
+.tn{text-align:left;font-size:36px;font-weight:800;line-height:1.22;letter-spacing:-.5px;overflow:hidden}.tn small{display:block;line-height:1.05;font-size:23px;font-weight:600;letter-spacing:0;opacity:.8}.tn{margin-right:20px}.tn.r{margin:0 0 0 20px;text-align:right}
+.tz .s{height:64px;line-height:64px;font-size:37px}.tz .w,.tz .p{font-size:29px;font-weight:700}.tz .w{color:var(--grau);font-size:27px;font-weight:600;margin:0 14px 0 -14px}.tz.kl .w{font-size:24px;font-weight:700}.tz .m~.w{margin:0 -14px 0 14px}.tz .k{font-size:60px;line-height:1.1}.tz .m{font-size:42px}.tz.kl .m{font-size:24px}i{font-style:normal}.tz .halb{font-size:33px}.A.gleich,.A .gleich,.A .sieg{font-weight:400}
+.dran{background:#E2F0D9}
+.wz{flex:0 0 46px;display:flex;justify-content:space-between;padding:0 40px}.wz>div{display:grid;grid-template-columns:repeat(30,25px);gap:3px}.wz i{height:34px;line-height:34px;border-radius:5px;background:#fff;text-align:center;font-size:21px;font-weight:700}.wz .n{background:var(--navy);color:#fff}.wz .f{line-height:30px;border:2px solid #C62828;color:#C62828}.wz .r{box-shadow:inset 0 -5px var(--gruen)}.wz .o{background:#D3E5C8}
+.su{height:200px;margin-top:auto;display:grid;grid-template-columns:1fr 80px 200px 178px 200px 80px 1fr;column-gap:7px;align-items:center;padding:0 40px;background:#E6EDF8;text-align:center}
+.su .f{display:flex;justify-content:space-between;padding-right:16px}.su .f.r{padding:0 0 0 16px}.su .f span,.su .p{font-size:36px;font-weight:800}.su small{display:block;font-size:24px;font-weight:600;color:var(--grau);line-height:1.5}
+.su .k{font-size:98px;line-height:1.2}.su .m{font-size:66px;line-height:1.2}.su .halb{font-size:46px;line-height:1.72}.su .m small{font-family:Inter;line-height:1}
+/* Stream */
+.t{width:624px;background:#fff;overflow:hidden;border-radius:12px}
+.ko{display:flex;align-items:center;gap:12px;height:76px;padding:0 16px;background:var(--navy);color:#fff}.g .ko,.g .ba,.g .fu{flex-direction:row-reverse}.ko img{width:60px;height:60px}.ko .nn{flex:1;min-width:0;overflow:hidden;font-size:30px;line-height:1.3;text-transform:uppercase}.g .nn{text-align:right}.ko .k{font-size:52px;line-height:1.2}.ko .hinten{color:#B9C6DE}.ko .gleich{color:#9DBBFF}
+.ba,.fu{display:flex;justify-content:space-between;align-items:center;height:38px;padding:0 16px;font-size:20px;font-weight:700;background:#E6EDF8}.fu{font-size:18px;font-weight:600}.fu b{font-weight:800}
+.z{display:grid;grid-template-columns:minmax(0,1fr) 40px repeat(4,50px) 38px 66px 40px;gap:5px;align-items:center;height:46px;padding:0 12px 0 16px;border-top:1px solid var(--hell);font-size:20px;text-align:center}
+.g .z{grid-template-columns:40px 66px 38px repeat(4,50px) 40px minmax(0,1fr);padding:0 16px 0 12px}
+.z .n{font-weight:700;font-size:21px;text-align:left;overflow:hidden}.g .n{text-align:right}.z .s{height:35px;line-height:35px;font-size:22px}.z .k{font-size:29px;line-height:1.3}.z .w,.z .p{font-size:18px;font-weight:600}.z .w{color:var(--grau)}
+.z.kl{height:28px;border:0;color:var(--grau)}.z.kl>*{font-size:14px;font-weight:600}.z.leer{height:38px;color:var(--grau)}
+#kurz{position:absolute;left:0;top:0;display:flex;gap:8px;padding:10px;background:var(--navy);border-bottom-right-radius:16px}#kurz div{width:104px;padding:6px;border-radius:10px;background:#fff;text-align:center;font-size:15px;font-weight:600}#kurz b{display:block;font-size:34px;line-height:1.25}
+</style>
+<div id="b"></div>
+<script src="/logos.js"></script>
+<script>
+const TV=location.pathname=='/tv',GAST=location.pathname=='/obs-gast',B=document.getElementById('b'),E=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),
+Z=v=>v==null?'':String(v).replace('.',','),oder=v=>v==null?'–':v,c=(k,v)=>`<span class="${k}">${v??''}</span>`,
+diff=d=>(d>0?'+':d<0?'−':'')+Math.abs(d),vorn=(a,b)=>'k A'+(a.k<b.k?' hinten':a.k&&a.k==b.k?' gleich':''),abr=t=>t.volle==null?null:t.k-t.volle;
+// "Nachname, Vorname" wird getrennt gezeigt, sonst bleibt der Name, wie er eingetragen ist
+const teile=n=>{const[a,...r]=n.split(',');return[a.trim(),r.join(',').trim()]},
+kurz=(z,t)=>{const[n,v]=teile(z.name);return(v&&t.zeilen.filter(q=>teile(q.name)[0]==n).length>1?v[0]+'. ':'')+n},
+voll=(z,i,wer)=>{const[n,v]=teile(z.name);return`<small>${E(v)}</small><b>${E(n||wer+' '+(i+1))}</b>`};
+function lauf(s){if(s.ende)return'Endstand';if(s.probe)return`Durchgang ${s.durchgang+1}<br>Probewürfe`;if(!s.laeuft)return s.begonnen||!s.aufstellung?'':'Aufstellung';const x=s.bahnen.map(b=>b.satz).filter(y=>y<4);return`Durchgang ${s.durchgang+1}`+(x.length?`<br>Satz ${Math.min(...x)+1}`:'')}
+function fernseher(s){
+  const h=s.tabelle.heim,g=s.tabelle.gast,sp=z=>z.fertig?Z(z.sp):'',mp=(a,b)=>`<i class="${a>b?'sieg':a<b?'hinten':'gleich'}">${Z(a)}</i>`,
+  seite=(z,i,l)=>{const a=[`<span class="tn ${l?'':'r'}">${voll(z,i,l?'Heim':'Gast')}</span>`,c('w',z.w||''),...z.saetze.map(x=>c('s '+x.art,x.k)),c('p',sp(z))];return(l?a:a.reverse()).join('')},
+  fuss=(t,l)=>{const a=[['Wurf',t.w],['Volle',oder(t.volle)],['Abr.',oder(abr(t))],['Fehlw.',t.f],['Diff.',diff(t.diff)]];return`<div class="f ${l?'':'r'}">${(l?a:a.reverse()).map(([n,v])=>`<span><small>${n}</small>${v}</span>`).join('')}</div>`},
+  // einzelne Wuerfe des laufenden Satzes unter denen, die gerade spielen
+  wuerfe=(l,raus=[])=>`<div>${Array.from({length:30},(_,n)=>n<l.length?`<i class="${l[n]===9?'n':l[n]===0?'f':raus.includes(n+1)?'r':''}">${l[n]??'–'}</i>`:'<i class="o"></i>').join('')}</div>`,
+  kopf=['Wurf','1','2','3','4','SP','Kegel'];
+  return`<div id="tv"><div class="th"><div>${logo(h.name)}<span class="nn A">${E(h.name)}</span></div><p>${s.laeuft?'<span class="lm">Live</span><br>':''}${lauf(s)}</p><div class="r">${logo(g.name)}<span class="nn A">${E(g.name)}</span></div></div>
+  <div class="tz kl"><span></span>${[...kopf,'MP',...kopf.slice().reverse()].map(x=>c(x=='Wurf'?'w':x=='MP'?'m':'',x)).join('')}<span></span></div>`+
+  h.zeilen.map((a,i)=>{const b=g.zeilen[i];if(!a.name&&!b.name&&!a.begonnen&&!b.begonnen&&i>3)return'';
+    return`<div class="tz ${a.dran?'dran':''}">${seite(a,i,1)}${c(vorn(a,b),a.begonnen?a.k:'')}${c('m A'+(a.mp%1?' halb':''),a.mp==null?'':mp(a.mp,b.mp)+' : '+mp(b.mp,a.mp))}${c(vorn(b,a),b.begonnen?b.k:'')}${seite(b,i,0)}</div>`+(a.wuerfe||b.wuerfe?`<div class="wz dran">${wuerfe(a.wuerfe||[],a.raus)}${wuerfe(b.wuerfe||[],b.raus)}</div>`:'')}).join('')+
+  `<div class="su">${fuss(h,1)}<span class="p"><small>SP</small>${Z(h.sp)}</span><span class="${vorn(h,g)}">${h.k}</span><span class="m A${h.punkte%1||g.punkte%1?' halb':''}">${h.punkte==null?'':mp(h.punkte,g.punkte)+' : '+mp(g.punkte,h.punkte)}<small>Punkte</small></span><span class="${vorn(g,h)}">${g.k}</span><span class="p"><small>SP</small>${Z(g.sp)}</span>${fuss(g,0)}</div></div>`}
+function tafel(s,l){
+  const t=s.tabelle[l?'heim':'gast'],o=s.tabelle[l?'gast':'heim'],d=a=>(l?a:a.reverse()).join('');
+  return`<div class="t ${l?'h':'g'}"><div class="ko">${logo(t.name)}<span class="nn A">${E(t.name)}</span>${c(vorn(t,o),t.k)}</div>
+  <div class="ba"><span>${t.punkte==null?'':Z(t.punkte)+(t.punkte==1?' Punkt':' Punkte')}</span><span>${diff(t.diff)} Kegel</span></div>
+  <div class="z kl">${d([c('n',lauf(s).replace('<br>',', ')),...['Wurf','1','2','3','4','SP','Kegel','MP'].map(x=>c('',x))])}</div>`+
+  t.zeilen.map((z,i)=>!z.name&&!z.begonnen?'':`<div class="z ${z.dran?'dran':z.begonnen?'':'leer'}">${d([c('n',E(kurz(z,t))),c('w',z.w||''),...z.saetze.map(x=>c(z.begonnen||z.dran?'s '+x.art:'',x.k)),c('p',z.fertig?Z(z.sp):''),c(vorn(z,o.zeilen[i]),z.begonnen?z.k:''),c(z.mp==null?'':'s '+(z.mp==1?'sieg':z.mp==0?'nieder':'gleich'),Z(z.mp))])}</div>`).join('')+
+  `<div class="fu"><span>Volle <b>${oder(t.volle)}</b></span><span>Abr. <b>${oder(abr(t))}</b></span><span>Fehlwürfe <b>${t.f}</b></span></div></div>`}
+// zu lange Namen verkleinern statt abschneiden
+function passend(){B.querySelectorAll('.nn,.n,.tn b').forEach(e=>{const m=e.tagName=='B'?e.parentNode:e;let f=parseFloat(getComputedStyle(e).fontSize);const min=f*.4;while(m.scrollWidth>m.clientWidth&&f>min)e.style.fontSize=(f-=1)+'px'})}
+let alt='',nr;
+async function neu(){
+  try{
+    const s=await(await fetch('/api/stand')).json(),j=JSON.stringify([s.tabelle,s.aufstellung,s.laeuft,s.probe,s.ende,s.begonnen,s.bahnen]);
+    if(nr!==undefined&&nr!==s.update.hier.nr)return location.reload();nr=s.update.hier.nr;   // nach einem Update
+    if(j!==alt){alt=j;
+      B.innerHTML=TV?fernseher(s):s.aufstellung?tafel(s,!GAST):GAST?'':'<div id="kurz">'+s.bahnen.map((b,i)=>`<div>Bahn ${i+1}<b class="A">${b.kegel??'–'}</b>${b.wurf??'–'} Wurf</div>`).join('')+'</div>';
+      await document.fonts.ready;passend();
+    }
+  }catch(e){}
+  setTimeout(neu,500);
+}
+(onresize=()=>{const f=TV?Math.min(innerWidth/1920,innerHeight/1080):innerWidth/624;B.style.transform=TV?`translate(${(innerWidth-1920*f)/2}px,${(innerHeight-1080*f)/2}px) scale(${f})`:`scale(${f})`;if(TV)document.body.style.background='#0A1F44'})();
+neu();
+</script></html>

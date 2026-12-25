@@ -1,0 +1,264 @@
+"""Merkt sich jeden einzelnen Wurf: Kegelzahl, Kegelbild und Zeitpunkt, bei Heimspielen und im Training.
+
+Die Zahlen kommen vom Bahnleser, das Kegelbild von den neun Lampen der Tafel. In den Vollen leuchten die Kegel dieses
+Wurfs, beim Abraeumen alle seit dem letzten vollen Bild gefallenen. Beides muss zur Kegelzahl passen, sonst bleibt das
+Kegelbild leer: lieber keine Angabe als eine falsche.
+"""
+import json
+import re
+import time
+
+ALLE = frozenset(range(1, 10))
+VORLAUF = 3.0  # so lange vor der gelesenen Wurfzahl koennen die Lampen schon leuchten (Sekunden)
+
+
+def _nach_lampen(kegel, zeiten, sicht):
+    """0 und 8 sehen auf der Tafel fast gleich aus. Weichen in den Vollen Zahl und Lampen einige Wuerfe lang voneinander
+    ab und stimmt die Summe danach wieder, war die Zahl verlesen und die Lampen gelten."""
+    kegel, lauf = dict(kegel), []
+    for n in range(1, 16):
+        if n not in kegel or n > 1 and n - 1 not in kegel:
+            lauf = []
+            continue
+        bis = zeiten[n + 1] - VORLAUF if n + 1 in zeiten else float("inf")
+        bilder = [len(s) for t, s in sicht if s and zeiten[n] - VORLAUF <= t < bis]
+        zahl, lampen = kegel[n] - (kegel[n - 1] if n > 1 else 0), bilder[-1] if bilder else 0
+        if not lauf and zahl == lampen:
+            continue
+        lauf.append((n, zahl, lampen))
+        if sum(z for _, z, _ in lauf) == sum(x for _, _, x in lauf):
+            stand = kegel[n] - sum(x for _, _, x in lauf)
+            for m, _, x in lauf:
+                stand += x
+                kegel[m] = stand
+            lauf = []
+    return kegel
+
+
+def rechne(kegel, zeiten, sicht):
+    """Wuerfe eines Satzes aus den Staenden {wurf: kegel}, ihren Zeiten und den gesehenen Lampen [(zeit, menge)].
+
+    Liefert {wurf: {"k": Kegel, "s": Stand im Satz, "vor": stehende Kegel davor, "steht": danach}}; None heisst: nicht gesehen."""
+    kegel = _nach_lampen(kegel, zeiten, sicht)
+    aus, summe, unten = {}, 0, frozenset()   # seit dem letzten vollen Bild gefallen: Anzahl und welche
+    for n in range(1, max(kegel, default=0) + 1):
+        voll = n <= 15
+        if n <= 16 or summe is not None and summe >= 9:
+            summe, unten = 0, frozenset()
+        m = kegel[n] - kegel.get(n - 1, 0 if n == 1 else -99) if n in kegel else None
+        if m is not None and not 0 <= m <= (9 if summe is None else 9 - summe):
+            m = None
+        vor = unten
+        if m is None:
+            summe = unten = None
+        else:
+            ziel = None if summe is None else summe + m
+            ab = zeiten[n] - VORLAUF
+            bis = zeiten[n + 1] - VORLAUF if n + 1 in zeiten else float("inf")
+            passend = [s for t, s in sicht if ab <= t < bis and (len(s) == ziel if ziel is not None else len(s) >= max(m, 1))
+                       and (vor is None or vor <= s)]
+            if m == 0 and vor is not None:
+                unten = vor
+            elif ziel == 9:
+                unten = ALLE
+            else:
+                unten = passend[0] if passend else None
+            summe = ziel if ziel is not None else len(unten) if unten else None
+        if m is not None:
+            aus[n] = {"k": m, "s": kegel[n], "vor": sorted(ALLE - vor) if vor is not None else None,
+                      "steht": sorted(ALLE - unten) if unten is not None else None}
+        elif n in kegel:
+            aus[n] = {"k": None, "s": kegel[n], "vor": None, "steht": None}
+        if voll:
+            summe, unten = 0, frozenset()
+    return aus
+
+
+def geraeumt(liste):
+    """Nummern der Wuerfe, die im Abraeumen ein Bild geraeumt haben: danach stehen wieder alle neun."""
+    return [w["n"] for w in liste if w["n"] > 15 and w.get("steht") == []]
+
+
+def fuer_app(d, i):
+    """Ein Durchgang mit Summen und Einzelwuerfen fuer die Vereins-App oder None, solange kein Satz voll ist."""
+    s = d["spieler"][i]
+    saetze = [z for z in s["saetze"] if z]
+    # Ging es mit einem Satz weiter, war der Satz davor zu Ende, auch wenn der letzte Wurf kurz vor dem Umschalten fehlt
+    wurf = sum(30 if j < len(saetze) - 1 and z[-1]["n"] >= 28 else z[-1]["n"] for j, z in enumerate(saetze))
+    if not 30 <= wurf <= 120:
+        return None
+    ges = sum(z[-1]["s"] for z in saetze)
+    # Nach einer Berichtigung von Hand kann der Endstand unter dem Stand beim 15. Wurf liegen
+    volle = sum(min(z[-1]["s"], max((w["s"] for w in z if w["n"] <= 15), default=0)) for z in saetze)
+    return {"quelle": f"{d['id']}/{i}", "art": d["art"], "datum": time.strftime("%Y-%m-%d", time.localtime(d["am"])),
+            "titel": d["titel"][:80], "name": s["name"][:60], "wurf": wurf, "ges": ges, "volle": volle, "abr": ges - volle,
+            "fw": sum(w["k"] == 0 for z in saetze for w in z),
+            **({"spiel": d["app_spiel"]} if d.get("app_spiel") else {}),   # das Spiel in der App
+            "saetze": [[{f: w[f] for f in ("n", "k", "s", "vor", "steht", "g") if f in w} for w in z] for z in saetze]}
+
+
+class Bahn:
+    """Sammelt die Beobachtungen eines Satzes auf einer Bahn."""
+
+    def __init__(self, platz, alt):
+        self.platz, self.alt = platz, {w["n"]: w for w in alt}  # alt: vor einem Neustart gespeicherte Wuerfe
+        self.kegel, self.zeiten, self.sicht = {}, {}, []
+        self._lampen = None
+
+    def sieh(self, zeit, stand, lampen):
+        if lampen and lampen == self._lampen and (not self.sicht or self.sicht[-1][1] != lampen):
+            self.sicht.append((zeit, lampen))
+        elif not lampen and self._lampen == lampen and self.sicht and self.sicht[-1][1]:
+            self.sicht.append((zeit, frozenset()))   # Lampen aus: das naechste gleiche Bild ist ein neuer Wurf
+        self._lampen = lampen
+        if stand:
+            w, k = stand
+            for n in [n for n in self.kegel if n > w]:   # Lesefehler, inzwischen berichtigt
+                del self.kegel[n], self.zeiten[n]
+            self.kegel[w] = k
+            self.zeiten.setdefault(w, zeit)
+
+    def wuerfe(self):
+        neu = {n: {"n": n, "z": round(self.zeiten[n], 1), **w} for n, w in rechne(self.kegel, self.zeiten, self.sicht).items()}
+        for n, w in neu.items():
+            for f in ("video", "g", "cm"):   # kommen erst spaeter dazu
+                if f in self.alt.get(n, {}):
+                    w[f] = self.alt[n][f]
+        return [w for _, w in sorted({**self.alt, **neu}.items())]
+
+
+class Wuerfe:
+    """Speichert je Training oder Spiel eine Datei wuerfe/<id>.json."""
+
+    def __init__(self, ordner, neuer_wurf=lambda *_: None):
+        """neuer_wurf(zeit, bahn, id, name, film, volles_bild) bestellt Gasse und Video eines Wurfs."""
+        self.ordner, self.neuer_wurf = ordner, neuer_wurf
+        self.bahn = [None] * 4
+        self.d = None         # das laufende Training oder Spiel
+        self.umzug = {}       # Saetze, die nachtraeglich einem Spieler zugeordnet wurden
+        self._gesichert = None
+        self._merk = {}       # Kurzfassung je Datei, damit die Liste nicht jedes Mal alles neu liest
+
+    # --- laufend ---
+    def beginne(self, art, titel, namen, ident=None):
+        ident = ident or time.strftime("%Y-%m-%d-%H%M%S-") + art
+        self.d = self.lade(ident) or {"id": ident, "art": art, "titel": titel, "am": time.time(),
+                                      "spieler": [{"name": "", "saetze": []} for _ in namen]}
+        self.d["titel"] = titel
+        self.umzug = {}
+        for s, n in zip(self.d["spieler"], namen):
+            s["name"] = n or s["name"]
+        self.bahn = [None] * 4
+
+    def beende(self):
+        self.sichere()
+        self.d, self.bahn = None, [None] * 4
+
+    def sieh(self, bahn, zeit, platz, stand, lampen, video=False):
+        """platz: (Spieler, Satz), die gerade auf dieser Bahn stehen, oder None."""
+        b = self.bahn[bahn]
+        if not self.d or platz is None:
+            self.bahn[bahn] = None
+            return
+        while len(self.d["spieler"]) <= platz[0]:   # die naechste Gruppe im Training
+            self.d["spieler"].append({"name": "", "saetze": []})
+        saetze = self.d["spieler"][platz[0]]["saetze"]
+        while len(saetze) <= platz[1]:
+            saetze.append([])
+        if b is None or b.platz != platz:
+            b = self.bahn[bahn] = Bahn(platz, saetze[platz[1]])
+        vorher = max(b.kegel, default=None)
+        b.sieh(zeit, stand, lampen)
+        liste = b.wuerfe()
+        if not any(w["k"] is not None for w in liste):
+            return                               # nur ein stehen gebliebener Stand, noch kein Wurf
+        saetze[platz[1]] = liste
+        if stand and vorher is not None and stand[0] == vorher + 1:
+            name, w = f"{platz[0]}-{platz[1]}-{stand[0]}", next((w for w in liste if w["n"] == stand[0]), {})
+            if video:
+                self.ergaenze(self.d["id"], name, video=name)
+            self.neuer_wurf(zeit, bahn, self.d["id"], name, video, w.get("vor") == sorted(ALLE))
+
+    def summe(self, i):
+        """Kegel und Zahl der Saetze eines Spielers."""
+        s = [z for z in self.d["spieler"][i]["saetze"] if z]
+        return sum(z[-1]["s"] for z in s), len(s)
+
+    def ziehe_um(self, bahn, ziel):
+        """Der laufende Satz dieser Bahn gehoert zu einem schon bekannten Spieler. Liefert den neuen Platz."""
+        b = self.bahn[bahn]
+        alt, neu = self.d["spieler"][b.platz[0]], self.d["spieler"][ziel]
+        neu["saetze"].append(alt["saetze"].pop(b.platz[1]))
+        neu["name"] = neu["name"] or alt["name"]
+        platz = ziel, len(neu["saetze"]) - 1
+        self.umzug[b.platz] = platz
+        b.platz = platz
+        return platz
+
+    def ergaenze(self, ident, name, **werte):
+        """Traegt Video oder Gasse beim Wurf "spieler-satz-nummer" nach, auch wenn dort schon der naechste laeuft."""
+        if not self.d or self.d["id"] != ident:
+            return
+        i, satz, n = (int(x) for x in name.split("-"))
+        i, satz = self.umzug.get((i, satz), (i, satz))
+        saetze = self.d["spieler"][i]["saetze"] if i < len(self.d["spieler"]) else []
+        for w in saetze[satz] if satz < len(saetze) else []:
+            if w["n"] == n:
+                w.update(werte)
+        for b in self.bahn:
+            if b and b.platz == (i, satz):
+                b.alt[n] = {**b.alt.get(n, {"n": n, "k": None, "s": 0, "vor": None, "steht": None}), **werte}
+
+    # --- Dateien ---
+    def _pfad(self, ident):
+        if not re.fullmatch(r"[\w-]{1,60}", ident):
+            raise ValueError("Unbekanntes Training")
+        return self.ordner / f"{ident}.json"
+
+    def lade(self, ident):
+        try:
+            return json.loads(self._pfad(ident).read_text("utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return None
+
+    def sichere(self):
+        if self.d and any(w for s in self.d["spieler"] for w in s["saetze"]):
+            t = json.dumps(self.d, ensure_ascii=False)
+            if t != self._gesichert:
+                self.schreibe(self.d)
+                self._gesichert = t
+
+    def schreibe(self, d):
+        if not any(w for s in d["spieler"] for w in s["saetze"]):
+            self._pfad(d["id"]).unlink(missing_ok=True)
+            return
+        self.ordner.mkdir(parents=True, exist_ok=True)
+        neu = self._pfad(d["id"]).with_suffix(".neu")
+        neu.write_text(json.dumps(d, ensure_ascii=False), "utf-8")
+        neu.replace(self._pfad(d["id"]))
+
+    def liste(self):
+        """Kurzfassung von allem Gespeicherten, das Neueste zuerst."""
+        def kurz(d):
+            return {"id": d["id"], "art": d["art"], "titel": d["titel"], "am": d["am"],
+                    "spieler": [{"i": i, "name": s["name"], "wurf": sum(map(len, s["saetze"]))}
+                                for i, s in enumerate(d["spieler"]) if any(s["saetze"])]}
+        neu = {}
+        for p in self.ordner.glob("*.json"):
+            if self.d and p.stem == self.d["id"]:
+                continue
+            st = p.stat()
+            stempel = st.st_mtime_ns, st.st_size
+            alt = self._merk.get(p.stem)
+            if alt and alt[0] == stempel:
+                neu[p.stem] = alt
+            elif d := self.lade(p.stem):
+                neu[p.stem] = stempel, kurz(d)
+        self._merk = neu
+        return sorted([k for _, k in neu.values()] + ([kurz(self.d)] if self.d else []), key=lambda d: -d["am"])
+
+    def alle(self, ab=""):
+        """Alles Gespeicherte ab diesem Datum, das Neueste zuerst."""
+        ids = {p.stem for p in self.ordner.glob("*.json") if p.stem >= ab} | ({self.d["id"]} if self.d else set())
+        r = [self.d if self.d and i == self.d["id"] else self.lade(i) for i in ids]
+        return sorted((d for d in r if d), key=lambda d: -d["am"])
