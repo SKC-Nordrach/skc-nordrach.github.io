@@ -11,7 +11,9 @@ create table public.pokalspiele (
   anpfiff timestamptz not null,
   runde text not null default '' check (length(runde) <= 40),
   ort text not null default '' check (length(ort) <= 60),
-  gegner text not null default '' check (length(gegner) <= 160),
+  mannschaften smallint[] not null default '{1}' check (mannschaften in ('{1}', '{2}', '{1,2}')),   -- unsere Pokal-Mannschaften, beide zusammen gibt es nur im Finale
+  gegner jsonb not null default '[]' check (octet_length(gegner::text) <= 1000 and coalesce(jsonb_path_match(gegner,   -- bis zu drei: [{"n": Mannschaft, "l": Liga}]
+    'strict $.type() == "array" && $.size() <= 3 && !exists($[*] ? (!(@.n.type() == "string" && @.l.type() == "string") || (@.n.type() == "string" && @.l.type() == "string") is unknown))', '{}', true), false)),
   test boolean not null default false,
   stand jsonb,
   aktualisiert timestamptz
@@ -19,7 +21,7 @@ create table public.pokalspiele (
 alter table public.pokalspiele enable row level security;
 revoke all on table public.pokalspiele from public, anon, authenticated, service_role;
 -- stand und aktualisiert schreibt nur pokal_melden, test lässt sich nachträglich nicht ändern
-grant select, delete, insert (anpfiff, runde, ort, gegner, test), update (anpfiff, runde, ort, gegner) on table public.pokalspiele to authenticated;
+grant select, delete, insert (anpfiff, runde, ort, mannschaften, gegner, test), update (anpfiff, runde, ort, mannschaften, gegner) on table public.pokalspiele to authenticated;
 grant select, insert, update, delete on table public.pokalspiele to service_role;
 create policy "mitglieder lesen, test nur admin" on public.pokalspiele for select to authenticated
   using ((not test and (select public.ist_mitglied())) or (select public.ist_admin()));
@@ -32,7 +34,7 @@ create policy "sportleitung löscht" on public.pokalspiele for delete to authent
   using ((not test and (select public.ist_sportleitung())) or (select public.ist_admin()));
 
 -- 2. Die nächsten Pokalspiele zur Auswahl am Streaming-PC. Dabei verschwinden die Namen der anderen Vereine aus alten Ständen (nach 14 Tagen)
-create function public.pokal_spiele(code text) returns table (id bigint, anpfiff timestamptz, runde text, test boolean)
+create function public.pokal_spiele(code text) returns table (id bigint, anpfiff timestamptz, runde text, test boolean, mannschaften smallint[], gegner jsonb)
 language plpgsql security definer set search_path to '' as $$
 begin
   perform public.liveticker_code_pruefen(code);
@@ -41,7 +43,7 @@ begin
                             else jsonb_set(v.x, '{s}', (select coalesce(jsonb_agg(s.x - 'n' order by s.nr), '[]') from jsonb_array_elements(v.x -> 's') with ordinality s(x, nr))) end order by v.nr)
         from jsonb_array_elements(p.stand -> 'vereine') with ordinality v(x, nr)))
    where p.aktualisiert < now() - interval '14 days' and p.stand is not null and not p.stand ? 'namenlos';
-  return query select p.id, p.anpfiff, p.runde, p.test from public.pokalspiele p
+  return query select p.id, p.anpfiff, p.runde, p.test, p.mannschaften, p.gegner from public.pokalspiele p
     where p.anpfiff between now() - interval '12 hours' and now() + interval '21 days' order by p.anpfiff, p.id;
 end $$;
 
