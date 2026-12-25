@@ -27,6 +27,14 @@ test('Texte', () => {
   assert.equal(abstandText({ holz: [10, 12] }), '2 Holz Rückstand'); assert.equal(abstandText({ holz: [5, 5] }), 'Gleichstand');
   assert.deepEqual([0, 1, 30, 31, 84, 120].map(satzText), ['', 'Satz 1, Wurf 1', 'Satz 1, Wurf 30', 'Satz 2, Wurf 1', 'Satz 3, Wurf 24', 'Satz 4, Wurf 30']);
 });
+test('Einzelne Würfe: nur im laufenden Satz, geprüft, ohne das Feld wie bisher', () => {
+  const html = (...p) => duelleHtml(liesTicker(zeile({ paare: p }), JETZT)), felder = h => [...h.matchAll(/<i class="(\w*)">([^<]*)<\/i>/g)].map(m => m[1] + m[2]);
+  const f = felder(html(paar('jetzt', { wf: [6, 9, 0, null, '<b>', 12, 4.5] })));
+  assert.equal(f.length, 30); assert.deepEqual(f.slice(0, 8), ['6', 'neun9', 'null0', '–', '–', '–', '–', 'leer']);
+  assert.equal(felder(html(paar('jetzt', { wf: Array(50).fill(5) }))).length, 30);
+  for (const p of [paar('jetzt'), paar('jetzt', { wf: 'x' }), paar('jetzt', { wf: [] }), paar('jetzt', {}, { wf: [5] })]) assert.equal(felder(html(p)).length, 0);
+  assert.equal(felder(html(paar('jetzt'), paar('fertig', { wf: [5] }), paar('offen', { wf: [5] }))).length, 0);
+});
 test('Duelle: Reihenfolge, eigener Name, Maskierung', () => {
   const html = duelleHtml(liesTicker(zeile({ paare: [paar('fertig', { n: 'Alt' }), paar('jetzt', {}, { n: '<img src=x>' }), paar('offen', { n: '' })] }), JETZT), { vorname: 'Max', nachname: 'Muster' });
   assert.ok(html.indexOf('Spielen gerade') < html.indexOf('Fertig') && html.indexOf('Fertig') < html.indexOf('Kommen noch'));

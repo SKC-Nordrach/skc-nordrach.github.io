@@ -2397,3 +2397,36 @@ revoke all on function public.profil_grenzen() from public, anon, authenticated,
 drop trigger if exists profil_grenzen on public.profiles;
 create trigger profil_grenzen before insert or update on public.profiles
   for each row execute function public.profil_grenzen();
+
+-- Ergänzt am 25.12.2026: Spielprotokolle (migrations/20261225_spiel_protokolle.sql)
+create table public.spiel_protokolle (
+  spiel_id bigint primary key references public.spiele(id) on delete cascade,
+  daten jsonb not null,
+  aktualisiert timestamptz not null default now()
+);
+alter table public.spiel_protokolle enable row level security;
+revoke all on table public.spiel_protokolle from public, anon, authenticated, service_role;
+grant select on table public.spiel_protokolle to authenticated;
+grant select, insert, update, delete on table public.spiel_protokolle to service_role;
+create policy "mitglieder lesen" on public.spiel_protokolle for select to authenticated using ((select public.ist_mitglied()));
+-- Kein Recht zum Schreiben: das geht nur über die Funktion darunter
+
+create function public.spiel_protokoll_melden(code text, spiel bigint, neu jsonb) returns void
+language plpgsql security definer set search_path to '' as $$
+begin
+  perform public.liveticker_code_pruefen(code);
+  if jsonb_typeof(neu -> 'teams') is distinct from 'array' or jsonb_array_length(neu -> 'teams') <> 2 or octet_length(neu::text) > 30000 then
+    raise exception 'Das Spielprotokoll hat ein falsches Format.';
+  end if;
+  if not exists (select 1 from public.spiele s where s.id = spiel and s.heim and s.anpfiff < now() + interval '3 hours') then
+    raise exception 'Dieses Heimspiel gibt es nicht.';
+  end if;
+  if not exists (select 1 from public.spiele s where s.id = spiel and s.anpfiff > now() - interval '14 days') then
+    raise exception 'Das Spiel ist zu alt.';
+  end if;
+  insert into public.spiel_protokolle (spiel_id, daten) values (spiel, neu)
+    on conflict (spiel_id) do update set daten = excluded.daten, aktualisiert = now();
+end $$;
+revoke all on function public.spiel_protokoll_melden(text, bigint, jsonb) from public, anon, authenticated, service_role;
+-- anon: das Programm hat kein App-Konto, es weist sich mit dem Code aus
+grant execute on function public.spiel_protokoll_melden(text, bigint, jsonb) to anon;

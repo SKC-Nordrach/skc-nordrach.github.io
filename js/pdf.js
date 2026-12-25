@@ -135,7 +135,7 @@ export function absatz(doc, t) {
 }
 // Kleine graue Erklärung
 const hinweisHoehe = (doc, t) => umbruch(doc, t, breite(doc) - 2 * RAND, { size: 8.5 }).length * 4 + 1;
-export function hinweis(doc, t) {
+function hinweis(doc, t) {
   platz(doc, hinweisHoehe(doc, t));
   const z = umbruch(doc, t, breite(doc) - 2 * RAND, { size: 8.5, farbe: GRAU }); doc.text(z, RAND, doc.__y + 3, { lineHeightFactor: 1.33 }); doc.__y += z.length * 4 + abstand(doc) - 1;
 }
@@ -257,9 +257,9 @@ export function aufstellung(doc, karten) {
 
 // ----- Spielbericht und Wurfliste eines Heimspiels; ein Spieler: { name, sp, mp, saetze: [{ k, v, f, w: [Würfe] }] } -----
 const summeVon = (l, f) => l.reduce((a, x) => a + (f(x) ?? 0), 0);
-export const holzVon = p => summeVon(p.saetze, s => s?.k);
+const holzVon = p => summeVon(p.saetze, s => s?.k);
 // Links Nordrach, rechts der Gegner wie im amtlichen Bericht, Holz steht innen zum Vergleichen. teams: [{ name, spieler, zusatz, punkte }, …]
-export function spielbericht(doc, teams) {
+function spielbericht(doc, teams) {
   const w = breite(doc), m = w / 2, n = teams[0].spieler.length, kopf = 7, summe = 32;
   const zh = Math.min(6, (hoehe(doc) - UNTEN - doc.__y - kopf - summe - n * 13.6) / n / 4);   // sechs Duelle füllen genau eine Seite
   // Abstand der Spalten von der Mitte: Holz, Satzpunkt, Fehlwürfe, Abräumen, Volle
@@ -316,7 +316,7 @@ const kachel = (doc, k, x, y, b, h, size) => {
 };
 const wurfWerte = p => { const alle = p.saetze.filter(Boolean); return { neun: alle.flatMap(s => s.w ?? []).filter(k => k === 9).length, fehl: summeVon(alle, s => s.f), volle: alle.some(s => s.v == null) ? null : summeVon(alle, s => s.v) }; };
 // Ein Spieler: große Kacheln wie im Reiter „Würfe“; eine Mannschaft: je Satz eine Zeile, sechs Spieler auf einer Seite
-export function wurfliste(doc, spieler) {
+function wurfliste(doc, spieler) {
   const w = breite(doc);
   if (spieler.length === 1) {
     const [p] = spieler, z = wurfWerte(p), g = 1.4, b = (w - 2 * RAND - 14 * g) / 15, h = 10.2;
@@ -343,5 +343,24 @@ export function wurfliste(doc, spieler) {
       text(doc, s?.k ?? '–', w - RAND, o + 3.5, { size: 10, fett: true, align: 'right' });
     });
     doc.__y = y + hoch;
+  });
+}
+
+// Beides steht auch im Liveticker-Programm am Streaming-PC (dieselbe Datei wie dort pdf/pdf.js), deshalb ist hier alles beisammen.
+// spiel: { teams: [Nordrach, Gegner], mannschaft, gegner, logo: Pfad oder '', wann, tag: '2027-01-09' }, Namen am PC als „Nachname, Vorname“
+const spielerName = (p, i) => String(p.name || `Spieler ${i + 1}`).replace(/^([^,]+), *([^,]+)$/, '$2 $1');
+const maske = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+// Auswahl für die Wurfliste: ganze Mannschaft („0“, „1“) oder ein Spieler („1-3“)
+export const wurflisteWahl = ({ teams, gegner }) => teams.map((t, i) => { const n = maske(i ? gegner : 'Nordrach'); return `<optgroup label="${n}"><option value="${i}">${n}, alle Spieler</option>${t.spieler.map((p, j) => `<option value="${i}-${j}">${maske(spielerName(p, j))}</option>`).join('')}</optgroup>`; }).join('');
+// Ohne „wer“ der Spielbericht, sonst die Wurfliste
+export async function spielPdf({ teams: roh, mannschaft, gegner, logo, wann, tag }, wer = '') {
+  const teams = roh.map((t, i) => ({ ...t, name: i ? gegner : 'SKC Nordrach', spieler: t.spieler.map((p, j) => ({ ...p, name: spielerName(p, j) })) }));
+  const holz = teams.map(t => summeVon(t.spieler, holzVon)), d = holz[0] - holz[1], [i, j] = wer.split('-').map(Number), leute = !wer ? [] : j == null ? teams[i].spieler : [teams[i].spieler[j]];
+  const art = wer ? 'Wurfliste' : 'Spielbericht', fuer = !wer || j == null && i ? gegner : j == null ? 'Nordrach' : leute[0].name;
+  const logos = await Promise.all([bild('icons/icon-192.png'), logo ? bild(logo, true).catch(() => null) : null]);
+  await pdf({ titel: art, unter: `${mannschaft ? `${mannschaft} ` : 'Nordrach '}gegen ${gegner}`, rechts: wann, datei: `${art}_${fuer.replace(/[^\wäöüÄÖÜß-]+/g, '_')}_${tag}.pdf`,
+    paarung: { heim: `Nordrach ${mannschaft ?? ''}`.trim(), gast: gegner, logos, punkte: teams.every(t => t.punkte != null) ? teams.map(t => t.punkte) : null, holz, unten: d ? `${Math.abs(d)} Holz ${d > 0 ? 'Vorsprung' : 'Rückstand'}` : 'Gleichstand' } }, doc => {
+    if (wer) { wurfliste(doc, leute); hinweis(doc, 'Dunkel ist eine Neun, rot umrandet ein Fehlwurf. Von den Anzeigetafeln gelesen.'); }
+    else { spielbericht(doc, teams); hinweis(doc, 'Von den Anzeigetafeln gelesen. Maßgeblich ist der amtliche Spielbericht.'); }
   });
 }
