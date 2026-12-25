@@ -1,18 +1,18 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=165';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=166';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=165';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=165';
-import { parseLigaTabelle } from './ligatabelle.js?v=165';
-import { parseLigaliste } from './ligaliste.js?v=165';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=165';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=166';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=166';
+import { parseLigaTabelle } from './ligatabelle.js?v=166';
+import { parseLigaliste } from './ligaliste.js?v=166';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=166';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=165';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=165';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=165';
-import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=165';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=165';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=165';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=166';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=166';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=166';
+import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=166';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=166';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=166';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1259,18 +1259,21 @@ async function training() {
     pruef(sb.from('training_ergebnisse').select('id, datum, ges').eq('profile_id', S.ich.id).gte('datum', `${y1}-07-01`).order('id')),
     bahnmeldungenHtml(), fleissKarte(), wurfKarte(),
   ]);
-  const tr = trainingAus(regel, planAlle.find(t => t.regeltag === regel)), plan = vorstand() ? planAlle : [];
+  // Ist der Trainingstag vorbei, steht schon das nächste Training da; eintragen geht erst ab Sonntag 12 Uhr
+  const planTag = r => trainingAus(r, planAlle.find(t => t.regeltag === r));
+  const letztes = planTag(regel), warten = heuteIso() > letztes.tag, tr = warten ? planTag(isoPlus(regel, 7)) : letztes, plan = vorstand() ? planAlle : [];
   const tag = tr.tag, eintraege = woche.filter(e => e.datum === tag), wt = wochentag(isoTag(tag));
-  const offen = !tr.ausfall && umfrageOffen(new Date(), tag);
-  const meine = eintraege.filter(e => e.profile_id === S.ich.id);
+  const offen = !warten && !tr.ausfall && umfrageOffen(new Date(), tag);
+  const startAm = iso => `${wochentag(isoTag(iso))}, ${tagMonat(isoTag(iso)).replace(' ', '&nbsp;')}`;
+  const meine = woche.filter(e => e.datum === letztes.tag && e.profile_id === S.ich.id);
   // Nach der Trainingszeit: Ergebnis gleich hier eintragen, solange für den Tag noch keins da ist
   const jetztStd = +new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).format(new Date()).replace(/\D/g, '');
-  const vorbei = meine.length && (heuteIso() > tag || heuteIso() === tag && jetztStd >= Math.min(...meine.map(m => m.uhrzeit)) + 1);
-  const ergebnisKarte = vorbei && !ergMein.some(e => e.datum === tag) ? ab(`Dein Ergebnis vom ${wt}`, `
-      <form id="trErgForm"><input type="hidden" name="datum" value="${tag}"><div id="trDa"></div>
+  const vorbei = meine.length && (warten || heuteIso() === tag && jetztStd >= Math.min(...meine.map(m => m.uhrzeit)) + 1);
+  const ergebnisKarte = vorbei && !ergMein.some(e => e.datum === letztes.tag) ? ab(`Dein Ergebnis vom ${wochentag(isoTag(letztes.tag))}`, `
+      <form id="trErgForm"><input type="hidden" name="datum" value="${letztes.tag}"><div id="trDa"></div>
         <div id="durchgaenge">${durchgangKurz(0)}</div>
         <div class="knopfzeile"><button type="button" class="btn zweit" id="dgPlus">+ Durchgang</button><button class="btn">Speichern</button></div></form>`, { klasse: 'polster' }) : '';
-  const hinweise = `${tr.verlegt ? `<p class="hinw">Diese Woche verlegt, sonst ${wochentag(isoTag(tr.regel))}.</p>` : ''}${tr.hinweis ? `<p class="hinw stark">${esc(tr.hinweis)}</p>` : ''}`;
+  const hinweise = `${tr.verlegt ? `<p class="hinw">${warten ? 'Nächste' : 'Diese'} Woche verlegt, sonst ${wochentag(isoTag(tr.regel))}.</p>` : ''}${tr.hinweis ? `<p class="hinw stark">${esc(tr.hinweis)}</p>` : ''}`;
   const uhr = h => {
     const da = eintraege.filter(e => e.uhrzeit === h), ich = da.some(e => e.profile_id === S.ich.id), voll = da.length >= MAX_PRO_UHRZEIT;
     const andere = da.filter(e => e.profile_id !== S.ich.id), plaetze = Math.max(MAX_PRO_UHRZEIT, da.length);
@@ -1284,7 +1287,8 @@ async function training() {
   const schnittTr = ergMein.length ? n2(ergMein.reduce((s, e) => s + e.ges, 0) / ergMein.length) : '', andereDa = eintraege.filter(e => e.profile_id !== S.ich.id);
   zeigeFuer('training')(`${wurfHtml || ergebnisKarte}
     <section class="ab trtagk"><h2 class="gross">${tr.ausfall ? 'Kein Training' : `${wt}, ${tagMonat(isoTag(tag))}`}</h2>
-      ${tr.ausfall ? `<p class="hinw">Das Training am ${fTag(tr.regel)} fällt aus. Die nächste Umfrage startet am Sonntag um 12 Uhr.</p>${hinweise}`
+      ${tr.ausfall ? `<p class="hinw">Das Training am ${fTag(tr.regel)} fällt aus. Die nächste Umfrage startet am ${startAm(isoPlus(tr.regel, 5))}, 12 Uhr.</p>${hinweise}`
+        : warten ? `${hinweise}<p class="hinw stark">Eintragen kannst du dich ab ${startAm(isoPlus(tr.regel, -2))}, 12 Uhr.</p><p class="hinw">Zeiten: ${UHRZEITEN.join(', ').replace(/, (\d+)$/, ' und $1')} Uhr, je ${MAX_PRO_UHRZEIT} Plätze.</p>`
         : `${hinweise}<p class="hinw">${offen ? `Eintragen geht bis ${wt}, ${Math.max(...UHRZEITEN)} Uhr.` : 'Die Umfrage ist geschlossen. Die nächste startet am Sonntag um 12 Uhr.'}</p>${uhren.map(uhr).join('')}`}</section>
     ${fleissHtml}
     ${ab('Nach dem Training', `${ergebnisKarte && !wurfHtml ? '' : rz('Ergebnis eintragen', { sym: 'stift', unter: schnittTr ? `Dein Schnitt im Training liegt bei ${schnittTr}` : 'Gesamt je Durchgang, der Rest ist freiwillig', ziel: zu('training', { training: 'schnitt' }) })}
