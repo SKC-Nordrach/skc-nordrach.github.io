@@ -1,19 +1,19 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL } from './config.js?v=173';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL } from './config.js?v=174';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=173';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=173';
-import { parseLigaTabelle } from './ligatabelle.js?v=173';
-import { parseLigaliste } from './ligaliste.js?v=173';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=173';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=174';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=174';
+import { parseLigaTabelle } from './ligatabelle.js?v=174';
+import { parseLigaliste } from './ligaliste.js?v=174';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=174';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=173';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=173';
-import { imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=173';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=173';
-import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=173';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=173';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=173';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=174';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=174';
+import { imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=174';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=174';
+import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=174';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=174';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=174';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -165,6 +165,15 @@ async function pruef(res, ok) {
   if (error) { if (!error.message?.includes(NICHT_DA)) toast(error.message, true); throw error; }
   if (ok) toast(ok, 'ok');
   return data;
+}
+// Der Server liefert höchstens 1000 Zeilen je Abfrage: Tabellen, die über die Jahre wachsen, seitenweise ganz laden.
+// bau: erzeugt die Abfrage neu, mit eindeutiger Reihenfolge, sonst können zwischen den Seiten Zeilen fehlen
+async function alleZeilen(bau, seite = 1000) {
+  const alle = [];
+  for (let ab = 0; ; ab += seite) {
+    const teil = await pruef(bau().range(ab, ab + seite - 1));
+    alle.push(...teil); if (teil.length < seite) return alle;
+  }
 }
 // kat: Kategorie, die jeder unter Verein → Einstellungen → Push-Nachrichten abschalten kann (ohne kat geht die Nachricht immer raus)
 const PUSH_KATEGORIEN = [['training', 'Trainingsumfrage am Sonntag'], ['training_ergebnis', 'Erinnerung, das Trainingsergebnis einzutragen'], ['wuerfe', 'Deine Würfe nach dem Durchgang'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Erinnerung zum Zu-/Absagen (Montag)'],
@@ -339,7 +348,7 @@ const kassenHaken = (status, wer, summe) => {
 const pdfZahl = x => Number(x).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const APP_LINK = 'https://skc-nordrach.github.io/';
 const TEILEN_TEXT = `Die App vom ${VEREIN}: Aufstellung, Schnittliste, Training und News.`;
-const dateiDatum = () => new Date().toISOString().slice(0, 10);
+const dateiDatum = () => heuteIso();
 const dateiName = t => t.replace(/[^\wäöüÄÖÜß-]+/g, '_'), saisonZeile = s => `Saison ${s.replace('/20', '/')}`;
 
 // ---------- Start / Login ----------
@@ -596,7 +605,7 @@ function zeigeWarten() {
     <button class="btn" id="neu">Nochmal prüfen</button>
     <button class="btn zweit" id="raus">Abmelden</button></div></div>`;
   $('#neu').onclick = starteApp;
-  $('#raus').onclick = () => sb.auth.signOut();
+  $('#raus').onclick = abmelden;
 }
 
 // ---------- Rahmen ----------
@@ -1417,7 +1426,7 @@ const durchgangKurz = i => durchgangHtml(i).replace('<div class="drei">', '<deta
 
 async function ladeTrainings() {
   const saison = saisonVon(), [y1] = saison.split('/').map(Number);
-  const daten = await pruef(sb.from('training_ergebnisse').select('*').gte('datum', `${y1}-07-01`).lte('datum', `${y1 + 1}-06-30`).order('datum', { ascending: false }).order('id').limit(10000));
+  const daten = await alleZeilen(() => sb.from('training_ergebnisse').select('*').gte('datum', `${y1}-07-01`).lte('datum', `${y1 + 1}-06-30`).order('datum', { ascending: false }).order('id'));
   S.cache.trainingErg = { saison, daten };
   return { saison, daten };
 }
@@ -1475,8 +1484,10 @@ function zuordnenHtml(data) {
 }
 // Längste Folge von Neunern je Durchgang (Spalte serie, berechnet die Datenbank); ohne wer alle Mitglieder
 async function ladeSerien(wer = null) {
-  const q = sb.from('wurf_durchgaenge').select('profile_id, datum, art, titel, serie').gte('serie', 2);
-  return await pruef((wer ? q.eq('profile_id', wer) : q).order('serie', { ascending: false }).order('datum').limit(5000));
+  return await alleZeilen(() => {
+    const q = sb.from('wurf_durchgaenge').select('profile_id, datum, art, titel, serie').gte('serie', 2);
+    return (wer ? q.eq('profile_id', wer) : q).order('serie', { ascending: false }).order('datum').order('id');
+  });
 }
 const wurfWo = d => `${d.art === 'spiel' ? esc(d.titel || 'Heimspiel') : 'Training'}, ${tTMJ(d.datum)}`;
 // Beim Heimspiel: ein Tipp führt zu den Würfen (eigene, freigegebene, für den Admin alle); ohne Namen lässt sich gleich hier zuordnen
@@ -1510,7 +1521,7 @@ const wurfName = wer => wer === 'offen' ? 'Noch ohne Namen' : `${person(wer)?.na
 // Reiter „Würfe“: oben Person und Durchgang wählen, dann gleich die einzelnen Würfe, darunter Gasse und Abräumen.
 // Zur Wahl stehen man selbst und wer freigegeben hat; der Admin sieht alle, um Erkennungsfehler zu prüfen (die Datenbank gibt anderen nichts heraus)
 async function wurfSeite() {
-  const [alle, frei] = await Promise.all([pruef(sb.from('wurf_durchgaenge').select('id, datum, profile_id').order('datum', { ascending: false }).order('id', { ascending: false }).limit(5000)), pruef(sb.from('wurf_freigaben').select('profile_id'))]);
+  const [alle, frei] = await Promise.all([alleZeilen(() => sb.from('wurf_durchgaenge').select('id, datum, profile_id').order('datum', { ascending: false }).order('id', { ascending: false })), pruef(sb.from('wurf_freigaben').select('profile_id'))]);
   const offen = new Set(frei.map(f => f.profile_id)), leute = [...new Set(alle.map(d => d.profile_id ?? 'offen'))].filter(w => w === S.ich.id || S.ich.admin || offen.has(w));
   if (!leute.length) return ab('Würfe', '<p class="leerz">Noch keine Würfe. Sie kommen von selbst, sobald dein Durchgang unter „Eintragen“ deinem Namen zugeordnet ist.</p>');
   const wer = leute.includes(S.sub.wer) ? S.sub.wer : leute.includes(S.ich.id) ? S.ich.id : leute[0], ich = wer === S.ich.id;
@@ -1656,10 +1667,10 @@ function trainingsAuswertungKarte() {
 async function trainingsAuswertungPdf(saison, phase) {
   const [y1] = saison.split('/').map(Number), von = `${y1}-07-01`, bis = `${y1 + 1}-06-30`;
   const [umfrage, ergebnisse, spiele, ergRoh] = await Promise.all([
-    pruef(sb.from('training').select('profile_id, datum').gte('datum', von).lte('datum', bis).limit(10000)),
-    pruef(sb.from('training_ergebnisse').select('*').gte('datum', von).lte('datum', bis).order('id').limit(10000)),
-    pruef(sb.from('spiele').select('anpfiff').limit(5000)),
-    pruef(sb.from('ergebnisse').select('*, spielberichte!inner(heim, mannschaft, datum, spieltag, gegner)').gte('spielberichte.datum', von).lte('spielberichte.datum', bis).limit(10000)),
+    alleZeilen(() => sb.from('training').select('profile_id, datum').gte('datum', von).lte('datum', bis).order('id')),
+    alleZeilen(() => sb.from('training_ergebnisse').select('*').gte('datum', von).lte('datum', bis).order('id')),
+    alleZeilen(() => sb.from('spiele').select('anpfiff').order('id')),
+    alleZeilen(() => sb.from('ergebnisse').select('*, spielberichte!inner(heim, mannschaft, datum, spieltag, gegner)').gte('spielberichte.datum', von).lte('spielberichte.datum', bis).order('id')),
   ]);
   const tag = d => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date(d));
   const datum = d => d.split('-').reverse().join('.');
@@ -1701,9 +1712,9 @@ const profilName = id => { const p = S.mitglieder.find(m => m.id === id); return
 async function ladeFleiss() {
   const saison = saisonVon(), y = +saison.slice(0, 4), von = `${y}-07-01`, bis = `${y + 1}-06-30`;
   const [umfrage, ergebnisse, spiele] = await Promise.all([
-    pruef(sb.from('training').select('profile_id, datum').gte('datum', von).lte('datum', bis).limit(10000)),
-    pruef(sb.from('training_ergebnisse').select('*').gte('datum', von).lte('datum', bis).order('id').limit(10000)),
-    pruef(sb.from('ergebnisse').select('name, spielberichte!inner(mannschaft, datum)').gte('spielberichte.datum', von).lte('spielberichte.datum', bis).limit(10000)),
+    alleZeilen(() => sb.from('training').select('profile_id, datum').gte('datum', von).lte('datum', bis).order('id')),
+    alleZeilen(() => sb.from('training_ergebnisse').select('*').gte('datum', von).lte('datum', bis).order('id')),
+    alleZeilen(() => sb.from('ergebnisse').select('name, spielberichte!inner(mannschaft, datum)').gte('spielberichte.datum', von).lte('spielberichte.datum', bis).order('id')),
   ]);
   return { saison, ...fleissigste({ umfrage, ergebnisse, spiele: spiele.map(e => ({ name: e.name, mannschaft: e.spielberichte.mannschaft })), nameVon: profilName, heute: heuteIso() }) };
 }
@@ -1718,7 +1729,7 @@ async function fleissAnsicht(kopf) {
 }
 // ----- Einsätze und Festspielen (Regeln: js/logic.js) -----
 const ladeEinsaetze = async saison => { const y = +saison.slice(0, 4);
-  return (await pruef(sb.from('ergebnisse').select('name, gewertet, ges, spielberichte!inner(mannschaft, datum, spieltag)').gte('spielberichte.datum', `${y}-07-01`).lte('spielberichte.datum', `${y + 1}-06-30`).limit(10000)))
+  return (await alleZeilen(() => sb.from('ergebnisse').select('name, gewertet, ges, spielberichte!inner(mannschaft, datum, spieltag)').gte('spielberichte.datum', `${y}-07-01`).lte('spielberichte.datum', `${y + 1}-06-30`).order('id')))
     .map(e => ({ name: e.name, gewertet: e.gewertet, ges: e.ges, ...e.spielberichte })); };
 async function einsaetzeAnsicht(kopf) {
   const saison = saisonVon(), ich = profilName(S.ich.id), [einsaetze, { spiele }] = await Promise.all([ladeEinsaetze(saison), ladeSpiele()]);
@@ -1746,7 +1757,7 @@ async function fleissKarte() {
 
 // Trainingsbeteiligung, gezählt wie bei „Die Fleißigsten“: ab dem Tag nach dem Training, laut Umfrage oder Ergebnis
 async function trainingStatistik() {
-  const saison = saisonVon(), y = +saison.slice(0, 4), laden = t => pruef(sb.from(t).select('datum, profile_id').gte('datum', `${y}-07-01`).lte('datum', `${y + 1}-06-30`).limit(10000));
+  const saison = saisonVon(), y = +saison.slice(0, 4), laden = t => alleZeilen(() => sb.from(t).select('datum, profile_id').gte('datum', `${y}-07-01`).lte('datum', `${y + 1}-06-30`).order('id'));
   const { wochen, spieler } = trainingsAuswertung(await laden('training'), await laden('training_ergebnisse'), 'gesamt', null, heuteIso());
   if (!spieler.length) return '';
   const ich = spieler.find(x => x.id === S.ich.id)?.trainings ?? 0;
@@ -1784,10 +1795,10 @@ async function ladeSpiele() {
 }
 async function ladeSpieleFrisch() {
   const [spiele, orte, auf, fahrten] = await Promise.all([
-    pruef(sb.from('spiele').select('*').order('spieltag').order('mannschaft')),
+    alleZeilen(() => sb.from('spiele').select('*').order('spieltag').order('mannschaft').order('id')),
     pruef(sb.from('spielorte').select('*').order('name')),
-    pruef(sb.from('aufstellung').select('*')),
-    pruef(sb.from('fahrten').select('*')),
+    alleZeilen(() => sb.from('aufstellung').select('*').order('spiel_id').order('position')),
+    alleZeilen(() => sb.from('fahrten').select('*').order('spiel_id').order('profile_id')),
   ]);
   return { spiele, orte, auf, fahrten };
 }
@@ -2039,7 +2050,7 @@ async function spiele() {
     tagesSpiele.length ? pruef(sb.from('mitfahrt_angebote').select('*').in('spiel_id', tagesSpiele)) : [],
     tagesSpiele.length ? pruef(sb.from('mitfahrer').select('*').in('spiel_id', tagesSpiele)) : [],
     zwischen('ber-kurz', ['spielberichte'], () => pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner, hinweis')), 300000),
-    zwischen('erg-gewertet', ['ergebnisse', 'spielberichte'], () => pruef(sb.from('ergebnisse').select('bericht_id, name, gewertet, ges').eq('gewertet', true).limit(10000)), 300000),
+    zwischen('erg-gewertet', ['ergebnisse', 'spielberichte'], () => alleZeilen(() => sb.from('ergebnisse').select('bericht_id, name, gewertet, ges').eq('gewertet', true).order('id')), 300000),
     pruef(sb.from('training_ergebnisse').select('profile_id, wurf, ges').gte('datum', new Date(Date.now() - 42 * 864e5).toISOString().slice(0, 10))),
     tagesSpiele.length ? pruef(sb.from('verkehr').select('*').in('spiel_id', tagesSpiele)) : [],
     pruef(sb.from('absage_gruende').select('profile_id, grund').eq('saison', sw.saison).eq('spieltag', st)),
@@ -2306,7 +2317,7 @@ function abwesenheitenKarte(abw, gruende = new Map()) {
 async function abwesenheitAnsicht(kopf, neu) {
   const [alleSpiele, auf, abw] = await Promise.all([
     pruef(sb.from('spiele').select('id, anpfiff, spieltag').gte('anpfiff', new Date().toISOString())),
-    pruef(sb.from('aufstellung').select('spiel_id, profile_id')),
+    alleZeilen(() => sb.from('aufstellung').select('spiel_id, profile_id').order('spiel_id').order('position')),
     pruef(sb.from('abwesenheiten').select('*').gte('bis', heuteIso()).order('von')),
   ]);
   const gr = abw.length ? (await sb.from('abwesenheit_gruende').select('*').in('abwesenheit_id', abw.map(a => a.id))).data ?? [] : [];
@@ -2318,10 +2329,10 @@ function bindeAbwesenheiten(alleSpiele, auf, neu) {
     e.preventDefault(); const d = formDaten(e.target);
     if (d.bis < d.von) return toast('„Bis“ liegt vor „Von“.', true);
     const pid = d.pid || S.ich.id;
-    const { data: aid, error } = await sb.rpc('abwesenheit_eintragen', { pid, von_: d.von, bis_: d.bis, grund_: d.grund });
+    const { error } = await sb.rpc('abwesenheit_eintragen', { pid, von_: d.von, bis_: d.bis, grund_: d.grund });
     if (error) return toast(error.message, true);
-    const a = { id: aid };
-    // alle Spieltage mit einem Spiel im Zeitraum absagen; liegt nur ein Tag des Wochenendes im Zeitraum, nur diesen Tag
+    zwischenWeg('verfuegbarkeit');
+    // Die Absagen trägt die Datenbank ein. Hier nur für die Meldung: Spieltage im Zeitraum, bei einem von zwei Tagen gilt nur dieser
     const tage = new Map();
     for (const sp of alleSpiele) {
       if (!sp.anpfiff) continue;
@@ -2331,11 +2342,8 @@ function bindeAbwesenheiten(alleSpiele, auf, neu) {
       if (tag >= d.von && tag <= d.bis) tage.get(k).drin.add(tag);
     }
     for (const [k, t] of tage) if (!t.drin.size) tage.delete(k);
-    const zeilen = [...tage.values()].map(({ saison, spieltag, alle, drin }) => ({ saison, spieltag, profile_id: pid, status: 'nein', notiz: '', abwesenheit_id: a.id,
-      nur_tag: drin.size === 1 && alle.size > 1 ? [...drin][0] : null, geaendert: new Date().toISOString() }));
-    if (zeilen.length) await pruef(sb.from('verfuegbarkeit').upsert(zeilen));
-    const teil = zeilen.filter(z => z.nur_tag).length;
-    toast(zeilen.length ? `Eingetragen, ${zeilen.length} ${zeilen.length === 1 ? 'Spieltag' : 'Spieltage'} abgesagt${teil ? ` (${teil === 1 ? 'einer' : teil} nur für einen Tag)` : ''}` : 'Eingetragen (kein Spieltag im Zeitraum)');
+    const n = tage.size, teil = [...tage.values()].filter(t => t.drin.size === 1 && t.alle.size > 1).length;
+    toast(n ? `Eingetragen, ${n} ${n === 1 ? 'Spieltag' : 'Spieltage'} abgesagt${teil ? ` (${teil === 1 ? 'einer' : teil} nur für einen Tag)` : ''}` : 'Eingetragen (kein Spieltag im Zeitraum)');
     // war er schon aufgestellt: Absage-Alarm wie bei einer normalen Absage
     for (const t of tage.values()) {
       const betroffen = alleSpiele.some(x => x.spieltag === t.spieltag && saisonVon(x.anpfiff) === t.saison && new Date(x.anpfiff) > Date.now() && t.drin.has(berlinIso(x.anpfiff)) && auf.some(y => y.spiel_id === x.id && y.profile_id === pid));
@@ -2345,7 +2353,7 @@ function bindeAbwesenheiten(alleSpiele, auf, neu) {
   });
   document.querySelectorAll('[data-abwweg]').forEach(b => b.onclick = async () => {
     if (!confirm('Abwesenheit löschen? Die automatischen Absagen werden zurückgenommen.')) return;
-    await pruef(sb.from('abwesenheiten').delete().eq('id', +b.dataset.abwweg), 'Gelöscht'); neu();
+    await pruef(sb.from('abwesenheiten').delete().eq('id', +b.dataset.abwweg), 'Gelöscht'); zwischenWeg('verfuegbarkeit'); neu();
   });
 }
 
@@ -2480,12 +2488,14 @@ function spielFormular(s, orte, st) {
 // ---------- Taktik für Auswärtsspiele ----------
 // Der Gegner schreibt bei seinem Heimspiel zuerst seine Spieler auf den Zettel, wir stellen dagegen.
 async function taktik() {
-  const [ausw, auf, ligaAlle, ergAlle] = await Promise.all([
-    pruef(sb.from('spiele').select('*').eq('heim', false).order('anpfiff')),
-    pruef(sb.from('aufstellung').select('*')),
-    pruef(sb.from('liga_spieler').select('*')),
-    pruef(sb.from('ergebnisse').select('name,ges,gewertet,spielberichte(datum,heim)')),
+  const [alleSpiele, auf, ligaAlle, ergAlle, absagen_] = await Promise.all([
+    alleZeilen(() => sb.from('spiele').select('*').order('anpfiff').order('id')),
+    alleZeilen(() => sb.from('aufstellung').select('*').order('spiel_id').order('position')),
+    alleZeilen(() => sb.from('liga_spieler').select('*').order('saison').order('liga').order('name').order('club')),
+    alleZeilen(() => sb.from('ergebnisse').select('name,ges,gewertet,spielberichte(datum,heim)').order('id')),
+    pruef(sb.from('verfuegbarkeit').select('*').eq('status', 'nein')),
   ]);
+  const ausw = alleSpiele.filter(x => !x.heim);
   const kopf = seitenkopf('Taktik', 'Spiel', 'spiele', { aufst: 'spieltag', spiel: S.sub.tk?.spiel ?? null });
   if (!ausw.length) return zeigeFuer('spiele')(kopf + '<p class="ab leer">Keine Auswärtsspiele im Spielplan.</p>');
   const tk = S.sub.tk ?? {};
@@ -2495,6 +2505,11 @@ async function taktik() {
     Object.assign(tk, { spiel: s.id, club: null, zettel: [], kader: null, wahl: null });
   }
   S.sub.tk = tk;
+  // Wer am Spieltag abgesagt hat oder in Männer 1 festgespielt ist, kommt nicht von selbst in den Kader
+  const sSaison = saisonVon(s.anpfiff), einsaetze = await ladeEinsaetze(sSaison).catch(() => []);
+  const fehlt = new Set(absagen_.filter(v => v.saison === sSaison && v.spieltag === s.spieltag && statusAm(v, s.anpfiff ? berlinIso(s.anpfiff) : null) === 'nein').map(v => v.profile_id));
+  const festNamen = festFuer(s, einsaetze, alleSpiele.filter(x => inSaison(x.anpfiff, sSaison))).fest;
+  const sperre = id => fehlt.has(id) ? 'hat abgesagt' : festNamen.has(profilName(id)) ? 'festgespielt' : '';
   // Liga-Schnittliste der Saison des Spiels, sonst die neueste vorhandene
   const saisons = [...new Set(ligaAlle.map(z => z.saison))].sort();
   const saison = saisons.includes(saisonVon(s.anpfiff)) ? saisonVon(s.anpfiff) : saisons[saisons.length - 1];
@@ -2530,12 +2545,12 @@ async function taktik() {
     if (mod) modelle.set(m.id, { id: m.id, name: name(m), ...mod, inLiga: !!hier });
   }
   if (!tk.kader) {
-    const ausAufst = auf.filter(a => a.spiel_id === s.id).map(a => a.profile_id).filter(id => modelle.has(id));
-    tk.kader = ausAufst.length >= k ? ausAufst : [...modelle.values()].filter(p => p.inLiga).map(p => p.id);
+    const ausAufst = auf.filter(a => a.spiel_id === s.id).map(a => a.profile_id).filter(id => modelle.has(id) && !sperre(id));
+    tk.kader = ausAufst.length >= k ? ausAufst : [...modelle.values()].filter(p => p.inLiga && !sperre(p.id)).map(p => p.id);
   }
   tk.kader = tk.kader.filter(id => modelle.has(id));
   const kader = tk.kader.map(id => modelle.get(id));
-  const MAXKADER = k === 4 ? 16 : 13;
+  const MAXKADER = k === 4 ? 16 : 13, zeichen = id => fehlt.has(id) ? '❌ ' : sperre(id) ? '🔒 ' : '';
 
   let ergebnis = '', beste = null;
   if (!ligaZeilen.length) ergebnis = `<p class="leer">Für ${esc(MANNSCHAFTEN[s.mannschaft])} ist noch keine Liga-Schnittliste hochgeladen.${vorstand() ? ' Unten kannst du sie hochladen.' : ''}</p>`;
@@ -2563,7 +2578,7 @@ async function taktik() {
       <div class="tabelle"><table class="taktik"><thead><tr><th>Pos.</th><th>Gegner</th><th>Unser Spieler</th><th>Sieg</th></tr></thead><tbody>
       ${gegner.map((g, i) => `<tr><td>${i + 1}</td>
         <td>${esc(zettel[i] || 'unbekannt')}<br><span class="klein grau">Ø ${Math.round(g.mu)} ±${Math.round(g.sigma)}</span></td>
-        <td><select data-tkpos="${i}">${kader.map(p => `<option value="${p.id}" ${p.id === tk.wahl[i] ? 'selected' : ''}>${Math.round(p.mu)} · ${esc(p.name)}</option>`).join('')}</select></td>
+        <td><select data-tkpos="${i}">${kader.map(p => `<option value="${p.id}" ${p.id === tk.wahl[i] ? 'selected' : ''}>${zeichen(p.id)}${Math.round(p.mu)} · ${esc(p.name)}</option>`).join('')}</select></td>
         <td class="${klasse(bew.duelle[i])}"><strong>${pz(bew.duelle[i])}</strong></td></tr>`).join('')}
       </tbody></table></div>
       ${beste.alternativen.length ? `<details><summary class="klein">Weitere gute Aufstellungen</summary>${beste.alternativen.map((a, j) =>
@@ -2588,7 +2603,7 @@ async function taktik() {
       ${bekannt.length ? '<button class="link" id="tkZettelLeer">Zettel leeren</button>' : ''}
     </div>` : ''}
     <details class="karte" ${tk.kaderOffen ? 'open' : ''} id="tkKaderBox"><summary>Unser Kader: ${kader.length} Spieler</summary>
-      <div class="auswahl">${[...modelle.values()].sort((a, b) => b.mu - a.mu).map(p => `<label class="check"><input type="checkbox" data-tkkader="${p.id}" ${tk.kader.includes(p.id) ? 'checked' : ''}><span>${esc(p.name)}<small>Ø ${Math.round(p.mu)}${p.inLiga ? '' : `, ${esc(p.quelle)}`}</small></span></label>`).join('')}</div>
+      <div class="auswahl">${[...modelle.values()].sort((a, b) => b.mu - a.mu).map(p => `<label class="check"><input type="checkbox" data-tkkader="${p.id}" ${tk.kader.includes(p.id) ? 'checked' : ''}><span>${esc(p.name)}<small>Ø ${Math.round(p.mu)}${p.inLiga ? '' : `, ${esc(p.quelle)}`}${sperre(p.id) ? `, <b class="rot">${sperre(p.id)}</b>` : ''}</small></span></label>`).join('')}</div>
       ${ohneDaten.length ? `<p class="klein grau">Ohne Ergebnisse: ${ohneDaten.map(m => esc(name(m))).join(', ')}</p>` : ''}
       <label class="check"><input type="checkbox" id="tkForm" ${form ? 'checked' : ''}> Form der letzten 3 Spiele stärker gewichten</label>
     </details>
@@ -2622,9 +2637,11 @@ async function taktik() {
   $('#tkBeste')?.addEventListener('click', () => neu({ wahl: null }));
   document.querySelectorAll('[data-tkalt]').forEach(b => b.onclick = () => neu({ wahl: beste.alternativen[+b.dataset.tkalt].wahl.map(x => kader[x].id) }));
   $('#tkUebernehmen')?.addEventListener('click', async () => {
-    if (!confirm(`Aufstellung für ${MANNSCHAFTEN[s.mannschaft]} gegen ${s.gegner} überschreiben?`)) return;
+    const achtung = tk.wahl.filter(sperre).map(id => `${modelle.get(id).name} ${sperre(id) === 'festgespielt' ? 'ist festgespielt' : 'hat abgesagt'}`);
+    if (!confirm(`Aufstellung für ${MANNSCHAFTEN[s.mannschaft]} gegen ${s.gegner} überschreiben?${achtung.length ? `\n\nBitte prüfen: ${achtung.join(', ')}.` : ''}`)) return;
     const ersatz = auf.filter(a => a.spiel_id === s.id && a.position === 7 && !tk.wahl.includes(a.profile_id));
-    const zeilen = [...tk.wahl.map((id, i) => ({ spiel_id: s.id, position: i + 1, profile_id: id })), ...ersatz.map(a => ({ spiel_id: s.id, position: 7, profile_id: a.profile_id }))];
+    const notiz = id => auf.find(a => a.spiel_id === s.id && a.profile_id === id)?.notiz ?? '';   // Notizen wie „kommt später“ bleiben
+    const zeilen = [...tk.wahl.map((id, i) => ({ spiel_id: s.id, position: i + 1, profile_id: id, notiz: notiz(id) })), ...ersatz.map(a => ({ spiel_id: s.id, position: 7, profile_id: a.profile_id, notiz: a.notiz ?? '' }))];
     if (await inEinemSchritt('aufstellung_speichern', { spiel: s.id, zeilen }, 'aufstellung', 'Aufstellung')) toast('In die Aufstellung übernommen');
   });
   bindePdfFeld('tkUpload');
@@ -2652,7 +2669,7 @@ async function schnitt() {
   if (sub === 'einsaetze') return einsaetzeAnsicht(kopf);
   if (sub === 'ergebnisse' && S.sub.bericht) return berichtSeite(S.sub.bericht);
   // Einzelergebnisse schon anstoßen, statt erst nach der Saisonauswahl
-  const ergP = ['fahrgeld', 'tabelle', 'tipp'].includes(sub) ? null : pruef(sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag, datum, gegner)').limit(5000));
+  const ergP = ['fahrgeld', 'tabelle', 'tipp'].includes(sub) ? null : alleZeilen(() => sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag, datum, gegner)').order('id'));
   ergP?.catch(() => {});
   const [ber, sp0] = await Promise.all([
     pruef(sb.from('spielberichte').select('datum')), pruef(sb.from('spiele').select('anpfiff')),
@@ -2900,10 +2917,16 @@ function tippWochenende(offen) {
   return offen.filter(s => new Date(s.anpfiff) < so);
 }
 const mp = x => zahl1(+x);
+// Rangliste: Punkte, dann genaue Tipps; wer in beidem gleich ist, teilt sich den Platz
+function tippRang(stand) {
+  const rang = [...stand].sort((a, b) => b.p - a.p || b.exakt - a.exakt);
+  rang.forEach((z, i) => { z.pl = i && rang[i - 1].p === z.p && rang[i - 1].exakt === z.exakt ? rang[i - 1].pl : i + 1; });
+  return rang;
+}
 async function tippAnsicht(kopf, saison) {
   const [spAlle, tipps, berichte] = await Promise.all([
     pruef(sb.from('spiele').select('*').order('anpfiff')),
-    pruef(sb.from('tipps').select('*')),
+    alleZeilen(() => sb.from('tipps').select('*').order('spiel_id').order('profile_id')),
     pruef(sb.from('spielberichte').select('mannschaft, spieltag, datum, mp_wir, mp_gegner')),
   ]);
   const jetzt = Date.now();
@@ -2920,8 +2943,7 @@ async function tippAnsicht(kopf, saison) {
       const p = punkte(t, e); z.p += p; z.n++; if (p === 3) z.exakt++; stand.set(t.profile_id, z);
     }
   }
-  const rang = [...stand.values()].sort((a, b) => b.p - a.p || b.exakt - a.exakt);
-  rang.forEach((z, i) => { z.pl = i && rang[i - 1].p === z.p && rang[i - 1].exakt === z.exakt ? rang[i - 1].pl : i + 1; });
+  const rang = tippRang(stand.values());
   const meine = new Map(tipps.filter(t => t.profile_id === S.ich.id).map(t => [t.spiel_id, t]));
   const offen = sp.filter(s => new Date(s.anpfiff) > jetzt);
   const zeigen = tippWochenende(offen);
@@ -3071,8 +3093,8 @@ async function deinJahr(kopf, saison, erg, sl) {
   const [y1] = saison.split('/').map(Number);
   const von = `${y1}-07-01`, bis = `${y1 + 1}-06-30`;
   const [spiele, fahrten, orte, training, trErg, einsatzP, antworten, hist] = await Promise.all([
-    pruef(sb.from('spiele').select('id, spieltag, mannschaft, heim, anpfiff, spielort_id, aufstellung(profile_id, position)').limit(5000)),
-    pruef(sb.from('fahrten').select('*').limit(5000)),
+    alleZeilen(() => sb.from('spiele').select('id, spieltag, mannschaft, heim, anpfiff, spielort_id, aufstellung(profile_id, position)').order('id')),
+    alleZeilen(() => sb.from('fahrten').select('*').order('spiel_id').order('profile_id')),
     pruef(sb.from('spielorte').select('id, km_einfach, minuten_einfach')),
     p ? pruef(sb.from('training').select('datum, profile_id').eq('profile_id', p.id).gte('datum', von).lte('datum', bis)) : [],
     p ? pruef(sb.from('training_ergebnisse').select('id, profile_id, datum, ges, volle, abr, fw').eq('profile_id', p.id).gte('datum', von).lte('datum', bis)) : [],
@@ -3167,8 +3189,8 @@ async function deinJahr(kopf, saison, erg, sl) {
 // ----- Historie: frühere Saisons, Spielerentwicklung, ewige Bestenliste -----
 async function ladeHistorie() {
   const [hist, erg] = await Promise.all([
-    pruef(sb.from('vereins_historie').select('*').limit(5000)),
-    pruef(sb.from('ergebnisse').select('name, gewertet, ges, spielberichte(heim, datum)').limit(10000)),
+    alleZeilen(() => sb.from('vereins_historie').select('*').order('saison').order('name')),
+    alleZeilen(() => sb.from('ergebnisse').select('name, gewertet, ges, spielberichte(heim, datum)').order('id')),
   ]);
   const zahlen = z => ({ ...z, schnitt: z.schnitt == null ? null : +z.schnitt, h_schnitt: z.h_schnitt == null ? null : +z.h_schnitt, a_schnitt: z.a_schnitt == null ? null : +z.a_schnitt });
   const alle = ohneLaufende(hist, saisonVon(), erg.some(e => saisonVon(e.spielberichte.datum) === saisonVon())).map(zahlen);
@@ -3346,6 +3368,7 @@ async function fahrgeldAnsicht(kopf, saison) {
   // Standard: Rückrunde, sobald ihr erstes Spiel begonnen hat, sonst Hinrunde
   const rueckBegonnen = sp.some(s => inRunde(s) === 'rueck' && s.anpfiff && new Date(s.anpfiff) < Date.now());
   const runde = S.sub.fgRunde ?? (rueckBegonnen ? 'rueck' : 'hin');
+  const letzte = [1, 2, 3].map(m => Math.max(0, ...sp.filter(s => s.mannschaft === m && inRunde(s) === 'hin').map(s => s.spieltag))).filter(Boolean), hinBis = new Set(letzte).size === 1 ? letzte[0] : null;
   const art = `fahrgeld_${runde}`;
   const fg = fahrgeld(sp, fahrten, orte, runde);
   const fgSaison = [...fahrgeld(sp, fahrten, orte).values()].reduce((a, v) => a + v.euro, 0);
@@ -3361,7 +3384,7 @@ async function fahrgeldAnsicht(kopf, saison) {
     ${zeilen.length ? `${kasseSumme(zeilen, status, saison, `${euro(geldRegel(saison).km)} je km hin und zurück für jeden Fahrer bei Auswärtsspielen. Ausgezahlt wird nach der ${RUNDEN[runde]}.`, '<button type="button" class="btn zweit" id="pdfFahrgeld">Als PDF</button>')}
       ${ab(vorstand() ? 'Wer hat es bekommen?' : 'Beträge', zeilen.map(r => kasseZeile(art, r.name, r.euro, status, `${r.fahrten} ${r.fahrten === 1 ? 'Fahrt' : 'Fahrten'}, ${n2(r.km)} km`)).join(''))}
       <details class="karte"><summary>Alle Fahrten (${fahrtenListe.length})</summary>${fahrtenListe.map(f => { const o = ort(f.s.spielort_id); return `<div class="rz"><span class="t"><b>${esc(kname(f.profile_id))}</b><small>Spieltag ${f.s.spieltag}, ${MANNSCHAFTEN[f.s.mannschaft]}, ${esc(o?.name ?? 'ohne Ort')}</small></span><b class="wert">${o ? euro(o.km_einfach * 2 * geldAm(f.s.anpfiff).km) : '–'}</b></div>`; }).join('')}</details>
-      <p class="ab fussz">Ganze Saison bisher: ${euro(fgSaison)}. Hinrunde ist Spieltag 1 bis 9, Rückrunde ab Spieltag 10, in der Saison ${saison} zählt es ab Spieltag ${geldRegel(saison).abSpieltag}. Fahrer tragen Vorstände und Sportwarte beim jeweiligen Spiel ein.</p>`
+      <p class="ab fussz">Ganze Saison bisher: ${euro(fgSaison)}. ${hinBis ? `Hinrunde ist Spieltag 1 bis ${hinBis}, Rückrunde ab Spieltag ${hinBis + 1}` : 'Die Rückrunde beginnt nach der Hälfte der Spieltage'}, in der Saison ${saison} zählt es ab Spieltag ${geldRegel(saison).abSpieltag}. Fahrer tragen Vorstände und Sportwarte beim jeweiligen Spiel ein.</p>`
       : `<p class="ab leer">In der ${RUNDEN[runde]} sind noch keine Fahrten eingetragen.</p>`}`);
   document.querySelectorAll('[data-fgrunde]').forEach(b => b.onclick = () => { S.sub.fgRunde = b.dataset.fgrunde; schnitt(); });
   bindePdf('pdfFahrgeld', () => pdf({ titel: `Fahrgeld ${RUNDEN[runde]}`, unter: saisonZeile(saison), rechts: spieltagSpanne(fahrtenListe.map(f => f.s.spieltag)), datei: `Fahrgeld_${RUNDEN[runde]}_${saison.replace('/', '-')}_${dateiDatum()}.pdf` }, doc => {
@@ -3524,7 +3547,7 @@ async function berichte() {
   ]);
   // Gespielte Spiele ohne Bericht (für kampflose Spiele)
   const ohneBericht = spAlle.filter(x => !liste.some(b => b.mannschaft === x.mannschaft && b.spieltag === x.spieltag && inSaison(b.datum, saisonVon(x.anpfiff))));
-  const e = S.entwurf;
+  const e = S.entwurf, neueDabei = e?.some(b => !b.schonDa) ? 'checked' : '';   // nur ersetzte Berichte: nicht noch einmal melden
   box.innerHTML = `
     <div class="karte"><h3>PDF hochladen</h3>
       <p class="klein">Beliebige PDFs von kegel-sport.info, auch mehrere auf einmal. Spielberichte erscheinen hier zum Prüfen.</p>
@@ -3546,9 +3569,9 @@ async function berichte() {
       <div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th></tr></thead>
       <tbody>${b.ergebnisse.map((r, j) => `<tr><td class="links name">${esc(r.name)}${r.gewertet ? '' : `<small class="unter">Wechsel, ${r.bahnen} Bahnen</small>`}</td>
         <td>${r.volle}</td><td>${r.abr}</td><td>${r.pruefen ? `<input type="number" min="0" class="mini" data-fw="${i}-${j}" value="${r.fw}">` : r.fw}</td><td>${r.ges}</td></tr>`).join('')}</tbody></table></div>
-    </div>`).join('') + `<div class="karte"><label class="check"><input type="checkbox" id="newsErgebnis" checked> Ergebnisse als News veröffentlichen</label>
-      <label class="check"><input type="checkbox" id="pushSchnitt" checked> Push an alle</label>
-      <label class="check"><input type="checkbox" id="newsBest" checked> Bestleistungen automatisch als News mit Push</label>
+    </div>`).join('') + `<div class="karte"><label class="check"><input type="checkbox" id="newsErgebnis" ${neueDabei}> Ergebnisse als News veröffentlichen</label>
+      <label class="check"><input type="checkbox" id="pushSchnitt" ${neueDabei}> Push an alle</label>
+      <label class="check"><input type="checkbox" id="newsBest" ${neueDabei}> Bestleistungen automatisch als News mit Push</label>
       <div class="knopfzeile"><button type="button" class="btn zweit" id="verwerfen">Verwerfen</button><button type="button" class="btn" id="speichern">Alle speichern</button></div></div>` : ''}
     ${ab('Gespeicherte Berichte', liste.map(b => `<div class="rz"><span class="t"><b>${MANNSCHAFTEN[b.mannschaft] ?? ''} ${b.heim ? 'gegen' : 'bei'} ${wieder(b.gegner)}</b><small>Spieltag ${b.spieltag}, ${new Date(b.datum).toLocaleDateString('de-DE')}${b.liga ? `, ${esc(b.liga)}` : ''}${b.hinweis ? `, <strong>${esc(b.hinweis)}</strong>` : ''}</small></span><button type="button" class="weg" data-delb="${b.id}" aria-label="Spielbericht löschen">${symbol('kreuz')}</button></div>`).join('') || '<p class="leerz">Noch keine.</p>')}`;
 
@@ -3556,7 +3579,7 @@ async function berichte() {
     ev.preventDefault(); const d = formDaten(ev.target);
     const x = spAlle.find(y => y.id === +d.spiel); if (!x) return;
     const mp = x.mannschaft === 3 ? 6 : 8, wirWeg = d.ausgang === 'wir';
-    await pruef(sb.from('spielberichte').insert({ ks_spiel_id: `ohne-bericht-spiel-${x.id}`, datum: new Date(x.anpfiff).toISOString().slice(0, 10),
+    await pruef(sb.from('spielberichte').insert({ ks_spiel_id: `ohne-bericht-spiel-${x.id}`, datum: berlinIso(x.anpfiff),
       spieltag: x.spieltag, liga: LIGA_VON[x.mannschaft] ?? '', mannschaft: x.mannschaft, heim: x.heim, gegner: x.gegner,
       mp_wir: wirWeg ? 0 : mp, mp_gegner: wirWeg ? mp : 0, tp_wir: wirWeg ? 0 : 2, tp_gegner: wirWeg ? 2 : 0,
       hinweis: wirWeg ? 'Nordrach nicht angetreten' : 'Gegner nicht angetreten', hochgeladen_von: S.ich.id }), 'Eingetragen');
@@ -3569,8 +3592,8 @@ async function berichte() {
     document.querySelectorAll('[data-mann]').forEach(sel => { S.entwurf[sel.dataset.mann].mannschaft = +sel.value; });
     // Bisherige Ergebnisse für die Bestleistungs-Prüfung (vor dem Speichern laden)
     const [vorherErg, histMax] = $('#newsBest')?.checked ? await Promise.all([
-      pruef(sb.from('ergebnisse').select('name, ges, gewertet, spielberichte(datum, ks_spiel_id)').eq('gewertet', true).limit(10000)),
-      pruef(sb.from('vereins_historie').select('name, saison, sp, max').limit(5000)),
+      alleZeilen(() => sb.from('ergebnisse').select('name, ges, gewertet, spielberichte(datum, ks_spiel_id)').eq('gewertet', true).order('id')),
+      alleZeilen(() => sb.from('vereins_historie').select('name, saison, sp, max').order('saison').order('name')),
     ]) : [null, null];
     const zeilen = S.entwurf.map(b => ({ ks_spiel_id: b.spiel_id, datum: b.datum.split('.').reverse().join('-'), spieltag: b.spieltag, liga: b.liga ?? '',
       mannschaft: b.mannschaft, heim: b.seite === 'heim', gegner: b.gegner, ...(b.mannschaftsergebnis ?? {}),
@@ -3782,7 +3805,7 @@ async function einsatz() {
     pruef(sb.from('einsatz_personen').select('*').order('id')),
     pruef(sb.from('einsatz_vorlagen').select('*').order('name')),
   ]);
-  const heute = new Date().toISOString().slice(0, 10);
+  const heute = heuteIso();
   const kommend = liste.filter(e => e.datum >= heute), vorbei = liste.filter(e => e.datum < heute).reverse();
   const karte = e => {
     const leute = pers.filter(p => p.einsatz_id === e.id);
@@ -3820,7 +3843,7 @@ async function einsatz() {
         ${Array.from({ length: zeilenZahl }, (_, i) => zeile(zeilen[i], i)).join('')}
         <button type="button" class="btn zweit klein" id="mehrZeilen">+ 3 weitere Zeilen</button>
         ${erinnerungHtml(f, f?.datum ? erinnerungStandard({ tag: f.datum, einsatz: true }) : null)}
-        <label class="check"><input type="checkbox" name="push" checked> Eingeteilte Mitglieder per Push benachrichtigen</label>
+        <label class="check"><input type="checkbox" name="push" ${f?.pushAus ? '' : 'checked'}> Eingeteilte Mitglieder per Push benachrichtigen</label>
         <label class="check"><input type="checkbox" name="vorlage" id="alsVorlage" ${f?.vorlage ? 'checked' : ''}> Auch als Vorlage speichern</label>
         <input name="vorlageName" id="vorlageName" placeholder="Name der Vorlage, z. B. Bahnpflege" value="${esc(f?.vorlageName ?? '')}" class="${f?.vorlage ? '' : 'versteckt'}">
         <div class="knopfzeile">${f ? '<button type="button" class="btn zweit" id="abbr">Abbrechen</button>' : ''}<button class="btn">Speichern</button></div>
@@ -3857,7 +3880,7 @@ async function einsatz() {
     if (e.target.checked && !n.value) n.value = form.titel.value;
   });
   $('#mehrZeilen')?.addEventListener('click', () => {
-    S.sub.einsatzForm = einsatzEntwurfLesen(form);
+    S.sub.einsatzForm = { ...einsatzEntwurfLesen(form), pushAus: !form.push.checked };
     S.sub.einsatzZeilen = form.querySelectorAll('.helfer').length + 3; einsatz();
   });
   document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => {
@@ -3890,6 +3913,7 @@ async function einsatz() {
       if (p.profile_id && helfer.some(h => h.profile_id === p.profile_id)) continue;
       helfer.push({ profile_id: p.profile_id, name_frei: p.name_frei, aufgabe: p.aufgabe });
     }
+    if (d.von && d.bis && d.bis <= d.von && !confirm(`Der Einsatz endet um ${d.bis.slice(0, 5)} Uhr, also am nächsten Tag?`)) return;
     const erinnerung_am = erinnerungAus(form, eStd(), new Date(`${d.datum}T${d.von || '23:59'}`), liste.find(x => x.id === d.id));
     if (erinnerung_am === undefined) return;
     const row = { titel: d.titel, datum: d.datum, von: d.von, bis: d.bis, ort: d.ort, beschreibung: d.beschreibung, erinnerung_am };
@@ -3900,6 +3924,10 @@ async function einsatz() {
     toast(vn ? `Gespeichert, Vorlage „${vn}“ angelegt` : 'Gespeichert');
     const neu = helfer.map(h => h.profile_id).filter(p => p && !vorher.includes(p));
     if (push && neu.length) await sendePush('Arbeitseinsatz: ' + d.titel, `Du bist eingeteilt am ${fDatum(d.datum + 'T12:00:00Z')}${d.von ? ' ab ' + d.von.slice(0, 5) + ' Uhr' : ''}.`, '?tab=einsatz&sub=einsaetze', neu, null, 'arbeitseinsatz');
+    // schon Eingeteilte erfahren von neuem Datum, neuer Uhrzeit oder neuem Ort
+    const war = liste.find(x => x.id === d.id), hm = t => t?.slice(0, 5) ?? '', bleibt = [...new Set(helfer.map(h => h.profile_id).filter(p => p && vorher.includes(p)))];
+    if (push && bleibt.length && war && (war.datum !== d.datum || hm(war.von) !== hm(d.von) || hm(war.bis) !== hm(d.bis) || (war.ort ?? '') !== (d.ort ?? '')))
+      await sendePush('Arbeitseinsatz geändert: ' + d.titel, `Jetzt am ${fDatum(d.datum + 'T12:00:00Z')}${d.von ? `, ${zeitText(d)}` : ''}${d.ort ? `, ${d.ort}` : ''}.`, '?tab=einsatz&sub=einsaetze', bleibt, null, 'arbeitseinsatz');
     S.sub.einsatzForm = null; S.sub.einsatzZeilen = 0; einsatz();
   });
 }
@@ -3909,7 +3937,7 @@ async function einsatz() {
 async function meinKonto() {
   const ich = `${S.ich.nachname} ${S.ich.vorname}`.trim();
   const [ergAlle, daten, kasse] = await Promise.all([
-    pruef(sb.from('ergebnisse').select('name, gewertet, fw, ges, volle, abr, bahnen, spielberichte(heim, mannschaft, spieltag, datum, gegner)').eq('name', ich).limit(2000)),
+    alleZeilen(() => sb.from('ergebnisse').select('name, gewertet, fw, ges, volle, abr, bahnen, spielberichte(heim, mannschaft, spieltag, datum, gegner)').eq('name', ich).order('id')),
     ladeSpiele(),
     pruef(sb.from('kasse_status').select('*').eq('name', ich)),
   ]);
@@ -3990,6 +4018,14 @@ async function pushAus() {
   if (sub) { await sb.from('push_abos').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
   try { localStorage.setItem(PUSH_WEG_KEY, '1'); } catch { /* privat */ } await pushLageNeu();   // bewusst ausgeschaltet: nicht wieder danach fragen
   toast('Push ausgeschaltet');
+}
+// Abmelden: Push gehört zum Konto, sonst bekäme dieses Handy weiter dessen Nachrichten
+async function abmelden() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration(), sub = await reg?.pushManager?.getSubscription();
+    if (sub) { await Promise.race([sb.from('push_abos').delete().eq('endpoint', sub.endpoint), new Promise(r => setTimeout(r, 3000))]); await sub.unsubscribe(); }
+  } catch { /* ohne Push oder ohne Netz trotzdem abmelden */ }
+  await sb.auth.signOut();
 }
 // Kleine Zeile auf der Startseite für alle, die auf diesem Handy keine Push haben.
 // pushLage: undefined = noch nicht geprüft, 'aus' = kann eingeschaltet werden, 'anleitung' = im Handy gesperrt oder
@@ -4107,7 +4143,7 @@ async function mitglieder() {
   if (wartend.some(m => !kandidatVon(m))) {
     try {
       namen = new Map();
-      for (const r of await pruef(sb.from('ergebnisse').select('name, spielberichte(mannschaft)').limit(20000))) {
+      for (const r of await alleZeilen(() => sb.from('ergebnisse').select('name, spielberichte(mannschaft)').order('id'))) {
         const n = namen.get(r.name) ?? { spiele: 0, mannschaft: null };
         n.spiele++; n.mannschaft ??= r.spielberichte?.mannschaft ?? null; namen.set(r.name, n);
       }
@@ -4429,7 +4465,7 @@ function einstellungen() {
     <p class="ab fussz">Der Admin sieht, wann und mit welcher Version du die App zuletzt geöffnet hast.</p>`);
   // Push-Status nachladen, ohne die Seite aufzuhalten
   if (!S.ansicht) pushStatus().then(ps => { const el = $('#pushBadge'); if (el) el.outerHTML = ps === 'an' ? '<span class="marke">an</span>' : ps === 'aus' ? '<span class="marke du">aus</span>' : ''; }).catch(() => {});
-  $('#logout').onclick = () => S.ansicht ? toast('In der Ansicht nicht möglich.') : sb.auth.signOut();
+  $('#logout').onclick = () => S.ansicht ? toast('In der Ansicht nicht möglich.') : abmelden();
 }
 
 // ---------- Bahnmeldungen (Aufgaben mit 🔧, für alle sichtbar) ----------
@@ -4502,7 +4538,7 @@ async function material() {
 // ---------- Aufgaben der Vorstandschaft ----------
 async function aufgaben() {
   const liste = await pruef(sb.from('aufgaben').select('*').order('erledigt').order('faellig', { nullsFirst: false }));
-  const heute = new Date().toISOString().slice(0, 10);
+  const heute = heuteIso();
   const traeger = S.mitglieder.filter(m => m.freigegeben && m.konto && hatAmt(m, AEMTER_V));
   const nur = S.sub.aufgFilter ?? 'offen';
   const zeig = liste.filter(a => nur === 'alle' ? true : nur === 'bahn' ? a.titel.startsWith('🔧') : !a.erledigt);
@@ -4669,17 +4705,17 @@ async function jhvBericht(saison) {
   const von = `${y1}-07-01`, bis = `${y2}-06-30`;
   const [ber, ergRoh, spAlle, orte, fahrten, tabs, train, trErg, eins, pers, kasse, tipps, termine] = await Promise.all([
     pruef(sb.from('spielberichte').select('*').gte('datum', von).lte('datum', bis)),
-    pruef(sb.from('ergebnisse').select('*, spielberichte!inner(heim, mannschaft, spieltag, datum, gegner)').gte('spielberichte.datum', von).lte('spielberichte.datum', bis).limit(10000)),
+    alleZeilen(() => sb.from('ergebnisse').select('*, spielberichte!inner(heim, mannschaft, spieltag, datum, gegner)').gte('spielberichte.datum', von).lte('spielberichte.datum', bis).order('id')),
     pruef(sb.from('spiele').select('*')),
     pruef(sb.from('spielorte').select('*')),
-    pruef(sb.from('fahrten').select('*')),
+    alleZeilen(() => sb.from('fahrten').select('*').order('spiel_id').order('profile_id')),
     pruef(sb.from('liga_tabellen').select('*').eq('saison', saison).order('spieltag', { ascending: false })),
-    pruef(sb.from('training').select('profile_id, datum').gte('datum', von).lte('datum', bis).limit(10000)),
-    pruef(sb.from('training_ergebnisse').select('*').gte('datum', von).lte('datum', bis).limit(10000)),
+    alleZeilen(() => sb.from('training').select('profile_id, datum').gte('datum', von).lte('datum', bis).order('id')),
+    alleZeilen(() => sb.from('training_ergebnisse').select('*').gte('datum', von).lte('datum', bis).order('id')),
     pruef(sb.from('einsaetze').select('*').gte('datum', von).lte('datum', bis)),
     pruef(sb.from('einsatz_personen').select('*')),
     pruef(sb.from('kasse_status').select('*').eq('saison', saison)),
-    pruef(sb.from('tipps').select('*')),
+    alleZeilen(() => sb.from('tipps').select('*').order('spiel_id').order('profile_id')),
     pruef(sb.from('termine').select('*').gte('beginn', von).lte('beginn', bis + 'T23:59:59')).catch(() => []),
   ]);
   const erg = ergRoh.map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum, spieltag: e.spielberichte.spieltag, gegner: e.spielberichte.gegner }));
@@ -4710,7 +4746,7 @@ async function jhvBericht(saison) {
     const sp = spIds.get(t.spiel_id); if (!sp) continue;
     const e = ber.find(b => b.mannschaft === sp.mannschaft && b.spieltag === sp.spieltag && b.mp_wir != null); if (!e) continue;
     const p = (+t.wir === +e.mp_wir && +t.gegner === +e.mp_gegner) ? 3 : Math.sign(t.wir - t.gegner) === Math.sign(e.mp_wir - e.mp_gegner) ? 1 : 0;
-    const z = punkte.get(t.profile_id) ?? { p: 0, n: 0 }; z.p += p; z.n++; punkte.set(t.profile_id, z);
+    const z = punkte.get(t.profile_id) ?? { id: t.profile_id, p: 0, exakt: 0, n: 0 }; z.p += p; z.n++; if (p === 3) z.exakt++; punkte.set(t.profile_id, z);
   }
 
   // Jubilare: runde Vereinsjubiläen im Zeitraum der Saison
@@ -4744,7 +4780,7 @@ async function jhvBericht(saison) {
       ['Fehlwurf-Geld, Einnahmen', `${abgehakt} Spieler als bezahlt abgehakt`, euro(wertung.summe)],
       ['Fahrgeld, Ausgaben', `${fg.reduce((a, p) => a + p.fahrten, 0)} Fahrten, ${n2(fg.reduce((a, p) => a + p.km, 0))} km`, euro(Math.round(fg.reduce((a, p) => a + p.euro, 0) * 100) / 100)]] });
     if (punkte.size) namensliste(doc, { titel: kapitel('Tippspiel'), rechts: punkte.size > 10 ? 'die besten zehn' : '', spalten: 2, wert: 40,
-      eintraege: [...punkte].sort((a, b) => b[1].p - a[1].p).slice(0, 10).map(([id, z], i) => [`${i + 1}. ${nn(id)}`, `${z.p} ${z.p === 1 ? 'Punkt' : 'Punkte'} aus ${z.n} ${z.n === 1 ? 'Tipp' : 'Tipps'}`]) });
+      eintraege: tippRang(punkte.values()).slice(0, 10).map(z => [`${z.pl}. ${nn(z.id)}`, `${z.p} ${z.p === 1 ? 'Punkt' : 'Punkte'} aus ${z.n} ${z.n === 1 ? 'Tipp' : 'Tipps'}`]) });
     if (jubilare.length) tabelle(doc, { titel: kapitel('Jubilare'), spalten: [{ kopf: 'Name', fett: true }, { kopf: 'Mitglied seit', breite: 34 }, { kopf: 'Jahre im Verein', breite: 34, rechts: true, fett: true }], zeilen: jubilare.map(j => [name(j.p), am(j.p.eintritt), j.jahre]) });
     else ohne('Jubilare', 'Keine runden Vereinsjubiläen in dieser Saison, laut Eintrittsdaten in der App.');
     if (termine.length) tabelle(doc, { titel: kapitel('Vereinstermine'), spalten: [{ kopf: 'Datum', breite: 30 }, { kopf: 'Termin', fett: true }, { kopf: 'Ort', breite: 60 }], zeilen: termine.slice().sort((a, b) => a.beginn.localeCompare(b.beginn)).map(t => [tagText(t.beginn), t.titel, t.ort]) });
@@ -4807,12 +4843,14 @@ function bindeSicherung() {
         ['Fahrten', 'fahrten'], ['Spielberichte', 'spielberichte'], ['Ergebnisse', 'ergebnisse'], ['Rueckmeldungen', 'verfuegbarkeit'],
         ['Kasse', 'kasse_status'], ['Training', 'training'], ['News', 'news'], ['Einsaetze', 'einsaetze'], ['Einsatz_Personen', 'einsatz_personen'],
         ['Termine', 'termine'], ['Termin_Antworten', 'termin_antworten'], ['Trainingsergebnisse', 'training_ergebnisse'], ['Historie', 'vereins_historie']];
+      const OHNE_ID = { aufstellung: ['spiel_id', 'position'], fahrten: ['spiel_id', 'profile_id'], verfuegbarkeit: ['saison', 'spieltag', 'profile_id'], kasse_status: ['saison', 'art', 'name'],
+        termin_antworten: ['termin_id', 'profile_id'], vereins_historie: ['saison', 'name'] };
       const wb = XLSX.utils.book_new();
       for (const [blatt, t] of tabellen) {
-        const daten = await pruef(sb.from(t).select('*').limit(20000));
+        const daten = await alleZeilen(() => (OHNE_ID[t] ?? ['id']).reduce((q, k) => q.order(k), sb.from(t).select('*')));
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(daten.length ? daten : [{ leer: '' }]), blatt);
       }
-      const heute = new Date().toISOString().slice(0, 10);
+      const heute = heuteIso();
       XLSX.writeFile(wb, `SKC-Nordrach-Sicherung-${heute}.xlsx`);
       toast('Sicherung heruntergeladen');
     } catch (e) { toast('Sicherung fehlgeschlagen: ' + e.message, true); }
@@ -5130,9 +5168,9 @@ async function verwaltung() {
       <p class="klein">Eine Zeile pro Spiel, getrennt mit Semikolon oder Tab (direkt aus Excel kopierbar):<br>
       <code>Spieltag;Datum;Uhrzeit;Mannschaft;Heim/Auswärts;Gegner;Spielort</code><br>
       Mannschaft als 1, 2, 3 oder „Männer 1“, „Mixed 1“, „Mixed 2“. Spielort genau wie in der Spielort-Liste, bei Heimspielen leer lassen.</p>
+      <p class="klein">Steht ein Spiel schon im Plan (gleiche Saison, Mannschaft und Spieltag), wird es geändert statt doppelt angelegt. Aufstellungen, Fahrer und Tipps bleiben. Es wird nichts gelöscht.</p>
       <textarea id="csv" rows="6" placeholder="8;12.12.2026;15:30;1;Auswärts;SG Lahr 1;Ninepin Kegelcenter Lahr"></textarea>
-      <label class="check"><input type="checkbox" id="csvErsetzen"> Vorhandenen Spielplan vorher löschen (Aufstellungen gehen verloren)</label>
-      <button class="btn" id="csvImport">Importieren</button></details>` : ''}
+      <div class="knopfzeile"><button class="btn" id="csvImport">Importieren</button></div></details>` : ''}
     <div id="swBox"></div>
     ${S.ich.admin ? '' : fehlerHtml(fehler) + sicherungHtml()}
     <div class="karte"><h3>Bericht für die Generalversammlung</h3>
@@ -5161,8 +5199,14 @@ async function verwaltung() {
     const { zeilen, fehler } = parseSpielplanCsv($('#csv').value, orte);
     if (fehler.length) return alert('Bitte korrigieren:\n' + fehler.join('\n'));
     if (!zeilen.length) return toast('Keine Zeilen gefunden', true);
-    if ($('#csvErsetzen').checked) await pruef(sb.from('spiele').delete().gt('id', 0));
-    await pruef(sb.from('spiele').insert(zeilen), `${zeilen.length} Spiele importiert`);
+    const { neu, anders, gleich } = importAbgleich(zeilen, await alleZeilen(() => sb.from('spiele').select('*').order('id')));
+    const zahl = n => `${n} ${n === 1 ? 'Spiel' : 'Spiele'}`;
+    if (!neu.length && !anders.length) return toast('Alle Spiele stehen schon genau so im Plan');
+    if (!confirm(`${[neu.length && `${zahl(neu.length)} neu anlegen`, anders.length && `${zahl(anders.length)} ändern`, gleich && `${gleich} unverändert lassen`].filter(Boolean).join(', ')}?${anders.length ? '\n\nGeändert:\n' + anders.map(x => `${MANNSCHAFTEN[x.mannschaft]}, Spieltag ${x.spieltag}: ${x.was.join(', ')}`).join('\n') : ''}`)) return;
+    // Bricht das Netz ab, genügt es, denselben Text noch einmal zu importieren
+    if (neu.length) await pruef(sb.from('spiele').insert(neu));
+    for (const { id, werte } of anders) await pruef(sb.from('spiele').update(werte).eq('id', id));
+    zwischenWeg('spiele'); toast(`${neu.length} angelegt, ${anders.length} geändert`, 'ok');
     $('#csv').value = '';
   };
 }

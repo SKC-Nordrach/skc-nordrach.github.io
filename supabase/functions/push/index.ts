@@ -198,18 +198,20 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
         if ((b.wd !== "Mon" || b.h !== 18) && !body.test && !manuell) return antwort({ uebersprungen: true, berlin: b });
         const { data: naechste, error } = await admin.from("spiele").select("spieltag, anpfiff")
           .gte("anpfiff", new Date().toISOString()).lte("anpfiff", new Date(Date.now() + 7 * 864e5).toISOString())
-          .order("anpfiff").limit(1);
+          .order("anpfiff");
         if (error) throw error;
         if (!naechste?.length) return antwort({ kein_spieltag: true });
         const { spieltag, anpfiff } = naechste[0];
+        const tage = new Set((naechste ?? []).filter((s: { spieltag: number }) => s.spieltag === spieltag).map((s: { anpfiff: string }) => berlin(new Date(s.anpfiff)).iso));
         const d = new Date(anpfiff), y = d.getUTCFullYear();
         const saison = d.getUTCMonth() >= 6 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
         // Alle Aktiven mit Konto gelten als zugesagt: Hinweis an alle, die nicht abgesagt haben
         const [{ data: leute }, { data: abgesagt }] = await Promise.all([
           admin.from("profiles").select("id").eq("konto", true).eq("freigegeben", true).neq("rolle", "passiv"),
-          admin.from("verfuegbarkeit").select("profile_id").eq("saison", saison).eq("spieltag", spieltag).eq("status", "nein"),
+          admin.from("verfuegbarkeit").select("profile_id, nur_tag").eq("saison", saison).eq("spieltag", spieltag).eq("status", "nein"),
         ]);
-        const nein = new Set((abgesagt ?? []).map((a) => a.profile_id));
+        // Absage nur für einen von mehreren Tagen: am anderen Tag ist man weiter eingeplant
+        const nein = new Set((abgesagt ?? []).filter((a: { nur_tag: string | null }) => !a.nur_tag || [...tage].every((t) => t === a.nur_tag)).map((a: { profile_id: string }) => a.profile_id));
         const an = (leute ?? []).map((p) => p.id).filter((id) => !nein.has(id));
         if (body.test) return antwort({ saison, spieltag, eingeplant: an.length });
         if (!an.length) return antwort({ saison, spieltag, eingeplant: 0 });
