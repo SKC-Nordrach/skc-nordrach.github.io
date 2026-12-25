@@ -3,7 +3,7 @@
 const hier = pfad => new URL(pfad, import.meta.url).href;
 const SKRIPTE = [hier('./vendor/jspdf.umd.min.js'), hier('./vendor/jspdf.plugin.autotable.min.js')];
 const SCHRIFTEN = [['Anton', 'normal', hier('../css/fonts/anton.ttf')], ['Inter', 'normal', hier('../css/fonts/inter-400.ttf')], ['Inter', 'bold', hier('../css/fonts/inter-700.ttf')]];
-const NAVY = [10, 31, 68], BLAU = [21, 70, 216], ORANGE = [255, 106, 19], GRAU = [91, 100, 114], HELL = [242, 244, 247], LINIE = [200, 206, 217], AUFNAVY = [207, 216, 232], WEISS = [255, 255, 255];
+const NAVY = [10, 31, 68], BLAU = [21, 70, 216], ORANGE = [255, 106, 19], GRAU = [91, 100, 114], HELL = [242, 244, 247], LINIE = [200, 206, 217], AUFNAVY = [207, 216, 232], WEISS = [255, 255, 255], NAVYLINIE = [29, 58, 107], ROT = [198, 40, 40], GRUEN = [31, 107, 37];
 const RAND = 10, OBEN = 41, OBEN2 = 20, UNTEN = 16;   // mm: Seitenrand, Beginn auf Seite 1 und auf Folgeseiten, Platz für die Fußzeile
 export const KASTEN = '☐';   // Tabellenzelle mit einem Kästchen zum Abhaken auf Papier
 let geladen = null;
@@ -33,6 +33,7 @@ async function laden() {
   return { logo, schriften: SCHRIFTEN.map(([name, stil], i) => [name, stil, dateien[i]]) };
 }
 
+const komma = x => String(x).replace('.', ',');
 const breite = doc => doc.internal.pageSize.getWidth(), hoehe = doc => doc.internal.pageSize.getHeight();
 const abstand = doc => 4.4 + 2.1 * doc.__luft;   // Luft zwischen zwei Blöcken, wird mit den Zeilen enger
 const flaeche = (doc, farbe, x, y, b, h, rund = 0) => { doc.setFillColor(...farbe); doc.roundedRect(x, y, b, h, rund, rund, 'F'); };
@@ -58,18 +59,35 @@ function titel(doc, t, x, y, o = {}) {
 }
 const umbruch = (doc, t, b, o) => { schrift(doc, o); return doc.splitTextToSize(rein(doc, t), b); };
 
-function blatt({ titel: ueber, rechts = '', unter = '', quer = false }, { logo, schriften }) {
+function blatt({ titel: ueber, rechts = '', unter = '', quer = false, paarung = null }, { logo, schriften }) {
   const doc = new window.jspdf.jsPDF({ orientation: quer ? 'landscape' : 'portrait', unit: 'mm', format: 'a4', compress: true }), w = breite(doc);
   schriften.forEach(([name, stil, daten]) => { doc.addFileToVFS(`${name}-${stil}.ttf`, daten); doc.addFont(`${name}-${stil}.ttf`, name, stil); });
   doc.setProperties({ title: [ueber, unter].filter(Boolean).join(', '), author: 'SKC Nordrach', creator: 'Vereins-App SKC Nordrach' }); doc.setLanguage('de');
+  doc.__titel = ueber; doc.__unter = unter; doc.__y = OBEN;
+  if (paarung) { doc.__spiel = true; spielkopf(doc, ueber, rechts, paarung); return doc; }
   flaeche(doc, NAVY, 0, 0, w, 22); flaeche(doc, ORANGE, 0, 22, w, 11);
   doc.setFillColor(...WEISS); doc.circle(17.2, 11.4, 7.2, 'F'); setzeBild(doc, logo, 10, 4.2, 14.4);
   titel(doc, 'SKC Nordrach', 28.5, unter ? 12 : 14.4, { size: 19, farbe: WEISS });
   if (unter) text(doc, unter, 28.5, 17.4, { size: 10, fett: true, farbe: AUFNAVY, max: w - 40 });
   const r = rechts ? text(doc, rechts, w - RAND, 29, { size: 11.5, fett: true, align: 'right', max: w / 2 }) + 8 : 0;
   titel(doc, ueber, RAND, 30.7, { size: 20, farbe: WEISS, max: w - 2 * RAND - r });
-  doc.__titel = ueber; doc.__unter = unter; doc.__y = OBEN;
   return doc;
+}
+// Kopf für Spielbericht und Wurfliste wie auf der Spielseite der App: Wappen, Mannschaftspunkte und Kegel auf dunklem Grund.
+// paarung: { heim, gast, logos: [wir, sie], punkte: [a, b], holz: [a, b], unten }
+function spielkopf(doc, ueber, rechts, p) {
+  const w = breite(doc), m = w / 2, h = 54;
+  flaeche(doc, NAVY, 0, 0, w, h);
+  titel(doc, ueber, RAND, 11.5, { size: 20, farbe: WEISS }); text(doc, rechts, w - RAND, 10.8, { size: 10, fett: true, farbe: AUFNAVY, align: 'right' });
+  [[p.heim, p.logos[0], RAND + 27], [p.gast, p.logos[1], w - RAND - 27]].forEach(([name, logo, x]) => {
+    if (logo) setzeBild(doc, logo, x - 9.5, 16.5, 19);
+    text(doc, name, x, logo ? 41 : 30, { size: 11.5, fett: true, farbe: WEISS, align: 'center', max: 54 });
+  });
+  titel(doc, p.punkte ? p.punkte.map(komma).join(' : ') : '–', m, 31, { size: 40, farbe: WEISS, align: 'center' });
+  text(doc, 'Mannschaftspunkte', m, 36.6, { size: 9, farbe: AUFNAVY, align: 'center' });
+  titel(doc, `${p.holz[0]} : ${p.holz[1]}`, m, 44.4, { size: 16, farbe: WEISS, align: 'center' });
+  text(doc, p.unten, m, 49.4, { size: 9, farbe: AUFNAVY, align: 'center' });
+  doc.__y = h + 5;
 }
 function neueSeite(doc) { doc.addPage(); doc.__y = OBEN2; }
 export const platz = (doc, mm) => { if (doc.__y + mm > hoehe(doc) - UNTEN) neueSeite(doc); };
@@ -81,7 +99,7 @@ function abschluss(doc) {
   for (let i = 1; i <= n; i++) {
     doc.setPage(i);
     if (i > 1) {
-      flaeche(doc, NAVY, 0, 0, w, 12); flaeche(doc, ORANGE, 0, 12, w, 1.4);
+      flaeche(doc, NAVY, 0, 0, w, 12); if (!doc.__spiel) flaeche(doc, ORANGE, 0, 12, w, 1.4);
       const r = doc.__unter ? text(doc, doc.__unter, w - RAND, 8.6, { size: 9, fett: true, farbe: AUFNAVY, align: 'right' }) + 8 : 0;
       titel(doc, doc.__titel, RAND, 9, { size: 12, farbe: WEISS, max: w - 2 * RAND - r });
     }
@@ -235,4 +253,114 @@ export function aufstellung(doc, karten) {
     }
     doc.__y = unten + streifen(k) + luecke;
   }
+}
+
+// ----- Spielbericht und Wurfliste eines Heimspiels; ein Spieler: { name, sp, mp, saetze: [{ k, v, f, w: [Würfe] }] } -----
+const summeVon = (l, f) => l.reduce((a, x) => a + (f(x) ?? 0), 0);
+const holzVon = p => summeVon(p.saetze, s => s?.k);
+// Aufbau wie die TV-Ansicht des Livetickers: links Nordrach, rechts der Gegner gespiegelt, je Duell eine Zeile mit Sätzen, Satzpunkten (SP),
+// Kegeln und in der Mitte den Mannschaftspunkten (MP). Grün gewonnen, grau verloren, blau unentschieden. teams: [{ name, spieler, zusatz, punkte }, …]
+function spielbericht(doc, teams) {
+  const w = breite(doc), m = w / 2, n = teams[0].spieler.length, kopf = 7, summe = 45;
+  const h = Math.min(27, (hoehe(doc) - UNTEN - doc.__y - kopf - summe) / n);   // sechs Duelle füllen genau eine Seite
+  const X = { kegel: 26, sp: 41.5, satz: [89, 77, 65, 53] };   // Abstand der Spalten von der Mitte
+  const an = (s, x) => m + (s ? 1 : -1) * x, farbe = (a, b) => a > b ? GRUEN : a < b ? GRAU : BLAU;
+  const volle = l => l.some(e => e.v == null) ? null : summeVon(l, e => e.v);
+  // „1 : 0“ mit eigener Farbe je Seite
+  const stand = (a, b, y, size) => {
+    if (a == null || b == null) return;
+    titel(doc, ':', m, y - size * 0.02, { size, align: 'center' });
+    titel(doc, komma(a), m - size * 0.09, y, { size, farbe: farbe(a, b), align: 'right' }); titel(doc, komma(b), m + size * 0.09, y, { size, farbe: farbe(b, a) });
+  };
+  flaeche(doc, HELL, 0, doc.__y - 5, w, kopf + 2.5);
+  const oben = (x, t) => text(doc, t, x, doc.__y + 0.7, { size: 9, fett: true, farbe: GRAU, align: 'center' });
+  [0, 1].forEach(s => { X.satz.forEach((x, j) => oben(an(s, x), j + 1)); oben(an(s, X.sp), 'SP'); oben(an(s, X.kegel), 'Kegel'); }); oben(m, 'MP');
+  doc.__y += kopf - 2.5;
+  for (let i = 0; i < n; i++) {
+    const y = doc.__y + (h - 22.5) / 2, p = teams.map(t => t.spieler[i]), ges = p.map(holzVon);
+    p.forEach((x, s) => {
+      const alle = x.saetze.filter(Boolean), v = volle(alle), aussen = s ? w - RAND : RAND, align = s ? 'right' : 'left';
+      text(doc, x.name || (s ? `Gast ${i + 1}` : `Nordrach ${i + 1}`), aussen, y + 5, { size: 12, fett: true, align, max: 62 });
+      x.saetze.forEach((e, j) => {
+        const k = e?.k, g = p[1 - s].saetze[j]?.k ?? 0;
+        text(doc, k ?? '–', an(s, X.satz[j]), y + 13.2, { size: 13, fett: k > g, farbe: k == null ? GRAU : farbe(k, g), align: 'center' });
+      });
+      text(doc, x.sp == null ? '–' : komma(x.sp), an(s, X.sp), y + 13.2, { size: 11, fett: true, align: 'center' });
+      titel(doc, ges[s], an(s, X.kegel), y + 14.5, { size: 23, farbe: ges[s] < ges[1 - s] ? GRAU : NAVY, align: 'center' });
+      text(doc, `${v == null ? '' : `Volle ${v}   Abräumen ${ges[s] - v}   `}Fehlwürfe ${summeVon(alle, e => e.f)}`, aussen, y + 19.3, { size: 8.5, farbe: GRAU, align });
+    });
+    stand(p[0].mp, p[1].mp, y + 14.5, 23);
+    doc.__y += h;
+    if (i < n - 1) linie(doc, 0, w, doc.__y);
+  }
+  // Summen der Mannschaften
+  const y = doc.__y; flaeche(doc, [230, 235, 247], 0, y, w, 32);
+  const kegel = teams.map(t => summeVon(t.spieler, holzVon));
+  teams.forEach((t, s) => {
+    const alle = t.spieler.flatMap(p => p.saetze.filter(Boolean)), v = volle(alle), d = kegel[s] - kegel[1 - s], aussen = s ? w - RAND : RAND, align = s ? 'right' : 'left';
+    text(doc, t.name, aussen, y + 7, { size: 11.5, fett: true, align, max: 80 });
+    [['Volle', v ?? '–'], ['Abr.', v == null ? '–' : kegel[s] - v], ['Fehlw.', summeVon(alle, e => e.f)], ['Diff.', d > 0 ? `+${d}` : d < 0 ? `–${-d}` : 0], ['SP', komma(summeVon(t.spieler, p => p.sp))]].forEach(([was, z], j) => {
+      const x = an(s, 90 - j * 12);
+      text(doc, was, x, y + 15, { size: 8.5, fett: true, farbe: GRAU, align: 'center' }); text(doc, z, x, y + 21, { size: 10, fett: true, align: 'center' });
+    });
+    titel(doc, kegel[s], an(s, X.kegel), y + 20.5, { size: 25, farbe: d < 0 ? GRAU : NAVY, align: 'center' });
+  });
+  stand(teams[0].punkte, teams[1].punkte, y + 20.5, 25);
+  const paar = f => teams.map(t => komma(f(t))).join(' : ');
+  text(doc, `Duelle ${paar(t => summeVon(t.spieler, p => p.mp))},  Kegel ${paar(t => t.zusatz ?? 0)}`, m, y + 27.5, { size: 8.5, farbe: GRAU, align: 'center' });
+  doc.__y = y + 33;
+}
+const kachel = (doc, k, x, y, b, h, size) => {
+  if (k === 0) { doc.setDrawColor(...ROT); doc.setLineWidth(0.45); doc.roundedRect(x + 0.25, y + 0.25, b - 0.5, h - 0.5, 0.8, 0.8, 'S'); } else flaeche(doc, k === 9 ? NAVY : HELL, x, y, b, h, 0.8);
+  text(doc, k ?? '–', x + b / 2, y + h / 2 + size * 0.125, { size, fett: true, farbe: k === 9 ? WEISS : k === 0 ? ROT : NAVY, align: 'center' });
+};
+const wurfWerte = p => { const alle = p.saetze.filter(Boolean); return { neun: alle.flatMap(s => s.w ?? []).filter(k => k === 9).length, fehl: summeVon(alle, s => s.f), volle: alle.some(s => s.v == null) ? null : summeVon(alle, s => s.v) }; };
+// Ein Spieler: große Kacheln wie im Reiter „Würfe“; eine Mannschaft: je Satz eine Zeile, sechs Spieler auf einer Seite
+function wurfliste(doc, spieler) {
+  const w = breite(doc);
+  if (spieler.length === 1) {
+    const [p] = spieler, z = wurfWerte(p), g = 1.4, b = (w - 2 * RAND - 14 * g) / 15, h = 10.2;
+    text(doc, p.name, RAND, doc.__y + 5, { size: 17, fett: true }); doc.__y += 11;
+    kennzahlen(doc, [[holzVon(p), 'Kegel'], [z.volle ?? '–', 'Volle'], [z.volle == null ? '–' : holzVon(p) - z.volle, 'Abräumen'], [z.neun, 'Neuner'], [z.fehl, 'Fehlwürfe']]);
+    p.saetze.forEach((s, j) => {
+      const y = doc.__y; text(doc, `Satz ${j + 1}`, RAND, y + 4, { size: 11.5, fett: true }); text(doc, s?.k ?? '–', w - RAND, y + 4, { size: 11.5, fett: true, align: 'right' });
+      Array.from({ length: 30 }, (_, n) => kachel(doc, s?.w?.[n], RAND + n % 15 * (b + g), y + 6 + Math.floor(n / 15) * (h + g), b, h, 12));
+      doc.__y = y + 6 + 2 * h + g + 6;
+    });
+    return;
+  }
+  const b = 4.95, g = 0.5, x0 = RAND + 13, lx = n => x0 + n * (b + g) + (n > 14 ? 3 : 0), h = 4.9, hoch = 33;
+  spieler.forEach((p, i) => {
+    platz(doc, hoch);
+    const y = doc.__y, z = wurfWerte(p);
+    if (i && y > OBEN2) linie(doc, 0, w, y - 2.4, HELL, 1.1);
+    text(doc, p.name, RAND, y + 4, { size: 12, fett: true }); const r = titel(doc, holzVon(p), w - RAND, y + 4.6, { size: 16, align: 'right' });
+    text(doc, `${z.volle == null ? '' : `Volle ${z.volle}, Abräumen ${holzVon(p) - z.volle}, `}Fehlwürfe ${z.fehl}, Neuner ${z.neun}`, w - RAND - r - 5, y + 4, { size: 9, farbe: GRAU, align: 'right' });
+    p.saetze.forEach((s, j) => {
+      const o = y + 7.2 + j * (h + 0.65);
+      text(doc, `Satz ${j + 1}`, RAND, o + 3.5, { size: 8.5, farbe: GRAU });
+      Array.from({ length: 30 }, (_, n) => kachel(doc, s?.w?.[n], lx(n), o, b, h, 8.5));
+      text(doc, s?.k ?? '–', w - RAND, o + 3.5, { size: 10, fett: true, align: 'right' });
+    });
+    doc.__y = y + hoch;
+  });
+}
+
+// Beides steht auch im Liveticker-Programm am Streaming-PC (dieselbe Datei wie dort pdf/pdf.js), deshalb ist hier alles beisammen.
+// spiel: { teams: [Nordrach, Gegner], mannschaft, gegner, logo: Pfad oder '', wann, tag: '2027-01-09' }, Namen am PC als „Nachname, Vorname“
+const spielerName = (p, i) => String(p.name || `Spieler ${i + 1}`).replace(/^([^,]+), *([^,]+)$/, '$2 $1');
+const maske = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+// Auswahl für die Wurfliste: ganze Mannschaft („0“, „1“) oder ein Spieler („1-3“)
+export const wurflisteWahl = ({ teams, gegner }) => teams.map((t, i) => { const n = maske(i ? gegner : 'Nordrach'); return `<optgroup label="${n}"><option value="${i}">${n}, alle Spieler</option>${t.spieler.map((p, j) => `<option value="${i}-${j}">${maske(spielerName(p, j))}</option>`).join('')}</optgroup>`; }).join('');
+// Ohne „wer“ der Spielbericht, sonst die Wurfliste
+export async function spielPdf({ teams: roh, mannschaft, gegner, logo, wann, tag }, wer = '') {
+  const teams = roh.map((t, i) => ({ ...t, name: i ? gegner : 'SKC Nordrach', spieler: t.spieler.map((p, j) => ({ ...p, name: spielerName(p, j) })) }));
+  const holz = teams.map(t => summeVon(t.spieler, holzVon)), d = holz[0] - holz[1], [i, j] = wer.split('-').map(Number), leute = !wer ? [] : j == null ? teams[i].spieler : [teams[i].spieler[j]];
+  const art = wer ? 'Wurfliste' : 'Spielbericht', fuer = !wer || j == null && i ? gegner : j == null ? 'Nordrach' : leute[0].name;
+  const logos = await Promise.all([bild('icons/icon-192.png'), logo ? bild(logo, true).catch(() => null) : null]);
+  await pdf({ titel: art, unter: `${mannschaft ? `${mannschaft} ` : 'Nordrach '}gegen ${gegner}`, rechts: wann, datei: `${art}_${fuer.replace(/[^\wäöüÄÖÜß-]+/g, '_')}_${tag}.pdf`,
+    paarung: { heim: `Nordrach ${mannschaft ?? ''}`.trim(), gast: gegner, logos, punkte: teams.every(t => t.punkte != null) ? teams.map(t => t.punkte) : null, holz, unten: d ? `${Math.abs(d)} Kegel ${d > 0 ? 'Vorsprung' : 'Rückstand'}` : 'Gleichstand' } }, doc => {
+    if (wer) { wurfliste(doc, leute); hinweis(doc, 'Dunkel ist eine Neun, rot umrandet ein Fehlwurf. Von den Anzeigetafeln gelesen.'); }
+    else { spielbericht(doc, teams); hinweis(doc, 'SP: Satzpunkte, MP: Mannschaftspunkte. Grün gewonnen, blau unentschieden. Von den Anzeigetafeln gelesen, maßgeblich ist der amtliche Spielbericht.'); }
+  });
 }
