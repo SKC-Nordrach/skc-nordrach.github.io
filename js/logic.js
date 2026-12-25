@@ -1,5 +1,5 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=168';
+import { EINSTELLUNGEN } from './config.js?v=169';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
 export function saisonVon(datum) {
@@ -275,6 +275,12 @@ export function festspielen(einsaetze, spiele) {
   return { zeilen, fest, ab, spieltag, endgueltig: !uebrig };
 }
 
+// Wer in diesem Spiel nicht mehr spielen darf, weil er sich in Männer 1 festgespielt hat. Vor dem Stichtag und in Männer 1 niemand.
+export function festFuer(spiel, einsaetze, spiele) {
+  const f = festspielen(einsaetze, spiele), gilt = spiel.mannschaft !== 1 && spiel.anpfiff && f.ab && tagIn(spiel.anpfiff) >= f.ab;
+  return { fest: gilt ? f.fest : new Set(), endgueltig: f.endgueltig };
+}
+
 // Prüft eine Aufstellung vor dem Speichern und nennt mögliche Verstöße als [{ text, regel }]. Sie sind Hinweise, gespeichert werden kann trotzdem.
 // spiel: das Spiel; stamm: Namen auf den Startplätzen; ersatz: Namen der Ersatzspieler; einsaetze und spiele wie oben;
 // geplant: [{name, spiel}] aus den Aufstellungen aller Spiele der Saison; nichtAngetreten: Mannschaften, die schon einmal nicht angetreten sind
@@ -311,7 +317,7 @@ export function pruefeAufstellung({ spiel, stamm, ersatz = [], einsaetze, spiele
     // Wer in einem der letzten beiden Spiele von Männer 1 dabei war, gilt noch als Spieler von Männer 1
     const oben = andere.filter(e => e.mannschaft === 1).map(e => ({ ...e, spiel: spielZu(e) })).filter(e => e.spiel?.anpfiff && new Date(e.spiel.anpfiff) < new Date(spiel.anpfiff));
     const letzte = [...new Set(oben.map(e => e.spiel))].sort((a, b) => new Date(b.anpfiff) - new Date(a.anpfiff)).slice(0, 2);
-    const f = festspielen(einsaetze, spiele), fest = f.ab && tag >= f.ab ? leute.filter(n => f.fest.has(n)) : [];
+    const f = festFuer(spiel, einsaetze, spiele), fest = leute.filter(n => f.fest.has(n));
     if (fest.length) melde(`${nenne(fest)} ${fest.length === 1 ? 'hat' : 'haben'} sich ${f.endgueltig ? '' : 'nach heutigem Stand '}in ${MANNSCHAFTEN[1]} festgespielt und ${fest.length === 1 ? 'darf' : 'dürfen'} nicht mehr in ${MANNSCHAFTEN[m]} spielen.`, '3.4');
     const aus = leute.filter(n => !fest.includes(n) && oben.some(e => e.name === n && letzte.includes(e.spiel)));
     if (m === 2 && aus.length > REGELN.ausOben) melde(`${nenne(aus)} haben zuletzt in ${MANNSCHAFTEN[1]} gespielt. Im nächsten Spiel von ${MANNSCHAFTEN[2]} sind höchstens zwei erlaubt.`, '3.3.2');

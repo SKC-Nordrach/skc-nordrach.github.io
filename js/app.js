@@ -1,18 +1,18 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=168';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=169';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, pruefeAufstellung } from './logic.js?v=168';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=168';
-import { parseLigaTabelle } from './ligatabelle.js?v=168';
-import { parseLigaliste } from './ligaliste.js?v=168';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=168';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=169';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=169';
+import { parseLigaTabelle } from './ligatabelle.js?v=169';
+import { parseLigaliste } from './ligaliste.js?v=169';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=169';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=168';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=168';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=168';
-import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=168';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=168';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=168';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=169';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=169';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=169';
+import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=169';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=169';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=169';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1893,6 +1893,7 @@ const verkehrHtml = (l, o) => !l ? '' : l.stau
   ? `<div class="verkehr stau">${symbol('warnung')}<div><b>Stau: ${l.mehr} Minuten länger</b><span>${l.sofort ? 'Am besten sofort losfahren' : l.frueher ? `Abfahrt ${fZeit(l.neu)} Uhr statt ${fZeit(l.plan)} Uhr` : 'Lieber etwas früher losfahren'}</span><small>${l.min} statt ${o.minuten_einfach} Minuten, Stand ${fZeit(l.stand)} Uhr, Daten von TomTom</small></div></div>`
   : `<div class="verkehr frei">${symbol('haken')}<div><b>Kein Stau</b><small>Fahrzeit ${l.min} Minuten, Stand ${fZeit(l.stand)} Uhr, Daten von TomTom</small></div></div>`;
 
+let festNamen = new Set();   // wer im gerade bearbeiteten Spiel festgespielt ist
 let regelnPruefen = () => {};   // Hinweis zu den Durchführungsbestimmungen in der offenen Aufstellung
 async function spiele() {
   if (S.sub.aufst === 'taktik') return taktik();
@@ -2088,7 +2089,7 @@ async function spiele() {
     const woanders = new Set(auf.filter(a => heute.some(x => x.id === a.spiel_id) && a.spiel_id !== sid).map(a => a.profile_id));
     const sn = id => FORM.get(id)?.schnitt ?? 0, nach = l => l.sort((a, b) => sn(b.id) - sn(a.id));
     const rueckTag = rueckMitStandard(rueckListe, s.anpfiff ? berlinIso(s.anpfiff) : null);
-    const zugesagt = spielend().filter(m => rueckTag.get(m.id) === 'ja' && !woanders.has(m.id));
+    const zugesagt = spielend().filter(m => rueckTag.get(m.id) === 'ja' && !woanders.has(m.id) && !festNamen.has(profilName(m.id)));
     const stamm = nach(zugesagt.filter(m => m.mannschaft === s.mannschaft));
     const ohne = nach(zugesagt.filter(m => !m.mannschaft));
     const ueber = nach(zugesagt.filter(m => {
@@ -2109,8 +2110,12 @@ async function spiele() {
     const s = spListe.find(x => x.id === S.sub.bearbeite), ids = new Set(spListe.map(x => x.id));
     const geplant = auf.filter(a => a.spiel_id !== s.id && ids.has(a.spiel_id)).map(a => ({ name: profilName(a.profile_id), spiel: spListe.find(x => x.id === a.spiel_id) }));
     const nichtAngetreten = berAlle.filter(b => inSaison(b.datum, sw.saison) && /nordrach nicht angetreten/i.test(b.hinweis ?? '')).map(b => b.mannschaft);
-    regelnPruefen = () => {};
-    ladeEinsaetze(sw.saison).then(einsaetze => { regelnPruefen = () => {
+    regelnPruefen = () => {}; festNamen = new Set();
+    ladeEinsaetze(sw.saison).then(einsaetze => {
+      // Festgespielte in der Auswahl mit Schloss statt Haken, wählbar bleiben sie
+      const f = festFuer(s, einsaetze, spListe); festNamen = f.fest;
+      document.querySelectorAll('#aufForm option').forEach(o => { const p = o.value && person(o.value); if (p && f.fest.has(profilName(p.id))) o.textContent = `🔒 ${p.nachname} ${p.vorname} (${f.endgueltig ? 'festgespielt' : 'wäre festgespielt'})`; });
+      regelnPruefen = () => {
       const f = $('#aufForm'), feld = $('#regelHinweis'); if (!f || !feld) return;
       const namen = [1, 2, 3, 4, 5, 6, 7].map(p => f.elements['p' + p].value).map(id => id && profilName(id));
       const h = pruefeAufstellung({ spiel: s, stamm: namen.slice(0, 6).filter(Boolean), ersatz: namen.slice(6).filter(Boolean), einsaetze, spiele: spListe, geplant, nichtAngetreten });
@@ -2325,7 +2330,7 @@ function aufstellungEditor(s, leute, rueck) {
       <select name="p${p}">${personOptionen(bei(p)?.profile_id, p === 7 ? '– kein Ersatz –' : '– frei –', rueck)}</select>
       <input name="n${p}" class="aufnotiz" maxlength="60" placeholder="Notiz" value="${esc(bei(p)?.notiz ?? '')}" aria-label="Notiz Position ${p === 7 ? 'Ersatz' : p}">
 </div>`).join('')}
-    <p class="klein">✅ eingeplant, ❌ hat abgesagt. Die Notiz steht in der App unter dem Namen und im PDF in der Spalte „Info“, z. B. „kommt 15 Min später“.</p>
+    <p class="klein">✅ eingeplant, ❌ hat abgesagt, 🔒 in Männer 1 festgespielt. Die Notiz steht in der App unter dem Namen und im PDF in der Spalte „Info“, z. B. „kommt 15 Min später“.</p>
     <div id="regelHinweis" aria-live="polite"></div>
     <button type="button" class="btn zweit voll" id="aufVorschlag">Vorschlag nach Zusagen</button>
     ${formTabelle(rueck)}
