@@ -1209,7 +1209,7 @@ alter table public.verfuegbarkeit add constraint verfuegbarkeit_status_check CHE
 -- ========== Fremdschlüssel ==========
 alter table public.absage_gruende add constraint absage_gruende_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
 alter table public.abwesenheit_gruende add constraint abwesenheit_gruende_abwesenheit_id_fkey FOREIGN KEY (abwesenheit_id) REFERENCES abwesenheiten(id) ON DELETE CASCADE;
-alter table public.abwesenheiten add constraint abwesenheiten_erstellt_von_fkey FOREIGN KEY (erstellt_von) REFERENCES profiles(id) ON DELETE SET NULL;
+alter table public.abwesenheiten add constraint abwesenheiten_erstellt_von_fkey FOREIGN KEY (erstellt_von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
 alter table public.abwesenheiten add constraint abwesenheiten_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
 alter table public.aenderungen add constraint aenderungen_wer_fkey FOREIGN KEY (wer) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
 alter table public.app_nutzung add constraint app_nutzung_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
@@ -1225,7 +1225,7 @@ alter table public.fahrten add constraint fahrten_profile_id_fkey FOREIGN KEY (p
 alter table public.fahrten add constraint fahrten_spiel_id_fkey FOREIGN KEY (spiel_id) REFERENCES spiele(id) ON DELETE CASCADE;
 alter table public.fehler_log add constraint fehler_log_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
 alter table public.kalender_token add constraint kalender_token_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
-alter table public.liga_tabellen add constraint liga_tabellen_hochgeladen_von_fkey FOREIGN KEY (hochgeladen_von) REFERENCES profiles(id) ON DELETE SET NULL;
+alter table public.liga_tabellen add constraint liga_tabellen_hochgeladen_von_fkey FOREIGN KEY (hochgeladen_von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
 alter table public.material add constraint material_geaendert_von_fkey FOREIGN KEY (geaendert_von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
 alter table public.mitfahrer add constraint mitfahrer_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
 alter table public.mitfahrer add constraint mitfahrer_spiel_id_fahrer_id_fkey FOREIGN KEY (spiel_id, fahrer_id) REFERENCES mitfahrt_angebote(spiel_id, fahrer_id) ON UPDATE CASCADE ON DELETE CASCADE;
@@ -1241,12 +1241,12 @@ alter table public.spielberichte add constraint spielberichte_hochgeladen_von_fk
 alter table public.spiele add constraint spiele_spielort_id_fkey FOREIGN KEY (spielort_id) REFERENCES spielorte(id);
 alter table public.termin_antworten add constraint termin_antworten_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
 alter table public.termin_antworten add constraint termin_antworten_termin_id_fkey FOREIGN KEY (termin_id) REFERENCES termine(id) ON DELETE CASCADE;
-alter table public.termine add constraint termine_erstellt_von_fkey FOREIGN KEY (erstellt_von) REFERENCES profiles(id) ON DELETE SET NULL;
-alter table public.tipps add constraint tipps_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE;
+alter table public.termine add constraint termine_erstellt_von_fkey FOREIGN KEY (erstellt_von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
+alter table public.tipps add constraint tipps_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
 alter table public.tipps add constraint tipps_spiel_id_fkey FOREIGN KEY (spiel_id) REFERENCES spiele(id) ON DELETE CASCADE;
 alter table public.training add constraint training_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
 alter table public.training_ergebnisse add constraint training_ergebnisse_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
-alter table public.training_tage add constraint training_tage_geaendert_von_fkey FOREIGN KEY (geaendert_von) REFERENCES profiles(id) ON DELETE SET NULL;
+alter table public.training_tage add constraint training_tage_geaendert_von_fkey FOREIGN KEY (geaendert_von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
 alter table public.umfrage_stimmen add constraint umfrage_stimmen_profile_id_fkey FOREIGN KEY (profile_id) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE CASCADE;
 alter table public.umfrage_stimmen add constraint umfrage_stimmen_umfrage_id_fkey FOREIGN KEY (umfrage_id) REFERENCES umfragen(id) ON DELETE CASCADE;
 alter table public.umfragen add constraint umfragen_erstellt_von_fkey FOREIGN KEY (erstellt_von) REFERENCES profiles(id) ON UPDATE CASCADE ON DELETE SET NULL;
@@ -2373,3 +2373,27 @@ create policy "eigene, freigegebene und admin lesen" on public.wurf_details for 
 -- create policy "nur eigene lesen" on public.wurf_details for select to authenticated using (
 --   (select public.ist_mitglied()) and exists (select 1 from public.wurf_durchgaenge d where d.id = durchgang_id and d.profile_id = (select auth.uid())));
 -- drop table public.wurf_freigaben;
+
+-- Ergänzt am 25.12.2026: Grenzen für Profile, die aus der App angelegt oder geändert werden (Migration „profile_absichern“)
+-- Bewusst ohne „security definer“: sonst wäre current_user immer der Eigentümer
+create or replace function public.profil_grenzen() returns trigger
+language plpgsql set search_path to 'public' as $$
+begin
+  if current_user <> 'authenticated' then return new; end if;
+  if tg_op = 'INSERT' then
+    if new.konto or new.admin or new.freigegeben or new.amt is not null or new.rolle = 'vorstand' then
+      raise exception 'Neue Spieler werden ohne Konto, Amt und Freigabe angelegt.';
+    end if;
+    return new;
+  end if;
+  if new.id is distinct from old.id then raise exception 'Die Kennung eines Profils lässt sich nicht ändern.'; end if;
+  if new.konto is distinct from old.konto and (new.konto or old.freigegeben or not public.ist_vorstand()) then
+    raise exception 'Das Konto lässt sich hier nicht ändern.';
+  end if;
+  return new;
+end $$;
+revoke all on function public.profil_grenzen() from public, anon, authenticated, service_role;
+
+drop trigger if exists profil_grenzen on public.profiles;
+create trigger profil_grenzen before insert or update on public.profiles
+  for each row execute function public.profil_grenzen();

@@ -1,18 +1,18 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=158';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=159';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=158';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=158';
-import { parseLigaTabelle } from './ligatabelle.js?v=158';
-import { parseLigaliste } from './ligaliste.js?v=158';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=158';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=159';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=159';
+import { parseLigaTabelle } from './ligatabelle.js?v=159';
+import { parseLigaliste } from './ligaliste.js?v=159';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=159';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=158';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=158';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=158';
-import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=158';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=158';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=158';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=159';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=159';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=159';
+import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=159';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=159';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=159';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -394,8 +394,9 @@ async function starteApp(leise = false) {
   vorab?.catch(() => {});
   const rest = Promise.all([ladeMitglieder(), ladeSieger(), ladeEinstellungen()]);
   rest.catch(() => {});
-  const { data } = await ladeProfil(id);
+  const { data, error } = await ladeProfil(id);
   if (leise && !data) return;   // Funkloch: Anzeige stehen lassen
+  if (!data && error?.code !== 'PGRST116') return zeigeKeinNetz();   // PGRST116: Profil gibt es nicht, alles andere ist ein Ladefehler
   const rechte = p => [p?.admin, p?.rolle, p?.amt, p?.freigegeben].join('|'), vorher = rechte(S.echt);
   S.ich = data; S.echt = data;
   if (S.session.user.user_metadata?.pw_neu && data) return zeigePasswortNeu('Der Admin hat dein Passwort zurückgesetzt. Wähle jetzt ein eigenes.');
@@ -577,6 +578,13 @@ function zeigePasswortNeu(hinweis = '') {
   };
 }
 
+function zeigeKeinNetz() {
+  $('#app').innerHTML = `<div class="login"><h1>${esc(VEREIN)}</h1>
+    <div class="karte"><p>Die App konnte deine Daten nicht laden.</p>
+    <p>Bitte prüfe deine Internetverbindung und versuche es noch einmal.</p>
+    <button class="btn" id="neu">Nochmal versuchen</button></div></div>`;
+  $('#neu').onclick = starteApp;
+}
 function zeigeWarten() {
   $('#app').innerHTML = `<div class="login"><h1>${esc(VEREIN)}</h1>
     <div class="karte"><p>Hallo ${esc(S.ich?.vorname || '')}, dein Konto ist angelegt.</p>
@@ -872,8 +880,8 @@ function meinStandHtml({ saison, st, spiele, auf, row, fuerTag = null, nurSpiel 
   if (S.ich.rolle === 'passiv') return '';
   const tage = [...new Set(spiele.filter(s => s.anpfiff).map(s => berlinIso(s.anpfiff)))].sort(), wt = t => wochentag(isoTag(t));
   const aendern = { ziel: zu('absage', { absageTag: `${saison}|${st}`, absageVon: S.tab, absageWahl: fuerTag }) }, doch = `data-doch="${saison}|${st}"`;
-  const teil = row?.status === 'nein' && row.nur_tag && tage.length > 1 ? row.nur_tag : null;
-  if (row?.status === 'nein' && (!teil || fuerTag === teil)) return standBalken('Du hast abgesagt',
+  const teil = row?.status === 'nein' && row.nur_tag ? row.nur_tag : null;   // auch wenn von zwei Tagen nur noch einer kommt
+  if (row?.status === 'nein' && (!teil || fuerTag === teil || tage.every(t => t === teil))) return standBalken('Du hast abgesagt',
     row.abwesenheit_id ? 'wegen deiner Abwesenheit' : teil || tage.length === 1 ? `für ${wt(teil ?? tage[0])}` : 'für das Wochenende', { sym: 'kreuz', art: 'abgesagt', knopf: 'Ich kann doch', ziel: doch });
   const an = auf.filter(a => a.profile_id === S.ich.id && spiele.some(s => s.id === a.spiel_id && (nurSpiel ? s.id === nurSpiel : !fuerTag || berlinIso(s.anpfiff) === fuerTag))).map(a => ({ ...a, s: spiele.find(s => s.id === a.spiel_id) }));
   const nicht = teil ? `${wt(teil)} abgesagt` : '';
@@ -972,7 +980,7 @@ function startHtml(d) {
         z2: `${mein.heim ? 'Heimspiel' : 'Auswärts'}, ${treffText(mein, o)}${mein.heim || o ? ' Uhr' : ''}`, logo: gegnerBild(mein.gegner, 60), ziel: zumSpiel(mein) });
     if (ticker(mein)) held = tick('start', mein);
     const fahrer = unterwegs.mit.find(m => m.spiel_id === mein.id);
-    stand = heute && los && o?.adresse && row?.status !== 'nein' && (fahrer || binDrin(mein))
+    stand = heute && los && o?.adresse && statusAm(row, berlinIso(mein.anpfiff)) !== 'nein' && (fahrer || binDrin(mein))
       ? standBalken(fahrer ? 'Du fährst mit' : binDrin(mein).position < 7 ? 'Du spielst' : 'Du bist Ersatz', fahrer ? `bei ${esc(name(person(fahrer.fahrer_id)))}, ab Halle` : MANNSCHAFTEN[mein.mannschaft], { sym: 'auto', knopf: 'Route', href: esc(routeUrl(o)), ziel: 'target="_blank" rel="noopener"' })
       : meinStandHtml({ saison, st: mein.spieltag, spiele: tagSp, auf, row, fuerTag: berlinIso(mein.anpfiff) });
   } else held = heldHtml({ ueber: 'Gerade steht kein Spiel im Plan', gross: 'Spielpause', z1: 'Der nächste Spielplan', z2: 'erscheint hier, sobald er eingetragen ist' });
@@ -1690,20 +1698,16 @@ async function fleissKarte() {
   return ab(zahlen ? 'Dein Fleiß' : '', `${zahlen}${rz('Die Fleißigsten der Saison', { sym: 'pokal', unter, ziel: zu('schnitt', { schnitt: 'fleiss' }) })}`, zahlen ? { rechts: `Saison ${f.saison.replace('/20', '/')}` } : {});
 }
 
+// Trainingsbeteiligung, gezählt wie bei „Die Fleißigsten“: ab dem Tag nach dem Training, laut Umfrage oder Ergebnis
 async function trainingStatistik() {
-  const saison = saisonVon();
-  const [y1] = saison.split('/').map(Number);
-  const alle = await pruef(sb.from('training').select('datum, profile_id').gte('datum', `${y1}-07-01`).lte('datum', `${y1 + 1}-06-30`).limit(10000));
-  if (!alle.length) return '';
-  const tage = new Set(alle.map(t => t.datum)).size;
-  const pro = new Map();
-  for (const t of alle) { if (!pro.has(t.profile_id)) pro.set(t.profile_id, new Set()); pro.get(t.profile_id).add(t.datum); }
-  const zeilen = [...pro.entries()].map(([id, d]) => ({ id, n: d.size })).sort((a, b) => b.n - a.n);
-  const ich = pro.get(S.ich.id)?.size ?? 0;
+  const saison = saisonVon(), y = +saison.slice(0, 4), laden = t => pruef(sb.from(t).select('datum, profile_id').gte('datum', `${y}-07-01`).lte('datum', `${y + 1}-06-30`).limit(10000));
+  const { wochen, spieler } = trainingsAuswertung(await laden('training'), await laden('training_ergebnisse'), 'gesamt', null, heuteIso());
+  if (!spieler.length) return '';
+  const ich = spieler.find(x => x.id === S.ich.id)?.trainings ?? 0;
   return `<details class="karte"><summary>Trainingsbeteiligung</summary>
-    <p class="klein">${tage} Trainingsdienstag${tage === 1 ? '' : 'e'} mit Einträgen in der Saison ${saison}. Du warst ${ich}-mal eingetragen.</p>
-    <div class="tabelle"><table><thead><tr><th>Pl.</th><th class="links">Name</th><th>Dienstage</th><th>Anteil</th></tr></thead>
-    <tbody>${zeilen.map((z, i) => `<tr class="${z.id === S.ich.id ? 'ich' : ''}"><td>${i + 1}</td><td class="links">${esc(name(person(z.id)))}</td><td>${z.n}</td><td>${Math.round(z.n / tage * 100)} %</td></tr>`).join('')}</tbody></table></div>
+    <p class="klein">${wochen} ${wochen === 1 ? 'Trainingswoche' : 'Trainingswochen'} in der Saison ${saison}. Du warst ${ich}-mal dabei.</p>
+    <div class="tabelle"><table><thead><tr><th>Pl.</th><th class="links">Name</th><th>Trainings</th><th>Wochen</th></tr></thead>
+    <tbody>${spieler.map((z, i) => `<tr class="${z.id === S.ich.id ? 'ich' : ''}"><td>${i + 1}</td><td class="links">${esc(name(person(z.id)))}</td><td>${z.trainings}</td><td>${Math.round(z.beteiligung * 100)} %</td></tr>`).join('')}</tbody></table></div>
   </details>`;
 }
 
@@ -2879,8 +2883,8 @@ async function deinJahr(kopf, saison, erg, sl) {
     pruef(sb.from('spiele').select('id, spieltag, mannschaft, heim, anpfiff, spielort_id, aufstellung(profile_id, position)').limit(5000)),
     pruef(sb.from('fahrten').select('*').limit(5000)),
     pruef(sb.from('spielorte').select('id, km_einfach, minuten_einfach')),
-    p ? pruef(sb.from('training').select('datum').eq('profile_id', p.id).gte('datum', von).lte('datum', bis)) : [],
-    p ? pruef(sb.from('training_ergebnisse').select('id, datum, ges, volle, abr, fw').eq('profile_id', p.id).gte('datum', von).lte('datum', bis)) : [],
+    p ? pruef(sb.from('training').select('datum, profile_id').eq('profile_id', p.id).gte('datum', von).lte('datum', bis)) : [],
+    p ? pruef(sb.from('training_ergebnisse').select('id, profile_id, datum, ges, volle, abr, fw').eq('profile_id', p.id).gte('datum', von).lte('datum', bis)) : [],
     p ? pruef(sb.from('einsatz_personen').select('einsaetze(datum)').eq('profile_id', p.id)) : [],
     p ? pruef(sb.from('termin_antworten').select('status, termine(beginn)').eq('profile_id', p.id).eq('status', 'ja')) : [],
     pruef(sb.from('vereins_historie').select('saison, schnitt, platz, sp').eq('name', nm)),
@@ -2909,6 +2913,8 @@ async function deinJahr(kopf, saison, erg, sl) {
   const trSchnitt = trAvg('ges'), trVolle = trAvg('volle'), trAbr = trAvg('abr'), trFw = trAvg('fw');
   const trBester = trErg.slice().sort((a, b) => b.ges - a.ges)[0];
   const trTage = new Set(trErg.map(x => x.datum)).size;
+  // Trainings wie bei „Die Fleißigsten“: Tage statt Uhrzeiten, keine künftigen
+  const trainings = trainingsAuswertung(training, trErg, 'gesamt', null, heuteIso()).spieler[0]?.trainings ?? 0;
   const trDiff = trSchnitt != null && zeile?.gesamt.spiele ? trSchnitt - zeile.gesamt.ges : null;
   const trDatum = d => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
   // Einzelne Trainingsergebnisse anderer sieht wie im Reiter Training nur der Vorstand
@@ -2924,12 +2930,12 @@ async function deinJahr(kopf, saison, erg, sl) {
   const vorname = p?.vorname ?? nm.split(' ').slice(-1)[0];
   const teilText = [`🎳 Mein Kegeljahr ${saison} beim SKC Nordrach`,
     gew.length ? `${gew.length} Spiele, Schnitt ${n2(zeile.gesamt.ges)}, Platz ${zeile.platz} in der Vereinsliste` : '',
-    bestes ? `Bestes Spiel: ${bestes.ges} Holz` : '', training.length ? `${training.length}× beim Training` : '',
+    bestes ? `Bestes Spiel: ${bestes.ges} Holz` : '', trainings ? `${trainings}× beim Training` : '',
     km ? `${Math.round(km)} km zu Auswärtsspielen` : '', jahre ? `${jahre} Jahre im Verein` : ''].filter(Boolean).join('\n');
   zeigeFuer('schnitt', 'kasse')(kopf + `
     <div class="karte"><h2>${esc(nm === ichName ? 'Dein' : /[sßxz]$/i.test(vorname) ? vorname + '’' : vorname + 's')} Kegeljahr ${saison.replace('/20', '/')}</h2>
       <label>Spieler<select id="jahrName">${namen.map(n => `<option ${n === nm ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
-    ${!meine.length && !training.length && !trErg.length ? '<p class="leer">In dieser Saison noch keine Spiele oder Trainings.</p>' : `
+    ${!meine.length && !trainings && !trErg.length ? '<p class="leer">In dieser Saison noch keine Spiele oder Trainings.</p>' : `
     ${abschnitt('Spiele', 'nur gewertete Spiele')}
     <div class="kacheln">
       ${kachel(gew.length, 'Spiele', meine.length > gew.length ? `+${meine.length - gew.length} mit Wechsel` : `${gew.filter(e => e.heim).length} daheim, ${gew.filter(e => !e.heim).length} auswärts`)}
@@ -2943,8 +2949,8 @@ async function deinJahr(kopf, saison, erg, sl) {
       ${fg ? kachel(euro(fg.euro), 'Fahrgeld', `${fg.fahrten} ${fg.fahrten === 1 ? "Fahrt" : "Fahrten"} als Fahrer`) : ''}
     </div>
     ${abschnitt('Training', 'zählt nicht in den Spielschnitt')}
-    ${!training.length && !trErg.length ? '<p class="leer">In dieser Saison noch kein Training eingetragen.</p>' : `<div class="kacheln training">
-      ${kachel(training.length, 'Trainings', 'laut Trainingsumfrage')}
+    ${!trainings && !trErg.length ? '<p class="leer">In dieser Saison noch kein Training eingetragen.</p>' : `<div class="kacheln training">
+      ${kachel(trainings, 'Trainings', 'eingetragen oder mit Ergebnis')}
       ${trErg.length ? kachel(trErg.length, trErg.length === 1 ? 'Durchgang' : 'Durchgänge', `an ${trTage} ${trTage === 1 ? 'Tag' : 'Tagen'}, je 120 Wurf`)
         + kachel(n2(trSchnitt), 'Trainingsschnitt', trDiff != null ? `${trDiff >= 0 ? '+' : '−'}${n2(Math.abs(trDiff))} zum Spielschnitt` : 'pro Durchgang')
         + kachel(trBester.ges, 'Bester Durchgang', trDatum(trBester.datum)) : kachel('–', 'Trainingsschnitt', 'noch kein Ergebnis eingetragen')}
@@ -2974,7 +2980,7 @@ async function ladeHistorie() {
     pruef(sb.from('ergebnisse').select('name, gewertet, ges, spielberichte(heim, datum)').limit(10000)),
   ]);
   const zahlen = z => ({ ...z, schnitt: z.schnitt == null ? null : +z.schnitt, h_schnitt: z.h_schnitt == null ? null : +z.h_schnitt, a_schnitt: z.a_schnitt == null ? null : +z.a_schnitt });
-  const alle = hist.map(zahlen);
+  const alle = ohneLaufende(hist, saisonVon(), erg.some(e => saisonVon(e.spielberichte.datum) === saisonVon())).map(zahlen);
   const vorhanden = new Set(alle.map(z => z.saison));
   const proSaison = new Map();
   for (const e of erg) {
@@ -3288,10 +3294,11 @@ const bindePdfFeld = id => { const i = document.getElementById(id); if (i) i.onc
 
 // „Nachname Vorname“ aus dem Spielbericht als „Vorname Nachname“ (über das Profil, sonst unverändert)
 const schoenerName = n => { const p = S.mitglieder.find(m => `${m.nachname} ${m.vorname}`.trim() === n); return p ? `${p.vorname} ${p.nachname}` : n; };
-function bestleistungen(entwurf, vorher, hist) {
+function bestleistungen(entwurf, vorher, hist_) {
   const neueIds = new Set(entwurf.map(b => String(b.spiel_id)));
   const alt = vorher.filter(e => !neueIds.has(String(e.spielberichte?.ks_spiel_id)))
     .map(e => ({ name: e.name, ges: e.ges, saison: saisonVon(e.spielberichte.datum) }));
+  const hist = ohneLaufende(hist_, saisonVon(), alt.some(e => e.saison === saisonVon()));
   const histSaisons = new Set(hist.map(h => h.saison));
   // Saisons aus der Historie nicht doppelt zählen (die laufende kommt aus den Spielberichten)
   const altApp = alt.filter(e => !histSaisons.has(e.saison));
