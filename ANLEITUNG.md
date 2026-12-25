@@ -63,7 +63,7 @@ Der öffentliche Schlüssel darf auf GitHub stehen. Die Rechte in der Datenbank 
 2. Nur bei einem neuen Projekt: in `supabase/migrations/20261225_cron_schluessel.sql` die Adresse des Projekts anpassen und die Datei im **SQL Editor** ausführen.
 3. Danach `supabase/cron_jobs.sql` im **SQL Editor** ausführen.
 
-Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr automatisch den nächsten Dienstag an. Der Cron-Job verschickt nur die Push-Nachricht.
+Die Umfrage selbst braucht keinen Zeitplan. Sobald der Trainingstag vorbei ist, zeigt die App das nächste Training mit dem Hinweis, ab wann man sich eintragen kann; eintragen geht ab Sonntag 12 Uhr. Der Cron-Job verschickt nur die Push-Nachricht.
 
 ## 7. App auf GitHub veröffentlichen
 
