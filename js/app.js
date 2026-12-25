@@ -1,18 +1,18 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=161';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=162';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=161';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=161';
-import { parseLigaTabelle } from './ligatabelle.js?v=161';
-import { parseLigaliste } from './ligaliste.js?v=161';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=161';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=162';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=162';
+import { parseLigaTabelle } from './ligatabelle.js?v=162';
+import { parseLigaliste } from './ligaliste.js?v=162';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=162';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=161';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=161';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=161';
-import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=161';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=161';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=161';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=162';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=162';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=162';
+import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=162';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=162';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=162';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -166,11 +166,11 @@ async function pruef(res, ok) {
   return data;
 }
 // kat: Kategorie, die jeder unter Verein → Einstellungen → Push-Nachrichten abschalten kann (ohne kat geht die Nachricht immer raus)
-const PUSH_KATEGORIEN = [['training', 'Trainingsumfrage am Sonntag'], ['training_ergebnis', 'Erinnerung, das Trainingsergebnis einzutragen'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Erinnerung zum Zu-/Absagen (Montag)'],
+const PUSH_KATEGORIEN = [['training', 'Trainingsumfrage am Sonntag'], ['training_ergebnis', 'Erinnerung, das Trainingsergebnis einzutragen'], ['wuerfe', 'Deine Würfe nach dem Durchgang'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Erinnerung zum Zu-/Absagen (Montag)'],
   ['news', 'Nachrichten und Abstimmungen'], ['ergebnisse', 'Ergebnisse und Bestleistungen'], ['termine', 'Vereinstermine'], ['geburtstag', 'Geburtstage und Jubiläen']];
 // Push-Arten, die der Admin im Admin-Tab vereinsweit abschalten kann (einstellungen.push_aus)
 const PUSH_ARTEN = [
-  ['Automatisch', [['training', 'Trainingsumfrage (Sonntag 12 Uhr)'], ['training_ergebnis', 'Trainingsergebnis eintragen (1 Stunde nach Trainingsbeginn)'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Montags-Erinnerung zum Zu-/Absagen'],
+  ['Automatisch', [['training', 'Trainingsumfrage (Sonntag 12 Uhr)'], ['training_ergebnis', 'Trainingsergebnis eintragen (1 Stunde nach Trainingsbeginn)'], ['wuerfe', 'Würfe nach dem Durchgang (Training und Heimspiel)'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Montags-Erinnerung zum Zu-/Absagen'],
     ['spieltag', 'Spieltags-Ansage um 7 Uhr (Wetter, Fahrzeit)'], ['stau', 'Stau-Hinweis vor Auswärtsfahrten'], ['geburtstag', 'Geburtstage und Jubiläen'], ['aufgaben', 'Erinnerung an fällige Aufgaben'],
     ['termin_erinnerung', 'Erinnerung an Termine ohne Antwort und an Arbeitseinsätze']]],
   ['Vom Vorstand ausgelöst', [['aufstellung', 'Aufstellung an die Eingeteilten'], ['news', 'Nachrichten und Abstimmungen'], ['termine', 'Vereinstermine'],
@@ -4694,7 +4694,7 @@ async function aPushLog() {
 // ----- Automatik: Cron-Jobs mit letztem und nächstem Lauf -----
 // stunde: Sollzeit in Deutschland. Diese Jobs starten wegen der Sommerzeit doppelt, nur der Lauf zur Sollstunde arbeitet.
 const JOBS = { trainingsumfrage: ['Trainingsumfrage (Push)', 12], 'training-feste-plaetze': ['Feste Trainingsplätze eintragen', 12], 'spiel-erinnerung': ['Erinnerung am Vortag', 18], 'rueckmelde-erinnerung': ['Montags-Erinnerung', 18],
-  'geburtstag-jubilaeum': ['Geburtstage und Jubiläen', 8], 'aufgaben-erinnerung': ['Fällige Aufgaben', 8], 'spieltag-ansage': ['Spieltags-Ansage', 7], 'stau-check': ['Stau-Prüfung'], 'termin-erinnerung': ['Erinnerung an Termine und Einsätze'], 'training-ergebnis': ['Erinnerung ans Trainingsergebnis'],
+  'geburtstag-jubilaeum': ['Geburtstage und Jubiläen', 8], 'aufgaben-erinnerung': ['Fällige Aufgaben', 8], 'spieltag-ansage': ['Spieltags-Ansage', 7], 'stau-check': ['Stau-Prüfung'], 'termin-erinnerung': ['Erinnerung an Termine und Einsätze'], 'training-ergebnis': ['Erinnerung ans Trainingsergebnis'], 'wurf-nachricht': ['Würfe nach dem Durchgang'],
   'sicherung-woechentlich': ['Wöchentliche Datensicherung'], 'protokolle-aufraeumen': ['Alte Protokolle löschen'] };
 function cronPasst(plan) {
   const feld = (f, min, max) => new Set(f.split(',').flatMap(t => { const [b, s] = t.split('/'), [v, z] = b === '*' ? [min, max] : b.includes('-') ? b.split('-').map(Number) : [+b, s ? max : +b];
