@@ -32,7 +32,7 @@ export const marke = t => t.live ? '<span class="livem">Live</span>' : `<span cl
 export const satzText = w => w > 0 ? `Satz ${Math.min(4, Math.ceil(w / 30))}, Wurf ${(w - 1) % 30 + 1}` : '';
 
 // Ein Satz mit 30 Feldern: obere Reihe Volle, untere Abräumen
-const wuerfeHtml = (l, raus) => l.length ? `<div class="ltw" role="img" aria-label="Würfe im laufenden Satz: ${l.map(k => k ?? 'nicht gelesen').join(', ')}">${Array.from({ length: 30 }, (_, n) => `<i class="${n >= l.length ? 'leer' : l[n] === 9 ? 'neun' : l[n] === 0 ? 'null' : raus.includes(n + 1) ? 'raus' : ''}">${n < l.length ? l[n] ?? '–' : ''}</i>`).join('')}</div>` : '';
+export const wuerfeHtml = (l, raus) => l.length ? `<div class="ltw" role="img" aria-label="Würfe im laufenden Satz: ${l.map(k => k ?? 'nicht gelesen').join(', ')}">${Array.from({ length: 30 }, (_, n) => `<i class="${n >= l.length ? 'leer' : l[n] === 9 ? 'neun' : l[n] === 0 ? 'null' : raus.includes(n + 1) ? 'raus' : ''}">${n < l.length ? l[n] ?? '–' : ''}</i>`).join('')}</div>` : '';
 
 // Duelle, gerade laufende zuerst; ich: { vorname, nachname } für die Hervorhebung
 export function duelleHtml(t, ich = {}) {

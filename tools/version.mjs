@@ -1,12 +1,12 @@
 // Versionsnummer der App überall gemeinsam erhöhen.
-// Sie steht hinter ?v=… in index.html und in den Importen von js/app.js und js/logic.js sowie als CACHE = 'skc-v…' in sw.js.
+// Sie steht hinter ?v=… in index.html und in den Importen von js/app.js, js/logic.js und js/pokal.js sowie als CACHE = 'skc-v…' in sw.js.
 // Aufruf:  node tools/version.mjs          -> erhöht um 1
 //          node tools/version.mjs 135      -> setzt auf 135
 //          node tools/version.mjs --pruefen -> meldet nur, ob alle Stellen gleich sind
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const IMPORT = /from '\.\/\w+\.js\?v=(\d+)'/g;
-const STELLEN = { 'index.html': /\?v=(\d+)/g, 'js/app.js': IMPORT, 'js/logic.js': IMPORT, 'sw.js': /'skc-v(\d+)'/g };
+const STELLEN = { 'index.html': /\?v=(\d+)/g, 'js/app.js': IMPORT, 'js/logic.js': IMPORT, 'js/pokal.js': IMPORT, 'sw.js': /'skc-v(\d+)'/g };
 const adresse = datei => new URL(`../${datei}`, import.meta.url);
 
 export function lies() {

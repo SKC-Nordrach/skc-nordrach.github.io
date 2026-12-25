@@ -51,6 +51,7 @@ Alle 47 Tabellen haben RLS aktiviert [L]. Spalte „Lesen/Schreiben“ beschreib
 | `verkehr` | 0 | PK `spiel_id` | M / SR | letzte Stauprüfung |
 | `liveticker` | neu | PK `spiel_id` (FK `spiele`, Löschen kaskadierend) | M / nur über `liveticker_melden()`, Löschen Sportleitung | Zwischenstand eines Heimspiels von den Anzeigetafeln, nach 14 Tagen gelöscht, nicht in den Sicherungen |
 | `liveticker_geraet` | neu | PK `id` (höchstens eine Zeile) | Sportleitung ohne Prüfsumme / über `liveticker_code()`, Löschen Sportleitung | Prüfsumme des Codes für den Streaming-PC |
+| `pokalspiele` | neu | PK `id` | M (Test nur Admin) / Sportleitung (Test nur Admin), `stand` nur über `pokal_melden()` | Pokalspiele mit Zwischenstand, getrennt von `spiele`. Namen anderer Vereine werden 14 Tage nach dem Spiel entfernt, sobald sich der Streaming-PC wieder meldet |
 | `spiel_protokolle` | neu | PK `spiel_id` (FK `spiele`, Löschen kaskadierend) | M / nur über `spiel_protokoll_melden()` | Heimspiele mit allen Sätzen und Würfen beider Mannschaften für die PDFs; Löschen nach Saisonende nur von Hand und nur nach bestätigter Sicherung in Google Drive, in den Sicherungen enthalten |
 | `wurf_durchgaenge` | neu | PK `id`, `quelle` eindeutig, FK `profiles`, `training_ergebnisse`, `spiele` | M / nur über `wurf_melden()` und `wurf_zuordnen()` | Durchgänge aus Training und Heimspielen mit Summen und längster Folge von Neunern (`serie`, setzt der Trigger `wurf_serie_setzen`), ohne Zuordnung nach 14 Tagen gelöscht, nicht in den Sicherungen |
 | `wurf_details` | neu | PK `durchgang_id` | zugeordnete Person, Admin, nach Freigabe M / nur über `wurf_melden()` | einzelne Würfe, nach einem Jahr gelöscht, nicht in den Sicherungen |
@@ -98,6 +99,7 @@ Fast alle personenbezogenen Tabellen verweisen per Fremdschlüssel auf `profiles
 | `aenderung_merken` (Trigger) | SECURITY DEFINER | Änderungsprotokoll |
 | `tipp_sieger`, `bahn_melden`, `aufstellung_notiz`, `push_uebersicht`, `automatik_status`, `nutzung_melden` | SECURITY DEFINER | Einzelfunktionen |
 | `liveticker_code`, `liveticker_spiele`, `liveticker_melden`, `liveticker_code_pruefen` | SECURITY DEFINER | Code erzeugen (Sportleitung); Heimspiele abrufen und Zwischenstand melden (anon, nur mit gültigem Code) |
+| `pokal_spiele`, `pokal_melden` | SECURITY DEFINER | Pokalspiele abrufen und Zwischenstand melden (anon, nur mit dem Code des Streaming-PCs) |
 | `spiel_protokoll_melden` | SECURITY DEFINER | Heimspiel nach dem Ende vom Streaming-PC annehmen (anon, nur mit gültigem Code, bis 14 Tage nach dem Spiel) |
 | `wurf_melden`, `wurf_zuordnen`, `wurf_verknuepfen` | SECURITY DEFINER | Durchgang vom Streaming-PC annehmen (anon, nur mit gültigem Code); einem Mitglied zuordnen (M, ändern nur Betroffene, Zuordnende, Sportleitung); Trainingsergebnis mitführen (intern) |
 
