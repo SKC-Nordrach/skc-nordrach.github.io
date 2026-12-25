@@ -1,18 +1,18 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=167';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=168';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=167';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=167';
-import { parseLigaTabelle } from './ligatabelle.js?v=167';
-import { parseLigaliste } from './ligaliste.js?v=167';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=167';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, pruefeAufstellung } from './logic.js?v=168';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=168';
+import { parseLigaTabelle } from './ligatabelle.js?v=168';
+import { parseLigaliste } from './ligaliste.js?v=168';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=168';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=167';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=167';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=167';
-import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=167';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=167';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=167';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=168';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=168';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=168';
+import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=168';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=168';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=168';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1712,6 +1712,25 @@ async function fleissAnsicht(kopf) {
       : '<p class="leerz">In dieser Saison noch nichts eingetragen.</p>', { rechts: `Saison ${f.saison.replace('/20', '/')}` })}
     <p class="ab fussz">${hinweis}</p>`);
 }
+// ----- Einsätze und Festspielen (Regeln: js/logic.js) -----
+const ladeEinsaetze = async saison => { const y = +saison.slice(0, 4);
+  return (await pruef(sb.from('ergebnisse').select('name, gewertet, ges, spielberichte!inner(mannschaft, datum, spieltag)').gte('spielberichte.datum', `${y}-07-01`).lte('spielberichte.datum', `${y + 1}-06-30`).limit(10000)))
+    .map(e => ({ name: e.name, gewertet: e.gewertet, ges: e.ges, ...e.spielberichte })); };
+async function einsaetzeAnsicht(kopf) {
+  const saison = saisonVon(), ich = profilName(S.ich.id), [einsaetze, { spiele }] = await Promise.all([ladeEinsaetze(saison), ladeSpiele()]);
+  const f = festspielen(einsaetze, spiele.filter(s => inSaison(s.anpfiff, saison))), je = new Map(), schon = f.endgueltig && (!f.ab || heuteIso() >= f.ab);
+  for (const e of einsaetze) { if (!je.has(e.name)) je.set(e.name, { 1: 0, 2: 0, 3: 0 }); je.get(e.name)[e.mannschaft]++; }
+  const alle = [...je].map(([name, m]) => ({ name, m, n: m[1] + m[2] + m[3] })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'de'));
+  const marke = { fest: `<span class="marke du">${f.endgueltig ? 'fest' : 'wäre fest'}</span>`, frei: '<span class="marke still">nicht fest</span>' };
+  const ab_ = f.ab ? `Ab ${wochentag(isoTag(f.ab))}, ${tagMonat(isoTag(f.ab))},` : `Nach Spieltag ${REGELN.stichtag}`;
+  zeigeFuer('schnitt', 'kasse')(`${kopf}
+    ${ab(`Festspielen in ${MANNSCHAFTEN[1]}`, `<p class="erkl">${schon ? 'Die vier Besten aus Männer 1 dürfen' : `${ab_} dürfen die vier Besten aus Männer 1`} nicht mehr in Mixed 1 oder Mixed 2 spielen. Es zählt, wer bis Spieltag ${REGELN.stichtag} mindestens ${FEST_AB_EINSAETZE} Einsätze in Männer 1 und den besten Schnitt hat.</p>
+      ${f.zeilen.map(z => rz(esc(schoenerName(z.name)), { klasse: z.name === ich ? 'wir' : '', unter: `${z.einsaetze} ${z.einsaetze === 1 ? 'Einsatz' : 'Einsätze'}${z.schnitt ? `, Schnitt ${zahl1(Math.round(z.schnitt * 10) / 10)}` : ''}`,
+        rechts: marke[z.stand] ?? `<span class="marke still">noch ${z.fehlt} bis ${FEST_AB_EINSAETZE}</span>` })).join('') || '<p class="leerz">In dieser Saison noch keine Spielberichte.</p>'}`, { rechts: f.spieltag ? `nach Spieltag ${Math.min(f.spieltag, REGELN.stichtag)}` : '' })}
+    ${alle.length ? ab('Einsätze in dieser Saison', rangliste([`von ${REGELN.maxSpiele}`], alle.map(z => ({ platz: alle.findIndex(x => x.n === z.n) + 1, name: esc(schoenerName(z.name)), unter: [1, 2, 3].filter(m => z.m[m]).map(m => `${z.m[m]} in ${MANNSCHAFTEN[m]}`).join(', '), werte: [z.n], ich: z.name === ich })))) : ''}
+    <p class="ab fussz">Jeder Einsatz zählt, auch eine Einwechslung. Mehr als ${REGELN.maxSpiele} Spiele sind in einer Saison nicht erlaubt. Zwischen Mixed 1 und Mixed 2 darf frei gewechselt werden.</p>
+    ${ab('', rz('Regeln kurz erklärt', { sym: 'blatt', ziel: zu('profil', { profil: 'regeln' }) }))}`);
+}
 // Eigener Stand beim Eintragen fürs Training; wer noch nichts hat (z. B. passive Mitglieder), sieht nur den Weg zur Liste
 async function fleissKarte() {
   const f = await ladeFleiss(), ich = profilName(S.ich.id), mein = Object.fromEntries(Object.keys(FLEISS).map(k => [k, f[k].find(x => x.name === ich)]));
@@ -1874,6 +1893,7 @@ const verkehrHtml = (l, o) => !l ? '' : l.stau
   ? `<div class="verkehr stau">${symbol('warnung')}<div><b>Stau: ${l.mehr} Minuten länger</b><span>${l.sofort ? 'Am besten sofort losfahren' : l.frueher ? `Abfahrt ${fZeit(l.neu)} Uhr statt ${fZeit(l.plan)} Uhr` : 'Lieber etwas früher losfahren'}</span><small>${l.min} statt ${o.minuten_einfach} Minuten, Stand ${fZeit(l.stand)} Uhr, Daten von TomTom</small></div></div>`
   : `<div class="verkehr frei">${symbol('haken')}<div><b>Kein Stau</b><small>Fahrzeit ${l.min} Minuten, Stand ${fZeit(l.stand)} Uhr, Daten von TomTom</small></div></div>`;
 
+let regelnPruefen = () => {};   // Hinweis zu den Durchführungsbestimmungen in der offenen Aufstellung
 async function spiele() {
   if (S.sub.aufst === 'taktik') return taktik();
   if (S.sub.aufst === 'abwesenheit') return geheZu('profil', { aufst: 'spieltag', profil: 'abwesenheit' });   // alter Reiter
@@ -1895,7 +1915,7 @@ async function spiele() {
     pruef(sb.from('verfuegbarkeit').select('*').eq('saison', sw.saison).eq('spieltag', st)),
     tagesSpiele.length ? pruef(sb.from('mitfahrt_angebote').select('*').in('spiel_id', tagesSpiele)) : [],
     tagesSpiele.length ? pruef(sb.from('mitfahrer').select('*').in('spiel_id', tagesSpiele)) : [],
-    zwischen('ber-kurz', ['spielberichte'], () => pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner')), 300000),
+    zwischen('ber-kurz', ['spielberichte'], () => pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner, hinweis')), 300000),
     zwischen('erg-gewertet', ['ergebnisse', 'spielberichte'], () => pruef(sb.from('ergebnisse').select('bericht_id, name, gewertet, ges').eq('gewertet', true).limit(10000)), 300000),
     pruef(sb.from('training_ergebnisse').select('profile_id, wurf, ges').gte('datum', new Date(Date.now() - 42 * 864e5).toISOString().slice(0, 10))),
     tagesSpiele.length ? pruef(sb.from('verkehr').select('*').in('spiel_id', tagesSpiele)) : [],
@@ -2081,9 +2101,23 @@ async function spiele() {
     for (let p = 1; p <= 7; p++) f.elements['p' + p].value = '';
     wahl.slice(0, n).forEach((m, i) => f.elements['p' + (i + 1)].value = m.id);
     if (wahl[n]) f.elements.p7.value = wahl[n].id;
+    regelnPruefen();
     const fehlt = n - Math.min(wahl.length, n);
     toast(fehlt ? `Vorschlag eingesetzt, ${fehlt} ${fehlt === 1 ? 'Platz' : 'Plätze'} noch frei. Bitte prüfen und speichern.` : 'Vorschlag eingesetzt. Bitte prüfen und speichern.', !!fehlt);
   });
+  if ($('#aufForm')) {
+    const s = spListe.find(x => x.id === S.sub.bearbeite), ids = new Set(spListe.map(x => x.id));
+    const geplant = auf.filter(a => a.spiel_id !== s.id && ids.has(a.spiel_id)).map(a => ({ name: profilName(a.profile_id), spiel: spListe.find(x => x.id === a.spiel_id) }));
+    const nichtAngetreten = berAlle.filter(b => inSaison(b.datum, sw.saison) && /nordrach nicht angetreten/i.test(b.hinweis ?? '')).map(b => b.mannschaft);
+    regelnPruefen = () => {};
+    ladeEinsaetze(sw.saison).then(einsaetze => { regelnPruefen = () => {
+      const f = $('#aufForm'), feld = $('#regelHinweis'); if (!f || !feld) return;
+      const namen = [1, 2, 3, 4, 5, 6, 7].map(p => f.elements['p' + p].value).map(id => id && profilName(id));
+      const h = pruefeAufstellung({ spiel: s, stamm: namen.slice(0, 6).filter(Boolean), ersatz: namen.slice(6).filter(Boolean), einsaetze, spiele: spListe, geplant, nichtAngetreten });
+      feld.innerHTML = h.length ? `<div class="regelh">${symbol('warnung')}<div><b>Bitte prüfen</b>${h.map(x => `<p>${esc(x.text)} <small>Regel ${x.regel}</small></p>`).join('')}<small>Speichern geht trotzdem.</small></div></div>` : '';
+    }; regelnPruefen(); }).catch(() => {});   // ohne Netz fehlt nur der Hinweis
+    $('#aufForm').addEventListener('change', () => regelnPruefen());
+  }
   $('#aufForm')?.addEventListener('submit', async e => {
     e.preventDefault();
     const sid = S.sub.bearbeite, fd = new FormData(e.target);
@@ -2292,6 +2326,7 @@ function aufstellungEditor(s, leute, rueck) {
       <input name="n${p}" class="aufnotiz" maxlength="60" placeholder="Notiz" value="${esc(bei(p)?.notiz ?? '')}" aria-label="Notiz Position ${p === 7 ? 'Ersatz' : p}">
 </div>`).join('')}
     <p class="klein">✅ eingeplant, ❌ hat abgesagt. Die Notiz steht in der App unter dem Namen und im PDF in der Spalte „Info“, z. B. „kommt 15 Min später“.</p>
+    <div id="regelHinweis" aria-live="polite"></div>
     <button type="button" class="btn zweit voll" id="aufVorschlag">Vorschlag nach Zusagen</button>
     ${formTabelle(rueck)}
     <label class="check"><input type="checkbox" name="push" checked> Eingeteilte per Push benachrichtigen</label>
@@ -2472,7 +2507,7 @@ async function schnitt() {
   // Der Reiter „Kasse“ nutzt dieselbe Ansicht mit den Geld-Reitern
   const kasse = S.tab === 'kasse';
   const sub = kasse ? (kassenSicht() ? S.sub.kasse ?? 'konto' : 'konto') : (S.sub.schnitt ?? 'liste');
-  const MEHR = [['fleiss', 'pokal', 'Die Fleißigsten', 'Meiste Würfe, Trainings und Spiele'], ['vergleich', 'leute', 'Vergleich', 'Zwei Spieler nebeneinander'], ['jahr', 'stern', 'Dein Jahr', 'Dein Rückblick auf die Saison'], ['historie', 'kurve', 'Historie', 'Alle Saisons seit 2018/2019, Bestenliste']];
+  const MEHR = [['fleiss', 'pokal', 'Die Fleißigsten', 'Meiste Würfe, Trainings und Spiele'], ['einsaetze', 'haken', 'Einsätze und Festspielen', 'Wer darf noch wo spielen?'], ['vergleich', 'leute', 'Vergleich', 'Zwei Spieler nebeneinander'], ['jahr', 'stern', 'Dein Jahr', 'Dein Rückblick auf die Saison'], ['historie', 'kurve', 'Historie', 'Alle Saisons seit 2018/2019, Bestenliste']];
   const inMehr = MEHR.find(([id]) => id === sub);
   const kopf = kasse ? sub === 'konto' ? seitenkopf('Mein Konto', 'Verein', 'verein') : seitenkopf('Kasse', vorstand() ? 'Vorstand' : 'Verein', vorstand() ? 'vorstand' : 'verein', { vorstand: null }) + reiterHtml('kasse', 'kopfteil')
     : sub === 'berichte' ? seitenkopf('Spielberichte', 'Vorstand', 'vorstand', { vorstand: null })
@@ -2486,6 +2521,7 @@ async function schnitt() {
   if (sub === 'berichte') { zeigeFuer('schnitt', 'kasse')(kopf + '<div id="berichte" class="voll"></div>'); return berichte(); }
   if (sub === 'historie') return historieAnsicht(kopf);
   if (sub === 'fleiss') return fleissAnsicht(kopf);
+  if (sub === 'einsaetze') return einsaetzeAnsicht(kopf);
   if (sub === 'ergebnisse' && S.sub.bericht) return berichtSeite(S.sub.bericht);
   // Einzelergebnisse schon anstoßen, statt erst nach der Saisonauswahl
   const ergP = ['fahrgeld', 'tabelle', 'tipp'].includes(sub) ? null : pruef(sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag, datum, gegner)').limit(5000));
@@ -4152,6 +4188,7 @@ async function verein() {
     ${ab('Im Verein', `${rz('Mitglieder', { sym: 'leute', rechts: `<span class="wert still">${waehlbar().length}</span>`, ziel: zu('mitglieder', { mitglied: null }) })}
       ${rz('Material', { sym: 'kiste', ziel: zu('profil', { profil: 'material' }) })}
       ${rz('Vereinsshop', { sym: 'tasche', href: SHOP_URL, ziel: 'target="_blank" rel="noopener"' })}
+      ${rz('Regeln kurz erklärt', { sym: 'blatt', unter: 'Das Wichtigste vom Verband', ziel: zu('profil', { profil: 'regeln' }) })}
       ${rz('Anleitung und Datenschutz', { sym: 'frage', ziel: zu('profil', { profil: 'hilfe' }) })}`)}`);
 }
 
@@ -4213,7 +4250,7 @@ function abstimmungSeite() {
 // ---------- Einstellungen und weitere Unterseiten (S.tab „profil“) ----------
 // Je Seite: Überschrift, übergeordnete Seite
 const PSEITEN = { einstellungen: ['Einstellungen', 'verein'], daten: ['Meine Daten', 'einstellungen'], push: ['Push-Nachrichten', 'einstellungen'], darstellung: ['Schrift und Farben', 'einstellungen'], kalender: ['Handy-Kalender', 'einstellungen'],
-  abwesenheit: ['Urlaub und Abwesenheit', 'verein'], hilfe: ['Anleitung und Datenschutz', 'verein'], teilen: ['App teilen', 'hilfe'], material: ['Material', 'verein'], aufgaben: ['Aufgaben', 'vorstand'], verwaltung: ['Spielplan, Orte, Saison', 'vorstand'] };
+  abwesenheit: ['Urlaub und Abwesenheit', 'verein'], hilfe: ['Anleitung und Datenschutz', 'verein'], regeln: ['Regeln kurz erklärt', 'verein'], teilen: ['App teilen', 'hilfe'], material: ['Material', 'verein'], aufgaben: ['Aufgaben', 'vorstand'], verwaltung: ['Spielplan, Orte, Saison', 'vorstand'] };
 function pKopf(seite) {
   const [titel, von] = PSEITEN[seite];
   return von === 'verein' ? seitenkopf(titel, 'Verein', 'verein') : von === 'vorstand' ? seitenkopf(titel, 'Vorstand', 'vorstand', { vorstand: null }) : seitenkopf(titel, PSEITEN[von][0], 'profil', { profil: von });
@@ -4229,7 +4266,23 @@ async function profil() {
       ${kassenSicht() ? rz('Anleitung für Amtsträger', { sym: 'blatt', unter: 'Freigeben, Aufstellung, Kasse, als PDF', href: 'anleitung/vorstand.pdf', ziel: 'download="SKC Nordrach Anleitung Vorstand.pdf"', pfeil: 'laden' }) : ''}
       ${rz('Datenschutz', { sym: 'schloss', unter: 'Welche Daten die App speichert und wer sie sieht', href: 'datenschutz.html' })}${rz('App teilen', { sym: 'link', unter: 'Link für andere Mitglieder', ziel: zu('profil', { profil: 'teilen' }) })}`)}
     ${!installiert() && !istIOS() ? '<p class="ab fussz">Tipp: Über das Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ liegt die App wie eine normale App auf dem Handy.</p>' : ''}`);
+  if (seite === 'regeln') return regelSeite();
   return profilSeite(seite);
+}
+// Das Wichtigste aus den Durchführungsbestimmungen des Verbands; jede Saison mit der neuen Fassung vergleichen (Zahlen: REGELN in js/logic.js)
+function regelSeite() {
+  const teil = (titel, zeilen) => ab(titel, zeilen.map(([t, unter]) => rz(t, { unter })).join(''));
+  zeigeFuer('profil')(`${pKopf('regeln')}
+    ${saisonVon() > REGELN.saison ? `<p class="ab hinweisz">${symbol('info')}Diese Regeln galten für die Saison ${REGELN.saison}. Für die neue Saison sind sie noch nicht geprüft.</p>` : ''}
+    ${teil('Vor dem Spiel', [['Einheitliche Kleidung', 'Auch bei Begrüßung und Verabschiedung'], ['Kein Alkohol bis zum Ende des Wettkampfs', 'Auch kein alkoholfreies Bier. Rauchen ist im Spielbereich verboten'],
+      ['Aufstellung abgeben', 'Heim spätestens 45 Minuten, Gast 30 Minuten vor Beginn, dazu bis zu 4 mögliche Ersatzspieler (Mixed 2 bis zu 2)']])}
+    ${teil('Beim Spiel', [['5 Minuten einspielen', 'Danach 4 mal 30 Wurf, je 12 Minuten'], ['Höchstens zwei Einwechslungen', 'Jeder Einsatz zählt als ganzes Spiel'], ['Lochkugel', 'In Mixed 1 und Mixed 2 für alle, in Männer 1 ab 50 Jahren'],
+      ['Mindestens fünf Spieler', 'Gilt für Männer 1 und Mixed 1. Wer nach einem Nichtantritt noch einmal nicht oder mit zu wenigen antritt, wird ausgeschlossen']])}
+    ${teil('Nach dem Spiel', [['Spielbericht hochladen', 'Durch die Heimmannschaft, spätestens eine Stunde nach Spielende'], ['Ergebnis gilt nach der Unterschrift', 'Danach ist kein Einspruch mehr möglich']])}
+    ${teil('Wer darf wo spielen?', [['Höchstens zwei Spiele am Tag', 'Das sind 240 Wurf. Die Spiele dürfen sich nicht überschneiden'], [`Höchstens ${REGELN.maxSpiele} Spiele in der Saison`, 'Alle Mannschaften zusammen'],
+      ['Von unten nach oben', 'Aushelfen in Männer 1 ist immer erlaubt'], ['Von Männer 1 in Mixed 1', 'Höchstens zwei Spieler im nächsten Spiel'], ['Von Männer 1 in Mixed 2', 'Erst nach zwei ausgelassenen Spielen von Männer 1 in Folge'], ['Zwischen Mixed 1 und Mixed 2', 'Frei wechseln']])}
+    ${ab('', `${rz('Einsätze und Festspielen', { sym: 'haken', unter: 'Wer darf noch wo spielen?', ziel: zu('schnitt', { schnitt: 'einsaetze' }) })}${rz('Seite des Verbands', { sym: 'link', unter: 'skvs.de', href: 'https://www.skvs.de', ziel: 'target="_blank" rel="noopener"' })}`)}
+    <p class="ab fussz">Kurzfassung der SKVS-Durchführungsbestimmungen ${REGELN.saison}, Stand 25. Juni 2026. Im Zweifel gilt der Text des Verbands.</p>`);
 }
 function einstellungen() {
   const p = (seite, sym, titel, unter, rechts = '') => rz(titel, { sym, unter, rechts, ziel: zu('profil', { profil: seite }) });

@@ -1,5 +1,5 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=167';
+import { EINSTELLUNGEN } from './config.js?v=168';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
 export function saisonVon(datum) {
@@ -250,4 +250,72 @@ export function erinnerungStandard({ tag, frist = null, einsatz = false }) {
   if (!tag) return null;
   const [basis, tage] = einsatz ? [tag, 1] : frist ? [frist, 2] : [tag, 3];
   return new Date(Date.parse(basis + 'T12:00:00Z') - tage * 864e5).toISOString().slice(0, 10) + 'T18:00';
+}
+
+// ----- Einsätze und Festspielen (SKVS-Durchführungsbestimmungen 2026/27, Punkte 2.2, 3.3.2 und 3.4) -----
+// Bei neuen Bestimmungen hier und auf der Seite „Regeln kurz erklärt“ (js/app.js) anpassen.
+export const REGELN = { saison: '2026/2027', maxSpiele: 22, maxAmTag: 2, stichtag: 12, fest: 4, ausOben: 2, mindestens: 5 };   // 22 Spiele gelten für Staffeln bis 10 Mannschaften
+export const FEST_AB_EINSAETZE = Math.floor(REGELN.stichtag / 2) + 1;   // mehr als die Hälfte der Spiele bis zum Stichtag
+const tagIn = d => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date(d));
+
+// einsaetze: [{name, mannschaft, spieltag, datum, gewertet, ges}] einer Saison, Einwechslungen zählen mit; spiele: Spielplan dieser Saison.
+// Nur Männer 1 spielt in einer Liga mit Festspielregel (ab Landesliga). ab = Montag nach dem Stichtag oder null ohne Termin.
+// stand: 'fest' (unter den vier Besten mit genug Einsätzen), 'offen' (kann noch auf genug Einsätze kommen), 'frei'
+export function festspielen(einsaetze, spiele) {
+  const alle = einsaetze.filter(e => e.mannschaft === 1), bis = alle.filter(e => e.spieltag <= REGELN.stichtag), je = new Map();
+  for (const e of bis) { if (!je.has(e.name)) je.set(e.name, []); je.get(e.name).push(e); }
+  const spieltag = Math.max(0, ...alle.map(e => e.spieltag)), uebrig = Math.max(0, REGELN.stichtag - spieltag);
+  const zeilen = [...je].map(([name, l]) => { const g = l.filter(e => e.gewertet); return { name, einsaetze: l.length, schnitt: g.length ? g.reduce((a, e) => a + e.ges, 0) / g.length : 0 }; })
+    .sort((a, b) => b.schnitt - a.schnitt || b.einsaetze - a.einsaetze);
+  const fest = new Set(zeilen.filter(z => z.einsaetze >= FEST_AB_EINSAETZE).slice(0, REGELN.fest).map(z => z.name));
+  for (const z of zeilen) { z.fehlt = Math.max(0, FEST_AB_EINSAETZE - z.einsaetze); z.stand = fest.has(z.name) ? 'fest' : z.fehlt && z.fehlt <= uebrig ? 'offen' : 'frei'; }
+  const s = spiele.find(x => x.mannschaft === 1 && x.spieltag === REGELN.stichtag && x.anpfiff);
+  let ab = null;
+  if (s) { const d = new Date(tagIn(s.anpfiff) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 8 - (d.getUTCDay() || 7)); ab = d.toISOString().slice(0, 10); }
+  return { zeilen, fest, ab, spieltag, endgueltig: !uebrig };
+}
+
+// Prüft eine Aufstellung vor dem Speichern und nennt mögliche Verstöße als [{ text, regel }]. Sie sind Hinweise, gespeichert werden kann trotzdem.
+// spiel: das Spiel; stamm: Namen auf den Startplätzen; ersatz: Namen der Ersatzspieler; einsaetze und spiele wie oben;
+// geplant: [{name, spiel}] aus den Aufstellungen aller Spiele der Saison; nichtAngetreten: Mannschaften, die schon einmal nicht angetreten sind
+export function pruefeAufstellung({ spiel, stamm, ersatz = [], einsaetze, spiele, geplant = [], nichtAngetreten = [] }) {
+  const leute = [...new Set([...stamm, ...ersatz])], hinweise = [], melde = (text, regel) => hinweise.push({ text, regel });
+  const wort = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} und ${l.at(-1)}`, schoen = n => { const [nach, ...vor] = n.split(' '); return `${vor.join(' ')} ${nach}`.trim(); };
+  const nenne = l => wort(l.map(schoen)), m = spiel.mannschaft, tag = spiel.anpfiff && tagIn(spiel.anpfiff);
+  const key = (a, b) => `${a}|${b}`, gespielt = new Set(einsaetze.map(e => key(e.mannschaft, e.spieltag)));
+  // Alle Einsätze außer in diesem Spiel: gespielte aus den Berichten, die übrigen aus den Aufstellungen
+  const andere = [...einsaetze.map(e => ({ name: e.name, mannschaft: e.mannschaft, spieltag: e.spieltag })),
+    ...geplant.filter(g => !gespielt.has(key(g.spiel.mannschaft, g.spiel.spieltag))).map(g => ({ name: g.name, mannschaft: g.spiel.mannschaft, spieltag: g.spiel.spieltag }))]
+    .filter(e => key(e.mannschaft, e.spieltag) !== key(m, spiel.spieltag));
+  const spielZu = e => spiele.find(s => s.mannschaft === e.mannschaft && s.spieltag === e.spieltag);
+
+  if (m !== 3 && stamm.length < REGELN.mindestens && (stamm.length || nichtAngetreten.includes(m)))
+    melde(`${stamm.length ? `Erst ${stamm.length} Spieler eingetragen, mindestens fünf müssen antreten.` : 'Noch niemand eingetragen.'}${nichtAngetreten.includes(m) ? ` ${MANNSCHAFTEN[m]} ist diese Saison schon einmal nicht angetreten. Beim nächsten Mal oder mit weniger als fünf Spielern wird die Mannschaft ausgeschlossen.` : ''}`, '2.2');
+
+  const voll = leute.filter(n => andere.filter(e => e.name === n).length >= REGELN.maxSpiele);
+  if (voll.length) melde(`${nenne(voll)} ${voll.length === 1 ? 'hat' : 'haben'} schon ${REGELN.maxSpiele} Spiele in dieser Saison. Mehr sind nicht erlaubt.`, '3.3.2');
+
+  if (tag) {
+    const heute = n => andere.filter(e => e.name === n).map(spielZu).filter(s => s?.anpfiff && tagIn(s.anpfiff) === tag);
+    const zuViel = leute.filter(n => heute(n).length >= REGELN.maxAmTag);
+    if (zuViel.length) melde(`${nenne(zuViel)} ${zuViel.length === 1 ? 'spielt' : 'spielen'} an diesem Tag schon zweimal. Mehr als 240 Wurf am Tag sind nicht erlaubt.`, '3.3.2');
+    // Spieldauer: sechs Spieler rund drei Stunden, vier Spieler rund zwei
+    const dauer = s => (s.mannschaft === 3 ? 2 : 3) * 36e5, zeit = s => +new Date(s.anpfiff);
+    for (const s of new Set(leute.flatMap(heute))) {
+      const [a, b] = zeit(s) <= zeit(spiel) ? [s, spiel] : [spiel, s];
+      if (zeit(b) - zeit(a) < dauer(a)) { const wer = leute.filter(n => heute(n).includes(s)); melde(`${nenne(wer)} ${wer.length === 1 ? 'steht' : 'stehen'} am selben Tag auch in ${MANNSCHAFTEN[s.mannschaft]}, die Spiele überschneiden sich.`, '3.3.2'); }
+    }
+  }
+
+  if (m !== 1 && tag) {
+    // Wer in einem der letzten beiden Spiele von Männer 1 dabei war, gilt noch als Spieler von Männer 1
+    const oben = andere.filter(e => e.mannschaft === 1).map(e => ({ ...e, spiel: spielZu(e) })).filter(e => e.spiel?.anpfiff && new Date(e.spiel.anpfiff) < new Date(spiel.anpfiff));
+    const letzte = [...new Set(oben.map(e => e.spiel))].sort((a, b) => new Date(b.anpfiff) - new Date(a.anpfiff)).slice(0, 2);
+    const f = festspielen(einsaetze, spiele), fest = f.ab && tag >= f.ab ? leute.filter(n => f.fest.has(n)) : [];
+    if (fest.length) melde(`${nenne(fest)} ${fest.length === 1 ? 'hat' : 'haben'} sich ${f.endgueltig ? '' : 'nach heutigem Stand '}in ${MANNSCHAFTEN[1]} festgespielt und ${fest.length === 1 ? 'darf' : 'dürfen'} nicht mehr in ${MANNSCHAFTEN[m]} spielen.`, '3.4');
+    const aus = leute.filter(n => !fest.includes(n) && oben.some(e => e.name === n && letzte.includes(e.spiel)));
+    if (m === 2 && aus.length > REGELN.ausOben) melde(`${nenne(aus)} haben zuletzt in ${MANNSCHAFTEN[1]} gespielt. Im nächsten Spiel von ${MANNSCHAFTEN[2]} sind höchstens zwei erlaubt.`, '3.3.2');
+    if (m === 3 && aus.length) melde(`${nenne(aus)} ${aus.length === 1 ? 'hat' : 'haben'} zuletzt in ${MANNSCHAFTEN[1]} gespielt. In ${MANNSCHAFTEN[3]} geht das erst nach zwei ausgelassenen Spielen von ${MANNSCHAFTEN[1]} in Folge.`, '3.3.2');
+  }
+  return hinweise;
 }
