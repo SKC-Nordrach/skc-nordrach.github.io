@@ -1,7 +1,7 @@
 // Einsätze, Festspielen und Prüfung der Aufstellung nach den Durchführungsbestimmungen 2026/27
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { festspielen, pruefeAufstellung } from '../js/logic.js';
+import { festspielen, festFuer, pruefeAufstellung } from '../js/logic.js';
 
 // Spielplan: je Mannschaft 18 Spieltage, Spieltag 12 von Männer 1 am Samstag, 23.01.2027
 const START = { 1: '13:00', 2: '16:15', 3: '16:00' };
@@ -55,6 +55,12 @@ test('Nach dem Stichtag: festgespielt in Mixed, in Männer 1 kein Hinweis', () =
   assert.match(pruefe(2, 13, ['A A', ...FUELL], e)[0].text, /^A A hat sich in Männer 1 festgespielt/);
   assert.match(pruefe(2, 13, ['A A', ...FUELL], e.slice(0, 9))[0].text, /nach heutigem Stand/);
   assert.deepEqual(pruefe(1, 13, ['A A', ...FUELL], e), []);
+});
+test('Markierung in der Auswahl: nur in den Mixed-Mannschaften und erst ab dem Montag nach Spieltag 12', () => {
+  const e = E('A A', 1, bis(12)), wer = (m, st, l = e) => [...festFuer(spiel(m, st), l, spiele).fest];
+  assert.deepEqual(wer(2, 13), ['A A']); assert.deepEqual(wer(3, 13), ['A A']);
+  assert.deepEqual(wer(2, 12), []); assert.deepEqual(wer(1, 13), []);
+  assert.equal(festFuer(spiel(2, 13), e.slice(0, 9), spiele).endgueltig, false);
 });
 test('Höchstens 22 Spiele, das Spiel selbst zählt beim Bearbeiten nicht mit', () => {
   const e = [...E('A A', 2, bis(12)), ...E('A A', 3, bis(9))];
