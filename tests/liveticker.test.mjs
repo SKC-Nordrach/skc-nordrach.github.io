@@ -32,6 +32,8 @@ test('Einzelne Würfe: nur im laufenden Satz, geprüft, ohne das Feld wie bisher
   const f = felder(html(paar('jetzt', { wf: [6, 9, 0, null, '<b>', 12, 4.5] })));
   assert.equal(f.length, 30); assert.deepEqual(f.slice(0, 8), ['6', 'neun9', 'null0', '–', '–', '–', '–', 'leer']);
   assert.equal(felder(html(paar('jetzt', { wf: Array(50).fill(5) }))).length, 30);
+  assert.deepEqual(felder(html(paar('jetzt', { wf: [7, 2, 9, 0], wr: [2, 3, '<b>'] }))).slice(0, 4), ['7', 'raus2', 'neun9', 'null0']);
+  assert.equal(felder(html(paar('jetzt', { wf: [7, 2], wr: 'x' })))[1], '2');
   for (const p of [paar('jetzt'), paar('jetzt', { wf: 'x' }), paar('jetzt', { wf: [] }), paar('jetzt', {}, { wf: [5] })]) assert.equal(felder(html(p)).length, 0);
   assert.equal(felder(html(paar('jetzt'), paar('fertig', { wf: [5] }), paar('offen', { wf: [5] }))).length, 0);
 });

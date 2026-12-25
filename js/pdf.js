@@ -255,7 +255,7 @@ export function aufstellung(doc, karten) {
   }
 }
 
-// ----- Spielbericht und Wurfliste eines Heimspiels; ein Spieler: { name, sp, mp, saetze: [{ k, v, f, w: [Würfe] }] } -----
+// ----- Spielbericht und Wurfliste eines Heimspiels; ein Spieler: { name, sp, mp, saetze: [{ k, v, f, w: [Würfe], r: [Nummern der Würfe, die ein Bild räumen] }] } -----
 const summeVon = (l, f) => l.reduce((a, x) => a + (f(x) ?? 0), 0);
 const holzVon = p => summeVon(p.saetze, s => s?.k);
 // Aufbau wie die TV-Ansicht des Livetickers: links Nordrach, rechts der Gegner gespiegelt, je Duell eine Zeile mit Sätzen, Satzpunkten (SP),
@@ -310,8 +310,12 @@ function spielbericht(doc, teams) {
   text(doc, `Duelle ${paar(t => summeVon(t.spieler, p => p.mp))},  Kegel ${paar(t => t.zusatz ?? 0)}`, m, y + 27.5, { size: 8.5, farbe: GRAU, align: 'center' });
   doc.__y = y + 33;
 }
-const kachel = (doc, k, x, y, b, h, size) => {
-  if (k === 0) { doc.setDrawColor(...ROT); doc.setLineWidth(0.45); doc.roundedRect(x + 0.25, y + 0.25, b - 0.5, h - 0.5, 0.8, 0.8, 'S'); } else flaeche(doc, k === 9 ? NAVY : HELL, x, y, b, h, 0.8);
+const kachel = (doc, s, n, x, y, b, h, size) => {
+  const k = s?.w?.[n], strich = k !== 9 && s?.r?.includes(n + 1) ? h * 0.13 : 0;
+  if (k === 0) { doc.setDrawColor(...ROT); doc.setLineWidth(0.45); doc.roundedRect(x + 0.25, y + 0.25, b - 0.5, h - 0.5, 0.8, 0.8, 'S'); } else {
+    if (strich) flaeche(doc, GRUEN, x, y + h - strich - 0.8, b, strich + 0.8, 0.8);
+    flaeche(doc, k === 9 ? NAVY : HELL, x, y, b, h - strich, 0.8);
+  }
   text(doc, k ?? '–', x + b / 2, y + h / 2 + size * 0.125, { size, fett: true, farbe: k === 9 ? WEISS : k === 0 ? ROT : NAVY, align: 'center' });
 };
 const wurfWerte = p => { const alle = p.saetze.filter(Boolean); return { neun: alle.flatMap(s => s.w ?? []).filter(k => k === 9).length, fehl: summeVon(alle, s => s.f), volle: alle.some(s => s.v == null) ? null : summeVon(alle, s => s.v) }; };
@@ -324,7 +328,7 @@ function wurfliste(doc, spieler) {
     kennzahlen(doc, [[holzVon(p), 'Kegel'], [z.volle ?? '–', 'Volle'], [z.volle == null ? '–' : holzVon(p) - z.volle, 'Abräumen'], [z.neun, 'Neuner'], [z.fehl, 'Fehlwürfe']]);
     p.saetze.forEach((s, j) => {
       const y = doc.__y; text(doc, `Satz ${j + 1}`, RAND, y + 4, { size: 11.5, fett: true }); text(doc, s?.k ?? '–', w - RAND, y + 4, { size: 11.5, fett: true, align: 'right' });
-      Array.from({ length: 30 }, (_, n) => kachel(doc, s?.w?.[n], RAND + n % 15 * (b + g), y + 6 + Math.floor(n / 15) * (h + g), b, h, 12));
+      Array.from({ length: 30 }, (_, n) => kachel(doc, s, n, RAND + n % 15 * (b + g), y + 6 + Math.floor(n / 15) * (h + g), b, h, 12));
       doc.__y = y + 6 + 2 * h + g + 6;
     });
     return;
@@ -339,7 +343,7 @@ function wurfliste(doc, spieler) {
     p.saetze.forEach((s, j) => {
       const o = y + 7.2 + j * (h + 0.65);
       text(doc, `Satz ${j + 1}`, RAND, o + 3.5, { size: 8.5, farbe: GRAU });
-      Array.from({ length: 30 }, (_, n) => kachel(doc, s?.w?.[n], lx(n), o, b, h, 8.5));
+      Array.from({ length: 30 }, (_, n) => kachel(doc, s, n, lx(n), o, b, h, 8.5));
       text(doc, s?.k ?? '–', w - RAND, o + 3.5, { size: 10, fett: true, align: 'right' });
     });
     doc.__y = y + hoch;
@@ -360,7 +364,7 @@ export async function spielPdf({ teams: roh, mannschaft, gegner, logo, wann, tag
   const logos = await Promise.all([bild('icons/icon-192.png'), logo ? bild(logo, true).catch(() => null) : null]);
   await pdf({ titel: art, unter: `${mannschaft ? `${mannschaft} ` : 'Nordrach '}gegen ${gegner}`, rechts: wann, datei: `${art}_${fuer.replace(/[^\wäöüÄÖÜß-]+/g, '_')}_${tag}.pdf`,
     paarung: { heim: `Nordrach ${mannschaft ?? ''}`.trim(), gast: gegner, logos, punkte: teams.every(t => t.punkte != null) ? teams.map(t => t.punkte) : null, holz, unten: d ? `${Math.abs(d)} Kegel ${d > 0 ? 'Vorsprung' : 'Rückstand'}` : 'Gleichstand' } }, doc => {
-    if (wer) { wurfliste(doc, leute); hinweis(doc, 'Dunkel ist eine Neun, rot umrandet ein Fehlwurf. Von den Anzeigetafeln gelesen.'); }
+    if (wer) { wurfliste(doc, leute); hinweis(doc, 'Dunkel ist eine Neun, rot umrandet ein Fehlwurf, grün unterstrichen ein geräumtes Bild. Von den Anzeigetafeln gelesen.'); }
     else { spielbericht(doc, teams); hinweis(doc, 'SP: Satzpunkte, MP: Mannschaftspunkte. Grün gewonnen, blau unentschieden. Von den Anzeigetafeln gelesen, maßgeblich ist der amtliche Spielbericht.'); }
   });
 }

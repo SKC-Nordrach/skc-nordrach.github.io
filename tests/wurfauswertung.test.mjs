@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { werte } from '../js/wurfauswertung.js';
+import { werte, raeumt } from '../js/wurfauswertung.js';
 
 const ALLE = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 // Baut einen Satz aus den Kegeln, die je Wurf fallen
@@ -26,4 +26,11 @@ test('Nicht gesehene Würfe zählen nicht als Fehlwurf', () => {
   const s = satz(volle); s[3] = { ...s[3], k: null, vor: null, steht: null };
   assert.equal(werte([s]).fehl, 0);
   assert.equal(werte([[], s]).kegel, 105);
+});
+
+test('Räumwurf: 7 und danach 2, nicht in den Vollen, nicht ohne Kegelbild', () => {
+  const s = satz([ALLE, ...volle.slice(1), [1, 2, 3, 5, 6, 8, 9], [4, 7], [1], [], ALLE]);
+  assert.deepEqual(s.filter(raeumt).map(w => [w.n, w.k]), [[17, 2], [20, 8]]);
+  assert.equal(raeumt({ n: 17, k: 2, steht: null }), false);
+  assert.equal(raeumt({ n: 17, k: 2 }), false);
 });
