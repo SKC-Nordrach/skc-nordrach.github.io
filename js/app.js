@@ -12,7 +12,7 @@ import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebniss
 import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=160';
 import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=160';
 import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=160';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=160';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielbericht, wurfliste, hinweis, platz, KASTEN } from './pdf.js?v=160';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1475,6 +1475,32 @@ async function spielWuerfe(spielId) {
   const offen = new Set(frei.map(f => f.profile_id)), l = dg.filter(d => d.profile_id && (d.profile_id === S.ich.id || S.ich.admin || offen.has(d.profile_id)));
   return `${l.length ? ab('Würfe ansehen', l.sort((a, b) => (b.profile_id === S.ich.id) - (a.profile_id === S.ich.id)).map(d => rz(d.profile_id === S.ich.id ? 'Deine Würfe' : esc(name(person(d.profile_id))), { sym: 'ziel', unter: `${d.wurf} Wurf, ${d.fw} Fehlwürfe`, rechts: `<b class="erg">${d.ges}</b>`, ziel: zu('training', { training: 'wuerfe', wer: d.profile_id, wurf: d.id }) })).join('')) : ''}${zuordnenHtml(dg)}`;
 }
+// Spielbericht und Wurfliste eines Heimspiels als PDF: der Streaming-PC meldet nach dem Spiel beide Mannschaften mit allen Würfen (Tabelle spiel_protokolle)
+async function spielPdf(s) {
+  S.protokoll = null;
+  if (!s?.heim) return '';
+  const { data } = await sb.from('spiel_protokolle').select('daten').eq('spiel_id', s.id).maybeSingle(), teams = data?.daten?.teams;
+  if (teams?.length !== 2) return '';
+  for (const p of teams.flatMap(t => t.spieler)) p.name = String(p.name ?? '').replace(/^([^,]+), *([^,]+)$/, '$2 $1');   // am PC „Nachname, Vorname“
+  S.protokoll = { s, teams };
+  const wahl = teams.map((t, i) => `<optgroup label="${i ? esc(s.gegner) : 'Nordrach'}"><option value="${i}">${i ? esc(s.gegner) : 'Nordrach'}, alle Spieler</option>${t.spieler.map((p, j) => `<option value="${i}-${j}">${esc(p.name || `Spieler ${j + 1}`)}</option>`).join('')}</optgroup>`).join('');
+  return ab('Spiel als PDF', `${rz('Spielbericht', { sym: 'laden', unter: 'Beide Mannschaften mit allen Sätzen', ziel: 'id="pdfSpiel"', pfeil: '' })}
+    <div class="polster wwahl"><label>Wurfliste von<select id="wlWer">${wahl}</select></label><button type="button" class="btn voll" id="pdfWuerfe" style="margin-top:12px">Wurfliste erstellen</button></div>`);
+}
+async function spielDruck(titel, wer, inhalt) {
+  const { s, teams } = S.protokoll, holz = teams.map(t => t.spieler.reduce((a, p) => a + p.saetze.reduce((b, x) => b + (x?.k ?? 0), 0), 0)), d = holz[0] - holz[1], logo = gegnerLogo(s.gegner);
+  await pdf({ titel, unter: `${MANNSCHAFTEN[s.mannschaft]} gegen ${s.gegner}`, rechts: `Spieltag ${s.spieltag}, ${tagText(s.anpfiff)}`, datei: `${titel}_${dateiName(wer || s.gegner)}_${berlinIso(s.anpfiff)}.pdf`,
+    paarung: { heim: `Nordrach ${MANNSCHAFTEN[s.mannschaft]}`, gast: s.gegner, logos: [await bild('icons/icon-192.png'), logo ? await bild(logo, true) : null], punkte: teams.map(t => t.punkte), holz, unten: d ? `${Math.abs(d)} Holz ${d > 0 ? 'Vorsprung' : 'Rückstand'}` : 'Gleichstand' } }, inhalt);
+}
+function bindeSpielPdf() {
+  if (!S.protokoll) return;
+  const { s, teams } = S.protokoll;
+  bindePdf('pdfSpiel', () => spielDruck('Spielbericht', '', doc => { spielbericht(doc, [{ ...teams[0], name: 'SKC Nordrach' }, { ...teams[1], name: s.gegner }]); hinweis(doc, 'Von den Anzeigetafeln gelesen. Maßgeblich ist der amtliche Spielbericht.'); }));
+  bindePdf('pdfWuerfe', () => {
+    const [i, j] = $('#wlWer').value.split('-').map(Number), leute = j == null ? teams[i].spieler : [teams[i].spieler[j]];
+    return spielDruck('Wurfliste', j == null ? (i ? s.gegner : 'Nordrach') : leute[0].name, doc => { wurfliste(doc, leute); hinweis(doc, 'Dunkel ist eine Neun, rot umrandet ein Fehlwurf. Von den Anzeigetafeln gelesen.'); });
+  });
+}
 // wer: Profil oder „offen“ für Durchgänge ohne Namen
 async function wuerfeVon(wer) {
   const q = sb.from('wurf_durchgaenge').select('*');
@@ -1512,6 +1538,7 @@ async function wurfSeite() {
     ${unten}`;
 }
 function bindeWuerfe() {
+  bindeSpielPdf();
   const ordne = async (id, profil, ok) => {
     const { error } = await sb.rpc('wurf_zuordnen', { durchgang: +id, profil });
     toast(error ? error.message : ok, !!error);
@@ -1918,7 +1945,7 @@ async function spiele() {
       ${bearbeiten ? ab(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, aufstellungEditor(s, leute, rueckMitStandard(rueckListe, s.anpfiff ? berlinIso(s.anpfiff) : null)), { klasse: 'polster' })
         : ticker(s) ? ab('Duelle', tick('duelle', s), { rechts: 'Holz', klasse: 'duelle' }) : ab('Aufstellung', leute.length ? `<ol class="aufst">${leute.map(mann).join('')}</ol>` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: leute.length ? 'letzte 3 Ergebnisse' : '' })}
       ${s.heim ? '' : ab('Mitfahren', mitfahrBlock(s, angS, mitS))}
-      ${s.heim && vorbei ? await spielWuerfe(s.id) : ''}
+      ${s.heim && vorbei ? await spielPdf(s) + await spielWuerfe(s.id) : ''}
       ${ab('', links)}
       ${statistik(s, leute)}
       ${s.heim ? '' : fahrerS.length && !sportleitung() ? ab('', rz(`Gefahren ${fahrerS.length === 1 ? 'ist' : 'sind'} ${esc(fahrerS.map(id => person(id)?.vorname ?? '?').join(', '))}`, { sym: 'auto' })) : ''}
@@ -2612,7 +2639,7 @@ async function berichtSeite(id) {
   const [b, erg] = await Promise.all([pruef(sb.from('spielberichte').select('*').eq('id', id).maybeSingle()), pruef(sb.from('ergebnisse').select('*').eq('bericht_id', id))]);
   const vomSpieltag = S.sub.berichtVon === 'spiele', zur = vomSpieltag ? ['Spiele', 'spiele', { aufst: 'spieltag', spiel: null }] : ['Ergebnisse', 'schnitt', { schnitt: 'ergebnisse', bericht: null }];
   if (!b) return zeigeFuer('schnitt', 'kasse')(`${seitenkopf('', ...zur)}<p class="ab leer">Diesen Spielbericht gibt es nicht mehr.</p>`);
-  const spiel = b.heim ? (await ladeSpiele()).spiele.find(s => s.heim && s.mannschaft === b.mannschaft && s.spieltag === b.spieltag && s.anpfiff && inSaison(s.anpfiff, saisonVon(b.datum))) : null, wuerfe = await spielWuerfe(spiel?.id);
+  const spiel = b.heim ? (await ladeSpiele()).spiele.find(s => s.heim && s.mannschaft === b.mannschaft && s.spieltag === b.spieltag && s.anpfiff && inSaison(s.anpfiff, saisonVon(b.datum))) : null, wuerfe = await spielPdf(spiel) + await spielWuerfe(spiel?.id);
   const ich = `${S.ich.nachname} ${S.ich.vorname}`.trim(), l = erg.slice().sort((x, y) => y.gewertet - x.gewertet || y.ges - x.ges), w = spielAusgang(b), heute = saisonVon(b.datum) === saisonVon();
   const wir = `<span class="ps"><img class="rund" src="icons/icon-192.png" alt="" width="60" height="60"><b>Nordrach<br>${MANNSCHAFTEN[b.mannschaft] ?? ''}</b></span>`, sie = `<span class="ps">${gegnerBild(b.gegner, 60) || '<i class="ohnebild"></i>'}<b>${wieder(b.gegner)}</b></span>`;
   const diff = b.holz_wir && b.holz_gegner ? b.holz_wir - b.holz_gegner : null, besteId = l.find(e => e.gewertet)?.id;
