@@ -1,5 +1,5 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=163';
+import { EINSTELLUNGEN } from './config.js?v=164';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
 export function saisonVon(datum) {
@@ -138,6 +138,13 @@ export function rundeVon(spiele) {
   return s => s.spieltag <= Math.ceil((max.get(s.mannschaft) || 18) / 2) ? 'hin' : 'rueck';
 }
 export const RUNDEN = { hin: 'Hinrunde', rueck: 'Rückrunde' };
+
+// Was von einem Betrag erledigt und was noch offen ist. haken = Zeile aus kasse_status mit dem Betrag vom Abhaken;
+// was danach dazukam, ist wieder offen. Ältere Haken ohne Betrag gelten für alles.
+export function kasseStand(summe, haken) {
+  const erledigt = !haken ? 0 : haken.betrag == null ? summe : Math.min(+haken.betrag, summe);
+  return { erledigt, offen: Math.round((summe - erledigt) * 100) / 100 };
+}
 
 // runde = 'hin' | 'rueck' | null (ganze Saison); spiele sollte die ganze Saison enthalten
 export function fahrgeld(spiele, fahrten, spielorte, runde = null) {

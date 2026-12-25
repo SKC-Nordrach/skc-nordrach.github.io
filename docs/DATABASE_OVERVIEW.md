@@ -119,7 +119,7 @@ Fast alle personenbezogenen Tabellen verweisen per Fremdschlüssel auf `profiles
 | `sicherung-woechentlich` | So 2:17 | Sicherung, 12 bleiben |
 | `protokolle-aufraeumen` | So 2:37 | Push-Log 90 Tage, Änderungen 12 Monate, Cron-Log 30 Tage |
 
-Laut Vorlage `03_cron.sql` steht das Cron-Geheimnis als Header im Klartext im Job-Befehl in der Datenbank [C]; die Job-Befehle wurden für diesen Bericht bewusst nicht ausgelesen. Lesbar ist `cron.job` nur für Datenbank-Administratoren, nicht über die App-API.
+Die Jobs rufen die Edge Functions über `cron_senden()` auf, der Schlüssel dafür liegt im Tresor (Vault) der Datenbank. Die Edge Functions prüfen ihn mit `cron_pruefen()`. Beide Funktionen sind für Mitglieder und Gäste gesperrt.
 
 ## Advisor-Hinweise (18.12.2026) [L]
 

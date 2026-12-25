@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   saisonVon, geldRegel, setzeRegeln, trainingstag, umfrageOffen, abfahrt,
-  schnittliste, rundeVon, fahrgeld, parseSpielplanCsv, verlauf, trainingsAuswertung, fleissigste, erinnerungStandard,
+  schnittliste, rundeVon, fahrgeld, kasseStand, parseSpielplanCsv, verlauf, trainingsAuswertung, fleissigste, erinnerungStandard,
 } from '../js/logic.js';
 import { naechstesDatum, jahreImVerein, anstehendeFeste } from '../js/feste.js';
 
@@ -201,4 +201,13 @@ test('Standard-Zeitpunkt der Erinnerung', () => {
   assert.equal(erinnerungStandard({ tag: '2027-03-01', einsatz: true }), '2027-02-28T18:00');           // Einsatz: Vorabend
   assert.equal(erinnerungStandard({ tag: '2027-03-29' }), '2027-03-26T18:00');                          // über die Zeitumstellung
   assert.equal(erinnerungStandard({ tag: '' }), null);
+});
+
+test('Kasse: nach dem Abhaken dazugekommene Beträge sind wieder offen', () => {
+  assert.deepEqual(kasseStand(24.3, undefined), { erledigt: 0, offen: 24.3 });
+  assert.deepEqual(kasseStand(24.3, { betrag: 24.3 }), { erledigt: 24.3, offen: 0 });
+  assert.deepEqual(kasseStand(0.1 + 0.2, { betrag: 0.3 }), { erledigt: 0.3, offen: 0 });   // Rundung zählt nicht als Rest
+  assert.deepEqual(kasseStand(30, { betrag: '24.30' }), { erledigt: 24.3, offen: 5.7 });
+  assert.deepEqual(kasseStand(20, { betrag: 24.3 }), { erledigt: 20, offen: 0 });            // Bericht nach dem Abhaken nach unten korrigiert
+  assert.deepEqual(kasseStand(20, { betrag: null }), { erledigt: 20, offen: 0 });            // ältere Haken ohne Betrag
 });

@@ -18,11 +18,11 @@ function berlin(d = new Date()) {
 }
 
 Deno.serve(async (req) => {
-  const geheim = Deno.env.get("CRON_SECRET");
-  if (!geheim || req.headers.get("x-cron-secret") !== geheim) return antwort({ fehler: "Falsches Cron-Geheimnis" }, 403);
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const geheim = req.headers.get("x-cron-secret");
+  if (!geheim || !(await admin.rpc("cron_pruefen", { schluessel: geheim })).data) return antwort({ fehler: "Falsches Cron-Geheimnis" }, 403);
   const body = await req.json().catch(() => ({}));
   const test = body.test === true;
-  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const r = await bearbeite(body, test, admin);
   // Letzten Lauf für den Admin-Tab merken (Tabelle automatik_lauf)
   if (!test) try {

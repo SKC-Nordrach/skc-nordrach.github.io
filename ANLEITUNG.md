@@ -55,13 +55,13 @@ Der öffentliche Schlüssel darf auf GitHub stehen. Die Rechte in der Datenbank 
 1. Links auf **Edge Functions**, dann **Deploy a new function** und **Via Editor**.
 2. Als Name genau `push` eingeben. Den Beispielcode löschen, den Inhalt von `supabase/functions/push/index.ts` einfügen und **Deploy** drücken.
 3. In den Details der Funktion die Option **„Verify JWT“ / „Enforce JWT verification“ ausschalten**. Die Funktion prüft selbst, wer sie aufruft.
-4. **Edge Functions → Secrets**: Die vier Werte aus `GEHEIM_Schluessel.txt` als Secrets anlegen: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (mit deiner E-Mail, z. B. `mailto:daniel@...`) und `CRON_SECRET`.
+4. **Edge Functions → Secrets**: Die drei Werte aus `GEHEIM_Schluessel.txt` als Secrets anlegen: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (mit deiner E-Mail, z. B. `mailto:daniel@...`). Der Schlüssel für die automatischen Nachrichten entsteht in der Datenbank (Migration `20261225_cron_schluessel.sql`) und muss nirgends eingetragen werden.
 
 ## 6. Sonntags-Push um 12 Uhr
 
 1. **Database → Extensions**: **pg_cron** und **pg_net** suchen und aktivieren.
-2. In `supabase/cron_jobs.sql` `<PROJEKT>` (der Teil vor `.supabase.co`) und `<CRON_SECRET>` (derselbe Wert wie das Secret `CRON_SECRET` aus Schritt 5) ersetzen.
-3. Die Datei im **SQL Editor** ausführen.
+2. Nur bei einem neuen Projekt: in `supabase/migrations/20261225_cron_schluessel.sql` die Adresse des Projekts anpassen und die Datei im **SQL Editor** ausführen.
+3. Danach `supabase/cron_jobs.sql` im **SQL Editor** ausführen.
 
 Die Umfrage selbst braucht keinen Zeitplan. Die App zeigt ab Sonntag 12 Uhr automatisch den nächsten Dienstag an. Der Cron-Job verschickt nur die Push-Nachricht.
 
@@ -135,7 +135,7 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Spielervergleich:** Unter Statistik → Mehr → „Vergleich“ stehen zwei Spieler nebeneinander (Spiele, Schnitt gesamt/Heim/Auswärts, Ø Volle, Ø Abräumen, Ø Fehlwürfe, bestes Spiel, Platz) mit Balken; der bessere Wert ist grün. Darunter: wie oft beide im selben Spiel gespielt haben und wer dabei mehr Holz hatte, und der Saisonschnitt beider über alle Jahre aus der Historie.
 
-**Bezahlt-Haken:** Bei Fehlwurf-Geld und Fahrgeld hakt der Vorstand ab, wer bezahlt hat bzw. wem ausgezahlt wurde. Oben stehen Erledigt und Offen. Die Listen aller Beträge und Haken sehen nur Amtsträger und Kassenprüfer; jedes andere Mitglied sieht unter Verein → „Mein Konto“ nur seine eigenen Beträge (auch in der Datenbank so abgesichert, Funktion `ist_kassensicht()`).
+**Bezahlt-Haken:** Bei Fehlwurf-Geld und Fahrgeld hakt der Vorstand ab, wer bezahlt hat bzw. wem ausgezahlt wurde. Oben stehen Erledigt und Offen. Beim Abhaken merkt sich die App den Betrag (v164). Kommt danach etwas dazu, zum Beispiel durch einen neuen Spielbericht, steht nur der Rest wieder offen. Ein weiterer Haken erledigt auch ihn. Die Listen aller Beträge und Haken sehen nur Amtsträger und Kassenprüfer; jedes andere Mitglied sieht unter Verein → „Mein Konto“ nur seine eigenen Beträge (auch in der Datenbank so abgesichert, Funktion `ist_kassensicht()`).
 
 **Datenschutzhinweise:** Die Seite `datenschutz.html` ist ohne Anmeldung erreichbar, verlinkt auf der Anmeldeseite, beim Erstellen eines Kontos und unter Verein → Anleitung und Datenschutz. Ändert sich, welche Daten die App verarbeitet oder wer sie sieht, muss die Seite mit angepasst werden (Stand-Datum oben). Ausgearbeitet und geprüft im Dokument „Datenschutzhinweis Vereins-App SKC Nordrach“ im Claude-Projekt.
 
