@@ -11,6 +11,7 @@
 //   aufgaben:   täglich 8 Uhr, an alle Amtsträger (Vorstandschaft) für offene Aufgaben (2 Tage vorher und am Fälligkeitstag)
 //   stau:       alle 15 Minuten; ab 60 Min. vor bis zur Abfahrt zu Auswärtsspielen Fahrzeit bei TomTom prüfen, ab 10 Min. mehr Push an die Aufgestellten; Ergebnis steht in der Tabelle verkehr (Anzeige auf der Seite des Spiels)
 //   termin_erinnerung: alle 15 Minuten; fällige Erinnerungen (erinnerung_am) an Termine ohne Antwort und einzeln an die Eingeteilten eines Arbeitseinsatzes
+//   wuerfe:     alle 2 Minuten, wenn etwas fällig ist; „Deine Würfe sind da“ nach dem Durchgang, Empfänger bestimmt wurf_nachrichten()
 //   spieltag:   täglich 7 Uhr, an die Aufgestellten der heutigen Spiele (Treffpunkt/Abfahrt, Wetter, Fahrzeit laut TomTom)
 //   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
@@ -322,6 +323,17 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           if (!(await reserviert("einsaetze", e))) continue;
           // jeder bekommt seine eigene Aufgabe, deshalb einzeln
           for (const p of leute) ergebnis.push({ einsatz: e.id, ...(await sende(`${tagText(e.datum)}: ${e.titel}`, text(p.aufgabe ?? ""), "./?tab=einsatz&sub=einsaetze", [p.profile_id])) });
+        }
+        return antwort({ ergebnis });
+      }
+      if (body.typ === "wuerfe") {
+        const { data: faellig, error } = await admin.rpc("wurf_nachrichten");
+        if (error) throw error;
+        const ergebnis = [];
+        for (const w of (faellig ?? []) as { an: string[]; ges: number | null; titel: string }[]) {
+          ergebnis.push(w.ges != null
+            ? await sende("🎳 Deine Würfe sind da", `${w.ges} Holz ${w.titel || "beim Heimspiel"}. Tippe hier und sieh dir jeden Wurf an.`, "./?tab=training&sub=wuerfe", w.an, "wuerfe")
+            : await sende("🎳 Würfe vom Training sind da", "Schon fertig? Tippe hier und wähle bei deinem Ergebnis „Das war ich“. Dann siehst du jeden Wurf.", "./?tab=training&sub=umfrage", w.an, "wuerfe"));
         }
         return antwort({ ergebnis });
       }
