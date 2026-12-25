@@ -68,6 +68,14 @@ select net.http_post(
   );
 $cron$);
 
+select cron.schedule('wurf-nachricht', '*/2 * * * *', $cron$
+select net.http_post(
+    url := 'https://<PROJEKT>.supabase.co/functions/v1/push',
+    headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','<CRON_SECRET>'),
+    body := jsonb_build_object('typ','wuerfe')
+  ) where exists (select 1 from public.wurf_faellig());
+$cron$);
+
 select cron.schedule('training-ergebnis', '0 7-21 * * *', $cron$
 select net.http_post(
     url := 'https://<PROJEKT>.supabase.co/functions/v1/training-erinnerung',
