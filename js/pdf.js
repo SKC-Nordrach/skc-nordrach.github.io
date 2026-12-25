@@ -262,11 +262,12 @@ const holzVon = p => summeVon(p.saetze, s => s?.k);
 function spielbericht(doc, teams) {
   const w = breite(doc), m = w / 2, n = teams[0].spieler.length, kopf = 7, summe = 32;
   const zh = Math.min(6, (hoehe(doc) - UNTEN - doc.__y - kopf - summe - n * 13.6) / n / 4);   // sechs Duelle füllen genau eine Seite
-  // Abstand der Spalten von der Mitte: Holz, Satzpunkt, Fehlwürfe, Abräumen, Volle
-  const X = [16, 31, 46, 63, 80], zahl = (t, i, s, y, o = {}) => text(doc, t, m + (s ? 1 : -1) * X[i], y, { size: 9.5, align: 'center', ...o });
-  const punkt = x => x == null ? '–' : komma(x), v = s => s?.v ?? null;
+  // In der Mitte die Satzpunkte, daneben im Abstand von der Mitte: Holz, Fehlwürfe, Abräumen, Volle
+  const X = [19, 37, 56, 76], zahl = (t, i, s, y, o = {}) => text(doc, t, m + (s ? 1 : -1) * X[i], y, { size: 9.5, align: 'center', ...o });
+  const mitte = (a, b, y, o = {}) => text(doc, a == null || b == null ? '–' : `${komma(a)} : ${komma(b)}`, m, y, { size: 9.5, align: 'center', ...o }), v = s => s?.v ?? null;
   flaeche(doc, HELL, 0, doc.__y - 5, w, kopf + 2.5);
-  [0, 1].forEach(s => ['Holz', 'Punkt', 'Fehl', 'Abräumen', 'Volle'].forEach((t, i) => zahl(t, i, s, doc.__y + 0.7, { size: 8.5, fett: true, farbe: GRAU })));
+  [0, 1].forEach(s => ['Holz', 'Fehl', 'Abräumen', 'Volle'].forEach((t, i) => zahl(t, i, s, doc.__y + 0.7, { size: 8.5, fett: true, farbe: GRAU })));
+  text(doc, 'Punkte', m, doc.__y + 0.7, { size: 8.5, fett: true, farbe: GRAU, align: 'center' });
   doc.__y += kopf - 2;
   for (let i = 0; i < n; i++) {
     const y = doc.__y, p = teams.map(t => t.spieler[i]), ges = p.map(holzVon);
@@ -277,20 +278,20 @@ function spielbericht(doc, teams) {
     });
     [0, 1, 2, 3].forEach(j => {
       const yy = y + 7.2 + (j + 0.5) * zh + 1.1;
-      text(doc, `Satz ${j + 1}`, m, yy, { size: 8.5, farbe: GRAU, align: 'center' });
-      const k = p.map(x => x.saetze[j]?.k);
+      const k = p.map(x => x.saetze[j]?.k), [a, b] = k.map(x => x ?? 0), leer = k.every(x => x == null);
+      mitte(leer ? null : a > b ? 1 : a === b ? 0.5 : 0, leer ? null : a < b ? 1 : a === b ? 0.5 : 0, yy);
       p.forEach((x, s) => {
         const e = x.saetze[j]; if (!e) { zahl('–', 0, s, yy, { farbe: GRAU }); return; }
-        const sieg = k[s] > (k[1 - s] ?? 0), gleich = k[s] === k[1 - s];
-        zahl(e.k, 0, s, yy, { fett: sieg, farbe: sieg ? NAVY : GRAU }); zahl(sieg ? 1 : gleich ? '0,5' : 0, 1, s, yy, { fett: sieg, farbe: sieg ? NAVY : GRAU });
-        [e.f, v(e) == null ? null : e.k - e.v, v(e)].forEach((z, i) => zahl(z ?? '–', i + 2, s, yy));
+        const sieg = k[s] > (k[1 - s] ?? 0);
+        zahl(e.k, 0, s, yy, { fett: sieg, farbe: sieg ? NAVY : GRAU });
+        [e.f, v(e) == null ? null : e.k - e.v, v(e)].forEach((z, i) => zahl(z ?? '–', i + 1, s, yy));
       });
     });
     const ys = y + 7.2 + 4 * zh + 3.7;
-    linie(doc, RAND, m - 9, ys - 3.4); linie(doc, m + 9, w - RAND, ys - 3.4);
+    linie(doc, RAND, w - RAND, ys - 3.4); mitte(p[0].sp, p[1].sp, ys + 0.4, { fett: true });
     p.forEach((x, s) => {
       const alle = x.saetze.filter(Boolean), volle = alle.some(e => e.v == null) ? null : summeVon(alle, e => e.v);
-      [ges[s], punkt(x.sp), summeVon(alle, e => e.f), volle == null ? '–' : ges[s] - volle, volle ?? '–'].forEach((z, i) => zahl(z, i, s, ys + 0.4, { fett: true }));
+      [ges[s], summeVon(alle, e => e.f), volle == null ? '–' : ges[s] - volle, volle ?? '–'].forEach((z, i) => zahl(z, i, s, ys + 0.4, { fett: true }));
       if (x.mp) { flaeche(doc, x.mp === 1 ? BLAU : GRAU, s ? w - RAND - 5.5 : RAND, ys - 2.8, x.mp === 1 ? 5.5 : 5.5, 4.4, 0.9); text(doc, komma(x.mp), s ? w - RAND - 2.75 : RAND + 2.75, ys + 0.35, { size: x.mp === 1 ? 9 : 7.5, fett: true, farbe: WEISS, align: 'center' }); }
     });
     doc.__y = ys + 2.7;
