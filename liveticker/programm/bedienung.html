@@ -284,6 +284,7 @@ function updates(){
   wirdNeu=U.laeuft?wirdNeu||Date.now():0;
   text('udt',U.laeuft?'Wird aktualisiert':'Update verfügbar');text('udf',U.laeuft?'Das Programm startet gleich von selbst neu.':n?f(n):'');text('udn',!U.laeuft&&n?n.neu:'');$('udb').hidden=U.laeuft;text('udh',U.laeuft?'Bitte das schwarze Fenster offen lassen.':ruhe);
   const d=$('ud'),auf=U.laeuft||U.melden&&!U.gesperrt&&!offen;if(auf&&!d.open)d.showModal();else if(!auf&&d.open)d.close();
+  const ort=$('training').hidden?$('tun').parentNode:$('wv').parentNode;if($('up').parentNode!==ort)ort.insertBefore($('up'),ort.firstElementChild.id=='tun'?ort.children[1]:ort.firstElementChild);   // an Trainingstagen steht der Hinweis im Reiter Training
   $('up').hidden=!n||!!U.gesperrt;text('upf',n?f(n):'');text('upn',n?n.neu:'');text('uph',ruhe);
   text('uei','Installiert: '+f(U.hier));text('uen',n?'Verfügbar: '+f(n):'');text('ueh',(n||U.zurueck)&&U.gesperrt||'');text('uet',U.text);
   $('uej').hidden=!n;$('uej').disabled=$('uez').disabled=!!U.gesperrt;$('uez').hidden=!U.zurueck;$('uez').title=U.zurueck?f(U.zurueck):'';
