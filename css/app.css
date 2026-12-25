@@ -197,6 +197,7 @@ details.mehr { position: absolute; top: 4px; right: 0; z-index: 2; } .karte > de
 .ps { display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; } .ps b { font-size: clamp(14px, 3.85vw, 15px); line-height: 1.25; overflow-wrap: anywhere; } .ohnebild { display: block; height: 60px; }
 .pm { text-align: center; } .pm b { display: block; font: 400 48px/1.1 var(--titel); } .pm small { display: block; font-size: 15px; font-weight: 500; line-height: 1.3; color: var(--aufnavy); }
 .pfakten { display: flex; gap: 6px; margin: 0 var(--rand); padding: 12px 0 16px; border-top: 1px solid var(--navylinie); text-align: center; } .pfakten span { flex: 1; } .pfakten b { display: block; font: 400 26px/1.15 var(--titel); } .pfakten small { display: block; font-size: 15px; font-weight: 500; line-height: 1.25; color: var(--aufnavy); } .pfakten s { opacity: .6; font-size: 20px; }
+.streamk { padding: 0 var(--rand) 16px; } .streamk .btn { width: 100%; background: #fff; color: #0a1f44; } .streamk .sym { color: #1546d8; }
 /* Liveticker der Heimspiele */
 .livem { display: inline-flex; align-items: center; gap: 7px; padding: 5px 9px; border-radius: 7px; background: #fff; color: #0a1f44; font-size: 15px; font-weight: 700; line-height: 1; }
 .livem:not(.aus)::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #2e7d32; } #inhalt .livem { background: var(--gruenbg); color: var(--gruen); } #inhalt .livem.aus { background: var(--stumm); color: var(--grau); }

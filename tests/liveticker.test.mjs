@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, satzText, duelleHtml } from '../js/liveticker.js';
+import { imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, satzText, duelleHtml } from '../js/liveticker.js';
 
 const JETZT = Date.parse('2027-01-09T13:35:00Z'), vor = min => new Date(JETZT - min * 6e4).toISOString();
 const paar = (z, h = {}, g = {}) => ({ z, h: { n: 'Muster', k: 402, w: 84, sp: 2, ...h }, g: { n: 'Kraus', k: 371, w: 83, sp: 0, ...g } });
@@ -9,6 +9,10 @@ const zeile = (extra = {}, min = 1) => ({ aktualisiert: vor(min), stand: { holz:
 test('Fenster: Heimspiele ab 3 Stunden vor bis 12 Stunden nach Beginn', () => {
   const s = (std, heim = true) => ({ heim, anpfiff: new Date(JETZT - std * 36e5).toISOString() });
   assert.deepEqual([s(-3.1), s(-2.9), s(11.9), s(12.1), s(1, false), { heim: true, anpfiff: null }].map(x => imFenster([x], JETZT).length), [0, 1, 1, 0, 0, 0]);
+});
+test('Livestream: Knopf von 30 Minuten vor bis 4 Stunden nach dem Anpfiff, nur bei Heimspielen', () => {
+  const s = (std, heim = true) => ({ heim, anpfiff: new Date(JETZT - std * 3600e3).toISOString() });
+  assert.deepEqual([s(-.6), s(-.4), s(3.9), s(4.1), s(1, false), { heim: true, anpfiff: null }].map(x => imStream(x, JETZT)), [false, true, true, false, false, false]);
 });
 test('Live, Zwischenstand, Endstand', () => {
   assert.equal(liesTicker(zeile(), JETZT).live, true);
