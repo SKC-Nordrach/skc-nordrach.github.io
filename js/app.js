@@ -1,18 +1,18 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=164';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=165';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=164';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=164';
-import { parseLigaTabelle } from './ligatabelle.js?v=164';
-import { parseLigaliste } from './ligaliste.js?v=164';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=164';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=165';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=165';
+import { parseLigaTabelle } from './ligatabelle.js?v=165';
+import { parseLigaliste } from './ligaliste.js?v=165';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=165';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=164';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=164';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=164';
-import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=164';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=164';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=164';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=165';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=165';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=165';
+import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=165';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=165';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=165';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -2122,19 +2122,20 @@ function tageText(tage) {
 
 // ----- Abwesenheiten: Urlaub o. Ä. als Zeitraum, sagt alle Spieltage darin automatisch ab -----
 function abwesenheitenKarte(abw, gruende = new Map()) {
+  const passiv = S.ich.rolle === 'passiv' && sportleitung();   // Passive mit Amt tragen nur für andere ein, sie sind selbst nie eingeplant
   const meine = abw.filter(a => a.profile_id === S.ich.id), andere = abw.filter(a => a.profile_id !== S.ich.id);
   const zeitraum = a => a.von === a.bis ? fDatum(a.von + 'T12:00:00Z') : `${fDatum(a.von + 'T12:00:00Z').replace(/\d{4}$/, '')} – ${fDatum(a.bis + 'T12:00:00Z')}`;
   const zeile = x => `<div class="rz"><span class="t"><b>${x.profile_id === S.ich.id ? 'Du' : nameP(x.profile_id)}</b><small>${zeitraum(x)}${gruende.get(x.id) ? `, ${esc(gruende.get(x.id))}` : ''}</small></span>
     ${x.profile_id === S.ich.id || sportleitung() ? `<button type="button" class="weg" data-abwweg="${x.id}" aria-label="Abwesenheit löschen">${symbol('kreuz')}</button>` : ''}</div>`;
   return `<form id="abwForm" class="karte"><h3>Zeitraum eintragen</h3>
-      <p class="klein">Für alle Spieltage in dieser Zeit bist du automatisch abgesagt. Löschen nimmt die Absagen wieder zurück.</p>
-      ${sportleitung() ? `<label>Wer<select name="pid">${personOptionen(S.ich.id, 'ich selbst', null, spielend())}</select></label>` : ''}
+      <p class="klein">Für alle Spieltage in dieser Zeit ${passiv ? 'ist die Person' : 'bist du'} automatisch abgesagt. Löschen nimmt die Absagen wieder zurück.</p>
+      ${sportleitung() ? `<label>Wer<select name="pid" ${passiv ? 'required' : ''}>${personOptionen(S.ich.id, passiv ? '– bitte wählen –' : 'ich selbst', null, spielend())}</select></label>` : ''}
       <div class="zwei"><label>Von<input type="date" name="von" required min="${heuteIso()}"></label><label>Bis<input type="date" name="bis" required min="${heuteIso()}"></label></div>
       <label>Grund (sehen nur Vorstände und Sportwarte)<input name="grund" required minlength="2" maxlength="60" placeholder="z. B. Urlaub, Arbeit, privat"></label>
       <p class="klein">Bitte keine Angaben zur Gesundheit.</p>
       <button class="btn voll">Eintragen</button></form>
-    ${ab('Deine Abwesenheiten', meine.map(zeile).join('') || '<p class="leerz">Du bist nicht abwesend.</p>')}
-    ${andere.length ? ab('Andere Mitglieder', andere.map(zeile).join('')) : ''}`;
+    ${passiv && !meine.length ? '' : ab('Deine Abwesenheiten', meine.map(zeile).join('') || '<p class="leerz">Du bist nicht abwesend.</p>')}
+    ${andere.length || passiv ? ab('Andere Mitglieder', andere.map(zeile).join('') || '<p class="leerz">Zurzeit ist niemand abwesend.</p>') : ''}`;
 }
 async function abwesenheitAnsicht(kopf, neu) {
   const [alleSpiele, auf, abw] = await Promise.all([
@@ -4142,7 +4143,7 @@ async function verein() {
     ${vorstand() ? ab('', rz('Vorstand', { sym: 'schild', unter: amt.length ? `${amt.length === 1 ? 'eine Sache' : `${amt.length} Dinge`} zu erledigen` : 'Eintragen, Kasse, Verwalten', ziel: zu('vorstand', { vorstand: null }) }))
       : kassenSicht() ? ab('', rz('Kasse', { sym: 'schild', unter: 'Fehlwurf-Geld und Fahrgeld, für Kassenprüfer', ziel: zu('kasse', { kasse: 'fwgeld' }) })) : ''}
     ${ab('Für dich', `${rz('Mein Konto', { sym: 'euro', unter: kriegst ? `du bekommst noch ${euro(kriegst)} Fahrgeld` : '', rechts: offen ? `<b class="wert du">${euro(offen)} offen</b>` : '', ziel: zu('kasse', { kasse: 'konto' }) })}
-      ${S.ich.rolle === 'passiv' ? '' : rz('Urlaub und Abwesenheit', { sym: 'sonne', ziel: zu('profil', { profil: 'abwesenheit' }) })}
+      ${S.ich.rolle === 'passiv' && !sportleitung() ? '' : rz('Urlaub und Abwesenheit', { sym: 'sonne', ziel: zu('profil', { profil: 'abwesenheit' }) })}
       ${rz('Einstellungen', { sym: 'regler', unter: 'Push, Schriftgröße, Kalender, meine Daten', ziel: zu('profil', { profil: 'einstellungen' }) })}`)}
     ${ab('Im Verein', `${rz('Mitglieder', { sym: 'leute', rechts: `<span class="wert still">${waehlbar().length}</span>`, ziel: zu('mitglieder', { mitglied: null }) })}
       ${rz('Material', { sym: 'kiste', ziel: zu('profil', { profil: 'material' }) })}
