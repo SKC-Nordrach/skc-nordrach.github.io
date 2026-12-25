@@ -58,7 +58,7 @@ Es gibt keinen eigenen Server. Geschäftslogik liegt verteilt auf:
 2. Datenbank (RLS-Policies, Trigger, SECURITY-DEFINER-Funktionen): Rechte, Plätze pro Trainingszeit, Absage nur mit Grund, Mitfahrplätze, Protokolle, Sicherungen.
 3. Edge Functions: Push-Versand und alle zeitgesteuerten Nachrichten, Kalender-Abo (iCal), Passwort-Reset durch den Admin.
 
-Folge: Beträge (Fehlwurf-Geld, Fahrgeld) sind nur im Browser berechnet. Der Bezahlt-Haken (`kasse_status`) speichert nur „erledigt“ je Name und Saison, keinen Betrag. Ändert sich nachträglich ein Spielbericht oder ein km-Wert, ändert sich der angezeigte Betrag auch für bereits abgehakte Personen [C].
+Folge: Beträge (Fehlwurf-Geld, Fahrgeld) sind nur im Browser berechnet. Der Bezahlt-Haken (`kasse_status`) speichert seit v164 den Betrag beim Abhaken. Ändert sich nachträglich ein Spielbericht oder ein km-Wert, zeigt die App den dazugekommenen Teil als offen (`kasseStand` in `js/logic.js`). Haken ohne Betrag gelten für alles.
 
 ## Datenfluss Spielbericht
 

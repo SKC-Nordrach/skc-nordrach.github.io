@@ -146,7 +146,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
       if (!MANUELL.includes(body.typ)) return antwort({ fehler: "Diese Art kann nicht manuell ausgelöst werden" }, 400);
     }
     if (cron || manuell) {
-      if (cron && cron !== Deno.env.get("CRON_SECRET")) return antwort({ fehler: "Falsches Cron-Geheimnis" }, 403);
+      if (cron && !(await admin.rpc("cron_pruefen", { schluessel: cron })).data) return antwort({ fehler: "Falsches Cron-Geheimnis" }, 403);
       const b = berlin();
 
       if (body.typ === "training") {

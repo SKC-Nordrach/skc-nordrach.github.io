@@ -41,7 +41,7 @@ Fahrgeld: Testfall 8 Auswärtsfahrten (Spieltage 1, 2, 3, 4, 5, 9, 10, 18) à 25
 
 Auffälligkeiten:
 1. Hin-/Rückrunde wird aus dem höchsten Spieltag im importierten Spielplan berechnet (`rundeVon`). Ist der Spielplan einer Mannschaft unvollständig (z. B. nur Hinrunde importiert), verschiebt sich die Grenze; Testfall: nur Spieltage 1–9 vorhanden → Spieltag 6 wird als Rückrunde gewertet [T]. Aktuell sind alle Spielpläne vollständig (max. Spieltag 18 je Mannschaft) [L].
-2. Beträge werden bei jedem Aufruf neu berechnet; der Bezahlt-Haken speichert keinen Betrag. Nachträgliche Änderungen (Spielbericht, km eines Spielorts, Admin-Regel) verändern bereits abgehakte Beträge ohne Hinweis [C].
+2. Beträge werden bei jedem Aufruf neu berechnet; der Bezahlt-Haken speichert seit v164 den Betrag, was danach dazukommt, ist wieder offen.
 3. Der Admin kann die Geldregeln in der App ändern; wird dort eine Liste ohne frühere Saison gespeichert, gilt für frühere Saisons die erste vorhandene Regel (`geldRegel`, Rückfall `GELD[0]`) [C].
 4. Abfahrt = Anpfiff − 60 min − Fahrtzeit, abgerundet auf 15 min; gleiche Formel in App, Push und Kalender (dreifach implementiert) [C].
 

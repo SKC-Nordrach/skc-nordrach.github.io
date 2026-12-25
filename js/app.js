@@ -1,18 +1,18 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=163';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=164';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=163';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=163';
-import { parseLigaTabelle } from './ligatabelle.js?v=163';
-import { parseLigaliste } from './ligaliste.js?v=163';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=163';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=164';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=164';
+import { parseLigaTabelle } from './ligatabelle.js?v=164';
+import { parseLigaliste } from './ligaliste.js?v=164';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=164';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=163';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=163';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=163';
-import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=163';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=163';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=163';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=164';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=164';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=164';
+import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=164';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=164';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=164';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -244,7 +244,7 @@ function rueckMitStandard(liste, tag = null) {
   for (const m of spielend()) if (!r.has(m.id) && standardZusage(m)) r.set(m.id, 'ja');
   return r;
 }
-// Aufstellung, Fahrer und Spielberichte in einem Schritt speichern (Datenbank-Funktion): entweder ganz oder gar nicht, der alte Stand bleibt sonst
+// Aufstellung, Fahrer, Spielberichte, Schnittlisten und Arbeitseinsätze in einem Schritt speichern (Datenbank-Funktion): entweder ganz oder gar nicht, der alte Stand bleibt sonst
 async function inEinemSchritt(name_, werte, tabelle, was) {
   const { error } = await sb.rpc(name_, werte);
   if (error) { toast(/fetch|network|load failed/i.test(error.message) ? `Kein Netz: ${was} nicht gespeichert. Der bisherige Stand bleibt, bitte nochmal speichern.` : error.message, true); return false; }
@@ -331,7 +331,10 @@ function bindePdf(id, erstellen) {
   };
 }
 // Spalte „Bezahlt“ in den Kassenlisten: Datum des Hakens, sonst ein Kästchen zum Abhaken auf Papier
-const kassenHaken = (status, wer) => status.has(wer) ? new Date(status.get(wer)).toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit', year: 'numeric' }) : KASTEN;
+const kassenHaken = (status, wer, summe) => {
+  const k = status.get(wer), { offen } = kasseStand(summe, k);
+  return !k ? KASTEN : offen ? `Rest ${euro(offen)}` : new Date(k.erledigt_am).toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit', year: 'numeric' });
+};
 const pdfZahl = x => Number(x).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const APP_LINK = 'https://skc-nordrach.github.io/';
 const TEILEN_TEXT = `Die App vom ${VEREIN}: Aufstellung, Schnittliste, Training und News.`;
@@ -2542,26 +2545,26 @@ async function schnitt() {
     const status = await ladeKasse(sw.saison, 'fehlwurf');
     const zeilen = liste.zeilen.map(r => ({ name: r.name, fw: r.fw_euro, wechsel: r.fw_wechsel_euro, summe: r.fw_euro + r.fw_wechsel_euro }))
       .filter(r => r.summe > 0).sort((a, b) => b.summe - a.summe);
-    const offenN = zeilen.filter(r => !status.has(r.name)).length;
+    const offene = zeilen.map(r => ({ ...r, offen: kasseStand(r.summe, status.get(r.name)).offen })).filter(r => r.offen);
     zeigeFuer('schnitt', 'kasse')(kopfS + (zeilen.length ? `${kasseSumme(zeilen, status, sw.saison, `${zeilen.length} ${zeilen.length === 1 ? 'Mitglied' : 'Mitglieder'}, ${euro(geldRegel(sw.saison).fehlwurf)} je Fehlwurf, auch bei Auswechslungen. Bezahlt wird bei der Generalversammlung.`,
-        `${vorstand() && offenN ? '<button type="button" class="btn" id="fwErinnern">Alle erinnern</button>' : ''}<button type="button" class="btn zweit" id="pdfFw">Als PDF</button>`)}
+        `${vorstand() && offene.length ? '<button type="button" class="btn" id="fwErinnern">Alle erinnern</button>' : ''}<button type="button" class="btn zweit" id="pdfFw">Als PDF</button>`)}
       ${ab(vorstand() ? 'Wer hat bezahlt?' : 'Beträge', zeilen.map(r => kasseZeile('fehlwurf', r.name, r.summe, status, r.wechsel ? `davon ${euro(r.wechsel)} bei Auswechslung` : '')).join(''))}`
       : '<p class="ab leer">Noch keine Fehlwürfe in dieser Saison.</p>'));
     $('#fwErinnern')?.addEventListener('click', async () => {
-      const offen = zeilen.filter(r => !status.has(r.name)).map(r => ({ ...r, p: S.mitglieder.find(m => m.konto && m.freigegeben && `${m.nachname} ${m.vorname}`.trim() === r.name) }));
+      const offen = offene.map(r => ({ ...r, p: S.mitglieder.find(m => m.konto && m.freigegeben && `${m.nachname} ${m.vorname}`.trim() === r.name) }));
       const mit = offen.filter(r => r.p), ohne = offen.filter(r => !r.p);
       if (!mit.length) return toast('Niemand mit offenem Betrag hat ein Konto in der App.', true);
       if (!confirm(`${mit.length} ${mit.length === 1 ? 'Mitglied bekommt' : 'Mitglieder bekommen'} eine Push-Nachricht mit ihrem offenen Betrag (jeder sieht nur seinen eigenen).${ohne.length ? `\n\nOhne Konto, bitte persönlich ansprechen: ${ohne.map(r => r.name).join(', ')}` : ''}\n\nJetzt senden?`)) return;
       const knopf = $('#fwErinnern'); knopf.disabled = true; knopf.textContent = 'Wird gesendet …';
-      for (const r of mit) await sendePush(`💶 Fehlwurf-Geld ${sw.saison}`, `Bei dir sind noch ${euro(r.summe)} offen. Bitte ${S.mitglieder.find(m => m.amt === 'kassierer')?.geschlecht === 'w' ? 'bei der Kassiererin' : 'beim Kassierer'} bezahlen. Danke!`, '?tab=kasse&sub=konto', [r.p.id], null, 'fehlwurf');
+      for (const r of mit) await sendePush(`💶 Fehlwurf-Geld ${sw.saison}`, `Bei dir sind noch ${euro(r.offen)} offen. Bitte ${S.mitglieder.find(m => m.amt === 'kassierer')?.geschlecht === 'w' ? 'bei der Kassiererin' : 'beim Kassierer'} bezahlen. Danke!`, '?tab=kasse&sub=konto', [r.p.id], null, 'fehlwurf');
       knopf.textContent = 'Erinnerung gesendet';
       toast(`Erinnerung an ${mit.length} gesendet`);
     });
     bindePdf('pdfFw', () => pdf({ titel: 'Fehlwurf-Geld', unter: saisonZeile(sw.saison), rechts: `nach Spieltag ${letzter || '–'}`, datei: `Fehlwurf-Geld_${sw.saison.replace('/', '-')}_${dateiDatum()}.pdf` }, doc => {
-      const summe = l => l.reduce((a, z) => a + z.summe, 0), ges = summe(zeilen), bez = summe(zeilen.filter(z => status.has(z.name)));
+      const summe = l => l.reduce((a, z) => a + z.summe, 0), ges = summe(zeilen), bez = kasseErledigt(zeilen, status);
       kennzahlen(doc, [[euro(ges), 'zusammen'], [euro(bez), 'bezahlt'], [euro(ges - bez), 'noch offen']]);
       tabelle(doc, { spalten: [{ kopf: 'Name', fett: true }, { kopf: 'Gewertete Spiele', breite: 34, rechts: true }, { kopf: 'Auswechslungen', breite: 34, rechts: true }, { kopf: 'Betrag', breite: 28, rechts: true, fett: true }, { kopf: 'Bezahlt', breite: 32, rechts: true }],
-        zeilen: zeilen.map(z => [schoenerName(z.name), euro(z.fw), z.wechsel ? euro(z.wechsel) : '–', euro(z.summe), kassenHaken(status, z.name)]),
+        zeilen: zeilen.map(z => [schoenerName(z.name), euro(z.fw), z.wechsel ? euro(z.wechsel) : '–', euro(z.summe), kassenHaken(status, z.name, z.summe)]),
         fuss: ['Zusammen', euro(zeilen.reduce((a, z) => a + z.fw, 0)), euro(zeilen.reduce((a, z) => a + z.wechsel, 0)), euro(ges), ''],
         hinweis: `${euro(geldRegel(sw.saison).fehlwurf)} je Fehlwurf, auch bei Auswechslungen. Bezahlt wird bei der Generalversammlung am Saisonende.` });
     }));
@@ -2804,24 +2807,27 @@ async function tippAnsicht(kopf, saison) {
 // ----- Bezahlt-Haken -----
 async function ladeKasse(saison, art) {
   const l = await pruef(sb.from('kasse_status').select('*').eq('saison', saison).eq('art', art));
-  return new Map(l.map(x => [x.name, x.erledigt_am]));
+  return new Map(l.map(x => [x.name, x]));
 }
+const kasseErledigt = (zeilen, status) => zeilen.reduce((x, r) => x + kasseStand(r.summe, status.get(r.name)).erledigt, 0);
+const kasseAm = k => new Date(k.erledigt_am).toLocaleDateString('de-DE');
 // Großer offener Betrag, Erklärung und Knöpfe
 function kasseSumme(zeilen, status, saison, text, knoepfe) {
-  const ges = zeilen.reduce((x, r) => x + r.summe, 0), bezahlt = zeilen.filter(r => status.has(r.name)).reduce((x, r) => x + r.summe, 0);
+  const ges = zeilen.reduce((x, r) => x + r.summe, 0), bezahlt = kasseErledigt(zeilen, status);
   return `<section class="ab summe"><p>Noch offen in der Saison ${saison.replace('/20', '/')}</p><b class="gross">${euro(ges - bezahlt)}</b><p>${bezahlt ? `${euro(bezahlt)} von ${euro(ges)} sind erledigt. ` : ''}${text}</p>
     <div class="zweik">${knoepfe}</div></section>`;
 }
 // Eine Person mit Betrag; Amtsträger mit Verwaltungsrechten haken ab, Kassenprüfer sehen nur den Stand
 function kasseZeile(art, nm, betrag, status, unter = '') {
-  const am = status.get(nm), klein = [unter, am ? `erledigt am ${new Date(am).toLocaleDateString('de-DE')}` : ''].filter(Boolean).join(', ');
-  return `<label class="rz kz ${am ? 'erledigt' : ''}">${vorstand() ? `<input type="checkbox" class="haken" data-art="${art}" data-name="${esc(nm)}" ${am ? 'checked' : ''}>` : am ? symbol('haken', 'l g') : '<span class="l"></span>'}
-    <span class="t"><b>${esc(schoenerName(nm))}</b>${klein ? `<small>${klein}</small>` : ''}</span><b class="wert">${euro(betrag)}</b></label>`;
+  const k = status.get(nm), { erledigt, offen } = kasseStand(betrag, k), fertig = k && !offen;
+  const klein = [unter, fertig ? `erledigt am ${kasseAm(k)}` : k ? `${euro(erledigt)} von ${euro(betrag)} erledigt am ${kasseAm(k)}, der Rest kam danach dazu` : ''].filter(Boolean).join(', ');
+  return `<label class="rz kz ${fertig ? 'erledigt' : ''}">${vorstand() ? `<input type="checkbox" class="haken" data-art="${art}" data-name="${esc(nm)}" data-betrag="${betrag}" ${fertig ? 'checked' : ''}>` : fertig ? symbol('haken', 'l g') : '<span class="l"></span>'}
+    <span class="t"><b>${esc(schoenerName(nm))}</b>${klein ? `<small>${klein}</small>` : ''}</span><b class="wert">${euro(k && offen ? offen : betrag)}</b></label>`;
 }
 function bindeKasse(saison) {
   document.querySelectorAll('input.haken').forEach(h => h.onchange = async () => {
     const z = { saison, art: h.dataset.art, name: h.dataset.name };
-    if (h.checked) await pruef(sb.from('kasse_status').upsert({ ...z, erledigt_am: new Date().toISOString() }));
+    if (h.checked) await pruef(sb.from('kasse_status').upsert({ ...z, betrag: Math.round(h.dataset.betrag * 100) / 100, erledigt_am: new Date().toISOString() }));
     else await pruef(sb.from('kasse_status').delete().eq('saison', saison).eq('art', z.art).eq('name', z.name));
     schnitt();
   });
@@ -3190,10 +3196,10 @@ async function fahrgeldAnsicht(kopf, saison) {
       : `<p class="ab leer">In der ${RUNDEN[runde]} sind noch keine Fahrten eingetragen.</p>`}`);
   document.querySelectorAll('[data-fgrunde]').forEach(b => b.onclick = () => { S.sub.fgRunde = b.dataset.fgrunde; schnitt(); });
   bindePdf('pdfFahrgeld', () => pdf({ titel: `Fahrgeld ${RUNDEN[runde]}`, unter: saisonZeile(saison), rechts: spieltagSpanne(fahrtenListe.map(f => f.s.spieltag)), datei: `Fahrgeld_${RUNDEN[runde]}_${saison.replace('/', '-')}_${dateiDatum()}.pdf` }, doc => {
-    const summe = l => l.reduce((a, z) => a + z.euro, 0), ges = summe(zeilen), bez = summe(zeilen.filter(z => status.has(z.name)));
+    const summe = l => l.reduce((a, z) => a + z.euro, 0), ges = summe(zeilen), bez = kasseErledigt(zeilen, status);
     kennzahlen(doc, [[euro(ges), 'zusammen'], [euro(bez), 'ausgezahlt'], [euro(ges - bez), 'noch offen']]);
     tabelle(doc, { titel: 'Auszahlung je Fahrer', spalten: [{ kopf: 'Fahrer', fett: true }, { kopf: 'Fahrten', breite: 22, rechts: true }, { kopf: 'Kilometer', breite: 32, rechts: true }, { kopf: 'Betrag', breite: 32, rechts: true, fett: true }, { kopf: 'Ausgezahlt', breite: 36, rechts: true }],
-      zeilen: zeilen.map(z => [schoenerName(z.name), z.fahrten, pdfZahl(z.km), euro(z.euro), kassenHaken(status, z.name)]),
+      zeilen: zeilen.map(z => [schoenerName(z.name), z.fahrten, pdfZahl(z.km), euro(z.euro), kassenHaken(status, z.name, z.summe)]),
       fuss: ['Zusammen', zeilen.reduce((a, z) => a + z.fahrten, 0), pdfZahl(zeilen.reduce((a, z) => a + z.km, 0)), euro(ges), ''],
       hinweis: `${euro(geldRegel(saison).km)} je Kilometer für jeden Fahrer, hin und zurück ab Hansjakob-Halle. In der Saison ${saison.replace('/20', '/')} zählt das Fahrgeld ab Spieltag ${geldRegel(saison).abSpieltag}. Ausgezahlt wird nach der ${RUNDEN[runde]}.` });
     // Ein Spiel je Zeile, mehrere Fahrer stehen zusammen
@@ -3280,18 +3286,14 @@ async function pdfsVerarbeiten(dateien) {
         if (!r.saison || !r.spieler.length) throw new Error('keine Einzelschnittliste erkannt');
         if (r.liga) {
           // Liga-Schnittliste: Grundlage der Taktik
-          await pruef(sb.from('liga_spieler').delete().eq('saison', r.saison).eq('liga', r.liga));
-          await pruef(sb.from('liga_spieler').insert(r.spieler.map(p => ({ saison: r.saison, liga: r.liga, ...p, stand: new Date().toISOString() }))));
+          if (!(await inEinemSchritt('schnittliste_speichern', { saison_: r.saison, liga_: r.liga, spieler: r.spieler }, 'liga_spieler', 'Schnittliste'))) continue;
           meldungen.push(`Liga-Schnittliste ${r.liga}: ${r.spieler.length} Spieler (Taktik)`);
           ziel ??= 'taktik';
         } else {
           // Vereins-Schnittliste: frühere Saison für die Historie
           const eigene = r.spieler.filter(p => istWir(p.club));
           if (!eigene.length) throw new Error('keine Spieler unseres Vereins gefunden');
-          await pruef(sb.from('vereins_historie').delete().eq('saison', r.saison));
-          await pruef(sb.from('vereins_historie').insert(eigene.map(p => ({ saison: r.saison, name: p.name, platz: p.platz,
-            sp: p.sp, schnitt: p.schnitt, min: p.min, max: p.max, h_sp: p.h_sp, h_schnitt: p.h_schnitt, h_min: p.h_min, h_max: p.h_max,
-            a_sp: p.a_sp, a_schnitt: p.a_schnitt, a_min: p.a_min, a_max: p.a_max }))));
+          if (!(await inEinemSchritt('schnittliste_speichern', { saison_: r.saison, spieler: eigene }, 'vereins_historie', 'Schnittliste'))) continue;
           meldungen.push(`Vereins-Schnittliste ${r.saison}: ${eigene.length} Spieler (Historie)`);
           S.sub.histSaison = r.saison; S.sub.hist = 'saison'; ziel ??= 'historie';
         }
@@ -3722,17 +3724,11 @@ async function einsatz() {
     const erinnerung_am = erinnerungAus(form, eStd(), new Date(`${d.datum}T${d.von || '23:59'}`), liste.find(x => x.id === d.id));
     if (erinnerung_am === undefined) return;
     const row = { titel: d.titel, datum: d.datum, von: d.von, bis: d.bis, ort: d.ort, beschreibung: d.beschreibung, erinnerung_am };
-    let id = d.id;
-    if (id) await pruef(sb.from('einsaetze').update(row).eq('id', id));
-    else id = (await pruef(sb.from('einsaetze').insert(row).select()))[0].id;
-    const vorher = pers.filter(p => p.einsatz_id === id).map(p => p.profile_id);
-    await pruef(sb.from('einsatz_personen').delete().eq('einsatz_id', id));
-    if (helfer.length) await pruef(sb.from('einsatz_personen').insert(helfer.map(h => ({ einsatz_id: id, ...h }))));
-    if (d.vorlage) {
-      const vn = d.vorlageName.trim() || d.titel;
-      await pruef(sb.from('einsatz_vorlagen').upsert({ name: vn, titel: d.titel, von: d.von, bis: d.bis, ort: d.ort, beschreibung: d.beschreibung, personen: helfer }, { onConflict: 'name' }));
-      toast(`Gespeichert, Vorlage „${vn}“ angelegt`);
-    } else toast('Gespeichert');
+    const vorher = pers.filter(p => p.einsatz_id === d.id).map(p => p.profile_id), vn = d.vorlage ? d.vorlageName.trim() || d.titel : '';
+    // Vorlage zuerst: klappt der Einsatz danach nicht, legt ein zweiter Versuch nichts doppelt an
+    if (vn) await pruef(sb.from('einsatz_vorlagen').upsert({ name: vn, titel: d.titel, von: d.von, bis: d.bis, ort: d.ort, beschreibung: d.beschreibung, personen: helfer }, { onConflict: 'name' }));
+    if (!(await inEinemSchritt('einsatz_speichern', { einsatz: { ...row, id: d.id }, helfer }, 'einsaetze', 'Arbeitseinsatz'))) return;
+    toast(vn ? `Gespeichert, Vorlage „${vn}“ angelegt` : 'Gespeichert');
     const neu = helfer.map(h => h.profile_id).filter(p => p && !vorher.includes(p));
     if (push && neu.length) await sendePush('Arbeitseinsatz: ' + d.titel, `Du bist eingeteilt am ${fDatum(d.datum + 'T12:00:00Z')}${d.von ? ' ab ' + d.von.slice(0, 5) + ' Uhr' : ''}.`, '?tab=einsatz&sub=einsaetze', neu, null, 'arbeitseinsatz');
     S.sub.einsatzForm = null; S.sub.einsatzZeilen = 0; einsatz();
@@ -3759,17 +3755,18 @@ async function meinKonto() {
     const fw = z ? z.fw_euro + z.fw_wechsel_euro : 0;
     const fwAnzahl = erg.reduce((a, e) => a + e.fw, 0);
     const spS = daten.spiele.filter(x => inSaison(x.anpfiff, saison));
-    const fgR = Object.keys(RUNDEN).map(r => ({ r, fg: fahrgeld(spS, meineFahrten, daten.orte, r).get(S.ich.id), ok: erledigt(saison, `fahrgeld_${r}`) })).filter(x => x.fg);
-    return { saison, fw, fwAnzahl, fgR, fwOk: erledigt(saison, 'fehlwurf') };
+    const fgR = Object.keys(RUNDEN).map(r => ({ r, fg: fahrgeld(spS, meineFahrten, daten.orte, r).get(S.ich.id), ok: erledigt(saison, `fahrgeld_${r}`) })).filter(x => x.fg).map(x => ({ ...x, offen: kasseStand(x.fg.euro, x.ok).offen }));
+    const fwOk = erledigt(saison, 'fehlwurf');
+    return { saison, fw, fwAnzahl, fgR, fwOk, fwOffen: kasseStand(fw, fwOk).offen };
   }).filter(z => z.fw > 0 || z.fgR.length);
 }
 async function meinKontoHtml() {
-  const zeilen = await meinKonto(), offen = zeilen.reduce((x, z) => x + (z.fwOk ? 0 : z.fw), 0), kriegst = zeilen.flatMap(z => z.fgR).reduce((x, r) => x + (r.ok ? 0 : r.fg.euro), 0);
-  const status = (ok, text) => ok ? `erledigt am ${new Date(ok.erledigt_am).toLocaleDateString('de-DE')}` : text;
-  const zeile = (titel, unter, betrag, ok) => rz(titel, { unter, rechts: `<b class="wert ${ok ? 'grau' : ''}">${euro(betrag)}</b>` });
+  const zeilen = await meinKonto(), offen = zeilen.reduce((x, z) => x + z.fwOffen, 0), kriegst = zeilen.flatMap(z => z.fgR).reduce((x, r) => x + r.offen, 0);
+  const status = (ok, offen, text) => !ok ? text : `${offen ? `bis auf ${euro(offen)} ` : ''}erledigt am ${kasseAm(ok)}`;
+  const zeile = (titel, unter, betrag, fertig) => rz(titel, { unter, rechts: `<b class="wert ${fertig ? 'grau' : ''}">${euro(betrag)}</b>` });
   return `${zeilen.length ? `<section class="ab summe"><p>${offen ? 'Du zahlst noch' : kriegst ? 'Du bekommst noch' : 'Alles erledigt'}</p><b class="gross">${euro(offen || kriegst)}</b>${offen && kriegst ? `<p>und bekommst noch ${euro(kriegst)} Fahrgeld.</p>` : ''}</section>` : ''}
-    ${zeilen.map(z => ab(`Saison ${z.saison.replace('/20', '/')}`, `${z.fw > 0 ? zeile('Fehlwurf-Geld', `${z.fwAnzahl} Fehlwürfe zu ${euro(geldRegel(z.saison).fehlwurf)}, ${status(z.fwOk, 'noch offen')}`, z.fw, z.fwOk) : ''}
-      ${z.fgR.map(({ r, fg, ok }) => zeile(`Fahrgeld ${RUNDEN[r]}`, `${fg.fahrten} ${fg.fahrten === 1 ? 'Fahrt' : 'Fahrten'}, ${n2(fg.km)} km, ${status(ok, 'bekommst du noch')}`, fg.euro, ok)).join('')}`)).join('') || '<p class="ab leer">Noch kein Fehlwurf-Geld und kein Fahrgeld.</p>'}
+    ${zeilen.map(z => ab(`Saison ${z.saison.replace('/20', '/')}`, `${z.fw > 0 ? zeile('Fehlwurf-Geld', `${z.fwAnzahl} Fehlwürfe zu ${euro(geldRegel(z.saison).fehlwurf)}, ${status(z.fwOk, z.fwOffen, 'noch offen')}`, z.fw, !z.fwOffen) : ''}
+      ${z.fgR.map(({ r, fg, ok, offen }) => zeile(`Fahrgeld ${RUNDEN[r]}`, `${fg.fahrten} ${fg.fahrten === 1 ? 'Fahrt' : 'Fahrten'}, ${n2(fg.km)} km, ${status(ok, offen, 'bekommst du noch')}`, fg.euro, !offen)).join('')}`)).join('') || '<p class="ab leer">Noch kein Fehlwurf-Geld und kein Fahrgeld.</p>'}
     <p class="ab fussz">Fehlwurf-Geld zahlst du am Saisonende bei der Generalversammlung. Fahrgeld bekommst du nach der Hinrunde und nach der Rückrunde. Den Haken setzt der Vorstand.${kassenSicht() ? '' : ' Deine Beträge sehen nur du und die Amtsträger.'}</p>`;
 }
 
@@ -4133,7 +4130,7 @@ async function verein() {
     pruef(sb.from('einsatz_personen').select('einsatz_id').eq('profile_id', S.ich.id)),
     meinKonto().catch(() => []), ladeSpiele(), vorstand() ? vorstandAufgaben() : [],
   ]);
-  const jetzt = Date.now(), offen = konto.reduce((x, z) => x + (z.fwOk ? 0 : z.fw), 0), kriegst = konto.flatMap(z => z.fgR).reduce((x, r) => x + (r.ok ? 0 : r.fg.euro), 0);
+  const jetzt = Date.now(), offen = konto.reduce((x, z) => x + z.fwOffen, 0), kriegst = konto.flatMap(z => z.fgR).reduce((x, r) => x + r.offen, 0);
   const naechste = [...termine.filter(t => terminEnde(t) > jetzt).map(t => {
       const m = antworten.find(x => x.termin_id === t.id), frist = !t.zusage_bis || new Date(t.zusage_bis + 'T23:59:59') > jetzt;
       return { d: new Date(t.beginn), html: rz(esc(t.titel), { links: datumLinks(new Date(t.beginn)), unter: `${wochentag(t.beginn)}, ${fZeit(t.beginn)} Uhr${m ? { ja: ', du kommst', nein: ', du kommst nicht', vielleicht: ', vielleicht' }[m.status] : ''}`,

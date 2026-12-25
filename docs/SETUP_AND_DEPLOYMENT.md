@@ -9,7 +9,7 @@ Stand: 18.12.2026. Ergänzt `ANLEITUNG.md` (Einrichtung für Nicht-Entwickler) u
 | Web-App | GitHub-Organisation `SKC-Nordrach`, Repo `skc-nordrach.github.io`, öffentlich, Branch `main`, Pages aus Root | https://skc-nordrach.github.io [C][D] |
 | Datenbank, Auth, Cron | Supabase-Projekt „SKC Nordrach“, Ref `ceernszwvpddpexnjmuj`, Region eu-north-1, Free-Plan laut Doku | [L][D] |
 | Edge Functions | `push` (v37), `kalender` (v4), `training-erinnerung` (v3), `admin-konto` (v1), `tabellen-abruf` (v8, ungenutzt), `ks-test` (v9), `push-diagnose` (v1); alle außer den letzten beiden mit „Verify JWT“ aus | [L] |
-| Edge-Function-Secrets | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (wird nicht mehr genutzt, Absender ist fest im Code), `CRON_SECRET`, `TOMTOM_KEY`; `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` stellt Supabase bereit | [C][D] |
+| Edge-Function-Secrets | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (wird nicht mehr genutzt, Absender ist fest im Code), `TOMTOM_KEY`; `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` stellt Supabase bereit | [C][D] |
 | Grafikautomatisierung | Claude-Projekt „SKC Nordrach“, `claude/animation/` | [C] |
 
 Abweichungen von `ANLEITUNG.md`: Region ist nicht Frankfurt, sondern eu-north-1 [L]; Repo-Name und Adresse in Schritt 7 sind veraltet; `03_cron.sql` enthält Platzhalter für das Cron-Geheimnis, nicht den echten Wert [C]; einige Cron-Jobs stehen nur als Kommentar in `01_schema.sql` [C].
