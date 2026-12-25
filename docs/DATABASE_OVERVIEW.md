@@ -91,7 +91,7 @@ Fast alle personenbezogenen Tabellen verweisen per Fremdschlüssel auf `profiles
 | `neues_profil` (Trigger auf auth.users) | SECURITY DEFINER | legt Profil an; erstes Konto wird Admin; verknüpft mit Platzhalterprofil bei gleichem Namen |
 | `profil_schutz` (Trigger) | SECURITY DEFINER | verhindert, dass Mitglieder Rolle/Amt/Freigabe selbst ändern |
 | `absage_melden`, `abwesenheit_eintragen`, `verfuegbarkeit_pruefen` | SECURITY DEFINER | Absage nur mit Grund, Gründe getrennt gespeichert |
-| `aufstellung_speichern`, `fahrten_speichern` | SECURITY INVOKER | Speichern in einer Transaktion |
+| `aufstellung_speichern`, `fahrten_speichern`, `spielberichte_speichern` | SECURITY INVOKER | Speichern in einer Transaktion |
 | `training_max4`, `aktueller_trainingstag`, `regel_trainingstag`, `training_faellt_aus`, `training_tag_setzen`, `training_feste_eintragen`, `training_regel` | gemischt | Trainingsumfrage |
 | `sicherung_anlegen`, `sicherung_jetzt`, `sicherung_vergleich`, `sicherung_zurueck`, `sicherung_diff`, `sicherung_bereich` | SECURITY DEFINER | Sicherung und Wiederherstellung |
 | `aenderung_merken` (Trigger) | SECURITY DEFINER | Änderungsprotokoll |

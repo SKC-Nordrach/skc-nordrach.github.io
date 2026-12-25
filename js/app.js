@@ -1,18 +1,18 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=159';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=160';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=159';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=159';
-import { parseLigaTabelle } from './ligatabelle.js?v=159';
-import { parseLigaliste } from './ligaliste.js?v=159';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=159';
+         schnittliste, fahrgeld, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=160';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=160';
+import { parseLigaTabelle } from './ligatabelle.js?v=160';
+import { parseLigaliste } from './ligaliste.js?v=160';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=160';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=159';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=159';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=159';
-import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=159';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=159';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=159';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=160';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=160';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=160';
+import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=160';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=160';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, platz, KASTEN } from './pdf.js?v=160';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -244,10 +244,10 @@ function rueckMitStandard(liste, tag = null) {
   for (const m of spielend()) if (!r.has(m.id) && standardZusage(m)) r.set(m.id, 'ja');
   return r;
 }
-// Aufstellung und Fahrer in einem Schritt speichern (Datenbank-Funktion): entweder ganz oder gar nicht, die alte bleibt sonst stehen
+// Aufstellung, Fahrer und Spielberichte in einem Schritt speichern (Datenbank-Funktion): entweder ganz oder gar nicht, der alte Stand bleibt sonst
 async function inEinemSchritt(name_, werte, tabelle, was) {
   const { error } = await sb.rpc(name_, werte);
-  if (error) { toast(/fetch|network|load failed/i.test(error.message) ? `Kein Netz: ${was} nicht gespeichert. Die bisherige bleibt, bitte nochmal speichern.` : error.message, true); return false; }
+  if (error) { toast(/fetch|network|load failed/i.test(error.message) ? `Kein Netz: ${was} nicht gespeichert. Der bisherige Stand bleibt, bitte nochmal speichern.` : error.message, true); return false; }
   zwischenWeg(tabelle); return true;
 }
 // Absage nur mit Grund (Datenbank-Funktion absage_melden); der Grund ist nur für den Betroffenen und Vorstände/Sportwarte sichtbar
@@ -3385,18 +3385,11 @@ async function berichte() {
       pruef(sb.from('ergebnisse').select('name, ges, gewertet, spielberichte(datum, ks_spiel_id)').eq('gewertet', true).limit(10000)),
       pruef(sb.from('vereins_historie').select('name, saison, sp, max').limit(5000)),
     ]) : [null, null];
-    for (const b of S.entwurf) {
-      const [d, m, y] = b.datum.split('.');
-      await pruef(sb.from('spielberichte').delete().eq('ks_spiel_id', b.spiel_id));
-      const [neu] = await pruef(sb.from('spielberichte').insert({
-        ks_spiel_id: b.spiel_id, datum: `${y}-${m}-${d}`, spieltag: b.spieltag, liga: b.liga ?? '',
-        mannschaft: b.mannschaft, heim: b.seite === 'heim', gegner: b.gegner, hochgeladen_von: S.ich.id,
-        ...(b.mannschaftsergebnis ?? {}),
-      }).select());
-      await pruef(sb.from('ergebnisse').insert(b.ergebnisse.map(r => ({
-        bericht_id: neu.id, name: r.name, gewertet: r.gewertet, volle: r.volle, abr: r.abr, fw: r.fw, ges: r.ges, bahnen: r.bahnen,
-      }))));
-    }
+    const zeilen = S.entwurf.map(b => ({ ks_spiel_id: b.spiel_id, datum: b.datum.split('.').reverse().join('-'), spieltag: b.spieltag, liga: b.liga ?? '',
+      mannschaft: b.mannschaft, heim: b.seite === 'heim', gegner: b.gegner, ...(b.mannschaftsergebnis ?? {}),
+      ergebnisse: b.ergebnisse.map(({ name, gewertet, volle, abr, fw, ges, bahnen }) => ({ name, gewertet, volle, abr, fw, ges, bahnen })) }));
+    if (!await inEinemSchritt('spielberichte_speichern', { berichte: zeilen }, 'spielberichte', 'Spielberichte')) return;   // Entwurf bleibt stehen
+    zwischenWeg('ergebnisse');
     toast(`${S.entwurf.length} Bericht(e) gespeichert`);
     // Abgeholte PDFs dieser Berichte sind erledigt
     const meldung = ergebnisMeldung(S.entwurf);
