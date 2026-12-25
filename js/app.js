@@ -1,18 +1,18 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=169';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL } from './config.js?v=170';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=169';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=169';
-import { parseLigaTabelle } from './ligatabelle.js?v=169';
-import { parseLigaliste } from './ligaliste.js?v=169';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=169';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=170';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=170';
+import { parseLigaTabelle } from './ligatabelle.js?v=170';
+import { parseLigaliste } from './ligaliste.js?v=170';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=170';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=169';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=169';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=169';
-import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=169';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=169';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=169';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=170';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=170';
+import { imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=170';
+import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=170';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=170';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=170';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1036,7 +1036,7 @@ function startHtml(d) {
     });
     document.querySelectorAll('[data-zeig]').forEach(b => b.onclick = () => { S.sub.springe = b.dataset.zeig; springe(); });
   };
-  return { html: `<div class="kopfteil"><div class="vzeile"><img src="icons/icon-192.png" alt="" width="36" height="36">${esc(VEREIN)}</div>${held}${stand}</div>
+  return { html: `<div class="kopfteil"><div class="vzeile"><img src="icons/icon-192.png" alt="" width="36" height="36">${esc(VEREIN)}</div>${held}${streamKnopf(sp)}${stand}</div>
     ${offen.html ? ab('Wartet auf deine Antwort', offen.html, { zahl: offen.n, klasse: 'fragen' }) : ''}
     ${festeHtml()}${vorstandZeile}${alsNaechstes}${letzteHtml}${frisch ? '' : weitere}${zahlenHtml}
     <div id="pushHinweis">${pushHinweisHtml()}</div>`, binde };
@@ -1800,6 +1800,9 @@ async function ladeTicker(alle) {
 const tickerIds = () => (S.tickerFuer ?? []).filter(s => liesTicker(S.ticker?.get(s.id))).map(s => s.id).join();
 function zeigeTicker(spiele) { S.tickerFuer = spiele; S.tickerGezeigt = tickerIds(); }
 const ticker = s => S.tickerFuer?.some(x => x.id === s.id) ? liesTicker(S.ticker?.get(s.id)) : null;
+// Knopf zum Livestream, solange eines dieser Spiele läuft: weg, sobald der Endstand oder der Spielbericht da ist
+const streamKnopf = spiele => spiele.some(s => S.tickerFuer?.some(x => x.id === s.id) && imStream(s) && !ticker(s)?.ende)
+  ? `<div class="streamk"><a class="btn" href="${STREAM_URL}" target="_blank" rel="noopener">${symbol('film')}Livestream ansehen</a></div>` : '';
 const TICKER = {
   start: (t, s) => heldHtml({ ueber: `${marke(t)} ${MANNSCHAFTEN[s.mannschaft]}, Stand ${fZeit(t.am)} Uhr`, gross: holzText(t), z1: `${t.punkte ? `${punkteText(t)} Punkte ` : ''}gegen<br>${wieder(s.gegner)}`,
     z2: `${abstandText(t)}, antippen für alle`, logo: gegnerBild(s.gegner, 60), ziel: zu('spiele', { aufst: 'spieltag', saison: saisonVon(s.anpfiff), spieltag: s.spieltag, spiel: s.id }) }),
@@ -1957,7 +1960,7 @@ async function spiele() {
       !s.heim && !vorbei ? rz('Taktik', { sym: 'regler', unter: 'Aufstellungen durchrechnen', ziel: zu('spiele', { aufst: 'taktik', tk: { spiel: s.id, club: null, zettel: [], kader: null, wahl: null } }) }) : ''].join('');
     return `${seitenkopf('', `Spieltag ${st}`, 'spiele', { aufst: 'spieltag', spiel: null, bearbeite: null, spielForm: null, fahrer: null })}
       <div class="kopfteil paarfeld"><div class="paarung">${s.heim ? wir : sie}${ticker(s) ? tick('mitte', s, 'span', 'pm') : `<span class="pm"><b>${s.anpfiff ? fZeit(s.anpfiff) : '–'}</b><small>${s.anpfiff ? `${wochentag(s.anpfiff).slice(0, 2)}, ${tagMonat(s.anpfiff)}` : 'Zeit offen'}</small></span>`}${s.heim ? sie : wir}</div>
-        ${ticker(s) ? tick('fakten', s, 'div', 'pfakten') : `<div class="pfakten">${fakten.map(([w, t]) => `<span><b>${w}</b><small>${t}</small></span>`).join('')}</div>`}${deinSpiel ? meinStandHtml({ saison: sw.saison, st, spiele: tagSpiele, auf, row: rueckListe.find(r => r.profile_id === S.ich.id), fuerTag: berlinIso(s.anpfiff), nurSpiel: s.id }) : ''}</div>
+        ${ticker(s) ? tick('fakten', s, 'div', 'pfakten') : `<div class="pfakten">${fakten.map(([w, t]) => `<span><b>${w}</b><small>${t}</small></span>`).join('')}</div>`}${streamKnopf([s])}${deinSpiel ? meinStandHtml({ saison: sw.saison, st, spiele: tagSpiele, auf, row: rueckListe.find(r => r.profile_id === S.ich.id), fuerTag: berlinIso(s.anpfiff), nurSpiel: s.id }) : ''}</div>
       ${s.hinweis ? `<p class="ab hinweisz">${symbol('info')}${esc(s.hinweis)}</p>` : ''}${lage ? `<section class="ab">${verkehrHtml(lage, o)}</section>` : ''}
       ${bearbeiten ? ab(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, aufstellungEditor(s, leute, rueckMitStandard(rueckListe, s.anpfiff ? berlinIso(s.anpfiff) : null)), { klasse: 'polster' })
         : ticker(s) ? ab('Duelle', tick('duelle', s), { rechts: 'Holz', klasse: 'duelle' }) : ab('Aufstellung', leute.length ? `<ol class="aufst">${leute.map(mann).join('')}</ol>` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: leute.length ? 'letzte 3 Ergebnisse' : '' })}

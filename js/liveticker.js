@@ -8,6 +8,9 @@ const STD = 3600e3;
 // Heimspiele, für die gerade ein Zwischenstand da sein kann (dieselben Grenzen wie in der Datenbank)
 export const imFenster = (spiele, jetzt = Date.now()) => spiele.filter(s => s.heim && s.anpfiff && Math.abs(jetzt - new Date(s.anpfiff) - 4.5 * STD) <= 7.5 * STD);
 
+// Der Stream ist von einer halben Stunde vor bis vier Stunden nach dem Anpfiff eines Heimspiels zu erwarten
+export const imStream = (s, jetzt = Date.now()) => { const seit = jetzt - new Date(s.anpfiff); return !!(s.heim && s.anpfiff) && seit >= -.5 * STD && seit <= 4 * STD; };
+
 // Zeile der Tabelle liveticker lesen; null, wenn es nichts zu zeigen gibt
 export function liesTicker(zeile, jetzt = Date.now()) {
   const r = zeile?.stand, am = new Date(zeile?.aktualisiert ?? NaN).getTime();
