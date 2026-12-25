@@ -123,7 +123,7 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Abstimmungen:** Unter Verein → Vorstand → „Abstimmung“ startet der Vorstand Abstimmungen; sie stehen auf der Startseite unter „Neues aus dem Verein“, auf Wunsch mit Enddatum und mehreren Antworten. Wer wie abgestimmt hat, zeigt ein Tipp auf „… Mitglieder haben abgestimmt“.
 
-**Trainingsbeteiligung:** Unter Statistik → Training steht, wer in dieser Saison wie oft eingetragen war.
+**Trainingsbeteiligung:** Unter Statistik → Training steht, wer in dieser Saison wie oft im Training war (laut Umfrage oder Ergebnis, ab dem Tag danach).
 
 **Die Fleißigsten:** Unter Statistik → Mehr → „Die Fleißigsten“ stehen drei Ranglisten der laufenden Saison: meiste Würfe im Training (nur Durchgänge mit eingetragenem Ergebnis, je 120 Wurf), meiste Trainings (laut Umfrage oder mit Ergebnis, zwei Uhrzeiten am selben Abend zählen einmal) und meiste Spiele (alle Mannschaften zusammen, Einwechslungen zählen mit). Bei gleicher Zahl teilen sich die Spieler den Platz. Unter Training → Eintragen sieht jeder in „Dein Fleiß“ seine eigenen Zahlen, seinen Platz und wie viele Durchgänge bis zum nächsten Platz fehlen.
 

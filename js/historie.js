@@ -31,6 +31,9 @@ export function platziere(zeilen) {
   return zeilen;
 }
 
+// Die laufende Saison kommt aus den Spielberichten der App. Eine schon hochgeladene Schnittliste dieser Saison zählt nur, solange es keine gibt.
+export const ohneLaufende = (hist, laufende, hatBerichte) => hatBerichte ? hist.filter(h => h.saison !== laufende) : hist;
+
 // Zeilen einer Saison sortiert: gewertete nach Platz, danach die übrigen nach Schnitt
 export function saisonListe(alle, saison) {
   return alle.filter(z => z.saison === saison)
