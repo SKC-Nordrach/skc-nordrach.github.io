@@ -262,12 +262,12 @@ const holzVon = p => summeVon(p.saetze, s => s?.k);
 function spielbericht(doc, teams) {
   const w = breite(doc), m = w / 2, n = teams[0].spieler.length, kopf = 7, summe = 32;
   const zh = Math.min(6, (hoehe(doc) - UNTEN - doc.__y - kopf - summe - n * 13.6) / n / 4);   // sechs Duelle füllen genau eine Seite
-  // In der Mitte der Mannschaftspunkt (MP) je Duell, daneben im Abstand von der Mitte: Holz, Satzpunkte (SP), Fehlwürfe, Abräumen, Volle
-  const X = [22, 36, 49, 65, 81], zahl = (t, i, s, y, o = {}) => text(doc, t, m + (s ? 1 : -1) * X[i], y, { size: 9.5, align: 'center', ...o });
-  const punkt = x => x == null ? '–' : komma(x), v = s => s?.v ?? null;
+  // In der Mitte groß der Mannschaftspunkt des Duells, darunter die Satzpunkte; daneben im Abstand von der Mitte: Holz, Fehlwürfe, Abräumen, Volle
+  const X = [19, 37, 56, 76], zahl = (t, i, s, y, o = {}) => text(doc, t, m + (s ? 1 : -1) * X[i], y, { size: 9.5, align: 'center', ...o });
+  const mitte = (a, b, y, o = {}) => text(doc, a == null || b == null ? '–' : `${komma(a)} : ${komma(b)}`, m, y, { size: 9.5, align: 'center', ...o }), v = s => s?.v ?? null;
   flaeche(doc, HELL, 0, doc.__y - 5, w, kopf + 2.5);
-  [0, 1].forEach(s => ['Holz', 'SP', 'Fehl', 'Abräumen', 'Volle'].forEach((t, i) => zahl(t, i, s, doc.__y + 0.7, { size: 8.5, fett: true, farbe: GRAU })));
-  text(doc, 'MP', m, doc.__y + 0.7, { size: 8.5, fett: true, farbe: GRAU, align: 'center' });
+  [0, 1].forEach(s => ['Holz', 'Fehl', 'Abräumen', 'Volle'].forEach((t, i) => zahl(t, i, s, doc.__y + 0.7, { size: 8.5, fett: true, farbe: GRAU })));
+  text(doc, 'Punkte', m, doc.__y + 0.7, { size: 8.5, fett: true, farbe: GRAU, align: 'center' });
   doc.__y += kopf - 2;
   for (let i = 0; i < n; i++) {
     const y = doc.__y, p = teams.map(t => t.spieler[i]), ges = p.map(holzVon);
@@ -276,21 +276,24 @@ function spielbericht(doc, teams) {
       text(doc, x.name || (s ? `Gast ${i + 1}` : `Nordrach ${i + 1}`), s ? w - RAND : RAND, y + 4.3, { size: 12, fett: true, align: s ? 'right' : 'left', max: 60 });
       titel(doc, ges[s], m + (s ? 1 : -1) * X[0], y + 5, { size: 16, farbe: hier ? BLAU : GRAU, align: 'center' });
     });
+    // Mannschaftspunkt: das Wichtigste, deshalb groß im blauen Feld
+    if (p[0].mp != null) { flaeche(doc, NAVY, m - 11, y - 0.3, 22, 7, 1.2); titel(doc, `${komma(p[0].mp)} : ${komma(p[1].mp)}`, m, y + 5.75, { size: 16.5, farbe: WEISS, align: 'center' }); }
     [0, 1, 2, 3].forEach(j => {
       const yy = y + 7.2 + (j + 0.5) * zh + 1.1;
-      const k = p.map(x => x.saetze[j]?.k);
+      const k = p.map(x => x.saetze[j]?.k), [a, b] = k.map(x => x ?? 0), leer = k.every(x => x == null);
+      mitte(leer ? null : a > b ? 1 : a === b ? 0.5 : 0, leer ? null : a < b ? 1 : a === b ? 0.5 : 0, yy);
       p.forEach((x, s) => {
         const e = x.saetze[j]; if (!e) { zahl('–', 0, s, yy, { farbe: GRAU }); return; }
-        const sieg = k[s] > (k[1 - s] ?? 0), gleich = k[s] === k[1 - s];
-        zahl(e.k, 0, s, yy, { fett: sieg, farbe: sieg ? NAVY : GRAU }); zahl(sieg ? 1 : gleich ? '0,5' : 0, 1, s, yy, { fett: sieg, farbe: sieg ? NAVY : GRAU });
-        [e.f, v(e) == null ? null : e.k - e.v, v(e)].forEach((z, i) => zahl(z ?? '–', i + 2, s, yy));
+        const sieg = k[s] > (k[1 - s] ?? 0);
+        zahl(e.k, 0, s, yy, { fett: sieg, farbe: sieg ? NAVY : GRAU });
+        [e.f, v(e) == null ? null : e.k - e.v, v(e)].forEach((z, i) => zahl(z ?? '–', i + 1, s, yy));
       });
     });
     const ys = y + 7.2 + 4 * zh + 3.7;
-    linie(doc, RAND, w - RAND, ys - 3.4); titel(doc, `${punkt(p[0].mp)} : ${punkt(p[1].mp)}`, m, y + 7.2 + 2 * zh + 2, { size: 16, align: 'center' });
+    linie(doc, RAND, w - RAND, ys - 3.4); mitte(p[0].sp, p[1].sp, ys + 0.4, { fett: true });
     p.forEach((x, s) => {
       const alle = x.saetze.filter(Boolean), volle = alle.some(e => e.v == null) ? null : summeVon(alle, e => e.v);
-      [ges[s], punkt(x.sp), summeVon(alle, e => e.f), volle == null ? '–' : ges[s] - volle, volle ?? '–'].forEach((z, i) => zahl(z, i, s, ys + 0.4, { fett: true }));
+      [ges[s], summeVon(alle, e => e.f), volle == null ? '–' : ges[s] - volle, volle ?? '–'].forEach((z, i) => zahl(z, i, s, ys + 0.4, { fett: true }));
     });
     doc.__y = ys + 2.7;
     if (i < n - 1) linie(doc, 0, w, doc.__y, HELL, 1.1);
@@ -360,6 +363,6 @@ export async function spielPdf({ teams: roh, mannschaft, gegner, logo, wann, tag
   await pdf({ titel: art, unter: `${mannschaft ? `${mannschaft} ` : 'Nordrach '}gegen ${gegner}`, rechts: wann, datei: `${art}_${fuer.replace(/[^\wäöüÄÖÜß-]+/g, '_')}_${tag}.pdf`,
     paarung: { heim: `Nordrach ${mannschaft ?? ''}`.trim(), gast: gegner, logos, punkte: teams.every(t => t.punkte != null) ? teams.map(t => t.punkte) : null, holz, unten: d ? `${Math.abs(d)} Holz ${d > 0 ? 'Vorsprung' : 'Rückstand'}` : 'Gleichstand' } }, doc => {
     if (wer) { wurfliste(doc, leute); hinweis(doc, 'Dunkel ist eine Neun, rot umrandet ein Fehlwurf. Von den Anzeigetafeln gelesen.'); }
-    else { spielbericht(doc, teams); hinweis(doc, 'Von den Anzeigetafeln gelesen. Maßgeblich ist der amtliche Spielbericht.'); }
+    else { spielbericht(doc, teams); hinweis(doc, 'Mitte: groß der Mannschaftspunkt, darunter die Satzpunkte. Von den Anzeigetafeln gelesen, maßgeblich ist der amtliche Spielbericht.'); }
   });
 }
