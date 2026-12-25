@@ -1,18 +1,19 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL } from './config.js?v=170';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL } from './config.js?v=171';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=170';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=170';
-import { parseLigaTabelle } from './ligatabelle.js?v=170';
-import { parseLigaliste } from './ligaliste.js?v=170';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=170';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=171';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=171';
+import { parseLigaTabelle } from './ligatabelle.js?v=171';
+import { parseLigaliste } from './ligaliste.js?v=171';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=171';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=170';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=170';
-import { imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=170';
-import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=170';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=170';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=170';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=171';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=171';
+import { imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=171';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, neueProbe } from './pokal.js?v=171';
+import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=171';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=171';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=171';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -682,7 +683,7 @@ async function zeigeAnsicht() {
 }
 // Zurück-Taste (Android) und Zurückwischen (iPhone): Jede geöffnete Seite wird im Verlauf gemerkt, „Zurück“ öffnet die vorige.
 // Je Ansicht die Felder aus S.sub, die eine eigene Seite ausmachen, mit ihrer Vorgabe
-const WEGE = { training: { training: 'umfrage', wurf: null, wer: null }, spiele: { aufst: 'spieltag', spiel: null }, schnitt: { schnitt: 'liste', spieler: null, bericht: null, tabTeil: null }, kasse: { kasse: 'konto' },
+const WEGE = { training: { training: 'umfrage', wurf: null, wer: null }, spiele: { aufst: 'spieltag', spiel: null, pokal: null }, schnitt: { schnitt: 'liste', spieler: null, bericht: null, tabTeil: null }, kasse: { kasse: 'konto' },
   einsatz: { termine: 'uebersicht' }, profil: { profil: null }, mitglieder: { mitglied: null }, vorstand: { vorstand: null }, admin: { admin: null }, absage: { absageTag: null } };
 let ersterWeg = true, gehtZurueck = false;
 function wegMerken() {
@@ -770,7 +771,7 @@ async function ladeStart(id) {
     pruef(sb.from('termine').select('*').gte('beginn', new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10)).order('beginn')),
     pruef(sb.from('termin_antworten').select('*')),
     sb.from('training_tage').select('*').eq('regeltag', regel),
-    ladeSpiele().then(async sp => { await ladeTicker(sp.spiele); return sp; }),
+    ladeSpiele().then(async sp => { await Promise.all([ladeTicker(sp.spiele), ladePokale()]); return sp; }),
     pruef(sb.from('verfuegbarkeit').select('*').eq('profile_id', id)),
     pruef(sb.from('training').select('uhrzeit, datum, profile_id').gte('datum', isoPlus(regel, -1)).lte('datum', isoPlus(regel, 4))),   // verlegt wird auf Mo–Sa
     pruef(sb.from('liga_tabellen').select('mannschaft, spieltag, daten').eq('saison', saisonVon()).order('spieltag', { ascending: false })),
@@ -1000,6 +1001,8 @@ function startHtml(d) {
     const werte = letzte.flatMap(b => b.erg).filter(r => r.gewertet).map(r => r.ges), meineWerte = ergSaison.filter(r => r.gewertet).map(r => r.ges);
     stand = e ? standBalken(`${e.ges} Holz`, !e.gewertet ? 'Wechsel, zählt nicht zum Schnitt' : e.ges >= Math.max(...werte) ? 'Bestwert am Spieltag' : e.ges >= Math.max(...meineWerte) ? 'dein Bestwert der Saison' : meinSchnitt?.spiele ? `dein Schnitt ist ${n2(meinSchnitt.ges)}` : '', { sym: 'kegel', knopf: 'Alle Werte', ziel: zu('schnitt', { schnitt: 'liste', spieler: ich }) }) : '';
   }
+  const pokal = pokalLive();
+  if (pokal && !(mein && ticker(mein))) { held = pokalTeil('start', pokal); stand = naechsterStand; }
   const offen = offeneAntworten(d);
   S.offen = offen.n;
   const amt = zuErledigen(sp, auf, aufgaben);
@@ -1826,8 +1829,100 @@ async function erneuereTicker() {
     if (neu && e.dataset.neu !== neu) { e.innerHTML = neu; e.dataset.neu = neu; }
   });
 }
-setInterval(() => erneuereTicker().catch(() => {}), 20e3);
-document.addEventListener('visibilitychange', () => erneuereTicker().catch(() => {}));
+setInterval(() => { erneuereTicker().catch(() => {}); erneuerePokal().catch(() => {}); }, 20e3);
+document.addEventListener('visibilitychange', () => { erneuereTicker().catch(() => {}); erneuerePokal().catch(() => {}); });
+// ----- Pokal (Tabelle pokalspiele): eigene Spiele, getrennt von Liga, Schnitt und Einsätzen -----
+S.pokale = [];
+async function ladePokale() {
+  const { data } = await sb.from('pokalspiele').select('*').order('anpfiff');   // ohne Netz bleibt der letzte Stand stehen
+  if (data) S.pokale = data;
+  S.pokalLive = pokalLive()?.id;
+}
+const pokale = () => S.pokale.filter(p => !p.test || S.ich?.admin);   // auch in der „Ansicht als Mitglied“
+const pokalName = p => p.runde || 'Pokal';
+// Pokalspiel, das gerade läuft: steht auf der Startseite oben
+const pokalLive = () => pokalImFenster(pokale()).find(p => { const t = liesPokal(p); return t && (t.live || !t.ende); });
+const pokalZeile = p => {
+  const t = liesPokal(p);
+  return rz(`${esc(pokalName(p))}${p.test ? ' <i class="marke">Test</i>' : ''}`, { sym: 'pokal', ziel: zu('spiele', { aufst: 'pokal', pokal: p.id }),
+    unter: t ? `${marke(t)} ${[platzText(t), punkteKegel(t)].filter(Boolean).join(', ')}` : `${wochentag(p.anpfiff)}, ${tagMonat(p.anpfiff)}, ${fZeit(p.anpfiff)} Uhr${p.ort ? `, ${esc(p.ort)}` : ''}` });
+};
+const pokalListe = l => l.length ? ab('Pokal', l.map(pokalZeile).join('')) : '';
+const POKAL = {
+  start: (t, p) => heldHtml({ ueber: `${marke(t)} ${esc(pokalName(p))}${p.test ? ' (Test)' : ''}, Stand ${fZeit(t.am)} Uhr`, gross: platzText(t), z1: punkteKegel(t), z2: `${pokalAbstand(t) || 'Pokal'}, antippen für alle`,
+    logo: symbol('pokal', 'heldsym'), ziel: zu('spiele', { aufst: 'pokal', pokal: p.id }) }),
+  kopf: t => pokalKopfHtml(t, fZeit(t.am)),
+  rang: t => rangHtml(t),
+  durchgaenge: (t, p, el) => durchgaengeHtml(t, [...(el?.querySelectorAll('details[open]') ?? [])].map(d => +d.dataset.dg)),
+};
+const pokalTeil = (art, p, klasse = '') => `<div class="${klasse}" data-pokal="${art}" data-id="${p.id}">${POKAL[art](liesPokal(p), p)}</div>`;
+function zeichnePokal(p) {
+  const t = liesPokal(p); if (!t) return;
+  document.querySelectorAll(`[data-pokal][data-id="${p.id}"]`).forEach(e => { const neu = POKAL[e.dataset.pokal](t, p, e); if (e.dataset.neu !== neu) { e.innerHTML = neu; e.dataset.neu = neu; } });
+}
+async function erneuerePokal() {
+  const tab = S.tab, l = pokalImFenster(S.pokale), vorher = S.pokalLive;
+  if (document.visibilityState !== 'visible' || !S.ich?.freigegeben || !['news', 'spiele'].includes(tab) || !l.length) return;
+  const { data } = await sb.from('pokalspiele').select('id, stand, aktualisiert').in('id', l.map(p => p.id));
+  if (!data || S.tab !== tab || wartet) return;
+  const neu = [];
+  for (const z of data) { const p = S.pokale.find(x => x.id === z.id); if (!p) continue; if (!p.stand && z.stand) neu.push(p.id); Object.assign(p, z); }
+  S.pokalLive = pokalLive()?.id;
+  // Der erste Zwischenstand ist da oder das Pokalspiel ist vorbei: Seite neu aufbauen, außer jemand gibt gerade etwas ein
+  if ((neu.length || S.pokalLive !== vorher) && !inBearbeitung() && !$('#inhalt details[open]')) { await (tab === 'news' ? news({ leise: true }) : spiele()); return; }
+  l.forEach(zeichnePokal);
+}
+// Ein Wurf alle 0,3 Sekunden, ein ganzer Probe-Pokal dauert so etwa 2,5 Minuten
+setInterval(() => {
+  if (S.tab !== 'spiele' || S.sub.aufst !== 'pokal' || S.sub.pokal !== 'probe' || !S.probe || S.probe.ende || S.probe.pause || wartet || document.visibilityState !== 'visible') return;
+  S.probe.weiter(); zeichnePokal(S.probe.zeile()); if (S.probe.ende) spiele();
+}, 300);
+const pokalFormular = p => `<form id="pokalForm">
+  <label>Beginn<input name="anpfiff" type="datetime-local" value="${lokalInput(p?.anpfiff)}" required></label>
+  <label>Bezeichnung<input name="runde" value="${esc(p?.runde ?? '')}" maxlength="40" placeholder="z. B. Pokal, 1. Runde" required></label>
+  <label>Ort<input name="ort" value="${esc(p?.ort ?? '')}" maxlength="60" placeholder="z. B. Kegelstüble Nordrach"></label>
+  <label>Gegner<input name="gegner" value="${esc(p?.gegner ?? '')}" maxlength="160" placeholder="z. B. KSC Marlen, SKC Oberwolfach"></label>
+  ${!p && S.ich.admin ? '<label class="check"><input type="checkbox" name="test"> Test, nur für Admins sichtbar</label>' : ''}
+  <button class="btn">Speichern</button> ${p ? '<button type="button" class="btn rot" id="pokalLoeschen">Löschen</button>' : ''}</form>`;
+async function pokalSeite() {
+  const wahl = S.sub.pokal;
+  if (wahl === 'probe' && !S.ich.admin || wahl == null && !sportleitung()) return geheZu('spiele', { aufst: 'spieltag', spiel: null, pokal: null });
+  if (wahl !== 'probe') await ladePokale();
+  if (wahl === 'probe') S.probe ??= neueProbe();
+  const p = wahl === 'probe' ? S.probe.zeile() : wahl != null && pokale().find(x => x.id === wahl), t = p && liesPokal(p);
+  if (wahl != null && !p) return geheZu('spiele', { aufst: 'spieltag', spiel: null, pokal: null });
+  const probe = wahl === 'probe', kopf = p => seitenkopf(p ? '' : 'Pokal', p && !sportleitung() ? 'Spiele' : p ? 'Pokal' : 'Vorstand', p ? 'spiele' : 'vorstand', !p ? { vorstand: null } : sportleitung() ? { aufst: 'pokal', pokal: null } : { aufst: 'spieltag', spiel: null, pokal: null });
+  const regeln = ab('', rz('Pokalregeln', { sym: 'info', unter: 'Wertung und Ablauf, kurz erklärt', ziel: zu('profil', { profil: 'regeln' }) }));
+  zeigeFuer('spiele')(!p ? `${kopf()}
+    ${ab('Pokalspiele', pokale().reverse().map(pokalZeile).join('') || '<p class="leerz">Noch keines eingetragen.</p>')}
+    ${S.ich.admin ? ab('Ausprobieren', rz('Probe-Pokal starten', { sym: 'zauber', unter: 'Ausgedachte Zahlen, nur auf diesem Handy, dauert etwa 2 Minuten', ziel: 'id="probeStart"' })) : ''}
+    <details class="karte"><summary>Pokalspiel eintragen</summary>${pokalFormular()}</details>${regeln}`
+    : `${kopf(p)}
+    <div class="kopfteil">${t ? pokalTeil('kopf', p, 'held') : `<div class="held"><p class="ue">${esc(pokalName(p))}</p><h1 style="--n:13">${wochentag(p.anpfiff).slice(0, 2)} ${fZeit(p.anpfiff)}</h1><p class="z1">${tagMonat(p.anpfiff)}${p.ort ? `, ${esc(p.ort)}` : ''}</p><p class="z2">Der Zwischenstand steht hier, sobald gespielt wird</p></div>`}</div>
+    ${p.test ? `<p class="ab hinweisz">${symbol('info')}${probe ? 'Probe mit ausgedachten Zahlen. Nichts davon wird gespeichert.' : 'Test, nur Admins sehen dieses Pokalspiel.'}</p>` : ''}
+    ${probe ? ab('', `<div class="knopfzeile">${S.probe.ende ? '' : `<button type="button" class="btn zweit" id="probePause">${S.probe.pause ? 'Weiter' : 'Pause'}</button><button type="button" class="btn zweit" id="probeVor">Durchgang zu Ende</button>`}<button type="button" class="btn zweit" id="probeNeu">Von vorn</button></div>`, { klasse: 'polster pkprobe' }) : ''}
+    ${p.gegner && !t ? ab('Gegner', p.gegner.split(',').map(g => g.trim()).filter(Boolean).map(g => rz(esc(g), { links: gegnerBild(g, 34) || symbol('leute', 'l') })).join('')) : ''}
+    ${t ? ab('Rangliste', pokalTeil('rang', p), { rechts: 'Kegel, Punkte' }) + ab('', pokalTeil('durchgaenge', p), { klasse: 'duelle' }) : ''}${regeln}
+    ${!probe && sportleitung() ? ab('Für Vorstand und Sportwarte', `<details class="klappz"><summary>${symbol('regler', 'l')}Zeit, Ort oder Gegner ändern</summary>${pokalFormular(p)}</details>
+      <details class="klappz" id="streamBox"><summary>${symbol('link', 'l')}Liveticker: Streaming-PC verbinden</summary><div id="streamInhalt"></div></details>`) : ''}`);
+  bindeStreamPc();
+  $('#probeStart')?.addEventListener('click', () => { S.probe = neueProbe(); S.probe.weiter(); geheZu('spiele', { aufst: 'pokal', pokal: 'probe' }); });
+  $('#probeNeu')?.addEventListener('click', () => { S.probe = neueProbe(); S.probe.weiter(); spiele(); });
+  $('#probePause')?.addEventListener('click', e => { S.probe.pause = !S.probe.pause; e.target.textContent = S.probe.pause ? 'Weiter' : 'Pause'; });
+  $('#probeVor')?.addEventListener('click', () => { S.probe.durchgangEnde(); zeichnePokal(S.probe.zeile()); if (S.probe.ende) spiele(); });
+  $('#pokalForm')?.addEventListener('submit', async e => {
+    e.preventDefault(); const f = formDaten(e.target);
+    const row = { anpfiff: new Date(f.anpfiff).toISOString(), runde: f.runde.trim(), ort: f.ort.trim(), gegner: f.gegner.trim() };
+    if (p) await pruef(sb.from('pokalspiele').update(row).eq('id', p.id), 'Gespeichert');
+    else await pruef(sb.from('pokalspiele').insert({ ...row, test: f.test === 'on' }), 'Pokalspiel angelegt');
+    spiele();
+  });
+  $('#pokalLoeschen')?.addEventListener('click', async () => {
+    if (!confirm('Pokalspiel samt Ergebnis löschen?')) return;
+    await pruef(sb.from('pokalspiele').delete().eq('id', p.id), 'Gelöscht'); geheZu('spiele', { aufst: 'pokal', pokal: null });
+  });
+}
+
 // Code für das Programm am Streaming-PC (nur Vorstände und Sportwarte)
 function bindeStreamPc() {
   const box = $('#streamBox'), el = $('#streamInhalt'); if (!box) return;
@@ -1900,9 +1995,10 @@ let festNamen = new Set();   // wer im gerade bearbeiteten Spiel festgespielt is
 let regelnPruefen = () => {};   // Hinweis zu den Durchführungsbestimmungen in der offenen Aufstellung
 async function spiele() {
   if (S.sub.aufst === 'taktik') return taktik();
+  if (S.sub.aufst === 'pokal') return pokalSeite();
   if (S.sub.aufst === 'abwesenheit') return geheZu('profil', { aufst: 'spieltag', profil: 'abwesenheit' });   // alter Reiter
   const { spiele: alleSpiele, orte, auf, fahrten } = await ladeSpiele();
-  await ladeTicker(alleSpiele);
+  await Promise.all([ladeTicker(alleSpiele), ladePokale()]);
   const gewaehlt = S.sub.spiel && alleSpiele.find(s => s.id === S.sub.spiel);
   if (gewaehlt?.anpfiff) { S.sub.saison = saisonVon(gewaehlt.anpfiff); S.sub.spieltag = gewaehlt.spieltag; }
   const sw = saisonAuswahl(alleSpiele.map(s => s.anpfiff));
@@ -1999,6 +2095,7 @@ async function spiele() {
     ${gruppen.map(g => ab(g ? `${wochentag(isoTag(g))}, ${tagMonat(isoTag(g))}` : 'Noch ohne Termin', tagSpiele.filter(s => (s.anpfiff ? berlinIso(s.anpfiff) : '') === g).map(spielZeile).join(''), { klasse: 'tagesspiele' })).join('')}
     ${frei.length ? `<p class="ab leerz">${frei.join(' und ')} ${frei.length === 1 ? 'ist' : 'sind'} spielfrei.</p>` : ''}
     ${!spListe.length ? `<p class="ab leer">Noch kein Spielplan eingetragen.${sportleitung() ? ' Importieren kannst du ihn unter Verein → Vorstand → Spielplan, Orte, Saisonwechsel.' : ''}</p>` : ''}
+    ${pokalListe(pokale().filter(p => inSaison(p.anpfiff, sw.saison)))}
     ${tagSpiele.length ? ab('', `${rz('Aufstellung als PDF', { sym: 'laden', ziel: 'id="pdfAufst"', pfeil: '' })}${rz('Tippen und Rangliste', { sym: 'ziel', ziel: zu('schnitt', { schnitt: 'tipp' }) })}`) : ''}
     ${tagSpiele.length ? werKannHtml(sw.saison, st, rueck, rueckListe, absGruende, abwGruende, spieltage) : ''}
     ${sportleitung() ? `<details class="karte" id="spielFormBox"><summary>Spiel hinzufügen</summary>${spielFormular(null, orte, st)}</details>` : ''}
@@ -4219,6 +4316,7 @@ async function vorstandSeite() {
       ${kachel('liste', 'Aufstellung und Fahrer', zu('spiele', { aufst: 'spieltag', spiel: null, spieltag: null }))}${kachel('brief', 'Nachricht', zu('vorstand', { vorstand: 'nachricht' }))}${kachel('wahl', 'Abstimmung', zu('vorstand', { vorstand: 'abstimmung' }))}
       ${kachel('kalender', 'Termin', zu('einsatz', { termine: 'termine', terminNeu: true, terminEdit: null }))}${kachel('werkzeug', 'Arbeitseinsatz', zu('einsatz', { termine: 'einsaetze', einsatzNeu: true, einsatzForm: null }))}</div>`)}
     ${ab('Verwalten', `${rz('Kasse', { sym: 'euro', unter: 'Fehlwurf-Geld und Fahrgeld', ziel: zu('kasse', { kasse: 'fwgeld' }) })}${rz('Mitglieder und Ämter', { sym: 'leute', ziel: zu('mitglieder', { mitglied: null }) })}
+      ${sportleitung() ? rz('Pokal', { sym: 'pokal', unter: S.ich.admin ? 'Pokalspiel eintragen, Probe-Pokal starten' : 'Pokalspiel eintragen', ziel: zu('spiele', { aufst: 'pokal', pokal: null }) }) : ''}
       ${rz('Aufgaben und Bahnmeldungen', { sym: 'haken', unter: bahn ? `${bahn} ${bahn === 1 ? 'Meldung' : 'Meldungen'} zur Bahn offen` : '', ziel: zu('profil', { profil: 'aufgaben' }) })}${rz('Spielberichte prüfen und speichern', { sym: 'blatt', unter: S.entwurf?.length ? `${S.entwurf.length} noch nicht gespeichert` : '', ziel: zu('schnitt', { schnitt: 'berichte' }) })}
       ${rz('Spielplan, Orte, Saisonwechsel', { sym: 'regler', ziel: zu('profil', { profil: 'verwaltung' }) })}${S.ich.admin ? rz('Admin', { sym: 'schild', unter: 'Rechte, Push, Sicherung', ziel: zu('admin', { admin: null }) }) : ''}`)}`);
   bindePdfFeld('pdfStart');
@@ -4289,8 +4387,12 @@ function regelSeite() {
     ${teil('Nach dem Spiel', [['Spielbericht hochladen', 'Durch die Heimmannschaft, spätestens eine Stunde nach Spielende'], ['Ergebnis gilt nach der Unterschrift', 'Danach ist kein Einspruch mehr möglich']])}
     ${teil('Wer darf wo spielen?', [['Höchstens zwei Spiele am Tag', 'Das sind 240 Wurf. Die Spiele dürfen sich nicht überschneiden'], [`Höchstens ${REGELN.maxSpiele} Spiele in der Saison`, 'Alle Mannschaften zusammen'],
       ['Von unten nach oben', 'Aushelfen in Männer 1 ist immer erlaubt'], ['Von Männer 1 in Mixed 1', 'Höchstens zwei Spieler im nächsten Spiel'], ['Von Männer 1 in Mixed 2', 'Erst nach zwei ausgelassenen Spielen von Männer 1 in Folge'], ['Zwischen Mixed 1 und Mixed 2', 'Frei wechseln']])}
+    ${teil('Südbadischer Pokal 2026/27', [['Vier Mannschaften, je vier Spieler', 'Alle vier Mannschaften spielen gleichzeitig. Jeder spielt 4 mal 30 Wurf, dazu sind bis zu 2 Ersatzspieler möglich'],
+      ['Punkte für jeden Satz', 'Der Beste bekommt 4 Punkte, dann 3, 2 und 1. Bei gleicher Kegelzahl gibt es gleich viele. Sind nur drei Mannschaften da, entfällt der eine Punkt'],
+      ['Platz 1 und 2 kommen weiter', 'Es zählen die Punkte, bei Gleichstand alle Kegel, danach wessen schlechtester Spieler mehr hat'], ['Startreihenfolge verdeckt abgeben', '30 Minuten vor Beginn mit den Spielerpässen. Danach werden die Bahnen ausgelost'],
+      ['Einwechseln', 'Der Ersatzspieler spielt auf dem Ergebnis des Ausgewechselten weiter'], ['Zwei Mannschaften aus einem Verein', 'Die zweite darf nur melden, wenn auch die erste gemeldet ist. Aufeinander treffen sie erst im Finale']])}
     ${ab('', `${rz('Einsätze und Festspielen', { sym: 'haken', unter: 'Wer darf noch wo spielen?', ziel: zu('schnitt', { schnitt: 'einsaetze' }) })}${rz('Seite des Verbands', { sym: 'link', unter: 'skvs.de', href: 'https://www.skvs.de', ziel: 'target="_blank" rel="noopener"' })}`)}
-    <p class="ab fussz">Kurzfassung der SKVS-Durchführungsbestimmungen ${REGELN.saison}, Stand 25. Juni 2026. Im Zweifel gilt der Text des Verbands.</p>`);
+    <p class="ab fussz">Kurzfassung der SKVS-Durchführungsbestimmungen ${REGELN.saison}, Stand 25. Juni 2026, und der Pokal-Bestimmungen 2026/27, Stand 21. September 2026. Im Zweifel gilt der Text des Verbands.</p>`);
 }
 function einstellungen() {
   const p = (seite, sym, titel, unter, rechts = '') => rz(titel, { sym, unter, rechts, ziel: zu('profil', { profil: seite }) });
