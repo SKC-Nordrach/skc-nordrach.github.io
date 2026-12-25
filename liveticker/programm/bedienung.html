@@ -1,0 +1,329 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Liveticker SKC Nordrach</title>
+<style>
+@font-face{font-family:Anton;src:url(/bilder/anton.woff2)}@font-face{font-family:Inter;src:url(/bilder/inter.woff2);font-weight:100 900}
+/* Dieselben Farben und Formen wie in der Vereins-App (css/app.css): flache weisse Abschnitte, Blau laesst sich anklicken, Gruen laeuft gerade */
+:root{--navy:#0a1f44;--aufnavy:#cfd8e8;--navylinie:#1d3a6b;--akzent:#f26010;--bg:#f2f4f7;--grau:#5b6472;--linie:#dde2ea;--stumm:#e6eaf2;--knopf:#1546d8;--tint:#e6edf8;--feld:#cfd6e2;--rot:#c62828;--rotbg:#fdecea;--gruen:#2e7d32;--gruenbg:#e2f0d9;--titel:Anton,"Arial Narrow",Impact,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--navy);font:16px/1.4 Inter,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+p{margin:6px 0}p:empty{display:none}h2{font-size:20px;line-height:1.25;margin:0 0 5px}
+.kopf{background:var(--navy);color:#fff}.innen{max-width:1560px;margin:0 auto;padding:0 24px}.kz{display:flex;align-items:center;gap:12px;height:58px}.kz>img{width:38px;height:38px;border-radius:50%;background:#fff}.kz>span{font:400 23px/1 var(--titel);text-transform:uppercase;letter-spacing:.3px}
+nav{display:flex;gap:28px;margin-left:34px;height:100%}.tab{height:100%;min-height:0;padding:4px 0 0;border:0;border-bottom:4px solid transparent;border-radius:0;background:none;color:var(--aufnavy);font-size:17px;font-weight:500}.tab[aria-current=page]{color:#fff;font-weight:700;border-color:#fff}
+/* Spielstand wie auf der Spielseite der App */
+#held{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:32px;padding:7px 0 11px;border-top:1px solid var(--navylinie)}
+.hs{display:flex;align-items:center;gap:16px;min-width:0;font-size:22px;font-weight:700;line-height:1.25}.hs.r{flex-direction:row-reverse;text-align:right}.hs img{width:76px;height:76px;flex:none;border-radius:50%;background:#fff;object-fit:contain}
+.hm{text-align:center}.hm .p{font:400 54px/1.08 var(--titel)}.hm .k{font:400 25px/1.2 var(--titel)}.hm small{display:block;font-size:15px;color:var(--aufnavy)}.hm{min-width:330px}.hm .oben{position:relative;display:table;margin:0 auto}.hm .livem{position:absolute;right:calc(100% + 18px);top:17px;white-space:nowrap}
+.livem{display:inline-flex;align-items:center;gap:7px;padding:5px 9px;border-radius:7px;background:#fff;color:var(--navy);font-size:15px;font-weight:700;line-height:1}.livem.an::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--gruen)}
+main{max-width:1560px;margin:0 auto;padding:8px 24px 16px}
+section,.karte{background:#fff;padding:13px 20px}
+input,select,button{font:inherit;color:inherit;max-width:100%}input,select{min-height:42px;padding:6px 11px;border:1px solid var(--feld);border-radius:10px;background:#fff;font-weight:500}
+button{min-height:44px;padding:8px 16px;border:0;border-radius:10px;background:var(--tint);color:var(--knopf);font-weight:700;cursor:pointer}button.jetzt{background:var(--knopf);color:#fff;font-size:17px;min-height:48px;padding:10px 20px}
+button:disabled{opacity:.6;cursor:default}:is(button,input,select,summary):focus-visible{outline:3px solid #1546d8;outline-offset:2px}.kopf :focus-visible{outline-color:#fff}
+input[type=checkbox]{flex:none;width:24px;height:24px;min-height:0;margin:0;accent-color:var(--knopf)}
+.reihe{display:flex;gap:8px;flex-wrap:wrap;align-items:end}label{display:block;font-size:15px}label input,label select{display:block;margin-top:3px}
+.gut{color:var(--gruen)}.schlecht{color:var(--rot)}.leise{color:var(--grau)}
+.spalten{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:8px;align-items:start}.stapel{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.halb{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:8px;align-items:start}
+#warn{display:grid;gap:8px;margin-bottom:8px;max-height:45vh;overflow:auto}#warn:not(:has(>:not([hidden]))){display:none}
+.warnung{display:flex;justify-content:space-between;align-items:center;gap:8px 20px;flex-wrap:wrap;background:var(--rotbg);box-shadow:inset 5px 0 0 var(--rot);padding:11px 20px}.warnung b{color:var(--rot)}.warnung button{background:#fff}.warnung span+span{display:flex;gap:8px;flex-wrap:wrap}
+#tabelle{padding:10px 0 12px}#tabelle>p{margin:10px 20px 0;font-size:15px}
+#erg table{width:100%;border-collapse:collapse}#erg td,#erg th{padding:4px 2px;border-top:1px solid var(--linie);text-align:center}#erg th{border:0;font-size:15px;font-weight:600;color:var(--grau)}
+#erg td:first-child,#erg th:first-child{text-align:left;padding-left:20px;width:24%}#erg td:last-child,#erg th:last-child{text-align:right;padding-right:20px;width:24%}
+#erg td input{width:62px;min-height:0;height:40px;padding:0;text-align:center;border-color:transparent;background:none;font-size:18px}#erg input::placeholder{color:#9aa3b2}#erg td input:is(:hover,:focus){border-color:var(--feld);background:#fff}#erg .kegel{font:400 28px/1.2 var(--titel);min-width:76px}#erg .kegel.hinten{color:var(--grau)}
+#erg td button{min-height:0;padding:6px 0;background:none;color:inherit;text-align:inherit;font-size:17px;font-weight:600;border-radius:0}#erg td button:hover{color:var(--knopf)}
+#erg tr.dran{background:var(--gruenbg)}#erg td.lauft input{background:#fff;border-color:var(--gruen);font-weight:700}#erg td.hand input{border-bottom:2px solid var(--knopf);border-radius:0}#erg input.ab{border:3px solid var(--rot)!important;background:var(--rotbg)!important;border-radius:10px!important}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:12px 0}.teams input{width:100%;margin-bottom:6px}.teams .pruef{background:#ffe79a}.teams .tn{font-weight:700}
+summary{cursor:pointer;font-weight:600;list-style:none}summary::-webkit-details-marker{display:none}
+summary::after{content:"";display:inline-block;width:8px;height:8px;margin:0 4px 3px 10px;border:solid var(--grau);border-width:0 2px 2px 0;transform:rotate(45deg)}details[open]>summary::after{margin-bottom:-2px;transform:rotate(225deg)}details[open]>summary{margin-bottom:10px}
+details.karte{padding:0 20px}details.karte>summary{display:flex;align-items:center;min-height:54px;margin:0;font-size:17px}details.karte>summary::after{margin-left:auto}details.karte[open]{padding-bottom:16px}
+.lauter{display:grid;background:#fff}.lauter>details+details{border-top:1px solid var(--linie)}
+.rechts section{padding-top:10px;padding-bottom:10px}.lage{font:400 34px/1.15 var(--titel);margin:2px 0 4px}
+.stat{list-style:none;margin:0;padding:0}.stat li{padding:5px 0;border-top:1px solid var(--linie);font-weight:600}.stat li:first-child{border:0}
+.tafeln{width:100%;display:block;background:#111}
+.bahnen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:10px}.b b{font:400 30px/1.15 var(--titel)}.b small{display:block;min-height:22px;font-size:15px;color:var(--grau)}.b select{width:100%;margin-top:6px;font-size:15px}
+.ewk{display:flex;justify-content:space-between;align-items:center;gap:12px}.ewk h2{margin:0}.ewz{display:grid;grid-template-columns:170px minmax(0,1fr);gap:10px;align-items:center;margin-top:6px}.ewz>b{overflow-wrap:anywhere;line-height:1.2}.ewz .satz{margin:0}.ewz .satz b:first-child{font-size:15px;font-weight:600;color:var(--grau)}
+.satz span.w{display:grid;place-items:center}.w.o{background:none;border:1px solid var(--linie)}
+@media(min-width:1000px){#ewl>.satz{margin-top:4px}#ewl>.satz .w{height:24px}#ewl>.satz b{line-height:24px}details.karte>summary{min-height:46px}}
+#gross{position:relative;margin-top:10px;user-select:none;touch-action:none}#gross img{width:100%;display:block}#gross i{position:absolute;border:3px solid #ffd54a;pointer-events:none}
+code{background:var(--stumm);padding:3px 7px;border-radius:5px;user-select:all}
+[hidden]{display:none!important}
+dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid var(--akzent);padding:24px 28px;color:var(--navy)}dialog::backdrop{background:rgba(10,31,68,.6)}dialog .reihe{margin:16px 0 10px}dialog .reihe button{min-height:48px}
+.tr{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:8px;align-items:start}.k3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.live{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:10px}.live input{width:100%;margin-top:4px}
+.zahlen{display:flex;gap:4px 26px;align-items:baseline;flex-wrap:wrap;margin:12px 0 6px;color:var(--grau)}.zahlen b{font:400 32px/1.1 var(--titel);color:var(--navy)}
+.satz{display:grid;grid-template-columns:62px repeat(30,minmax(0,1fr)) 46px;gap:3px;align-items:center;margin-top:5px}.satz b:last-child{text-align:right;font:400 21px var(--titel)}
+.w{height:32px;min-height:0;border-radius:6px;background:var(--stumm);color:var(--navy);padding:0;font-weight:600;font-size:15px}.w.n{background:var(--navy);color:#fff}.w.f{background:#fff;border:2px solid var(--rot);color:var(--rot)}.w[aria-pressed=true]{outline:3px solid var(--knopf);outline-offset:1px}.w.r{box-shadow:inset 0 -4px var(--gruen)}.w.v{background-image:linear-gradient(225deg,var(--knopf) 6px,transparent 6.5px)}.w.n.v{background-image:linear-gradient(225deg,#8fb0ff 6px,transparent 6.5px)}
+.bal{display:flex;height:32px;gap:2px;overflow:hidden;margin:6px 0}.bal i{display:grid;place-items:center;font-style:normal;font-weight:700;color:#fff;min-width:0;overflow:hidden}
+.wert{width:100%;border-collapse:collapse}.wert td{padding:7px 0;border-top:1px solid var(--linie)}.wert td:last-child{text-align:right;font:400 21px/1.2 var(--titel);white-space:nowrap}.wert tr:first-child td{border:0}.tr small{color:var(--grau);font-size:15px}
+#wv video{width:100%;max-height:50vh;display:block;background:#111}.unter{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center;margin-top:8px}
+@media(max-width:1400px){#erg td input{width:50px;font-size:17px}#erg .kegel{min-width:60px}#erg td:first-child,#erg th:first-child,#erg td:last-child,#erg th:last-child{width:auto}.spalten{grid-template-columns:minmax(0,1fr) 340px}.innen{padding:0 16px}main{padding:8px 16px}}
+@media(max-width:1100px){.tr{grid-template-columns:minmax(0,1fr)}.tr>*{min-width:0}.live{grid-template-columns:1fr 1fr}}
+@media(max-width:960px){.spalten,.halb{grid-template-columns:minmax(0,1fr)}.rechts{order:-1}.innen{padding:0 12px}main{padding:8px 0}nav{margin-left:auto;gap:18px}}
+@media(max-width:760px){.kz>span{display:none}#held{gap:12px}.hs{font-size:16px;flex-direction:column!important;text-align:center!important}.hs img{width:52px;height:52px}.hm .p{font-size:42px}.hm{min-width:0}.hm .livem{position:static;margin-bottom:4px}.hm small{max-width:130px;margin:0 auto}.hs{overflow-wrap:anywhere}.hm .p{display:block}
+ .k3,.ewz{grid-template-columns:minmax(0,1fr)}.satz{grid-template-columns:repeat(15,minmax(0,1fr))}.satz b:first-child{grid-column:1/12}.satz b:last-child{grid-column:12/16;grid-row:1}.bahnen{grid-template-columns:1fr 1fr}
+ #erg table,#erg tbody{display:block}#erg thead{display:none}#erg tr{display:grid;grid-template-columns:repeat(4,1fr) 62px;border-top:1px solid var(--linie);padding:5px 16px}#erg td,#erg td:first-child,#erg td:last-child{border:0;padding:2px;width:auto}#erg td input{width:100%}
+ #erg td:first-child,#erg td:last-child{grid-column:1/-1;text-align:left}#erg td:last-child{grid-row:3}#erg .g{grid-row:4}#erg .g4{order:4}#erg .g3{order:3}#erg .g2{order:2}#erg .g1{order:1}#erg .kegel{order:5;min-width:0}}
+@media(min-width:1401px) and (min-height:850px){#erg td{padding:6px 2px}}
+</style>
+<header class="kopf"><div class="innen"><div class="kz"><img src="/bilder/nordrach.png" alt=""><span>SKC Nordrach</span><nav><button type="button" class="tab" data-tab="spieltag">Liveticker</button><button type="button" class="tab" data-tab="training">Training</button><button type="button" class="tab" id="umsch" data-tab="einrichten">Einrichten</button></nav></div>
+<div id="held" hidden></div></div></header>
+<dialog id="ud" aria-labelledby="udt"><p class="lage" id="udt"></p><p id="udf"></p><p id="udn" class="leise"></p><div class="reihe" id="udb"><button type="button" class="jetzt" data-update>Jetzt aktualisieren</button><button type="button" id="udw">Später</button></div><p class="leise" id="udh"></p></dialog>
+<main>
+<div id="warn" role="alert">
+ <div class="warnung" id="wfehler" hidden><span></span></div>
+ <div class="warnung" id="wkam" hidden><span></span><span><button type="button" data-auf="kam">Zur Kamera</button></span></div>
+ <div class="warnung" id="wbahn" hidden><span></span><span><button type="button" data-auf="hb">Bahnen ansehen</button></span></div>
+ <div class="warnung" id="wapp" hidden><span></span></div>
+ <div id="vt" class="stapel" hidden></div>
+</div>
+<div id="spieltag" class="spalten">
+ <div class="stapel">
+  <section id="tabelle"><div id="erg"></div><p class="leise">Zahl oder Namen anklicken zum Ändern, mit Enter übernehmen. Grün spielt gerade, blau unterstrichen ist von Hand eingetragen.</p></section>
+  <section id="ew" hidden><div class="ewk"><h2>Einzelne Würfe</h2><select id="ewwer" aria-label="Spieler"></select></div><div id="ewl"></div></section>
+  <section id="aufb" hidden><h2 id="auft"></h2>
+   <p id="fuert" class="leise">Das jetzige Spiel läuft unverändert weiter.</p>
+   <p><button type="button" id="auff">Aufstellung lesen</button> <span id="fensm" role="status">Die Webseite mit der Aufstellung muss dabei in einem Fenster offen sein.</span></p>
+   <div class="teams" id="auf"></div>
+   <div class="reihe"><button type="button" id="aufs" class="jetzt">Aufstellung speichern</button><button type="button" id="aufweg">Abbrechen</button></div>
+   <p class="leise">Reihenfolge wie im Spielbericht. Bei 4er-Mannschaften die Zeilen 5 und 6 leer lassen.</p></section>
+  <div class="lauter"><details class="karte" id="sp"><summary>Spielbericht und Wurfliste als PDF</summary>
+   <p id="spm" class="leise" role="status"></p>
+   <div class="reihe" id="spr"><label>Spiel<select id="spw"></select></label><button type="button" id="spb">Spielbericht</button><label>Wurfliste von<select id="spx"></select></label><button type="button" id="spl">Wurfliste</button></div></details>
+  <details class="karte" id="hb"><summary>Bahnen: Satz oder Spieler ändern</summary><img class="tafeln" alt="Die vier Anzeigetafeln aus dem Kamerabild" hidden><div class="bahnen" id="bahnen"></div></details>
+  <details class="karte" id="vg"><summary>Vergleich mit eurer Tabelle</summary><div id="vtext"></div><p><button type="button" id="vjetzt">Jetzt vergleichen</button></p></details>
+  <details class="karte" id="nh"><summary>Von Hand eingreifen (nur im Notfall)</summary>
+   <p>Falls das Programm einen Beginn nicht erkennt: den Durchgang starten, sobald die Tafeln nach den Probewürfen wieder bei null stehen.</p>
+   <div class="reihe"><button type="button" data-dg="0">Durchgang 1 starten</button><button type="button" data-dg="1">Durchgang 2 starten</button><button type="button" data-dg="2">Durchgang 3 starten</button><button type="button" id="pause"></button></div></details></div>
+ </div>
+ <div class="stapel rechts">
+  <section id="tun" role="status"><div class="leise" id="tunk"></div><p class="lage" id="lauf"></p><p id="tunt"></p><div class="reihe" id="tunb"></div></section>
+  <section id="up" hidden><h2>Update verfügbar</h2><p id="upf"></p><p id="upn" class="leise"></p><div class="reihe" style="margin-top:10px"><button type="button" class="jetzt" data-update>Jetzt aktualisieren</button></div><p class="leise" id="uph"></p></section>
+  <section><h2>Status</h2><ul class="stat"><li id="s-kam"></li><li id="s-app"></li><li id="s-tv"></li><li id="s-vgl"></li></ul>
+   <label style="margin-top:10px" id="appl">Spiel in der App<select id="appsp"></select></label></section>
+  <section><h2>Nächstes Spiel</h2>
+   <div id="nx" hidden><b id="nxn"></b><label style="margin-top:8px">Spiel in der App<select id="appsp2"></select></label><p id="nxt"></p>
+    <div class="reihe"><button type="button" id="nxjetzt">Nächstes Spiel am TV zeigen</button></div></div>
+   <p id="neut" class="leise">Noch nicht vorbereitet</p>
+   <div class="reihe" id="neur" style="margin-top:10px"><button type="button" id="nxauf">Vorbereiten</button><button type="button" id="nxweg">Verwerfen</button><button type="button" id="neues">Alles leeren</button></div></section>
+ </div>
+</div>
+<div id="training" class="tr" hidden>
+ <div class="stapel">
+  <section><div class="reihe" style="justify-content:space-between;align-items:center"><span id="tgrund"></span><button type="button" id="tmodus"></button></div>
+   <div class="live" id="tlive"></div><datalist id="eigene"></datalist></section>
+  <section><div class="reihe"><label>Wer<select id="twer"></select></label><label>Durchgang<select id="twann"></select></label><label id="tnl">Name<input id="tname" list="eigene" autocomplete="off" size="22"></label></div>
+   <div id="terg"></div></section>
+  <div class="k3" id="tk3"></div>
+ </div>
+ <div class="stapel"><section id="wv"></section>
+  <section id="tpers"><label class="reihe" style="align-items:center"><input type="checkbox" id="tvideo"><span>Videos von <b id="tvn"></b> speichern</span></label><p class="leise">Nur mit Einverständnis, bei Jugendlichen auch der Eltern. Videos bleiben auf diesem PC und werden nach 14 Tagen gelöscht.</p><button type="button" id="tweg">Durchgang löschen</button></section></div>
+</div>
+<div id="einrichten" class="halb" hidden>
+ <section><h2>Kamera</h2>
+  <form id="kam" class="reihe"><label>IP-Adresse der Kamera<input id="ip" placeholder="z. B. 192.168.178.50" size="26" required></label><button>Verbinden</button></form>
+  <details style="margin-top:10px"><summary>Anmeldung (nur falls die Kamera eine verlangt)</summary><div class="reihe"><label>Benutzer<input id="ben" autocomplete="off"></label><label>Passwort<input id="pw" type="password" autocomplete="new-password"></label><span>Wird nur auf diesem PC gespeichert. Danach auf „Verbinden“ klicken.</span></div></details>
+  <p id="meld" role="status"></p>
+  <img class="tafeln" alt="Die vier Anzeigetafeln aus dem Kamerabild" hidden>
+  <p id="werte"></p>
+  <details style="margin-top:12px" id="hd"><summary>Tafeln werden nicht gefunden?</summary>
+   <p>Ziehe mit der Maus um jedes der vier blauen Felder einen Rahmen, genau an den Kanten des blauen Bereichs.</p>
+   <div class="reihe"><button type="button" id="hneu">Bild neu laden</button><button type="button" id="hauto">Wieder automatisch suchen</button><span id="hz"></span></div>
+   <div id="gross"><img alt="Kamerabild" draggable="false"></div></details>
+  <p><button type="button" id="test">Testbild speichern</button> <span id="testm"></span></p>
+ </section>
+ <div class="stapel">
+  <section><h2>Vereins-App</h2>
+   <p>Den Code erzeugen Vorstand oder Sportwart in der App: Spiele, Heimspiel antippen, „Liveticker: Streaming-PC verbinden“. Er gilt, bis ein neuer erzeugt wird.</p>
+   <form id="appf" class="reihe"><label>Code<input id="code" autocomplete="off" size="24" placeholder="XXXX-XXXX-XXXX-XXXX" required></label><button>Verbinden</button><button type="button" id="appweg">Trennen</button></form>
+   <p id="appm" role="status"></p></section>
+  <section><h2>Fernseher</h2><p><button type="button" id="tv">TV-Ansicht öffnen</button></p><p id="tvm" role="status">Öffnet auf dem oberen Bildschirm im Vollbild. Schließen mit Alt und F4.</p></section>
+  <section><h2>Update</h2><p id="uei"></p><p id="uen" class="gut"></p><p id="ueh" class="leise"></p><p id="uet" class="schlecht" role="status"></p>
+   <div class="reihe"><button type="button" class="jetzt" id="uej" data-update>Jetzt aktualisieren</button><button type="button" id="uez">Vorige Fassung zurückholen</button></div></section>
+  <section><h2>Start</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="astart"><span>Zusammen mit dem PC starten</span></label></section>
+  <section><h2>OBS</h2><p>Zwei Quellen vom Typ „Browser“ hinzufügen, jeweils Breite 960 und Höhe 720:<br>Heim <code id="obs1"></code><br>Gast <code id="obs2"></code></p>
+   <p>Danach an der Ecke auf die gewünschte Größe ziehen und in die Bildecke schieben.</p></section>
+ </div>
+</div>
+</main>
+<script src="/logos.js"></script>
+<script>
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),T=['heim','gast'],alle=s=>document.querySelectorAll(s);
+let S=null,nr,erst=true,rahmen=[],offen=false,fuerNaechstes=false,unlesbar=0;
+async function tu(a,d={}){const r=await fetch('/api/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),j=await r.json();if(!r.ok)fehler(j.fehler);await hole();return r.ok?j:null}
+let fuhr;function fehler(t){$('wfehler').hidden=false;$('wfehler').firstChild.textContent=/^Das (PDF|Update)/.test(t)?t:'Nicht übernommen: '+t;clearTimeout(fuhr);fuhr=setTimeout(()=>$('wfehler').hidden=true,8000)}
+// zweimal klicken statt Rueckfrage-Fenster
+function sicher(b,text,f){if(b.dataset.frage){delete b.dataset.frage;b.textContent=b.dataset.alt;f()}else{b.dataset.alt=b.textContent;b.dataset.frage=1;b.textContent=text;setTimeout(()=>{if(b.dataset.frage){delete b.dataset.frage;b.textContent=b.dataset.alt}},4000)}}
+let tabHand=false;
+function zeige(n){for(const b of['spieltag','training','einrichten'])$(b).hidden=b!=n;alle('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab==n?'page':'false'));if(S)hole()}
+function bereich(ein){tabHand=true;zeige(ein?'einrichten':'spieltag')}
+alle('[data-tab]').forEach(b=>b.onclick=()=>{tabHand=true;zeige(b.dataset.tab)});zeige('spieltag');
+alle('[data-auf]').forEach(b=>b.onclick=()=>{const k=b.dataset.auf=='kam';bereich(k);const e=$(b.dataset.auf);if(!k)e.open=true;e.scrollIntoView({block:'center'})});
+$('auf').innerHTML=T.map(t=>`<div><input class="tn" id="n-${t}" aria-label="Mannschaft ${t}">${[0,1,2,3,4,5].map(i=>`<input id="p-${t}-${i}" aria-label="${t} Spieler ${i+1}" placeholder="${i+1}. ${t=='heim'?'Heim':'Gast'}">`).join('')}</div>`).join('');
+$('erg').innerHTML=(()=>{const z=(t,i)=>{const g=t=='gast'?' g':'',a=[...[0,1,2,3].map(s=>`<td class="${g} g${s+1}"><input inputmode="numeric" maxlength="3" placeholder="–" id="e-${t}-${i}-${s}" aria-label="${t} Spieler ${i+1} Satz ${s+1}"></td>`),`<td class="kegel${g}" id="es-${t}-${i}"></td>`];return(g?a.reverse():a).join('')},n=(t,i)=>`<td><button type="button" id="en-${t}-${i}" data-name="p-${t}-${i}"></button></td>`;
+  return`<table><thead><tr><th class="team" id="en-heim"></th><th>1</th><th>2</th><th>3</th><th>4</th><th>Kegel</th><th>Kegel</th><th>4</th><th>3</th><th>2</th><th>1</th><th class="team" id="en-gast"></th></tr></thead><tbody>${[0,1,2,3,4,5].map(i=>`<tr>${n('heim',i)}${z('heim',i)}${z('gast',i)}${n('gast',i)}</tr>`).join('')}</tbody></table>`})();
+$('bahnen').innerHTML=[0,1,2,3].map(b=>`<div class="b"><div>Bahn ${b+1}</div><b id="bk-${b}"></b> Kegel<small id="bi-${b}"></small><select id="bs-${b}" aria-label="Satz auf Bahn ${b+1}">${[1,2,3,4].map(x=>`<option value="${x-1}">Satz ${x}</option>`).join('')}<option value="4">fertig</option></select><select id="bp-${b}" aria-label="Spieler auf Bahn ${b+1}"></select></div>`).join('');
+for(let b=0;b<4;b++){$('bs-'+b).onchange=e=>tu('bahn',{bahn:b,satz:+e.target.value});$('bp-'+b).onchange=e=>{const[t,i]=e.target.value.split('-');tu('bahn',{bahn:b,team:t,starter:+i})}}
+$('erg').addEventListener('change',e=>{const[,t,i,s]=e.target.id.split('-'),v=e.target.value.trim();e.target.blur();tu('ergebnis',{team:t,spieler:+i,satz:+s,kegel:v===''?null:Number(v)})});
+$('erg').addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.tagName=='INPUT')e.target.blur()});
+$('erg').addEventListener('click',e=>{const f=e.target.dataset.name;if(f){aufstellen(false);$(f).focus()}});
+$('kam').onsubmit=e=>{e.preventDefault();tu('kamera',{adresse:$('ip').value,benutzer:$('ben').value,passwort:$('pw').value});$('pw').value=''};
+// Aufstellung: steht an Stelle der Tabelle, solange jemand sie bearbeitet
+function aufstellen(n,nurWahl){offen=true;fuerNaechstes=n;$('auft').textContent=n?'Aufstellung für das nächste Spiel':'Aufstellung für das jetzige Spiel';$('aufs').textContent=n?'Als nächstes Spiel speichern':'Aufstellung speichern';$('fuert').hidden=!n;if(!nurWahl){namen();const m=$('fensm');m.className='';m.textContent='Die Webseite mit der Aufstellung muss dabei in einem Fenster offen sein.'}zeichne()}
+function schliesse(){offen=false;zeichne()}
+$('aufweg').onclick=schliesse;$('nxauf').onclick=()=>aufstellen(true);
+$('aufs').onclick=async()=>{const d={name:{},spieler:{},naechstes:fuerNaechstes};for(const t of T){d.name[t]=$('n-'+t).value;d.spieler[t]=[0,1,2,3,4,5].map(i=>$(`p-${t}-${i}`).value)}if(await tu('aufstellung',d))schliesse()};
+async function lies(){const b=$('auff'),m=$('fensm');b.disabled=true;m.className='';m.textContent='Liest …';
+  try{const r=await fetch('/api/fenster',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}),j=await r.json();if(!r.ok)throw new Error(j.fehler);
+    let n=0;for(const t of T){$('n-'+t).value=j.name[t];j.spieler[t].forEach((x,i)=>{const f=$(`p-${t}-${i}`);f.value=x;f.classList.toggle('pruef',j.unsicher.includes(x));n+=!!x})}
+    if(j.naechstes&&!fuerNaechstes)aufstellen(true,true);
+    m.className='gut';m.textContent=`${j.naechstes?'Anderer Gegner, wird als nächstes Spiel vorbereitet. ':''}${n} Namen gelesen${j.unsicher.length?', gelb markierte sind unsicher':''}.${j.berichtigt.length?' Nach der Spielerliste berichtigt: '+j.berichtigt.map(([a,b])=>`„${b}“ statt „${a}“`).join(', ')+'.':''} Bitte prüfen und dann speichern.`
+  }catch(e){m.className='schlecht';m.textContent=e.message}b.disabled=false}
+$('auff').onclick=lies;
+alle('[data-dg]').forEach(b=>b.onclick=()=>sicher(b,'Nochmal klicken zum Starten',()=>tu('start',{durchgang:+b.dataset.dg})));
+$('pause').onclick=()=>tu('pause',{laeuft:!S.laeuft});
+$('neues').onclick=e=>sicher(e.target,'Nochmal klicken: alles leeren',async()=>{await tu('neues_spiel');schliesse()});
+$('appf').onsubmit=e=>{e.preventDefault();tu('app',{code:$('code').value});$('code').value=''};$('appweg').onclick=()=>tu('app',{code:''});
+$('appsp').onchange=e=>tu('app',{spiel:+e.target.value||null});
+$('vjetzt').onclick=async()=>{const b=$('vjetzt');b.disabled=true;b.textContent='Liest …';await fetch('/api/vergleich',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{});await hole();b.disabled=false;b.textContent='Jetzt vergleichen'};
+$('vt').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=S.vergleich.durchgaenge.flatMap(g=>g.ab)[+b.dataset.n];if(a)b.dataset.w=='t'?tu('ergebnis',{team:a.team,spieler:a.spieler,satz:a.satz,kegel:a.tabelle}):tu('behalten',a)};
+const setz=(id,v)=>{const e=$(id);if(document.activeElement!==e&&e.value!==String(v))e.value=v},text=(id,v)=>{const e=typeof id=='string'?$(id):id;if(e.textContent!==v)e.textContent=v},html=(e,h)=>{if(e.dataset.h!==h){e.innerHTML=h;e.dataset.h=h}};
+function stat(id,art,t){const e=$(id);e.className=art;text(id,({gut:'✓ ',schlecht:'! ',leise:'– '})[art]+t)}
+// Vergleich fertiger Durchgaenge mit der von Hand ausgefuellten Tabelle
+function vergleich(){
+  const v=S.vergleich,D=v.durchgaenge,ab=D.flatMap(g=>g.ab),wer=a=>S.tabelle[a.team].zeilen[a.spieler].name||(a.team=='heim'?'Heim ':'Gast ')+(a.spieler+1);
+  let h=D.map(g=>{const n='Durchgang '+(g.durchgang+1),t=[];
+    if(g.gut)t.push(`<p class="gut"><b>${n} stimmt überein.</b> ${g.saetze} Sätze, geprüft um ${v.zeit} Uhr.</p>`);
+    if(g.ab.length)t.push(`<p class="schlecht"><b>${n}: ${g.ab.length==1?'1 Satz weicht':g.ab.length+' Sätze weichen'} ab.</b> Die Zahlen stehen oben.</p>`);
+    if(g.offen&&v.zeit)t.push(`<p>${n} ist in eurer Tabelle noch nicht vollständig eingetragen. Das Programm sieht jede Minute nach.</p>`);
+    if(g.unlesbar.length)t.push(`<p>${n}, nicht sicher lesbar: ${E(g.unlesbar.join('; '))}. Bitte selbst vergleichen.</p>`);
+    if(g.fehlt.length)t.push(`<p>${n}, in eurer Tabelle nicht gefunden: ${E(g.fehlt.join('; '))}.</p>`);
+    return t.join('')}).join('');
+  if(v.fehler)h+=`<p class="${D.length?'schlecht':''}">${E(v.fehler)}</p>`;
+  if(!h)h=D.length?'<p>Die Tabelle wird gerade gelesen …</p>':'<p>Geschieht nach jedem Durchgang von selbst. Dazu muss die Tabelle, die ihr von Hand ausfüllt, in einem Fenster offen sein.</p>';
+  html($('vtext'),h);
+  $('vt').hidden=!ab.length;
+  html($('vt'),ab.map((a,n)=>`<div class="warnung"><span><b>${E(wer(a))}, Satz ${a.satz+1}:</b> Programm ${a.wir??'leer'}, eure Tabelle ${a.tabelle}.<br>Bitte im Spielbericht nachsehen, was stimmt.</span><span><button type="button" data-n="${n}">${a.wir==null?'Leer lassen':a.wir+' behalten'}</button><button type="button" data-n="${n}" data-w="t">${a.tabelle} übernehmen</button></span></div>`).join(''));
+  alle('#erg input').forEach(i=>i.classList.toggle('ab',ab.some(a=>i.id==`e-${a.team}-${a.spieler}-${a.satz}`)));
+  const selbst=D.some(g=>g.unlesbar.length||g.fehlt.length)||D.length&&v.fehler;$('s-vgl').hidden=!D.length;
+  if(ab.length)stat('s-vgl','schlecht','Vergleich: Abweichung, siehe oben');else if(selbst)stat('s-vgl','schlecht','Vergleich unvollständig, siehe links');else if(D.every(g=>g.gut))stat('s-vgl','gut','Stimmt mit eurer Tabelle überein');else stat('s-vgl','leise','Vergleich wartet auf eure Tabelle');
+}
+$('test').onclick=async()=>{const r=await tu('testbild');$('testm').textContent=r?'Gespeichert: '+r.datei:'Noch kein Kamerabild vorhanden.'};
+$('hd').ontoggle=()=>{if($('hd').open)lade()};$('hneu').onclick=lade;
+$('hauto').onclick=()=>{rahmen=[];zeig();tu('tafeln',{rechtecke:null})};
+function lade(){$('gross').querySelector('img').src='/bild.jpg?'+Date.now();rahmen=[];zeig()}
+function zeig(){$('gross').querySelectorAll('i').forEach(x=>x.remove());for(const r of rahmen){const i=document.createElement('i');i.style.cssText=`left:${r[0]*100}%;top:${r[1]/r[4]*100}%;width:${r[2]*100}%;height:${r[3]/r[4]*100}%`;$('gross').append(i)}$('hz').textContent=rahmen.length+' von 4 Rahmen'}
+let zug=null;const wo=e=>{const r=$('gross').getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.width,r.height/r.width]};
+$('gross').onpointerdown=e=>{if(rahmen.length>3)rahmen=[];zug=wo(e);$('gross').setPointerCapture(e.pointerId)};
+$('gross').onpointerup=e=>{if(!zug)return;const b=wo(e),r=[Math.min(zug[0],b[0]),Math.min(zug[1],b[1]),Math.abs(zug[0]-b[0]),Math.abs(zug[1]-b[1]),b[2]];zug=null;if(r[2]<.01)return;rahmen.push(r);zeig();if(rahmen.length==4)tu('tafeln',{rechtecke:rahmen.map(q=>q.slice(0,3))})};
+function namen(){const w=S.naechstes,n=fuerNaechstes;for(const t of T){$('n-'+t).value=n?w?w.name[t]:t=='heim'?S.tabelle.heim.name:'':S.tabelle[t].name;for(let i=0;i<6;i++)$(`p-${t}-${i}`).value=n?w?w.spieler[t][i]:'':S.tabelle[t].zeilen[i].name}alle('.pruef').forEach(x=>x.classList.remove('pruef'))}
+$('nxjetzt').onclick=e=>{const f=async()=>{await tu('wechseln');schliesse()};S.ende||!S.begonnen?f():sicher(e.target,'Das Spiel ist noch nicht zu Ende. Trotzdem umschalten?',f)};
+$('nxweg').onclick=e=>sicher(e.target,'Nochmal klicken',async()=>{await tu('verwerfen');if(fuerNaechstes)schliesse()});
+$('appsp2').onchange=e=>tu('app',{naechstes:true,spiel:+e.target.value||null});
+async function oeffneTv(){const r=await tu('tv');if(r&&!r.vollbild)$('tvm').textContent='Das Fenster auf den oberen Bildschirm ziehen und F11 drücken.'}
+$('tv').onclick=oeffneTv;
+// Was jetzt zu tun ist: genau ein Schritt, sonst laeuft alles von selbst
+function jetzt(){
+  const n='Durchgang '+(S.durchgang+1),satz=S.bahnen.map(b=>b.satz).filter(x=>x<4),lesen=()=>{aufstellen(S.begonnen);lies()},hand=()=>aufstellen(S.begonnen);
+  if(offen)return['Jetzt zu tun','Aufstellung prüfen','Links Namen lesen oder eintippen, prüfen und speichern.'];
+  if(!S.kamera.adresse)return['Jetzt zu tun','Kamera verbinden','Das ist nur einmal nötig.',['Einrichten öffnen',()=>bereich(true)]];
+  if(S.laeuft)return['Läuft von selbst',n+(satz.length?', Satz '+(Math.min(...satz)+1):''),'Du musst nichts tun.'];
+  if(S.probe)return['Läuft von selbst',n+', Probewürfe','Der Durchgang beginnt danach von selbst.'];
+  if(S.ende)return S.naechstes?['Jetzt zu tun','Nächstes Spiel zeigen','Das Spiel ist beendet, der Endstand bleibt am TV stehen. Nach der Verabschiedung klicken.',['Nächstes Spiel am TV zeigen',()=>$('nxjetzt').click()],alsPdf]:['Das Spiel ist beendet','Endstand','Kommt noch ein Spiel, dann die Webseite mit der nächsten Aufstellung öffnen.',['Aufstellung lesen',lesen],alsPdf];
+  if(S.begonnen)return['Läuft von selbst','Pause','Wartet auf die nächsten Probewürfe.'];
+  if(!S.aufstellung)return['Jetzt zu tun','Aufstellung holen','Die Webseite mit der Aufstellung öffnen, dann klicken.',['Aufstellung lesen',lesen],['Von Hand eintippen',hand]];
+  if(!S.tv)return['Jetzt zu tun','Fernseher einschalten','Die Tabelle öffnet sich auf dem oberen Bildschirm. Schließen mit Alt und F4.',['TV-Ansicht öffnen',oeffneTv]];
+  return['Läuft von selbst','Bereit','Wartet auf die ersten Probewürfe.'];
+}
+// Spielbericht und Wurfliste: pdf/pdf.js ist dieselbe Datei wie js/pdf.js in der Vereins-App
+let spiel=null,pdfjs=null;
+const teamName=n=>({1:'Männer 1',X1:'Mixed 1',X2:'Mixed 2'})[n.trim().split(' ').pop().toUpperCase()]??'';
+async function spieleLesen(){const l=await(await fetch('/api/spiele')).json();$('spr').hidden=!l.length;text('spm',l.length?'Beide liegen danach im Ordner „Downloads“. Während des Spiels steht der Zwischenstand darin.':'Sobald ein Spiel begonnen hat, lässt es sich hier als PDF speichern.');
+  html($('spw'),l.map(s=>`<option value="${E(s.id)}">${s.id=='jetzt'?'Jetziges Spiel':E(s.tag.split('-').reverse().join('.'))}, ${E(s.gast)}</option>`).join(''));$('spw').liste=l;if(l.length)await spielWaehlen()}
+async function spielWaehlen(){const s=$('spw').liste.find(x=>x.id==$('spw').value),r=await fetch('/api/spiele/'+s.id);if(!r.ok)throw new Error('Dieses Spiel gibt es nicht mehr.');
+  pdfjs??=await import('/pdf/js/pdf.js');const d=s.tag?new Date(s.tag+'T12:00'):new Date();
+  spiel={teams:(await r.json()).teams,mannschaft:teamName(s.heim),gegner:s.gast,logo:logoPfad(s.gast),wann:d.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}).replace('.,',''),tag:s.tag};
+  html($('spx'),pdfjs.wurflisteWahl(spiel))}
+const pdfFehler=e=>fehler('Das PDF konnte nicht erstellt werden. '+e.message);
+async function druck(b,wurf){b.disabled=true;try{const wer=wurf?$('spx').value:'';await spielWaehlen();await pdfjs.spielPdf(spiel,wer)}catch(e){pdfFehler(e)}b.disabled=false}
+$('spw').onchange=()=>spielWaehlen().catch(pdfFehler);$('spb').onclick=e=>druck(e.target,false);$('spl').onclick=e=>druck(e.target,true);
+$('sp').ontoggle=()=>{if($('sp').open)spieleLesen().catch(pdfFehler)};
+const alsPdf=['Spiel als PDF',()=>{$('sp').open=true;$('sp').scrollIntoView({block:'center'})}];
+let knoepfe=[];$('tunb').onclick=e=>{const b=e.target.closest('button');if(b)knoepfe[+b.dataset.k][1]()};
+function zeichne(){
+  const[k,l,t,...b]=jetzt();knoepfe=b;text('tunk',k);text('lauf',l);text('tunt',t);html($('tunb'),b.map(([n],i)=>`<button type="button" data-k="${i}"${i?'':' class="jetzt"'}>${n}</button>`).join(''));
+  held();einzeln();$('tabelle').hidden=offen;$('aufb').hidden=!offen;
+  $('nxjetzt').hidden=S.ende&&!offen;
+}
+// Einzelne Wuerfe der eigenen Spieler: laufender Satz oder alle Saetze eines Spielers
+let ewDaten=null,ewZeit=0;
+const ewSatz=(satz,l,raus,summe)=>`<div class="satz"><b>Satz ${satz+1}</b>${Array.from({length:30},(_,n)=>{const k=l[n];return n<l.length?`<span class="w ${k===9?'n':k===0?'f':raus.includes(n+1)?'r':''}">${k??'–'}</span>`:'<span class="w o"></span>'}).join('')}<b>${summe??''}</b></div>`;
+async function einzeln(){
+  const z=S.tabelle.heim.zeilen,name=(x,i)=>x.name||`${i+1}. Heim`,da=S.begonnen&&!offen;$('ew').hidden=!da;if(!da)return;
+  const o='<option value="">Spielen gerade</option>'+z.map((x,i)=>x.begonnen?`<option value="${i}">${E(name(x,i))}</option>`:'').join(''),w=$('ewwer');
+  if(w.dataset.o!==o){const v=w.value;w.innerHTML=o;w.dataset.o=o;w.value=v;if(w.selectedIndex<0)w.value=''}
+  if(w.value===''){const l=z.map((x,i)=>[x,i]).filter(([x])=>x.wuerfe);
+    return html($('ewl'),l.map(([x,i])=>{const s=x.saetze.findIndex(q=>q.art=='live');return`<div class="ewz"><b>${E(name(x,i))}</b>${ewSatz(Math.max(0,s),x.wuerfe,x.raus??[],x.saetze[s]?.k)}</div>`}).join('')||'<p class="leise">Gerade läuft kein Satz. Oben einen Spieler auswählen, um seine Würfe zu sehen.</p>')}
+  if(S.wuerfe&&(ewDaten?.id!==S.wuerfe||Date.now()-ewZeit>3000)){ewZeit=Date.now();ewDaten=await(await fetch('/api/wuerfe/'+S.wuerfe)).json().catch(()=>null)}
+  if($('ewwer').value==='')return;
+  const i=+$('ewwer').value,s=ewDaten?.id===S.wuerfe?ewDaten.spieler?.[i]?.saetze??[]:[];
+  html($('ewl'),s.map((q,n)=>{if(!q.length)return'';const m=new Map(q.map(x=>[x.n,x.k]));return ewSatz(n,Array.from({length:q.at(-1).n},(_,j)=>m.get(j+1)),q.filter(x=>x.n>15&&x.steht?.length===0).map(x=>x.n),z[i].saetze[n]?.k)}).join('')||'<p class="leise">Von diesem Spieler sind keine einzelnen Würfe gespeichert.</p>');
+}
+$('ewwer').onchange=()=>{ewZeit=0;einzeln()};
+// Spielstand im Kopf, wie auf der Spielseite der App
+function held(){
+  const h=S.tabelle.heim,g=S.tabelle.gast,K=v=>String(v).replace('.',','),e=$('held'),d=h.k-g.k;e.hidden=$('spieltag').hidden||!(S.aufstellung||S.begonnen);if(e.hidden)return;
+  const wer=(t,r)=>`<div class="hs ${r}">${logo(t.name)}<span>${E(t.name)}</span></div>`,art=S.ende?'Endstand':S.laeuft?'Live':S.probe?'Probewürfe':S.begonnen?'Pause':'';
+  html(e,wer(h,'')+`<div class="hm"><div class="oben">${art?`<span class="livem${S.laeuft?' an':''}">${art}</span>`:''}<span class="p">${h.punkte==null?'– : –':K(h.punkte)+' : '+K(g.punkte)}</span></div>${S.begonnen?`<span class="k">${h.k} : ${g.k}</span><small>${d?Math.abs(d)+' Kegel '+(d>0?'Vorsprung':'Rückstand'):'Gleichstand'}</small>`:'<small>Aufstellung steht, noch kein Wurf</small>'}</div>`+wer(g,'r'));
+}
+// Update: Meldung in der Mitte nur beim Start, sonst ein Hinweis rechts; waehrend eines Spiels gesperrt
+let fnr,wirdNeu=0;
+alle('[data-update]').forEach(b=>b.onclick=()=>tu('update'));$('udw').onclick=()=>tu('update_spaeter');$('ud').oncancel=e=>{e.preventDefault();if(!wirdNeu)tu('update_spaeter')};
+$('uez').onclick=e=>sicher(e.target,'Nochmal klicken zum Zurückholen',()=>tu('update',{zurueck:true}));
+function updates(){
+  const U=S.update,n=U.neu,f=x=>x.datum?'Fassung vom '+x.datum:'Fassung ohne Datum',ruhe='Dauert etwa eine Minute. Spiele und Einstellungen bleiben erhalten.';
+  if(fnr!==undefined&&fnr!==U.hier.nr)return location.reload();fnr=U.hier.nr;
+  if(wirdNeu&&!U.laeuft)fehler(U.text||'Das Update hat nicht geklappt. Die bisherige Fassung läuft weiter.');
+  wirdNeu=U.laeuft?wirdNeu||Date.now():0;
+  text('udt',U.laeuft?'Wird aktualisiert':'Update verfügbar');text('udf',U.laeuft?'Das Programm startet gleich von selbst neu.':n?f(n):'');text('udn',!U.laeuft&&n?n.neu:'');$('udb').hidden=U.laeuft;text('udh',U.laeuft?'Bitte das schwarze Fenster offen lassen.':ruhe);
+  const d=$('ud'),auf=U.laeuft||U.melden&&!U.gesperrt&&!offen;if(auf&&!d.open)d.showModal();else if(!auf&&d.open)d.close();
+  $('up').hidden=!n||!!U.gesperrt;text('upf',n?f(n):'');text('upn',n?n.neu:'');text('uph',ruhe);
+  text('uei','Installiert: '+f(U.hier));text('uen',n?'Verfügbar: '+f(n):'');text('ueh',(n||U.zurueck)&&U.gesperrt||'');text('uet',U.text);
+  $('uej').hidden=!n;$('uej').disabled=$('uez').disabled=!!U.gesperrt;$('uez').hidden=!U.zurueck;$('uez').title=U.zurueck?f(U.zurueck):'';
+}
+async function hole(){
+  try{S=await(await fetch('/api/stand')).json()}catch(e){if(wirdNeu&&Date.now()-wirdNeu<180000)return;if($('ud').open)$('ud').close();$('wkam').hidden=false;text($('wkam').firstChild,'Das Programm läuft nicht mehr. Bitte neu starten.');return}
+  updates();
+  if(erst){erst=false;$('ip').value=S.kamera.adresse;$('ben').value=S.kamera.benutzer;if(!S.kamera.adresse)bereich(true)}
+  const K=S.kamera,gut=K.bild&&K.tafeln,ein=!$('einrichten').hidden,km=K.meldung+(K.bild?(K.tafeln?' Alle vier Tafeln gefunden.':' Die vier Tafeln sind im Bild nicht zu erkennen.'):'');
+  text('meld',km);$('meld').className=gut?'gut':'schlecht';
+  $('wkam').hidden=gut||ein||!K.adresse;text($('wkam').firstChild,km);
+  stat('s-kam',gut?'gut':K.adresse?'schlecht':'leise',gut?'Kamera und Tafeln':K.adresse?'Kamera prüfen':'Kamera noch nicht eingerichtet');
+  alle('.tafeln').forEach(i=>{i.hidden=!gut;if(gut&&i.parentNode.offsetParent&&(ein||$('hb').open))i.src='/tafeln.jpg?'+Date.now()});
+  text('werte',gut?'Gelesen: '+S.bahnen.map((b,i)=>`Bahn ${i+1}: `+(b.kegel==null?'–':`${b.kegel} Kegel, ${b.wurf} Wurf`)).join(' · '):'');
+  S.bahnen.forEach((b,i)=>{
+    text('bk-'+i,b.kegel==null?'–':String(b.kegel));
+    text('bi-'+i,b.probe?'Probewürfe':!b.lesbar?'Gerade nicht lesbar':b.wurf==null?'Liest …':`${b.wurf} Wurf, ${b.fehl} Fehlwürfe`);
+    $('bi-'+i).className=b.probe||b.lesbar&&b.summe!==false?'':'schlecht';
+    setz('bs-'+i,b.satz);const dg=S.durchgang*2,o=T.flatMap(t=>[0,1].map(x=>`<option value="${t}-${x}">${E(S.tabelle[t].zeilen[dg+x].name||(t=='heim'?'Heim ':'Gast ')+(dg+x+1))}</option>`)).join('');
+    const p=$('bp-'+i);if(p.dataset.o!==o){p.innerHTML=o;p.dataset.o=o}if(b.team)setz('bp-'+i,b.team+'-'+b.starter);p.disabled=!b.team;
+  });
+  // kurz verdeckte Tafeln sind normal, erst nach zehn Sekunden melden
+  const nl=S.bahnen.flatMap((b,i)=>b.lesbar||b.probe?[]:[i+1]),su=S.bahnen.flatMap((b,i)=>b.summe===false?[i+1]:[]);unlesbar=gut&&S.laeuft&&nl.length?unlesbar||Date.now():0;
+  const lang=unlesbar&&Date.now()-unlesbar>10000;$('wbahn').hidden=!(gut&&(lang||su.length));
+  text($('wbahn').firstElementChild,(su.length?`Bahn ${su.join(', ')}: Die Gesamtzahl passt nicht. Bitte Spieler und frühere Sätze prüfen. `:'')+(lang?`Bahn ${nl.join(', ')} ist gerade nicht lesbar.`:''));
+  for(const t of T){text('en-'+t,S.tabelle[t].name);S.tabelle[t].zeilen.forEach((z,i)=>{text(`en-${t}-${i}`,z.name||`${i+1}. ${t=='heim'?'Heim':'Gast'}`);text(`es-${t}-${i}`,z.begonnen?String(z.k):'');$(`es-${t}-${i}`).classList.toggle('hinten',z.k<S.tabelle[t=='heim'?'gast':'heim'].zeilen[i].k);$(`e-${t}-${i}-0`).closest('tr').classList.toggle('dran',!!z.dran&&S.laeuft);z.saetze.forEach((s,j)=>{const e=$(`e-${t}-${i}-${j}`);setz(e.id,s.k??'');e.parentNode.classList.toggle('lauft',s.art=='live');e.parentNode.classList.toggle('hand',s.art!='live'&&s.hand)})})}
+  vergleich();
+  const A=S.app,ao='<option value="">Bitte wählen</option>'+A.spiele.map(s=>`<option value="${+s.id}">${E(new Date(s.anpfiff).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}, ${E(['','Männer 1','Mixed 1','Mixed 2'][s.mannschaft]??'')} gegen ${E(s.gegner)}</option>`).join('');
+  if($('appsp').dataset.o!==ao){$('appsp').innerHTML=ao;$('appsp').dataset.o=ao}setz('appsp',A.spiel??'');$('appl').hidden=!A.verbunden;
+  const w=S.naechstes;$('nx').hidden=!w;$('neut').hidden=!!w;text('nxauf',w?'Aufstellung ändern':'Vorbereiten');$('neues').hidden=!!w;$('nxweg').hidden=!w;if(w){if($('appsp2').dataset.o!==ao){$('appsp2').innerHTML=ao;$('appsp2').dataset.o=ao}setz('appsp2',w.app_spiel??'');$('appsp2').parentNode.hidden=!A.verbunden;text('nxn',w.name.heim+' gegen '+w.name.gast);
+    text('nxt',(A.verbunden&&!w.app_spiel?'In der App ist kein eindeutiges Spiel für heute gefunden, bitte auswählen. ':'')+(S.ende?'':'Schaltet sonst bei den nächsten Probewürfen von selbst um.'))}
+  if(nr!==undefined&&S.spielnr!==nr&&offen&&fuerNaechstes)offen=false;nr=S.spielnr;
+  $('appweg').hidden=!A.verbunden;const am=A.text+(A.offen?' Der Endstand des vorigen Spiels wird noch übertragen.':'')+(A.spiel&&!A.hand?' Spiel am Gegner erkannt.':'');
+  text('appm',am);$('appm').className=A.gut?'gut':A.verbunden?'schlecht':'';
+  const da=S.begonnen||S.aufstellung,wahl=A.verbunden&&A.gut&&!A.spiel&&!A.hand&&da,ab=A.verbunden&&!A.gut&&da;$('wapp').hidden=!(ab||wahl&&S.begonnen)||ein;
+  text($('wapp').firstChild,wahl?'Vereins-App: Es wird nichts übertragen. Bitte rechts das Spiel in der App auswählen.':'Vereins-App: '+am);
+  if(!A.verbunden)stat('s-app','leise','Vereins-App nicht verbunden');else if(ab)stat('s-app','schlecht','Vereins-App: siehe oben');else if(wahl)stat('s-app','schlecht','Vereins-App: Spiel auswählen');else if(!A.spiel)stat('s-app','leise','Vereins-App: kein Spiel gewählt');else stat('s-app',A.gut?'gut':'leise','Vereins-App');
+  stat('s-tv',S.tv?'gut':'leise',S.tv?'Fernseher':'Fernseher noch zu');
+  text('pause',S.laeuft?'Mitschreiben anhalten':'Mitschreiben fortsetzen');zeichne();
+}
+$('obs1').textContent=location.origin+'/obs-heim';$('obs2').textContent=location.origin+'/obs-gast';
+(async function schleife(){await hole();setTimeout(schleife,1000)})();
+</script><script type="module" src="/training.js"></script></html>

@@ -1,0 +1,221 @@
+"""Spielstand: Aufstellung, Ergebnisse je Satz, Bahnwechsel und Wertung."""
+import copy
+
+# Bahnwechsel bei 120 Wurf auf vier Bahnen (DKBC-Sportordnung Teil B, 2.4 e).
+# Je Satz: wer steht auf Bahn 1 bis 4 (Mannschaft, erster oder zweiter Starter des Durchgangs)
+PLAN = [
+    [("heim", 0), ("gast", 0), ("heim", 1), ("gast", 1)],
+    [("gast", 0), ("heim", 0), ("gast", 1), ("heim", 1)],
+    [("gast", 1), ("heim", 1), ("gast", 0), ("heim", 0)],
+    [("heim", 1), ("gast", 1), ("heim", 0), ("gast", 0)],
+]
+TEAMS = ("heim", "gast")
+
+
+def neues_spiel():
+    return {
+        "name": {"heim": "SKC Nordrach", "gast": "Gast"},
+        "spieler": {t: [""] * 6 for t in TEAMS},
+        "erg": {t: [[None] * 4 for _ in range(6)] for t in TEAMS},
+        "durchgang": 0,
+        "laeuft": False,
+        "probe": False,
+        "bahn": [{"satz": 0, "gesehen": 0} for _ in range(4)],
+        "tausch": {},
+    }
+
+
+class Spiel:
+    def __init__(self, daten=None):
+        self.d = neues_spiel()
+        if daten:
+            self.d.update(copy.deepcopy(daten))
+
+    # --- wer steht wo ---
+    def belegung(self, bahn, satz=None):
+        """(mannschaft, spielerindex, satz) auf dieser Bahn oder None, wenn alle vier Saetze fertig sind."""
+        satz = self.d["bahn"][bahn]["satz"] if satz is None else satz
+        if satz > 3:
+            return None
+        dg = self.d["durchgang"]
+        eigen = self.d["tausch"].get(f"{dg}-{satz}")
+        t, i = eigen[bahn] if eigen else PLAN[satz][bahn]
+        return t, dg * 2 + i, satz
+
+    def setze_belegung(self, bahn, team, starter):
+        """Setzt einen Spieler auf eine Bahn; wer dort stand, bekommt dessen bisherige Bahn."""
+        satz = self.d["bahn"][bahn]["satz"]
+        if satz > 3:
+            return
+        k = f"{self.d['durchgang']}-{satz}"
+        b = [list(x) for x in self.d["tausch"].get(k, PLAN[satz])]
+        ziel = [team, starter]
+        b[b.index(ziel)], b[bahn] = b[bahn], ziel
+        self.d["tausch"][k] = b
+
+    def vorher(self, bahn, satz=None):
+        """Kegel des Spielers aus den fertigen Saetzen; None, wenn einer davon fehlt."""
+        b = self.belegung(bahn, satz)
+        if not b:
+            return None
+        t, i, satz = b
+        fertig = self.d["erg"][t][i][:satz]
+        if any(e is None for e in fertig):
+            return None
+        return sum(e["k"] for e in fertig)
+
+    # --- Eingaben vom Leser ---
+    def melde(self, bahn, wurf, kegel, fehl):
+        b = self.belegung(bahn)
+        if not b or not self.d["laeuft"]:
+            return
+        t, i, satz = b
+        alt = self.d["erg"][t][i][satz]
+        if alt and alt.get("hand"):
+            return
+        if alt and wurf > alt["w"]:
+            self.d["bahn"][bahn]["gesehen"] += 1
+        # Jeder Satz: 15 Wurf Volle, 15 Abraeumen. Der Stand bei Wurf 15 ist also das Ergebnis in die Vollen.
+        volle = kegel if wurf <= 15 else alt.get("v") if alt and alt["w"] >= 15 else None
+        self.d["erg"][t][i][satz] = {"w": wurf, "k": kegel, "f": fehl, "v": volle}
+
+    def berichtige(self, bahn, d):
+        """Die Gesamtzahl zeigt: Der vorige Satz des Spielers endete mit d Kegeln mehr als gelesen."""
+        b = self.belegung(bahn)
+        e = self.d["erg"][b[0]][b[1]][b[2] - 1] if b and b[2] else None
+        if e and not e.get("hand") and 0 <= e["k"] + d <= 270:
+            e["k"] += d
+
+    def naechster_satz(self, bahn):
+        """Tafel hat neu begonnen. Nur weiterschalten, wenn der Satz wirklich gespielt wurde."""
+        z = self.d["bahn"][bahn]
+        if z["satz"] > 3 or not self.d["laeuft"]:
+            return False
+        if z["gesehen"] < 3:
+            return False
+        z["satz"] += 1
+        z["gesehen"] = 0
+        return True
+
+    def setze_satz(self, bahn, satz):
+        self.d["bahn"][bahn] = {"satz": satz, "gesehen": 0}
+
+    def starte(self, durchgang):
+        self.d["durchgang"] = durchgang
+        self.d["bahn"] = [{"satz": 0, "gesehen": 0} for _ in range(4)]
+        self.d["laeuft"], self.d["probe"] = True, False
+
+    # --- Ablauf ohne Knopfdruck ---
+    def letzter_durchgang(self):
+        """2, oder 1 bei 4er-Mannschaften (Aufstellung eingetragen, Zeilen 5 und 6 leer)."""
+        n = [bool(self.d["spieler"][t][i].strip()) for t in TEAMS for i in range(6)]
+        return 1 if any(n) and not any(n[4:6] + n[10:12]) else 2
+
+    def durchgang_gespielt(self):
+        """Mindestens zwei Bahnen waren im vierten Satz."""
+        return sum(b["satz"] >= 3 for b in self.d["bahn"]) >= 2
+
+    def fertige(self):
+        """Nummern der gespielten Durchgaenge."""
+        d = self.d
+        jetzt = not d["laeuft"] and not d["probe"] and self.durchgang_gespielt()
+        return [g for g in range(d["durchgang"] + jetzt)
+                if any(d["erg"][t][i][s] for t in TEAMS for i in (g * 2, g * 2 + 1) for s in range(4))]
+
+    def ende(self):
+        d = self.d
+        return (not d["laeuft"] and not d["probe"] and d["durchgang"] >= self.letzter_durchgang()
+                and self.durchgang_gespielt())
+
+    def probewuerfe(self):
+        """Die Tafeln zeigen Probewuerfe. Liefert True, wenn damit ein Durchgang beginnt."""
+        d = self.d
+        if d["probe"]:
+            return False
+        if self.durchgang_gespielt():
+            d["laeuft"] = False
+            if d["durchgang"] >= self.letzter_durchgang():
+                return False                       # nach dem Spiel wird nur noch trainiert
+            d["durchgang"] += 1
+        elif any(b["satz"] for b in d["bahn"]):
+            return False                           # Unterbrechung mitten im Durchgang
+        # Was in diesem Durchgang schon steht, stammt vom Einwerfen
+        for t in TEAMS:
+            for i in (0, 1):
+                d["erg"][t][d["durchgang"] * 2 + i] = [None] * 4
+        d["bahn"] = [{"satz": 0, "gesehen": 0} for _ in range(4)]
+        d["laeuft"], d["probe"] = False, True
+        return True
+
+    def korrigiere(self, team, i, satz, k, f=None):
+        if k is None:
+            self.d["erg"][team][i][satz] = None
+            return
+        alt = self.d["erg"][team][i][satz] or {}
+        self.d["erg"][team][i][satz] = {"w": 30, "k": k, "f": alt.get("f", 0) if f is None else f,
+                                         "v": alt.get("v") if alt.get("w", 0) >= 15 else None, "hand": True}
+
+    # --- Wertung ---
+    def _aktiv(self):
+        """Zellen, die gerade live sind."""
+        r = {}
+        if self.d["laeuft"]:
+            for bahn in range(4):
+                b = self.belegung(bahn)
+                if b:
+                    r[b] = bahn
+        return r
+
+    def auswertung(self):
+        d, aktiv = self.d, self._aktiv()
+        gespielt = {}
+        for t in TEAMS:
+            for i in range(6):
+                for s in range(4):
+                    e = d["erg"][t][i][s]
+                    gespielt[t, i, s] = e["k"] if e and (t, i, s) not in aktiv else None
+        aus = {}
+        mp_summe = {"heim": 0.0, "gast": 0.0}
+        for t in TEAMS:
+            g = "gast" if t == "heim" else "heim"
+            zeilen = []
+            for i in range(6):
+                saetze, sp, fertig, geg = [], 0.0, 0, 0
+                for s in range(4):
+                    e, a, b = d["erg"][t][i][s], gespielt[t, i, s], gespielt[g, i, s]
+                    art = "live" if (t, i, s) in aktiv else ""
+                    if a is not None and b is not None:
+                        fertig += 1
+                        art = "sieg" if a > b else "nieder" if a < b else "gleich"
+                        sp += 1 if a > b else .5 if a == b else 0
+                        geg += 1 if b > a else .5 if a == b else 0
+                    saetze.append({"k": e["k"] if e else None, "art": art, "hand": bool(e and e.get("hand"))})
+                es = [e for e in d["erg"][t][i] if e]
+                zeilen.append({"name": d["spieler"][t][i], "saetze": saetze, "sp": sp, "sp_gegner": geg,
+                               "fertig": fertig, "w": sum(e["w"] for e in es), "k": sum(e["k"] for e in es),
+                               "f": sum(e["f"] for e in es), "begonnen": bool(es),
+                               "dran": (d["laeuft"] or d["probe"]) and i // 2 == d["durchgang"]})
+            aus[t] = {"name": d["name"][t], "zeilen": zeilen, "k": sum(z["k"] for z in zeilen),
+                      "f": sum(z["f"] for z in zeilen), "sp": sum(z["sp"] for z in zeilen),
+                      "w": sum(z["w"] for z in zeilen)}
+            volle = [e.get("v") for r in d["erg"][t] for e in r if e]
+            aus[t]["volle"] = None if None in volle else sum(volle)  # None: Wurf 15 wurde irgendwo nicht gesehen
+        for i in range(6):
+            h, g = aus["heim"]["zeilen"][i], aus["gast"]["zeilen"][i]
+            # Mannschaftspunkt nach Satzpunkten, bei Gleichstand nach Kegeln der fertigen Saetze
+            kh, kg = (sum(gespielt[t, i, s] for s in range(4)
+                          if gespielt["heim", i, s] is not None and gespielt["gast", i, s] is not None) for t in TEAMS)
+            if not h["fertig"]:
+                h["mp"] = g["mp"] = None
+                continue
+            v = (h["sp"], kh), (g["sp"], kg)
+            h["mp"], g["mp"] = (1, 0) if v[0] > v[1] else (0, 1) if v[0] < v[1] else (.5, .5)
+            mp_summe["heim"] += h["mp"]
+            mp_summe["gast"] += g["mp"]
+        a, b = aus["heim"]["k"], aus["gast"]["k"]
+        irgend = any(z["fertig"] for z in aus["heim"]["zeilen"])
+        for t, x, y in (("heim", a, b), ("gast", b, a)):
+            aus[t]["zusatz"] = (2 if x > y else 1 if x == y else 0) if irgend else None
+            aus[t]["punkte"] = mp_summe[t] + (aus[t]["zusatz"] or 0) if irgend else None
+            aus[t]["diff"] = x - y
+        return aus
