@@ -16,7 +16,8 @@ export function liesTicker(zeile, jetzt = Date.now()) {
   const seite = x => ({ name: String(x?.n ?? '').slice(0, 40).trim(), holz: zahl(x?.k), wurf: zahl(x?.w, 120) ?? 0, saetze: zahl(x?.sp, 4) ?? 0 });
   // Einzelne Würfe des laufenden Satzes, nur eigene Spieler und erst ab der Programmfassung vom 25.12.2026; null: nicht gesehen
   const wuerfe = p => p?.z === 'jetzt' && Array.isArray(p.h?.wf) ? p.h.wf.slice(0, 30).map(k => Number.isInteger(k) ? zahl(k, 9) : null) : [];
-  const paare = r.paare.slice(0, 6).map(p => ({ wir: { ...seite(p?.h), wuerfe: wuerfe(p) }, sie: seite(p?.g), lage: ['jetzt', 'fertig'].includes(p?.z) ? p.z : 'offen' }));
+  const raus = p => Array.isArray(p?.h?.wr) ? p.h.wr : [];   // Nummern der Würfe, die im Abräumen ein Bild geräumt haben
+  const paare = r.paare.slice(0, 6).map(p => ({ wir: { ...seite(p?.h), wuerfe: wuerfe(p), raus: raus(p) }, sie: seite(p?.g), lage: ['jetzt', 'fertig'].includes(p?.z) ? p.z : 'offen' }));
   if (holz.includes(null) || !paare.some(p => p.lage !== 'offen')) return null;
   const punkte = Array.isArray(r.punkte) && r.punkte.length === 2 && r.punkte.every(p => zahl(p, 8) != null) ? r.punkte : null;
   const ende = r.ende === true;
@@ -31,7 +32,7 @@ export const marke = t => t.live ? '<span class="livem">Live</span>' : `<span cl
 export const satzText = w => w > 0 ? `Satz ${Math.min(4, Math.ceil(w / 30))}, Wurf ${(w - 1) % 30 + 1}` : '';
 
 // Ein Satz mit 30 Feldern: obere Reihe Volle, untere Abräumen
-const wuerfeHtml = l => l.length ? `<div class="ltw" role="img" aria-label="Würfe im laufenden Satz: ${l.map(k => k ?? 'nicht gelesen').join(', ')}">${Array.from({ length: 30 }, (_, n) => `<i class="${n >= l.length ? 'leer' : l[n] === 9 ? 'neun' : l[n] === 0 ? 'null' : ''}">${n < l.length ? l[n] ?? '–' : ''}</i>`).join('')}</div>` : '';
+const wuerfeHtml = (l, raus) => l.length ? `<div class="ltw" role="img" aria-label="Würfe im laufenden Satz: ${l.map(k => k ?? 'nicht gelesen').join(', ')}">${Array.from({ length: 30 }, (_, n) => `<i class="${n >= l.length ? 'leer' : l[n] === 9 ? 'neun' : l[n] === 0 ? 'null' : raus.includes(n + 1) ? 'raus' : ''}">${n < l.length ? l[n] ?? '–' : ''}</i>`).join('')}</div>` : '';
 
 // Duelle, gerade laufende zuerst; ich: { vorname, nachname } für die Hervorhebung
 export function duelleHtml(t, ich = {}) {
@@ -44,7 +45,7 @@ export function duelleHtml(t, ich = {}) {
     const offen = p.lage === 'offen', a = p.wir.holz ?? 0, b = p.sie.holz ?? 0, du = bin(p);
     const n = (x, sonst, kl) => `<span class="n ${kl}">${maske(x.name || `${sonst} ${i + 1}`)}${offen ? '' : `<small>${wort(x.saetze)}</small>`}</span>`;
     const h = (x, vorn) => `<span class="h ${vorn ? 'v' : ''}">${offen ? '–' : x}</span>`;
-    return `<div class="ltduell ${p.lage === 'jetzt' ? 'jetzt' : ''}">${n(p.wir, 'Nordrach', du ? 'du' : '')}${h(a, a > b)}${h(b, b > a)}${n(p.sie, 'Gast', 'r')}${wuerfeHtml(p.wir.wuerfe)}</div>`;
+    return `<div class="ltduell ${p.lage === 'jetzt' ? 'jetzt' : ''}">${n(p.wir, 'Nordrach', du ? 'du' : '')}${h(a, a > b)}${h(b, b > a)}${n(p.sie, 'Gast', 'r')}${wuerfeHtml(p.wir.wuerfe, p.wir.raus)}</div>`;
   };
   const gruppe = (lage, titel, rechts = '') => {
     const l = t.paare.map((p, i) => [p, i]).filter(([p]) => p.lage === lage);

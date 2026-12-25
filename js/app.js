@@ -1,18 +1,18 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=166';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL } from './config.js?v=167';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=166';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=166';
-import { parseLigaTabelle } from './ligatabelle.js?v=166';
-import { parseLigaliste } from './ligaliste.js?v=166';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=166';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard } from './logic.js?v=167';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=167';
+import { parseLigaTabelle } from './ligatabelle.js?v=167';
+import { parseLigaliste } from './ligaliste.js?v=167';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=167';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=166';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=166';
-import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=166';
-import { werte, prozent, komma, GASSEN } from './wurfauswertung.js?v=166';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=166';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=166';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=167';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=167';
+import { imFenster, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=167';
+import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=167';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=167';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=167';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1527,7 +1527,7 @@ async function wurfSeite() {
   const a = werte(saetze), g = a.gasse;
   const quote = (titel, x) => rz(titel, { unter: `${x.t} von ${x.n} Würfen`, rechts: `<b class="wert">${x.n ? `${prozent(x.t, x.n)} %` : '–'}</b>` });
   return `${wahl}
-    ${d ? ab('Jeder Wurf', `<div class="wsaetze">${saetze.map((s, i) => { const m = new Map(s.map(w => [w.n, w])); return `<div class="wkopf"><b>Satz ${i + 1}</b><b>${s.at(-1).s}</b></div><div class="wreihe">${Array.from({ length: s.at(-1).n }, (_, n) => { const k = m.get(n + 1)?.k; return `<span class="${k === 9 ? 'neun' : k === 0 ? 'null' : ''}">${k ?? '–'}</span>`; }).join('')}</div>`; }).join('')}</div><p class="fussz">Dunkel ist eine Neun, rot umrandet ein Fehlwurf. Obere Zeile Volle, untere Zeile Abräumen.</p>`) : ''}
+    ${d ? ab('Jeder Wurf', `<div class="wsaetze">${saetze.map((s, i) => { const m = new Map(s.map(w => [w.n, w])); return `<div class="wkopf"><b>Satz ${i + 1}</b><b>${s.at(-1).s}</b></div><div class="wreihe">${Array.from({ length: s.at(-1).n }, (_, n) => { const w = m.get(n + 1), k = w?.k; return `<span class="${k === 9 ? 'neun' : k === 0 ? 'null' : w && raeumt(w) ? 'raus' : ''}">${k ?? '–'}</span>`; }).join('')}</div>`; }).join('')}</div><p class="fussz">Dunkel ist eine Neun, rot umrandet ein Fehlwurf, grün unterstrichen ein geräumtes Bild. Obere Zeile Volle, untere Zeile Abräumen.</p>`) : ''}
     <section class="ab zahlen"><div><b>${a.neuner}</b><small>Neuner</small></div><div><b>${d ? a.kegel : Math.round(a.kegel / l.length)}</b><small>${d ? 'Holz' : 'Holz im Schnitt'}</small></div><div><b>${d ? a.fehl : komma(a.fehl / l.length)}</b><small>${d ? 'Fehlwürfe' : 'Fehlwürfe im Schnitt'}</small></div></section>
     ${ab('Gasse', g ? `<div class="wbalken" aria-hidden="true">${Object.keys(GASSEN).map(k => g[k].n ? `<i class="g${k}" style="flex:${g[k].n}">${g[k].anteil >= 8 ? g[k].anteil : ''}</i>` : '').join('')}</div>${Object.keys(GASSEN).map(k => rz(GASSEN[k], { links: `<i class="gpunkt g${k}"></i>`, unter: `${g[k].n} Würfe, ${g[k].neuner} Neuner, im Schnitt ${komma(g[k].schnitt)}`, rechts: `<b class="wert">${g[k].anteil} %</b>` })).join('')}` : '<p class="leerz">In diesen Würfen war die Kugel nicht klar genug zu sehen.</p>')}
     ${ab('Abräumen', `${rz('Bild ganz abgeräumt', { rechts: `<b class="wert">${a.geraeumt} mal</b>` })}${quote('Reste links (2, 4, 7)', a.links)}${quote('Reste rechts (3, 6, 8)', a.rechts)}${quote('Alle anderen Reste', a.andere)}`)}

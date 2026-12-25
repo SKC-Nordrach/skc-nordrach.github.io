@@ -8,6 +8,9 @@ const summe = (l, f) => l.reduce((s, x) => s + f(x), 0), schnitt = l => l.length
 export const komma = x => x == null ? '–' : x.toFixed(1).replace('.', ',');
 const nur = (bild, seite) => bild.length > 0 && bild.every(k => seite.includes(k));
 
+// Räumt der Wurf im Abräumen das Bild, stehen danach wieder alle neun
+export const raeumt = w => w.n > 15 && w.steht?.length === 0;
+
 export function werte(saetze) {
   const gespielt = saetze.filter(s => s?.length), alle = gespielt.flat().filter(w => w.k != null);
   // Kegel nach dem Stand der Tafel, damit ein übersehener Wurf nicht fehlt
@@ -22,7 +25,7 @@ export function werte(saetze) {
     neuner: neun.filter(w => w.k === 9).length, fehl: alle.filter(w => !w.k).length,
     saetze: gespielt.map((s, i) => ({ wurf: s.at(-1).n, kegel: kegel[i] })),
     neun: neun.length, schnitt: schnitt(neun),
-    geraeumt: abr.filter(w => w.steht && !w.steht.length).length, anwurf: schnitt(abr.filter(w => w.vor?.length === 9)),
+    geraeumt: abr.filter(raeumt).length, anwurf: schnitt(abr.filter(w => w.vor?.length === 9)),
     links: treffer(v => nur(v, LINKS)), rechts: treffer(v => nur(v, RECHTS)), andere: treffer(v => !nur(v, LINKS) && !nur(v, RECHTS)),
     gasse: mitGasse.length ? Object.fromEntries(Object.keys(GASSEN).map(g => { const l = mitGasse.filter(w => w.g === g); return [g, { n: l.length, anteil: prozent(l.length, mitGasse.length), neuner: l.filter(w => w.k === 9).length, schnitt: schnitt(l) }]; })) : null,
   };
