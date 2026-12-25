@@ -110,6 +110,8 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Mitfahrbörse:** Auf der Seite jedes Auswärtsspiels steht der Abschnitt „Mitfahren“; in der Liste der Spiele steht, wie viele Plätze frei sind. Über „Selbst fahren und Plätze anbieten“ kann jeder eine Fahrt mit freien Plätzen anbieten, andere tragen sich als Mitfahrer ein und können einen Kommentar dazuschreiben, z. B. „warte am Sonnenparkplatz“ (später änderbar). Beim „Fahrer eintragen“ sind die Anbieter vorausgewählt, der Vorstand bestätigt.
 
+**Livestream:** Bei Heimspielen steht auf der Startseite und auf der Seite des Spiels der Knopf „Livestream ansehen“, von 30 Minuten vor Beginn bis zum Endstand im Liveticker, bis zum Spielbericht oder längstens vier Stunden nach Beginn. Er öffnet die feste Adresse des YouTube-Kanals (`STREAM_URL` in `js/config.js`).
+
 **Ergebnisse:** Unter Spiele → Ergebnisse stehen pro Mannschaft Bilanz, Punkte, Holzschnitt und alle Spiele, dazu Rekorde und der Spieler des Spieltags. Die Rekorde der Saison lassen sich mit dem Umschalter für alle zusammen (Gesamt) oder einzeln für Männer 1, Mixed 1 und Mixed 2 anzeigen; gezählt wird ein Ergebnis bei der Mannschaft, in der es gespielt wurde. Den Vereinsrekord über alle Saisons gibt es nur unter Gesamt.
 
 **Tabelle:** Unter Spiele → Tabelle steht für jede Mannschaft die aktuelle Ligatabelle; unsere Mannschaft ist hellgrau mit einem orangen Strich links hervorgehoben. Darunter führen drei Zeilen weiter: „Heim, auswärts und Form“, „Alle Spiele der Liga“ (Ergebnisse des Spieltags und nächster Spieltag) und „Verlauf unserer Mannschaft“. Ältere Stände bleiben über „nach Spieltag …“ auswählbar.
