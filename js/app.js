@@ -1,19 +1,19 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL } from './config.js?v=172';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL } from './config.js?v=173';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=172';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=172';
-import { parseLigaTabelle } from './ligatabelle.js?v=172';
-import { parseLigaliste } from './ligaliste.js?v=172';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=172';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=173';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=173';
+import { parseLigaTabelle } from './ligatabelle.js?v=173';
+import { parseLigaliste } from './ligaliste.js?v=173';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=173';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=172';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=172';
-import { imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=172';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=172';
-import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=172';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=172';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=172';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=173';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=173';
+import { imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=173';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=173';
+import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=173';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=173';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=173';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -938,10 +938,10 @@ function offeneAntworten({ termine, antworten, tr, training, umfragen, stimmen, 
   for (const u of umfragen) if ((!u.ende || new Date(u.ende) > jetzt) && !stimmen.some(x => x.umfrage_id === u.id && x.profile_id === S.ich.id)) {
     n++; zeilen.push(rz(esc(u.frage), { unter: `Abstimmung${u.ende ? ` bis ${wochentag(u.ende)}, ${tagMonat(u.ende)}` : ''}`, ziel: `data-zeig="#umfrage-${u.id}"` }));
   }
-  // Tippspiel
+  // Tippspiel: frühestens zwei Kalendertage vor dem ersten offenen Spiel (Samstag: ab Donnerstag), tippen geht schon vorher
   const getippt = new Set(tipps.map(x => x.spiel_id));
   const tipp = tippWochenende(sp.spiele.filter(s => s.anpfiff && new Date(s.anpfiff) > jetzt).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff))).filter(s => !getippt.has(s.id));
-  if (tipp.length) { n++; zeilen.push(rz(`Tippspiel, ${tipp.length === 1 ? 'ein Spiel' : `${tipp.length} Spiele`} offen`, { unter: `bis ${wochentag(tipp[0].anpfiff)}, ${fZeit(tipp[0].anpfiff)} Uhr`, ziel: zu('schnitt', { schnitt: 'tipp' }) })); }
+  if (tipp.length && berlinIso(tipp[0].anpfiff) <= isoPlus(heuteIso(), 2)) { n++; zeilen.push(rz(`Tippspiel, ${tipp.length === 1 ? 'ein Spiel' : `${tipp.length} Spiele`} offen`, { unter: `bis ${wochentag(tipp[0].anpfiff)}, ${fZeit(tipp[0].anpfiff)} Uhr`, ziel: zu('schnitt', { schnitt: 'tipp' }) })); }
   return { n, html: zeilen.join('') };
 }
 // Was Amtsträger gerade erledigen müssen: Freigaben, fehlende Aufstellungen der nächsten 7 Tage, Aufgaben (fällig oder ohne Datum)

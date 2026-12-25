@@ -1,8 +1,8 @@
 // Südbadischer Pokal: bis zu vier Mannschaften gleichzeitig, je vier Spieler. Der Zwischenstand kommt vom Programm am Streaming-PC (Tabelle pokalspiele).
 // Getrennt von den Ligaspielen: Nichts davon zählt für Schnitt, Einsätze oder Festspielen.
 // Reine Rechen- und Textfunktionen. Zahlen und Namen kommen von außen und werden hier geprüft und maskiert.
-import { gegnerLogo, symbol } from './design.js?v=172';
-import { marke, wuerfeHtml } from './liveticker.js?v=172';
+import { gegnerLogo, symbol } from './design.js?v=173';
+import { marke, wuerfeHtml } from './liveticker.js?v=173';
 const maske = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const zahl = (x, max) => Number.isInteger(x) && x >= 0 && x <= max ? x : null;
 const text = x => String(x ?? '').slice(0, 40).trim();
