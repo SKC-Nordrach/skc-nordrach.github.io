@@ -235,7 +235,7 @@ details.mehr { position: absolute; top: 4px; right: 0; z-index: 2; } .karte > de
 .uk { display: flex; align-items: center; gap: 10px; min-height: 48px; } .uk > b { flex: none; width: 94px; font: 400 30px/1.15 var(--titel); text-transform: uppercase; } .uk .btn, .uk .voll { flex: none; min-width: 112px; margin-left: auto; text-align: center; } .uk .voll { font-size: 17px; font-weight: 600; color: var(--grau); }
 .kegelr { display: flex; gap: 5px; } .kg { height: 38px; width: 19.4px; fill: none; stroke: var(--grau); stroke-width: 1.5; stroke-linejoin: round; } .kg.belegt { fill: var(--text); stroke: var(--text); } .kg.du { fill: var(--akzent); stroke: var(--akzent); }
 .uhr p { margin-top: 5px; } .uhr p strong { color: var(--du); }
-.polster { padding: 0 var(--rand) 16px; } .wwahl { padding-top: 14px; } .polster > .abkopf { margin: 0 calc(-1 * var(--rand)); } .polster > form > label:first-child, .polster > form > .durchgang:first-child label { margin-top: 0; }
+.polster { padding: 0 var(--rand) 16px; } .wwahl { padding-top: 1px; } .polster > .abkopf { margin: 0 calc(-1 * var(--rand)); } .polster > form > label:first-child, .polster > form > .durchgang:first-child label { margin-top: 0; }
 .durchgang + .durchgang { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--linie); } .durchgang h4 { display: flex; align-items: center; justify-content: space-between; } .durchgang label { margin-top: 6px; }
 .hinweis { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: var(--dubg); }
 .bahnmeld form { padding-bottom: 4px; } .bahnmeld textarea { margin-top: 10px; }
