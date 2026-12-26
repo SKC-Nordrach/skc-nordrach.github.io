@@ -179,6 +179,7 @@ export const NEUES = [
   [174, '2026-12-25', 'Absagen, Spielplan-Import und Taktik berichtigt'],
   [175, '2026-12-26', 'Training live', 'Der Reiter „Live“ zeigt jede Bahn mit Volle, Abräumen, Gesamt und Restzeit. Namen lassen sich schon während des Kegelns zuordnen, auch beim Heimspiel. Jeder Wurf steht jetzt unter „Meine Ergebnisse“.'],
   [176, '2026-12-26', 'Alle Änderungen zum Nachlesen', 'Unter Verein steht bei „Was ist neu?“ jede Version seit dem Start. Der Hinweis auf eine neue Version sagt jetzt, was sich ändert.'],
+  [177, '2026-12-26', 'Nachrichten planen, Push bei geändertem Spiel', 'Ändern sich Zeit, Ort oder Gegner eines Spiels, kann der Vorstand die Mannschaft gleich benachrichtigen. Nachrichten lassen sich bearbeiten und für später planen. Fehlende Spielberichte stehen unter „Zu erledigen“, Treffpunkte und Links ändert der Admin selbst.'],
 ];
 
 export const neuste = liste => liste.at(-1)[0];

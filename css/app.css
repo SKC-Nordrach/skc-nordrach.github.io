@@ -347,3 +347,7 @@ label.check.wfrei { margin: 0 var(--rand); padding: 6px 0; }
 /* Was ist neu? (Changelog) */
 .cl { margin: 0 var(--rand); padding: 13px 0; border-top: 1px solid var(--linie); line-height: 1.4; } .abkopf + .cl { padding-top: 0; border-top: 0; } .cl small { display: block; font-size: 15px; color: var(--grau); font-variant-numeric: tabular-nums; } .cl h3 { font-size: 18px; line-height: 1.35; } .cl p { margin-top: 3px; }
 .cl.kurz { display: flex; gap: 10px; padding: 9px 0; font-size: 16px; } .cl.kurz small { flex: none; min-width: 34px; font-size: 16px; } .cl.kurz > span { flex: 1; min-width: 0; } .nurvor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Vorschau einer Push-Nachricht, bevor sie verschickt wird */
+.pushvor { padding: 12px 14px 12px 18px; background: var(--ich); box-shadow: inset 5px 0 0 var(--akzent); line-height: 1.4; } .pushvor b, .pushvor span { display: block; } .pushvor b { font-size: 17px; }
+#vpKarte .btn { margin-top: 10px; }
+#orteForm h3.abstand { margin-top: 22px; }

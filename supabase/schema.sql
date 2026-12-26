@@ -873,7 +873,9 @@ create table public.news (
   text text default ''::text not null,
   erstellt_von uuid,
   created_at timestamp with time zone default now() not null,
-  art text
+  art text,
+  geplant timestamp with time zone,
+  geplant_push boolean default false not null
 );
 
 create table public.profiles (
@@ -1793,7 +1795,7 @@ create policy "selbst oder sportleitung (ändern)" on public.mitfahrt_angebote a
   using (((( SELECT ist_mitglied() AS ist_mitglied) AND (fahrer_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)))
   with check (((( SELECT ist_mitglied() AS ist_mitglied) AND (fahrer_id = ( SELECT auth.uid() AS uid))) OR ( SELECT ist_sportleitung() AS ist_sportleitung)));
 create policy "mitglieder lesen" on public.news as permissive for select to authenticated
-  using (( SELECT ist_mitglied() AS ist_mitglied));
+  using ((( SELECT ist_mitglied() AS ist_mitglied) AND ((geplant IS NULL) OR ( SELECT ist_vorstand() AS ist_vorstand))));
 create policy "vorstand schreibt (löschen)" on public.news as permissive for delete to authenticated
   using (( SELECT ist_vorstand() AS ist_vorstand));
 create policy "vorstand schreibt (neu)" on public.news as permissive for insert to authenticated

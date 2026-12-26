@@ -5,7 +5,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
 const MANNSCHAFTEN: Record<number, string> = { 1: "Männer 1", 2: "Mixed 1", 3: "Mixed 2" };
-const TREFFPUNKT = "Hansjakob-Halle Nordrach";
 
 const esc = (t: string) => String(t ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 const utc = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -46,14 +45,17 @@ Deno.serve(async (req) => {
     if (!ich?.freigegeben) return new Response("Nicht freigeschaltet", { status: 403 });
 
     const ab = new Date(Date.now() - 90 * 864e5);
-    const [{ data: spiele }, { data: training }, { data: einsatzP }, { data: termine }, { data: pokal }] = await Promise.all([
+    const [{ data: spiele }, { data: training }, { data: einsatzP }, { data: termine }, { data: pokal }, { data: einst }] = await Promise.all([
       db.from("spiele").select("id, spieltag, mannschaft, heim, gegner, anpfiff, hinweis, spielorte(name, adresse, minuten_einfach), aufstellung(profile_id, position)")
         .gte("anpfiff", ab.toISOString()).order("anpfiff"),
       db.from("training").select("id, datum, uhrzeit").eq("profile_id", pid).gte("datum", ab.toISOString().slice(0, 10)),
       db.from("einsatz_personen").select("aufgabe, einsaetze(id, titel, datum, von, bis, ort, beschreibung)").eq("profile_id", pid),
       db.from("termine").select("id, titel, beginn, ende, ort, beschreibung, termin_antworten(profile_id, status)").gte("beginn", ab.toISOString()),
       ich.rolle === "passiv" ? { data: [] } : db.from("pokalspiele").select("id, anpfiff, runde, ort, gegner").eq("test", false).gte("anpfiff", ab.toISOString()),
+      db.from("einstellungen").select("wert").eq("schluessel", "orte").maybeSingle(),
     ]);
+    // Treffpunkte: Vorgaben wie in js/config.js, der Admin kann sie in der App ändern
+    const heimOrt = String(einst?.wert?.heim ?? "").trim() || "Kegelstüble", abfahrtOrt = String(einst?.wert?.auswaerts ?? "").trim() || "Hansjakob-Halle";
 
     const stamp = utc(new Date());
     const ev: string[] = [];
@@ -70,7 +72,7 @@ Deno.serve(async (req) => {
       const rolle = auf ? (auf.position === 7 ? "Du bist Ersatz." : `Du bist aufgestellt (Pos. ${auf.position}).`) : "Du bist (noch) nicht aufgestellt.";
       const text = [
         `Spieltag ${s.spieltag}, Spielbeginn ${zeitBerlin(beginn)} Uhr.`,
-        !s.heim && ort ? `Abfahrt ${zeitBerlin(start)} Uhr an der ${TREFFPUNKT}, Fahrtzeit ca. ${ort.minuten_einfach} Min.` : "Treffpunkt 1 Stunde vor Spielbeginn im Kegelstüble.",
+        !s.heim && ort ? `Abfahrt ${zeitBerlin(start)} Uhr, ${abfahrtOrt}, Fahrtzeit ca. ${ort.minuten_einfach} Min.` : `Treffpunkt 1 Stunde vor Spielbeginn, ${heimOrt}.`,
         rolle, s.hinweis ?? "",
       ].filter(Boolean).join("\n");
       event(`spiel-${s.id}`, [
