@@ -138,7 +138,7 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
   <section><h2>Update</h2><p id="uei"></p><p id="uen" class="gut"></p><p id="ueh" class="leise"></p><p id="uet" class="schlecht" role="status"></p>
    <div class="reihe"><button type="button" class="jetzt" id="uej" data-update>Jetzt aktualisieren</button><button type="button" id="uez">Vorige Fassung zurückholen</button></div></section>
   <section><h2>Start</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="astart"><span>Zusammen mit dem PC starten</span></label></section>
-  <section><h2>OBS</h2><p>Zwei Quellen vom Typ „Browser“ hinzufügen, jeweils Breite 960 und Höhe 720:<br>Heim <code id="obs1"></code><br>Gast <code id="obs2"></code></p>
+  <section><h2>OBS</h2><p>Zwei Quellen vom Typ „Browser“ hinzufügen, jeweils Breite 960 und Höhe 720:<br>Heim <code id="obs1"></code><br>Gast <code id="obs2"></code></p><p>Bahnanzeigen über den echten Tafeln: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, über dem ganzen Kamerabild:<br>Bahnen <code id="obs3"></code></p>
    <p>Danach an der Ecke auf die gewünschte Größe ziehen und in die Bildecke schieben.</p></section>
  </div>
 </div>
@@ -325,6 +325,6 @@ async function hole(){
   stat('s-tv',S.tv?'gut':'leise',S.tv?'Fernseher':'Fernseher noch zu');
   text('pause',S.laeuft?'Mitschreiben anhalten':'Mitschreiben fortsetzen');zeichne();
 }
-$('obs1').textContent=location.origin+'/obs-heim';$('obs2').textContent=location.origin+'/obs-gast';
+$('obs1').textContent=location.origin+'/obs-heim';$('obs2').textContent=location.origin+'/obs-gast';$('obs3').textContent=location.origin+'/obs-bahnen';
 (async function schleife(){await hole();setTimeout(schleife,1000)})();
 </script><script type="module" src="/training.js"></script></html>

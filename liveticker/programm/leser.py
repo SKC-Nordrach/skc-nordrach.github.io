@@ -2,7 +2,7 @@
 
 Jede Tafel zeigt sechs Zahlen:
     oben   Wurf | Kegel des letzten Wurfs | Kegel dieser Bahn
-    unten  Zeit (wird nicht gelesen) | Fehlwuerfe | Gesamtkegel
+    unten  Zeit in Minuten mit einer Nachkommastelle | Fehlwuerfe | Gesamtkegel
 Bei den Probewuerfen steht oben ganz links ein P vor der Wurfzahl, und das Feld fuer die Gesamtkegel ist leer.
 """
 import cv2
@@ -18,6 +18,7 @@ FELDER = {
     "wurf":   (40, 15, 80, 75, 2, (25.9, 11.6, 29.7, 17.8, 45.5, 7.4, 1.8)),
     "letzter": (210, 15, 70, 75, 1, (38.8, 12.9, 34.0, 15.6, 44.5, 9.0, 1.0)),
     "bahn":   (362, 15, 102, 75, 3, (7.9, 15.3, 31.0, 17.8, 45.0, 7.2, 1.4)),
+    "zeit":   (25, 440, 125, 95, 3, (7.9, 26.6, 30.1, 19.4, 44.1, 6.3, 2.4)),
     "fehl":   (225, 440, 70, 95, 1, (20.2, 24.0, 34.0, 21.0, 41.2, 4.0, 0.0)),
     "gesamt": (350, 440, 125, 95, 3, (9.8, 21.9, 31.0, 20.5, 42.4, 5.8, 3.0)),
 }
@@ -25,6 +26,7 @@ FELDER = {
 LAMPEN = {1: (262, 390), 2: (176, 342), 3: (350, 342), 4: (90, 292), 5: (262, 292), 6: (436, 292), 7: (176, 240), 8: (350, 240), 9: (262, 190)}
 UNSCHAERFEN = (1.8, 3.0)
 RAND = 3
+ZEITRAND = 6  # die Zeit sitzt nicht auf jeder Tafel genau gleich
 MITTELSTRICH = 0.6  # der mittlere Strich leuchtet im Bild schwaecher
 
 
@@ -49,14 +51,14 @@ def _zeichne(text, feld, unschaerfe):
     return cv2.resize(im, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
 
 
-WERTE = {"probe": 1, "wurf": 31, "letzter": 10, "bahn": 271, "fehl": 10, "gesamt": 1000}
+WERTE = {"probe": 1, "wurf": 31, "letzter": 10, "bahn": 271, "zeit": 121, "fehl": 10, "gesamt": 1000}   # zeit in Zehntelminuten
 _vorlagen = {}
 
 
 def _alle_vorlagen(feld):
     """Matrix aller moeglichen Zahlen eines Feldes, je Zeile eine normierte Vorlage."""
     if feld not in _vorlagen:
-        m = np.stack([_zeichne("P" if feld == "probe" else str(w), feld, u).ravel() for u in UNSCHAERFEN for w in range(WERTE[feld])])
+        m = np.stack([_zeichne("P" if feld == "probe" else f"{w:02d}" if feld == "zeit" else str(w), feld, u).ravel() for u in UNSCHAERFEN for w in range(WERTE[feld])])
         m -= m.mean(1, keepdims=True)
         m /= np.linalg.norm(m, axis=1, keepdims=True) + 1e-6
         _vorlagen[feld] = m
@@ -132,6 +134,11 @@ class Ansicht:
     def __init__(self, tafelbild):
         self.felder, self._merk = {}, {}
         for f, (x, y, b, h, _, _) in FELDER.items():
+            if f == "zeit":
+                r = 2 * ZEITRAND
+                p = tafelbild[y - r:y + h + r, x - r:x + b + r, 1].astype(np.float32)
+                self.felder[f] = cv2.resize(p, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
+                continue
             p = tafelbild[y:y + h, x:x + b, 1].astype(np.float32)
             p = cv2.resize(p, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
             self.felder[f] = cv2.copyMakeBorder(p, RAND, RAND, RAND, RAND, cv2.BORDER_REPLICATE)
@@ -140,17 +147,22 @@ class Ansicht:
         p = self.felder[feld]
         return float(np.percentile(p, 97) - np.percentile(p, 40))
 
-    def aehnlich(self, feld, wert):
+    def alle(self, feld):
+        """Aehnlichkeit mit jeder Zahl, die in diesem Feld stehen kann."""
         if feld not in self._merk:
             v = _alle_vorlagen(feld)
             o = self.felder[feld]
-            h, b = o.shape[0] - 2 * RAND, o.shape[1] - 2 * RAND
+            rand = ZEITRAND if feld == "zeit" else RAND
+            h, b = o.shape[0] - 2 * rand, o.shape[1] - 2 * rand
             # alle kleinen Verschiebungen des Ausschnitts gleichzeitig vergleichen
             f = np.lib.stride_tricks.sliding_window_view(o, (h, b)).reshape(-1, h * b)
             f = f - f.mean(1, keepdims=True)
             f /= np.linalg.norm(f, axis=1, keepdims=True) + 1e-6
             self._merk[feld] = (v @ f.T).max(1).reshape(len(UNSCHAERFEN), -1).max(0).tolist()
-        r = self._merk[feld]
+        return self._merk[feld]
+
+    def aehnlich(self, feld, wert):
+        r = self.alle(feld)
         return r[wert] if 0 <= wert < len(r) else -1.0
 
     def probe(self):
@@ -161,7 +173,7 @@ class Ansicht:
     def summe(self, wert):
         """Steht unten rechts genau diese Gesamtzahl?"""
         return (0 <= wert < 1000 and self.kontrast("gesamt") > .45 * self.kontrast("fehl")
-                and self.aehnlich("gesamt", wert) > max(self.aehnlich("gesamt", z) for z in range(1000)) - .02)
+                and self.aehnlich("gesamt", wert) > max(self.alle("gesamt")) - .02)
 
     def beste(self, feld, werte):
         return max(werte, key=lambda w: self.aehnlich(feld, w))
@@ -263,12 +275,13 @@ class Bahnleser:
                 dazu(w, k, abzug + self._selten(w, k))
         return alle
 
-    def lies(self, a, vorher=None, danach=None, im_spiel=False):
+    def lies(self, a, vorher=None, danach=None, im_spiel=False, luecke=0):
         """Verarbeitet ein Bild. Liefert 'neu' beim Wechsel auf den naechsten Satz, sonst None.
 
         vorher: Kegel des Spielers aus frueheren Saetzen, danach: Kegel dessen, der als naechster hierher kommt.
         im_spiel: Springt die Wurfzahl zurueck und die Gesamtzahl hilft nicht weiter (frueherer Satz fehlt oder ist
-        verlesen), ist self.fraglich gesetzt, bis zwei weitere Wuerfe zeigen, dass ein neuer Satz laeuft."""
+        verlesen), ist self.fraglich gesetzt, bis zwei weitere Wuerfe zeigen, dass ein neuer Satz laeuft.
+        luecke: so viele Kegel koennen dem vorigen Satz fehlen, weil sein Ende nicht zu sehen war."""
         self.danach = danach
         wmax = max(a.aehnlich("wurf", w) for w in range(31))
         self.lesbar = wmax > .6 and a.kontrast("wurf") > 25 and a.kontrast("bahn") > 25
@@ -280,6 +293,10 @@ class Bahnleser:
         else:
             nutz = vorher
         m = self._moeglich(a, nutz)
+        if not m:   # unmoegliche Zahlen, z. B. 0 Wurf mit 133 Kegeln
+            self.lesbar = False
+            self._kandidat, self._zahl = None, 0
+            return None
         best = max(m, key=lambda z: self._punkte(a, *z, nutz) - m[z])
         if a.aehnlich("bahn", best[1]) < .55:
             self.lesbar = False
@@ -292,7 +309,7 @@ class Bahnleser:
             self.stand[0] >= 25 and best[0] < self.stand[0] - 10 or
             danach is not None and best[0] <= 8 and a.summe(danach + best[1]))
         if not self.fraglich:
-            self._pruefe_versatz(a, best, vorher)
+            self._pruefe_versatz(a, best, vorher, luecke)
         if best == self._kandidat:
             self._zahl += 1
         else:
@@ -347,17 +364,20 @@ class Bahnleser:
         elif self._summe_schlecht == 0:
             self.summe_passt = True
 
-    def _pruefe_versatz(self, a, best, vorher):
-        """War der Endstand des vorigen Satzes verlesen (0 und 8), liegt die Gesamtzahl immer gleich weit daneben."""
+    def _pruefe_versatz(self, a, best, vorher, luecke=0):
+        """War der Endstand des vorigen Satzes verlesen (0 und 8) oder nicht zu sehen, liegt die Gesamtzahl immer gleich weit
+        daneben."""
         if vorher is None or best != self.stand or best[0] < 1 or a.summe(vorher + best[1]):
             if vorher is None or best == self.stand:
                 self._reihe = []
             return
-        d = [d for d in range(-9, 10) if a.summe(vorher + d + best[1])]
-        if len(d) != 1 or self._reihe and self._reihe[-1][0] != d[0]:
-            self._reihe = []
-        if len(d) == 1:
-            self._reihe.append((d[0], best))
+        d = {d for d in range(-9, 10 + luecke) if a.summe(vorher + d + best[1])}
+        # was bei allen bisherigen Staenden gepasst hat; unscharfe Ziffern lassen je Stand oft mehrere Zahlen zu
+        gleich = d & self._reihe[-1][0] if self._reihe else d
+        if not gleich:
+            self._reihe, gleich = [], d
+        if gleich:
+            self._reihe.append((gleich, best))
             # ueber mehrere Staende hinweg gleich, damit kein einzelner Lesefehler genuegt
-            if len(self._reihe) >= 12 and len({b for _, b in self._reihe}) >= 3:
-                self.versatz = d[0]
+            if len(gleich) == 1 and len(self._reihe) >= 12 and len({b for _, b in self._reihe}) >= 3:
+                self.versatz = min(gleich)

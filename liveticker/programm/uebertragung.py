@@ -16,6 +16,8 @@ from urllib.parse import urlsplit
 
 APP = os.environ.get("LIVETICKER_APP", "https://skc-nordrach.github.io")
 ABSTAND = 10   # Sekunden zwischen zwei Meldungen
+ABSTAND_TRAINING = 20
+NACHFRAGEN = 1800  # so lange nach dem Ende noch nach Namen aus der App fragen, wenn welche fehlen
 LEBENSZEICHEN = 60  # auch ohne Aenderung, damit die App weiss, dass der Stand noch aktuell ist
 
 
@@ -28,11 +30,14 @@ def meldung(auswertung, durchgang, laeuft, ende=False):
     for i, (h, g) in enumerate(zip(heim["zeilen"], gast["zeilen"])):
         begonnen = h["begonnen"] or g["begonnen"]
         z = "offen" if not begonnen else "fertig" if h["fertig"] == 4 or i // 2 < durchgang else "jetzt"
-        paar = {"z": z, "h": {"n": h["name"], "k": h["k"], "w": h["w"], "sp": h["sp"]},
+        paar = {"z": z, "h": {"n": "" if h.get("app") else h["name"], "k": h["k"], "w": h["w"], "sp": h["sp"]},
                 "g": {"n": g["name"], "k": g["k"], "w": g["w"], "sp": g["sp"]}}
         if z == "jetzt" and any(k is not None for k in h.get("wuerfe", ())):
             paar["h"]["wf"] = h["wuerfe"]   # einzelne Wuerfe des laufenden Satzes, nur eigene Spieler
             paar["h"]["wr"] = h.get("raus", [])   # davon die, die ein Bild geraeumt haben
+        if z == "jetzt" and h.get("bahn"):
+            paar["h"]["b"] = h["bahn"]
+            paar["h"].update(h.get("live", {}))   # Volle, Restzeit und geschaetztes Ende
         paare.append(paar)
     if all(p["z"] == "offen" for p in paare):
         return None
@@ -81,12 +86,15 @@ def passendes_spiel(spiele, heim, gast, ausser=None, heute=None):
 
 
 class Uebertragung(threading.Thread):
-    def __init__(self, hole, nachtrag=(), merke=lambda liste: None, durchgang=lambda ausser: None, gemeldet=lambda paket: None):
+    def __init__(self, hole, nachtrag=(), merke=lambda liste: None, durchgang=lambda ausser: None, gemeldet=lambda paket: None,
+                 namen=lambda spiel, namen: None, training=lambda: None, trainingsnamen=lambda ident, namen: None):
         """hole() liefert (code, spiel_id, meldung oder None, bild_frisch).
 
         nachtrag: Endstaende beendeter Spiele [zeit, spiel_id, meldung], die noch in die App muessen;
         merke(liste) hebt sie auf, damit sie auch einen Neustart ueberstehen.
-        durchgang(ausser) liefert den naechsten noch nicht gemeldeten Durchgang der Wurfauswertung, gemeldet(paket) hakt ihn ab."""
+        durchgang(ausser) liefert den naechsten noch nicht gemeldeten Durchgang der Wurfauswertung, gemeldet(paket) hakt ihn ab.
+        namen(spiel, {"0": "Nachname, Vorname"}) bekommt nach jeder Meldung die in der App zugeordneten Namen.
+        training() liefert {"id", "bahnen"} des laufenden Trainings oder None, trainingsnamen(id, namen) die Namen dazu."""
         super().__init__(daemon=True)
         self.hole, self.neu = hole, threading.Event()
         self.nachtrag, self.merke, self._sperre = list(nachtrag), merke, threading.Lock()
@@ -94,6 +102,9 @@ class Uebertragung(threading.Thread):
         self.frisch = False   # True: die Liste der Heimspiele beim naechsten Schritt neu holen
         self._zugang = self._liste_fuer = self._leitung = None
         self.durchgang, self.gemeldet, self._durchgang_ab = durchgang, gemeldet, 0.0
+        self.namen, self._neu_seit = namen, 0.0
+        self.training, self.trainingsnamen = training, trainingsnamen
+        self._tr_gesendet, self._tr_wann, self._tr_ab = None, 0.0, 0.0
         self._abgelehnt = {}   # Durchgaenge, die die App nicht angenommen hat, mit der Zeit fuer den naechsten Versuch
         self._gesendet, self._wann, self._versuch, self._liste_wann = None, 0.0, 0.0, 0.0
 
@@ -179,6 +190,27 @@ class Uebertragung(threading.Thread):
             return
         self.gemeldet(paket)
 
+    def _melde_training(self, code):
+        """Wer gerade trainiert. Klappt es nicht, stoert das nichts anderes."""
+        jetzt, stand = time.time(), self.training()
+        if not stand or jetzt < self._tr_ab:
+            return
+        paket = json.dumps(stand)
+        # Spielt niemand mehr, reicht eine letzte Meldung
+        if not stand["bahnen"] and self._tr_gesendet in (None, paket) or paket == self._tr_gesendet and jetzt - self._tr_wann < LEBENSZEICHEN:
+            return
+        self._tr_ab = jetzt + 300
+        try:
+            namen = self._rpc("training_live_melden", {"code": code, "neu": stand})
+        except RuntimeError:   # die App nimmt es gerade nicht an
+            return
+        except Exception:
+            self._tr_ab = jetzt + 60
+            return
+        self._tr_ab, self._tr_gesendet, self._tr_wann = jetzt + ABSTAND_TRAINING, paket, jetzt
+        if isinstance(namen, dict):
+            self.trainingsnamen(stand["id"], namen)
+
     def _schritt(self):
         code, spiel, stand, frisch = self.hole()
         jetzt = time.time()
@@ -196,6 +228,7 @@ class Uebertragung(threading.Thread):
             self._liste_fuer, self._liste_wann = code, jetzt
             self.text, self.gut = "Verbunden.", True
         self._melde_durchgang(code)
+        self._melde_training(code)
         if not spiel:
             self.text = "Verbunden. Bitte noch das Spiel auswählen, vorher wird nichts übertragen."
             return
@@ -206,13 +239,19 @@ class Uebertragung(threading.Thread):
             self.text = "Verbunden. Die Übertragung beginnt mit dem ersten Wurf."
             return
         paket = json.dumps([spiel, stand])
-        if paket == self._gesendet and (stand["ende"] or not frisch or jetzt - self._wann < LEBENSZEICHEN):
+        if paket != self._gesendet:
+            self._neu_seit = jetzt
+        namenlos = any(p["z"] != "offen" and not p["h"]["n"] for p in stand["paare"])
+        zu_ende = stand["ende"] and not (namenlos and jetzt - self._neu_seit < NACHFRAGEN)
+        if paket == self._gesendet and (zu_ende or not frisch or jetzt - self._wann < LEBENSZEICHEN):
             return
         if jetzt - self._versuch < ABSTAND:
             return
         self._versuch = jetzt
-        self._rpc("liveticker_melden", {"code": code, "spiel": spiel, "neu": stand})
+        namen = self._rpc("liveticker_melden", {"code": code, "spiel": spiel, "neu": stand})
         self._gesendet, self._wann = paket, jetzt
+        if isinstance(namen, dict):
+            self.namen(spiel, namen)
         self.text, self.gut = f"Zuletzt übertragen um {time.strftime('%H:%M:%S')} Uhr.", True
 
     def run(self):

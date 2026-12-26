@@ -25,6 +25,7 @@ import numpy as np  # noqa: E402
 
 import aufstellung  # noqa: E402
 import autostart  # noqa: E402
+from bahntafel import Bahntafel  # noqa: E402
 import fernseher  # noqa: E402
 from leser import Ansicht, Bahnleser, entzerre, finde_tafeln, gefallene  # noqa: E402
 from spiel import PLAN, TEAMS, Spiel  # noqa: E402
@@ -35,7 +36,7 @@ from video import Mitschnitt  # noqa: E402
 from tagesplan import merke, modus  # noqa: E402
 from update import NEUSTART, Update  # noqa: E402
 from protokoll import protokoll  # noqa: E402
-from wuerfe import Bahn, Wuerfe, fuer_app, geraeumt  # noqa: E402
+from wuerfe import Bahn, Wuerfe, fertig_um, fuer_app, geraeumt, laufend, stand as wurfstand  # noqa: E402
 
 HIER = Path(__file__).resolve().parent
 DATEN = Path(os.environ.get("LIVETICKER_DATEN", HIER.parent / "daten"))
@@ -151,12 +152,14 @@ class Ticker(threading.Thread):
         self.spiel = Spiel(lade("spiel.json", None))
         self.naechstes = lade("naechstes.json", None)  # vorbereitetes Spiel: name, spieler, app_spiel, app_hand
         self.leser = [Bahnleser() for _ in range(4)]
+        self.anzeigen, self._platz = [Bahntafel() for _ in range(4)], None   # digitale Bahnanzeigen im Stream
         self.kamera = Kamera()
         self.kamera.setze(*(self.einst.get(k, "") for k in ("adresse", "benutzer", "passwort")))
         self.tafeln = None
         self.tv_zeit = 0.0  # zuletzt von der TV-Ansicht abgefragt
         self.spielnr = 0  # zaehlt hoch, wenn umgeschaltet wird
-        self._abweichung = 0
+        self._lagen = deque(maxlen=15)
+        self._basis, self._abweichung = None, 0   # Ausgangslage der Tafeln im Bild
         self._probe, self._start = [0] * 4, [0] * 4  # so viele Bilder nacheinander gesehen, je Bahn
         self.vorschau = None
         self.training = lade("training.json", None)  # laufendes Training: id und je Bahn [Spieler, Satz]
@@ -173,7 +176,8 @@ class Ticker(threading.Thread):
             self.wuerfe.beginne("training", "Training", [], self.training["id"])
         self._gesichert = json.dumps(self.spiel.d)
         self.app = Uebertragung(self._fuer_app, lade("nachtrag.json", []), lambda n: sichere("nachtrag.json", n),
-                                self._naechster_durchgang, self._durchgang_gemeldet)
+                                self._naechster_durchgang, self._durchgang_gemeldet, self._namen_aus_app,
+                                self._training_fuer_app, self._trainingsnamen)
         self.vergleich = Vergleich(self._fuer_vergleich)
         self.update = Update(self._update_gesperrt, self._beende_fuer_update)
         self.autostart = autostart.setze(self.einst.get("autostart", True), STARTER)
@@ -214,14 +218,17 @@ class Ticker(threading.Thread):
         if neu is None:
             return self.tafeln
         if self.tafeln is None:
+            self._basis, self._abweichung = neu, 0
             return neu
-        versatz = max(abs(a - b) for n, o in zip(neu, self.tafeln) for a, b in zip(n, o))
-        if versatz <= 2:
+        # Jedes Bild einzeln ausrichten: Zittert oder verrutscht die Kamera, wandern alle vier Tafeln gemeinsam.
+        d = np.subtract(neu, self._basis)
+        m, g = np.median(d, 0), max(1, self._basis[0][2] / 90)   # g: Massstab, bei 1080p ist eine Tafel etwa 90 breit
+        if np.abs(d - m).max() <= 2 * g and abs(m[2]) <= g and np.abs(m[:2]).max() <= 8 * g:
             self._abweichung = 0
-            return self.tafeln
-        self._abweichung += 1  # Kamera bewegt? Erst uebernehmen, wenn es so bleibt.
+            return [(x + float(m[0]), y + float(m[1]), w) for x, y, w in self._basis]
+        self._abweichung += 1  # Kamera geschwenkt oder gezoomt? Erst uebernehmen, wenn es so bleibt.
         if self._abweichung >= 4:
-            self._abweichung = 0
+            self._basis, self._abweichung = neu, 0
             return neu
         return self.tafeln
 
@@ -233,12 +240,16 @@ class Ticker(threading.Thread):
         entzerrt = [entzerre(bild, t) for t in self.tafeln]
         ansichten = [Ansicht(e) for e in entzerrt]
         self.vorschau = np.hstack(entzerrt)
+        # Die Einblendung soll bei Vibration ruhig stehen: Mittelwert (Median) der letzten Bilder
+        self._lagen.append([tuple(t) for t in self.tafeln])
+        self._platz = (np.median(self._lagen, 0) / bild.shape[1]).tolist()
         zeit = self.kamera.zeit or time.time()
         with self.sperre:
             self._sieh_kegel(bild)
             self._waehle_modus()
             if self.training:
                 self._trainiere(ansichten, entzerrt, zeit)
+                self._zeige_tafeln(ansichten, entzerrt)
                 return
             self._ablauf(ansichten)
             for i, a in enumerate(ansichten):
@@ -250,9 +261,12 @@ class Ticker(threading.Thread):
                 r = None
                 if laeuft:  # nach dem vierten Satz faengt hier jemand bei null an
                     satz = laeuft[2]
-                    r = L.lies(a, self.spiel.vorher(i, satz), self.spiel.vorher(i, satz + 1) if satz < 3 else 0, True)
+                    e = self.spiel.d["erg"][laeuft[0]][laeuft[1]][satz - 1] if satz else None
+                    r = L.lies(a, self.spiel.vorher(i, satz), self.spiel.vorher(i, satz + 1) if satz < 3 else 0, True,
+                               9 * (30 - e["w"]) if e and not e.get("berichtigt") else 0)
                 else:
                     L.lies(a)
+                    self._geht_weiter(i, a)
                 if r == "neu" and self.spiel.naechster_satz(i):
                     if all(b["satz"] > 3 for b in self.spiel.d["bahn"]):
                         self.spiel.d["laeuft"] = False
@@ -267,9 +281,24 @@ class Ticker(threading.Thread):
                         self._gleiche_wuerfe_an(t, j, satz - 1)
                     L.versatz, L._reihe = 0, []
                 self._merke_wurf(i, zeit, entzerrt[i])
+            self._zeige_tafeln(ansichten, entzerrt)
             self._sichere_wuerfe()
             self._letzter_satz_fertig()
             self._sichern()
+
+    def _zeige_tafeln(self, ansichten, entzerrt):
+        for i, a in enumerate(ansichten):
+            b = self.spiel.belegung(i) if self.spiel.d["laeuft"] and not self.training else None
+            self.anzeigen[i].sieh(a, entzerrt[i], self.leser[i], bool(self._probe[i]),
+                                  self.spiel.vorher(i, b[2]) if b else None, time.time())
+
+    def _auf_bahn(self, i):
+        """Wer auf dieser Bahn steht, auch noch nach dem letzten Satz und schon bei den Probewuerfen."""
+        if self.training:
+            p = self.training["bahn"][i]
+            return self.wuerfe.d["spieler"][p[0]]["name"] if p and self.wuerfe.d else ""
+        b = self.spiel.belegung(i, min(3, self.spiel.d["bahn"][i]["satz"]))
+        return self.spiel.d["spieler"][b[0]][b[1]]
 
     # --- jeder einzelne Wurf ---
     def _merke_wurf(self, bahn, zeit, tafelbild):
@@ -297,9 +326,54 @@ class Ticker(threading.Thread):
         self.wuerfe.d["titel"] = "gegen " + s.d["name"]["gast"]
         if self.einst.get("app_spiel"):
             self.wuerfe.d["app_spiel"] = self.einst["app_spiel"]
-        for z, n in zip(self.wuerfe.d["spieler"], namen):
+        self._benenne(self.wuerfe.d)
+        # Videos nur, wenn der Name am PC eingetragen ist: in der App kann ihn jedes Mitglied waehlen
+        self._sieh_wurf(bahn, zeit, tafelbild, b[1:], "" if s.aus_app(b[1]) else namen[b[1]])
+
+    def _benenne(self, d):
+        """Die Wurfauswertung des Spiels bekommt die Namen aus der Aufstellung. "app": aus der Vereins-App."""
+        for i, (z, n) in enumerate(zip(d["spieler"], self.spiel.d["spieler"]["heim"])):
             z["name"] = n
-        self._sieh_wurf(bahn, zeit, tafelbild, b[1:], namen[b[1]])
+            z.pop("app", None)
+            if self.spiel.aus_app(i):
+                z["app"] = True
+
+    def _namen_aus_app(self, spiel, namen):
+        """In der App zugeordnete Namen; ein am PC eingetragener Name gilt."""
+        with self.sperre:
+            if self.einst.get("app_spiel") != spiel or not self.spiel.uebernimm(namen):
+                return
+            ident = self.spiel.d.get("wuerfe")
+            laufend = self.wuerfe.d and self.wuerfe.d["id"] == ident
+            if d := self.wuerfe.d if laufend else self.wuerfe.lade(ident) if ident else None:
+                self._benenne(d)
+                if not laufend:
+                    self.wuerfe.schreibe(d)
+            self._sichern()
+
+    def _restzeit(self, bahn):
+        """Restzeit des Satzes auf dieser Bahn in Zehntelminuten oder None, wenn sie nicht zu lesen ist."""
+        w = self.anzeigen[bahn].werte
+        return w["zeit"] if w and not w["probe"] else None
+
+    def _training_fuer_app(self):
+        with self.sperre:
+            if not self.training or not self.wuerfe.d or time.time() - self.kamera.zeit > 60:
+                return None
+            return {"id": self.training["id"], "bahnen": laufend(self.wuerfe.d, self.training["bahn"], [self._restzeit(i) for i in range(4)], time.time())}
+
+    def _trainingsnamen(self, ident, namen):
+        """In der App zugeordnete Namen fuers Training; ein am PC eingetragener Name gilt."""
+        with self.sperre:
+            if not self.training or not self.wuerfe.d or self.wuerfe.d["id"] != ident:
+                return
+            for i, s in enumerate(self.wuerfe.d["spieler"]):
+                if s["name"] and not s.get("app"):
+                    continue
+                s.pop("app", None)
+                s["name"] = str(namen.get(str(i)) or "").strip()[:40]
+                if s["name"]:
+                    s["app"] = True
 
     def _auswertung(self):
         """Tabelle des Spiels, bei jedem, der gerade spielt, mit den Wuerfen des laufenden Satzes (None: nicht gesehen)."""
@@ -317,6 +391,12 @@ class Ticker(threading.Thread):
                 z = a[b[0]]["zeilen"][b[1]]
                 z["wuerfe"] = [k.get(n) for n in range(1, max(k, default=0) + 1)]
                 z["raus"] = geraeumt(liste)
+                z["bahn"] = bahn + 1
+                if b[0] == "heim" and liste:
+                    s, rest = d["spieler"][b[1]], self._restzeit(bahn)
+                    ende = fertig_um(s["saetze"], time.time(), None if rest is None else rest * 6, b[2])
+                    # Die Kegel kommen aus dem Spielstand; passt die Summe der Wuerfe nicht dazu, bleiben die Volle weg
+                    z["live"] = {k: v for k, v in (("v", wurfstand(s)[2] if wurfstand(s)[1] == z["k"] else None), ("rz", rest), ("e", ende)) if v is not None}
         return a
 
     def _sieh_wurf(self, bahn, zeit, tafelbild, platz, name):
@@ -412,7 +492,7 @@ class Ticker(threading.Thread):
                 W.d["spieler"].append({"name": "", "bahn": i, "saetze": []})
                 self._passt[i] = {}
                 sichere("training.json", t)
-            self._sieh_wurf(i, zeit, entzerrt[i], tuple(platz), W.d["spieler"][platz[0]]["name"])
+            self._sieh_wurf(i, zeit, entzerrt[i], tuple(platz), "" if W.d["spieler"][platz[0]].get("app") else W.d["spieler"][platz[0]]["name"])   # Videos nur mit einem am PC eingetragenen Namen
             if platz[1] == 0 and L.stand[0] >= 2 and L.stand[1] >= 5 and L.lesbar:
                 self._suche_spieler(i, a, L.stand)
         self._sichere_wuerfe()
@@ -483,7 +563,18 @@ class Ticker(threading.Thread):
         if not fertig or stand != getattr(self, "_ende_stand", None):
             self._ende_stand, self._ende_zeit = stand, time.time()
         elif time.time() - self._ende_zeit > (30 if voll else 300):
-            d["laeuft"] = False
+            d["laeuft"], d["ruht"] = False, not voll
+
+    def _geht_weiter(self, bahn, a):
+        """Nach einer langen Unterbrechung im vierten Satz kommt doch noch ein Wurf: weiterschreiben."""
+        s, L = self.spiel, self.leser[bahn]
+        b = s.belegung(bahn)
+        e = s.d["erg"][b[0]][b[1]][3] if s.d.get("ruht") and b and b[2] == 3 else None
+        if not e or not L.lesbar or not L.stand or not 1 <= L.stand[0] - e["w"] <= 4:
+            return
+        vorher = s.vorher(bahn)
+        if 0 <= L.stand[1] - e["k"] <= 9 * (L.stand[0] - e["w"]) and (vorher is None or a.summe(vorher + L.stand[1])):
+            s.d["laeuft"], s.d["ruht"] = True, False
 
     def _sichern(self):
         s = json.dumps(self.spiel.d)
@@ -640,14 +731,15 @@ class Ticker(threading.Thread):
                     "summe": L.summe_passt if d["laeuft"] else None,
                     "satz": d["bahn"][i]["satz"],
                     "team": b[0] if b else None, "starter": b[1] % 2 if b else None,
-                    "spieler": d["spieler"][b[0]][b[1]] if b else ""})
+                    "spieler": d["spieler"][b[0]][b[1]] if b else "",
+                    "tafel": self.anzeigen[i].werte and {**self.anzeigen[i].werte, "name": self._auf_bahn(i)}})
             return {"kamera": {"adresse": self.einst["adresse"], "benutzer": self.einst["benutzer"],
                                "hat_passwort": bool(self.einst["passwort"]), "meldung": self.kamera.meldung,
                                "bild": self.kamera.bild is not None and frisch,
                                "tafeln": bool(self.tafeln), "von_hand": bool(self.einst.get("tafeln"))},
-                    "bahnen": bahnen, "durchgang": d["durchgang"], "laeuft": d["laeuft"],
+                    "bahnen": bahnen, "platz": self._platz if frisch and self.tafeln else None, "durchgang": d["durchgang"], "laeuft": d["laeuft"],
                     "probe": d["probe"], "ende": self.spiel.ende(),
-                    "aufstellung": any(n.strip() for t in TEAMS for n in d["spieler"][t]),
+                    "aufstellung": any(self.spiel.von_hand(t, i) for t in TEAMS for i in range(6)),
                     "app": {"verbunden": bool(self.einst.get("app_code")), "spiel": self.einst.get("app_spiel"),
                             "hand": bool(self.einst.get("app_hand")), "offen": len(self.app.nachtrag),
                             "spiele": self.app.spiele, "text": self.app.text, "gut": self.app.gut},
@@ -769,7 +861,7 @@ class Ticker(threading.Thread):
                 for L in self.leser:
                     L.neu()
             elif name == "pause":
-                s.d["laeuft"], s.d["probe"] = bool(p["laeuft"]), False
+                s.d["laeuft"], s.d["probe"], s.d["ruht"] = bool(p["laeuft"]), False, False
             elif name == "neues_spiel":
                 self.naechstes = None
                 self._wechsle()
@@ -792,12 +884,17 @@ class Ticker(threading.Thread):
                 i = int(p["spieler"])
                 if not d or d["art"] != "training" or not 0 <= i < len(d["spieler"]):
                     raise ValueError("Diesen Durchgang gibt es nicht mehr.")
-                d["spieler"][i]["name"] = str(p["name"]).strip()[:40]
+                if d["spieler"][i]["name"] != str(p["name"]).strip()[:40]:
+                    d["spieler"][i]["name"] = str(p["name"]).strip()[:40]
+                    d["spieler"][i].pop("app", None)
                 self.wuerfe.schreibe(d)
             elif name == "video_ja":  # Einverstaendnis; wird es zurueckgenommen, sind auch die Videos weg
                 wer = str(p["name"]).strip()[:40]
                 ja = [n for n in self.einst.get("video_ja", []) if n != wer] + ([wer] if p.get("ja") and wer else [])
                 self.einst["video_ja"] = sorted(ja)
+                for z in self.wuerfe.d["spieler"] if self.wuerfe.d and self.wuerfe.d["art"] == "training" and p.get("ja") else ():
+                    if z["name"] == wer:   # mit dem Haken ist der Name aus der App am PC bestaetigt
+                        z.pop("app", None)
                 sichere("einstellungen.json", self.einst)
                 if not p.get("ja"):
                     self._loesche(lambda _, i, z: z["name"] == wer, True)
@@ -886,7 +983,7 @@ class Seite(BaseHTTPRequestHandler):
         if not self._erlaubt():
             return self._antwort(403, "text/plain", b"")
         pfad = urlsplit(self.path).path
-        if pfad in ("/", "/obs-heim", "/obs-gast", "/tv"):
+        if pfad in ("/", "/obs-heim", "/obs-gast", "/obs-bahnen", "/tv"):
             datei = "bedienung.html" if pfad == "/" else "anzeige.html"
             return self._antwort(200, "text/html; charset=utf-8", (HIER / datei).read_bytes())
         bild = re.fullmatch(r"/bilder/(\w+\.(png|webp|woff2))", pfad)
@@ -966,7 +1063,7 @@ def main():
     threading.Thread(target=_merke_start, daemon=True).start()
     print("Liveticker läuft. Dieses Fenster offen lassen (minimieren ist in Ordnung).")
     print("Bedienung:       ", adresse)
-    print("Adresse für OBS: ", adresse + "obs-heim und", adresse + "obs-gast")
+    print("Adresse für OBS: ", adresse + "obs-heim,", adresse + "obs-gast und", adresse + "obs-bahnen")
     if "--ohne-browser" not in sys.argv:
         webbrowser.open(adresse)
     try:
