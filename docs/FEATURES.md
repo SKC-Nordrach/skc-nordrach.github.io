@@ -32,6 +32,8 @@ Spiel als PDF (v163): Nach einem Heimspiel meldet das Programm beide Mannschafte
 
 Pokal (v171): Pokalspiele (Tabelle `pokalspiele`) legen Vorstände und Sportwarte an. Das Programm am Streaming-PC wertet bis zu vier Mannschaften mit je vier Spielern und meldet den Stand über `pokal_melden()`. Die App zeigt Rangliste, laufenden Durchgang und fertige Durchgänge und fragt alle 20 Sekunden nach (3 Stunden vor bis 12 Stunden nach Beginn). Der Probe-Pokal für den Admin läuft ohne Datenbank im Browser. Code: `js/pokal.js`, `pokalSeite` in `js/app.js`. Seit v172 gehört jedes Pokalspiel zu Mannschaft 1, 2 oder (Finale) beiden, mit bis zu drei Gegnern samt Liga; `pokalStart()` wählt höchstens zwei Pokalspiele für den Kopf der Startseite.
 
+Admin-Bereich (v177): Nachrichten lassen sich bearbeiten und planen (`news.geplant`, Cron-Job `nachricht-geplant`, Push-Typ `news_geplant`), geänderte Spiele auf Rückfrage an die Mannschaft melden (Push-Art `spielaenderung`), fehlende Spielberichte stehen unter „Zu erledigen“, Treffpunkte und Links ändert der Admin selbst (`einstellungen`, Schlüssel `orte`, Vorgaben in `js/config.js`).
+
 Entfernt am 18.12.2026: der frühere automatische Abruf von kegel-sport.info (Funktion `tabellen-abruf` aus dem Repository, Tabelle `bericht_pdfs`) und die nie genutzte Tabelle `hallen_notizen`. Die Funktion `tabellen-abruf` ist in Supabase noch angelegt und wird nicht mehr aufgerufen.
 Nicht vorhanden: Datenschutzhinweis/Impressum in der App, Mehrvereinsfähigkeit, Excel-Import, Offline-Schreiben, automatisierte Tests.
 

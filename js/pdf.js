@@ -233,7 +233,8 @@ export function aufstellung(doc, karten) {
     titel(doc, k.zeit || 'Zeit offen', x + links / 2, oben + (k.zeit ? 13.2 : 13.8), { size: k.zeit ? 22 : 13, farbe: WEISS, align: 'center' }); if (k.tag) text(doc, k.tag, x + links / 2, oben + 18.2, { size: 8, fett: true, farbe: WEISS, align: 'center', max: links - 57 });
     // Zeiten nebeneinander, der Ort steht unten im grauen Feld
     linie(doc, x + 4, x + links - 4, oben + 30.5);
-    k.zeiten.forEach(([uhr, was], i) => { titel(doc, uhr, x + 4 + i * 47, oben + 39, { size: 19 }); text(doc, was, x + 4 + i * 47, oben + 43.8, { size: 9.5, fett: true, max: 44 }); });
+    k.zeiten.forEach(([uhr, was], i) => { titel(doc, uhr, x + 4 + i * 47, oben + 39, { size: 19 }); 
+      umbruch(doc, was, 44, { size: 9.5, fett: true }).slice(0, 3).forEach((t, n) => text(doc, t, x + 4 + i * 47, oben + 43.8 + n * 3.9, { size: 9.5, fett: true, max: 44 })); });
     k.ort.filter(Boolean).reverse().forEach((t, i, l) => { const kopf = i === l.length - 1; text(doc, t, x + 4, unten - 3.6 - i * 4.2, { size: 9, fett: kopf, farbe: kopf ? NAVY : GRAU, max: links - 8 }); });
     // Namen; eine Notiz steht rechts daneben, lange auf zwei Zeilen
     const lx = x + links + 5, rx = x + w, platzN = rx - lx - 14;

@@ -1,4 +1,4 @@
--- SKC Nordrach App: Cron-Jobs (Stand 25.12.2026)
+-- SKC Nordrach App: Cron-Jobs (Stand 26.12.2026)
 -- Kann jederzeit nochmal ausgeführt werden, cron.schedule ersetzt den Job mit demselben Namen.
 -- Voraussetzung: Erweiterungen pg_cron und pg_net (siehe schema.sql) und Migration 20261225_cron_schluessel.sql.
 -- Darin steht auch die Adresse des Projekts, bei einem neuen Projekt dort anpassen.
@@ -12,6 +12,10 @@ $cron$);
 
 select cron.schedule('geburtstag-jubilaeum', '0 6,7 * * *', $cron$
 select public.cron_senden('push', '{"typ":"geburtstag"}');
+$cron$);
+
+select cron.schedule('nachricht-geplant', '*/5 * * * *', $cron$
+select public.cron_senden('push', '{"typ":"news_geplant"}') where exists (select 1 from public.news where geplant <= now());
 $cron$);
 
 select cron.schedule('protokolle-aufraeumen', '37 2 * * 0', $cron$
