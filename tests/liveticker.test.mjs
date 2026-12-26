@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, satzText, duelleHtml } from '../js/liveticker.js';
+import { imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, satzText, duelleHtml, mitNamen, plaetze } from '../js/liveticker.js';
 
 const JETZT = Date.parse('2027-01-09T13:35:00Z'), vor = min => new Date(JETZT - min * 6e4).toISOString();
 const paar = (z, h = {}, g = {}) => ({ z, h: { n: 'Muster', k: 402, w: 84, sp: 2, ...h }, g: { n: 'Kraus', k: 371, w: 83, sp: 0, ...g } });
@@ -50,4 +50,22 @@ test('Duelle: Reihenfolge, eigener Name, Maskierung', () => {
   assert.equal(du(['M. Muster'], { vorname: 'Max', nachname: 'Muster' }), 1);
   assert.equal(du(['Muster', 'Muster'], { vorname: 'Max', nachname: 'Muster' }), 0);
   assert.equal(du(['Muster Eva'], { vorname: 'Max', nachname: 'Muster' }), 0);
+});
+test('Namen aus der App: füllen nur leere Plätze', () => {
+  const leute = { a: { vorname: 'Klaus', nachname: 'Wagner' } }, z = { ...zeile({ paare: [paar('jetzt', { n: '' }), paar('jetzt'), paar('offen', { n: '' })] }), namen: { 0: { p: 'a', v: 'b' }, 1: { p: 'a', v: 'b' }, 2: { p: 'weg', v: 'b' } } };
+  const t = mitNamen(z, id => leute[id]);
+  assert.deepEqual(liesTicker(t, JETZT).paare.map(p => p.wir.name), ['Wagner, Klaus', 'Muster', '']);
+  assert.equal(z.stand.paare[0].h.n, '');
+  for (const x of [undefined, null, {}, { stand: { paare: 'x' } }]) assert.equal(mitNamen(x, () => null), x);
+  assert.equal(mitNamen({ ...zeile(), namen: undefined }, () => null).stand.paare[0].h.n, 'Muster');
+});
+test('Plätze zum Zuordnen: wer spielt, und Fertige ohne Namen', () => {
+  const p = (z, h) => paar(z, { n: '', ...h }), l = x => plaetze(zeile({ paare: x }), JETZT);
+  assert.deepEqual(l([p('fertig', { w: 120 }), paar('fertig'), p('jetzt', { w: 1 }), paar('jetzt'), p('offen')]).map(x => x.platz), [0, 2]);
+  assert.deepEqual([1, 30, 31, 61, 91, 120].map(w => l([p('jetzt', { w }), p('jetzt', { w })]).map(x => x.wo.split(',')[0]).join('/')),
+    ['Bahn 1/Bahn 3', 'Bahn 1/Bahn 3', 'Bahn 2/Bahn 4', 'Bahn 4/Bahn 2', 'Bahn 3/Bahn 1', 'Bahn 3/Bahn 1']);
+  assert.equal(l([p('jetzt', { w: 5, b: 4 })])[0].wo, 'Bahn 4, Satz 1, Wurf 5'); assert.equal(l([p('jetzt', { w: 5, b: '<b>' })])[0].wo, 'Bahn 1, Satz 1, Wurf 5');
+  assert.equal(l([p('jetzt', { w: 0 })])[0].wo, 'Bahn 1'); assert.equal(l([p('fertig', { w: 120 })])[0].wo, 'Fertig, 120 Wurf');
+  assert.deepEqual(l([paar('jetzt', { n: 'Wagner, Klaus', p: 'a', v: 'b' })]).map(x => [x.profil, x.von]), [['a', 'b']]);
+  assert.deepEqual(plaetze(undefined, JETZT), []);
 });

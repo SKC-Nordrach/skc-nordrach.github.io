@@ -27,6 +27,26 @@ export function liesTicker(zeile, jetzt = Date.now()) {
   return { holz, punkte, paare, ende, live: !ende && jetzt - am < 5 * 60e3, am };
 }
 
+// Zeile der Tabelle liveticker mit den in der App gewählten Namen. Steht am PC ein Name, gilt der; person(id) liefert { vorname, nachname }
+export function mitNamen(zeile, person) {
+  const paare = zeile?.stand?.paare;
+  if (!Array.isArray(paare)) return zeile;
+  return { ...zeile, stand: { ...zeile.stand, paare: paare.map((p, i) => {
+    const wahl = zeile.namen?.[i], wer = !p?.h?.n && wahl && person(wahl.p);
+    return wer ? { ...p, h: { ...p.h, n: `${wer.nachname}, ${wer.vorname}`, p: wahl.p, v: wahl.v } } : p;
+  }) } };
+}
+// Bahnen der eigenen Spieler in den vier Sätzen, erster und zweiter Starter (DKBC-Sportordnung Teil B, 2.4 e); b: Bahn laut PC
+const BAHNEN = [[1, 2, 4, 3], [3, 4, 2, 1]];
+// Plätze, die in der App einen Namen bekommen können: wer gerade spielt und wer schon fertig ist, aber keinen Namen hat
+export function plaetze(zeile, jetzt = Date.now()) {
+  const t = liesTicker(zeile, jetzt);
+  return (t?.paare ?? []).map((p, platz) => { const h = zeile.stand.paare[platz].h ?? {}, w = p.wir.wurf;
+    return { platz, name: p.wir.name, holz: p.wir.holz ?? 0, profil: h.p ?? null, von: h.v ?? null, jetzt: p.lage === 'jetzt', lage: p.lage,
+      wo: p.lage === 'fertig' ? `Fertig, ${w} Wurf` : [`Bahn ${zahl(h.b, 4) || BAHNEN[platz % 2][Math.min(3, Math.max(0, Math.ceil(w / 30) - 1))]}`, satzText(w)].filter(Boolean).join(', ') }; })
+    .filter(p => p.lage === 'jetzt' && (!p.name || p.profil) || p.lage === 'fertig' && !p.name);
+}
+
 export const holzText = t => `${t.holz[0]} : ${t.holz[1]}`;
 export const punkteText = (t, trenner = ':') => t.punkte ? t.punkte.map(komma).join(trenner) : '';
 export function abstandText({ holz: [a, b] }) { return a === b ? 'Gleichstand' : `${Math.abs(a - b)} Holz ${a > b ? 'Vorsprung' : 'Rückstand'}`; }

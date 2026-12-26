@@ -1,19 +1,19 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL } from './config.js?v=174';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL } from './config.js?v=175';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=174';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=174';
-import { parseLigaTabelle } from './ligatabelle.js?v=174';
-import { parseLigaliste } from './ligaliste.js?v=174';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=174';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=175';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=175';
+import { parseLigaTabelle } from './ligatabelle.js?v=175';
+import { parseLigaliste } from './ligaliste.js?v=175';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=175';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=174';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=174';
-import { imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=174';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=174';
-import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=174';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=174';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=174';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=175';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=175';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, duelleHtml } from './liveticker.js?v=175';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=175';
+import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=175';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=175';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=175';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1264,7 +1264,7 @@ async function training() {
   const sub = S.sub.training ?? 'umfrage';
   if (sub === 'schnitt') { zeigeFuer('training')(await meineTrainingsHtml()); bindeTrainingErgebnisse(); return; }
   if (sub === 'liste') { zeigeFuer('training')(await trainingsListeHtml()); bindeTrainingErgebnisse(); return; }
-  if (sub === 'wuerfe') { zeigeFuer('training')(await wurfSeite()); bindeWuerfe(); return; }
+  if (sub === 'wuerfe') { await ladeHeimTicker(); zeigeFuer('training')(werSpieltKarte(S.tickerSpiele) + await wurfSeite()); bindeWuerfe(); return; }
   const regel = trainingstag(), von = isoPlus(regel, -1), bis = isoPlus(regel, 4), y1 = +saisonVon().slice(0, 4);   // verlegt wird auf Mo–Sa
   const [planAlle, woche, ergMein, bahnHtml, fleissHtml, wurfHtml] = await Promise.all([
     pruef(sb.from('training_tage').select('*').gte('regeltag', regel).order('regeltag')),
@@ -1482,6 +1482,46 @@ function zuordnenHtml(data) {
       <div class="wknopf"><button type="button" class="btn" data-wzu="${d.id}">Das war ich</button><select data-wwer="${d.id}" aria-label="Anderer Name, ${d.ges} Holz"><option value="">Anderer Name</option>${wahl}</select></div></div>`).join('')}${
     fuerAndere.map(d => `<div class="rz"><span class="t"><b>${nameP(d.profile_id)}: ${d.ges}</b><small>${wurfTag(d)}, von dir zugeordnet</small></span><button type="button" class="link" data-wweg="${d.id}">Zurücknehmen</button></div>`).join('')}`, { zahl: offen.length });
 }
+// ----- „Wer spielt gerade?“: Namen schon während des Heimspiels zuordnen. Sie gelten für Liveticker und Durchgang, der PC übernimmt sie -----
+// Für den Reiter „Würfe“: nur die Heimspiele, für die gerade ein Zwischenstand da sein kann
+async function ladeHeimTicker() {
+  const ab = std => new Date(Date.now() + std * 3600e3).toISOString();
+  const { data } = await sb.from('spiele').select('*').eq('heim', true).gte('anpfiff', ab(-12)).lte('anpfiff', ab(3)).order('anpfiff');
+  await ladeTicker(data ?? []);
+}
+// Der Rahmen bleibt auch leer stehen, damit die Karte mit dem ersten Wurf von selbst erscheint
+const werSpieltKarte = spiele => spiele.map(s => `<div data-werspielt="${s.id}">${werSpieltHtml(s)}</div>`).join('');
+function werSpieltHtml(s) {
+  const l = plaetze(S.ticker?.get(s.id)); if (!l.length) return '';
+  const vergeben = new Set(Object.values(S.ticker.get(s.id).namen ?? {}).map(n => n.p));
+  const wahl = waehlbar().filter(m => m.id !== S.ich.id && !vergeben.has(m.id)).map(m => `<option value="${m.id}">${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('');
+  return ab('Wer spielt gerade?', `<p class="hinw">${MANNSCHAFTEN[s.mannschaft]} gegen ${esc(s.gegner)}. Die Würfe kommen nach dem Durchgang von selbst zu diesem Namen.</p>${l.map(p => {
+    const kopf = (titel, unter) => `<div class="wk"><span class="t"><b>${titel}</b><small>${unter}</small></span><b class="erg">${p.holz}</b></div>`, [bahn, ...rest] = p.wo.split(', ');
+    return `<div class="wurfz">${p.profil ? `${kopf(esc(name(person(p.profil))), p.wo)}${[p.profil, p.von].includes(S.ich.id) || sportleitung() ? `<button type="button" class="link" data-platz="${p.platz}">Zurücknehmen</button>` : ''}`
+      : `${kopf(bahn, rest.join(', '))}<div class="wknopf">${vergeben.has(S.ich.id) ? '' : `<button type="button" class="btn" data-platz="${p.platz}" data-ich>${p.jetzt ? 'Das bin ich' : 'Das war ich'}</button>`}<select data-platz="${p.platz}" aria-label="Anderer Name, ${p.wo}"><option value="">Anderer Name</option>${wahl}</select></div>`}</div>`; }).join('')}`, { zahl: l.filter(p => !p.profil).length || '' });
+}
+function bindeWerSpielt() {
+  document.querySelectorAll('[data-werspielt]').forEach(box => {
+    const spiel = +box.dataset.werspielt;
+    const setze = async (platz, profil, ok) => {
+      box.querySelectorAll('button, select').forEach(e => { e.disabled = true; });
+      const { error } = await sb.rpc('spiel_name_setzen', { spiel, platz: +platz, profil });
+      toast(error ? error.message : ok, !!error);
+      await ladeTicker(S.tickerSpiele); zeigeWerSpielt(true); erneuereTickerFelder();
+    };
+    box.querySelectorAll('button[data-platz]').forEach(b => b.onclick = () => 'ich' in b.dataset ? setze(b.dataset.platz, S.ich.id, 'Bei dir eingetragen')
+      : confirm('Zuordnung zurücknehmen?') && setze(b.dataset.platz, null, 'Zurückgenommen'));
+    box.querySelectorAll('select').forEach(s => s.onchange = () => s.value && setze(s.dataset.platz, s.value, `Eingetragen für ${name(person(s.value))}`));
+  });
+}
+// Neuer Stand für die Karte; nicht, während jemand darin gerade einen Namen wählt
+function zeigeWerSpielt(sofort = false) {
+  document.querySelectorAll('[data-werspielt]').forEach(box => {
+    const s = S.tickerSpiele?.find(x => x.id === +box.dataset.werspielt);
+    if (s && (sofort || !box.contains(document.activeElement))) box.innerHTML = werSpieltHtml(s);
+  });
+  bindeWerSpielt();
+}
 // Längste Folge von Neunern je Durchgang (Spalte serie, berechnet die Datenbank); ohne wer alle Mitglieder
 async function ladeSerien(wer = null) {
   return await alleZeilen(() => {
@@ -1491,11 +1531,12 @@ async function ladeSerien(wer = null) {
 }
 const wurfWo = d => `${d.art === 'spiel' ? esc(d.titel || 'Heimspiel') : 'Training'}, ${tTMJ(d.datum)}`;
 // Beim Heimspiel: ein Tipp führt zu den Würfen (eigene, freigegebene, für den Admin alle); ohne Namen lässt sich gleich hier zuordnen
-async function spielWuerfe(spielId) {
+async function spielWuerfe(spielId, karte = false) {
   if (!spielId) return '';
+  const oben = new Set(karte ? plaetze(S.ticker?.get(spielId)).map(p => String(p.platz)) : []);   // stehen schon in „Wer spielt gerade?“
   const [dg, frei] = await Promise.all([pruef(sb.from('wurf_durchgaenge').select('*').eq('spiel_id', spielId).order('ges', { ascending: false })), pruef(sb.from('wurf_freigaben').select('profile_id'))]);
   const offen = new Set(frei.map(f => f.profile_id)), l = dg.filter(d => d.profile_id && (d.profile_id === S.ich.id || S.ich.admin || offen.has(d.profile_id)));
-  return `${l.length ? ab('Würfe ansehen', l.sort((a, b) => (b.profile_id === S.ich.id) - (a.profile_id === S.ich.id)).map(d => rz(d.profile_id === S.ich.id ? 'Deine Würfe' : esc(name(person(d.profile_id))), { sym: 'ziel', unter: `${d.wurf} Wurf, ${d.fw} Fehlwürfe`, rechts: `<b class="erg">${d.ges}</b>`, ziel: zu('training', { training: 'wuerfe', wer: d.profile_id, wurf: d.id }) })).join('')) : ''}${zuordnenHtml(dg)}`;
+  return `${l.length ? ab('Würfe ansehen', l.sort((a, b) => (b.profile_id === S.ich.id) - (a.profile_id === S.ich.id)).map(d => rz(d.profile_id === S.ich.id ? 'Deine Würfe' : esc(name(person(d.profile_id))), { sym: 'ziel', unter: `${d.wurf} Wurf, ${d.fw} Fehlwürfe`, rechts: `<b class="erg">${d.ges}</b>`, ziel: zu('training', { training: 'wuerfe', wer: d.profile_id, wurf: d.id }) })).join('')) : ''}${zuordnenHtml(dg.filter(d => !oben.has(d.quelle.split('/')[1])))}`;
 }
 // Spielbericht und Wurfliste eines Heimspiels als PDF: der Streaming-PC meldet nach dem Spiel beide Mannschaften mit allen Würfen (Tabelle spiel_protokolle)
 async function spielPdfKarte(s) {
@@ -1523,7 +1564,7 @@ const wurfName = wer => wer === 'offen' ? 'Noch ohne Namen' : `${person(wer)?.na
 async function wurfSeite() {
   const [alle, frei] = await Promise.all([alleZeilen(() => sb.from('wurf_durchgaenge').select('id, datum, profile_id').order('datum', { ascending: false }).order('id', { ascending: false })), pruef(sb.from('wurf_freigaben').select('profile_id'))]);
   const offen = new Set(frei.map(f => f.profile_id)), leute = [...new Set(alle.map(d => d.profile_id ?? 'offen'))].filter(w => w === S.ich.id || S.ich.admin || offen.has(w));
-  if (!leute.length) return ab('Würfe', '<p class="leerz">Noch keine Würfe. Sie kommen von selbst, sobald dein Durchgang unter „Eintragen“ deinem Namen zugeordnet ist.</p>');
+  if (!leute.length) return ab('Würfe', '<p class="leerz">Noch keine Würfe. Sie kommen von selbst, sobald dein Durchgang fertig und deinem Namen zugeordnet ist, hier während des Heimspiels oder danach unter „Eintragen“.</p>');
   const wer = leute.includes(S.sub.wer) ? S.sub.wer : leute.includes(S.ich.id) ? S.ich.id : leute[0], ich = wer === S.ich.id;
   leute.sort((a, b) => (b === S.ich.id) - (a === S.ich.id) || (b === 'offen') - (a === 'offen') || wurfName(a).localeCompare(wurfName(b), 'de'));
   const [dg, serien] = await Promise.all([wuerfeVon(wer), wer === 'offen' ? [] : ladeSerien(wer)]);
@@ -1549,7 +1590,7 @@ async function wurfSeite() {
     ${unten}`;
 }
 function bindeWuerfe() {
-  bindeSpielPdf();
+  bindeSpielPdf(); bindeWerSpielt();
   const ordne = async (id, profil, ok) => {
     const { error } = await sb.rpc('wurf_zuordnen', { durchgang: +id, profil });
     toast(error ? error.message : ok, !!error);
@@ -1809,8 +1850,8 @@ async function ladeTicker(alle) {
   S.tickerSpiele = alle;
   const ids = imFenster(alle).map(s => s.id);
   if (!ids.length) { S.ticker = new Map(); return; }
-  const { data } = await sb.from('liveticker').select('spiel_id, stand, aktualisiert').in('spiel_id', ids);
-  if (data) S.ticker = new Map(data.map(z => [z.spiel_id, z]));   // ohne Netz bleibt der letzte Stand stehen
+  const { data } = await sb.from('liveticker').select('spiel_id, stand, aktualisiert, namen').in('spiel_id', ids);
+  if (data) S.ticker = new Map(data.map(z => [z.spiel_id, mitNamen(z, person)]));   // ohne Netz bleibt der letzte Stand stehen
 }
 const tickerIds = () => (S.tickerFuer ?? []).filter(s => liesTicker(S.ticker?.get(s.id))).map(s => s.id).join();
 function zeigeTicker(spiele) { S.tickerFuer = spiele; S.tickerGezeigt = tickerIds(); }
@@ -1831,11 +1872,16 @@ const TICKER = {
 const tick = (art, s, el = 'div', klasse = '') => `<${el} class="${klasse}" data-tick="${art}" data-spiel="${s.id}">${TICKER[art](ticker(s), s)}</${el}>`;
 async function erneuereTicker() {
   const tab = S.tab;
-  if (document.visibilityState !== 'visible' || !S.ich?.freigegeben || !['news', 'spiele'].includes(tab) || !S.tickerSpiele || !imFenster(S.tickerSpiele).length) return;
+  if (document.visibilityState !== 'visible' || !S.ich?.freigegeben || !(['news', 'spiele'].includes(tab) || tab === 'training' && S.sub.training === 'wuerfe') || !S.tickerSpiele || !imFenster(S.tickerSpiele).length) return;
   await ladeTicker(S.tickerSpiele);
   if (S.tab !== tab || wartet) return;
+  zeigeWerSpielt();
+  if (tab === 'training') return;
   // Ticker beginnt oder endet: Seite neu aufbauen, außer jemand gibt gerade etwas ein
   if (tickerIds() !== S.tickerGezeigt) { if (!inBearbeitung() && !S.sub.bearbeite && !$('#inhalt details[open]')) await (tab === 'news' ? news({ leise: true }) : spiele()); return; }
+  erneuereTickerFelder();
+}
+function erneuereTickerFelder() {
   document.querySelectorAll('[data-tick]').forEach(e => {
     const s = S.tickerFuer.find(x => x.id === +e.dataset.spiel), t = s && ticker(s), neu = t && TICKER[e.dataset.tick](t, s);
     if (neu && e.dataset.neu !== neu) { e.innerHTML = neu; e.dataset.neu = neu; }
@@ -2093,9 +2139,9 @@ async function spiele() {
         ${ticker(s) ? tick('fakten', s, 'div', 'pfakten') : `<div class="pfakten">${fakten.map(([w, t]) => `<span><b>${w}</b><small>${t}</small></span>`).join('')}</div>`}${streamKnopf([s])}${deinSpiel ? meinStandHtml({ saison: sw.saison, st, spiele: tagSpiele, auf, row: rueckListe.find(r => r.profile_id === S.ich.id), fuerTag: berlinIso(s.anpfiff), nurSpiel: s.id }) : ''}</div>
       ${s.hinweis ? `<p class="ab hinweisz">${symbol('info')}${esc(s.hinweis)}</p>` : ''}${lage ? `<section class="ab">${verkehrHtml(lage, o)}</section>` : ''}
       ${bearbeiten ? ab(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, aufstellungEditor(s, leute, rueckMitStandard(rueckListe, s.anpfiff ? berlinIso(s.anpfiff) : null)), { klasse: 'polster' })
-        : ticker(s) ? ab('Duelle', tick('duelle', s), { rechts: 'Holz', klasse: 'duelle' }) : ab('Aufstellung', leute.length ? `<ol class="aufst">${leute.map(mann).join('')}</ol>` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: leute.length ? 'letzte 3 Ergebnisse' : '' })}
+        : ticker(s) ? ab('Duelle', tick('duelle', s), { rechts: 'Holz', klasse: 'duelle' }) + werSpieltKarte([s]) : ab('Aufstellung', leute.length ? `<ol class="aufst">${leute.map(mann).join('')}</ol>` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: leute.length ? 'letzte 3 Ergebnisse' : '' })}
       ${s.heim ? '' : ab('Mitfahren', mitfahrBlock(s, angS, mitS))}
-      ${s.heim && vorbei ? await spielPdfKarte(s) + await spielWuerfe(s.id) : ''}
+      ${s.heim && vorbei ? await spielPdfKarte(s) + await spielWuerfe(s.id, !!ticker(s)) : ''}
       ${ab('', links)}
       ${statistik(s, leute)}
       ${s.heim ? '' : fahrerS.length && !sportleitung() ? ab('', rz(`Gefahren ${fahrerS.length === 1 ? 'ist' : 'sind'} ${esc(fahrerS.map(id => person(id)?.vorname ?? '?').join(', '))}`, { sym: 'auto' })) : ''}
