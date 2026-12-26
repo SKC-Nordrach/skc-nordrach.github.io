@@ -8,6 +8,11 @@ export const VEREIN = 'SKC Nordrach';
 export const KONTAKT_MAIL = 'skcnordrach@gmail.com';
 // Feste Adresse des YouTube-Kanals, führt zum laufenden Stream
 export const STREAM_URL = 'https://www.youtube.com/@SKCNordrach/live';
+export const SHOP_URL = 'https://team.jako.com/de-de/team/skc_nordrach/';
+// Treffpunkt bei Heimspielen und Abfahrt bei Auswärtsspielen
+export const TREFF_HEIM = 'Kegelstüble';
+export const TREFF_AUSW = 'Hansjakob-Halle';
+// Diese vier Angaben kann der Admin unter Vorstand → Admin → Treffpunkte und Links ändern.
 
 
 // Vorgaben, solange der Admin unter Vorstand → Admin → Beträge und Regeln nichts anderes gespeichert hat.
