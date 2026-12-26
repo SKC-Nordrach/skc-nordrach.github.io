@@ -1,20 +1,20 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=176';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=177';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=176';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=176';
-import { parseLigaTabelle } from './ligatabelle.js?v=176';
-import { parseLigaliste } from './ligaliste.js?v=176';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=176';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=177';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=177';
+import { parseLigaTabelle } from './ligatabelle.js?v=177';
+import { parseLigaliste } from './ligaliste.js?v=177';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=177';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=176';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=176';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml } from './liveticker.js?v=176';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=176';
-import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=176';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=176';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=176';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=176';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=177';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=177';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml } from './liveticker.js?v=177';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=177';
+import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=177';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=177';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=177';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=177';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -2191,7 +2191,7 @@ async function spiele() {
     const wir = `<span class="ps"><img class="rund" src="icons/icon-192.png" alt="" width="60" height="60"><b>Nordrach<br>${MANNSCHAFTEN[s.mannschaft]}</b></span>`;
     const sie = `<span class="ps">${gegnerBild(s.gegner, 60) || '<i class="ohnebild"></i>'}<b>${wieder(s.gegner)}</b></span>`;
     const fakten = (s.heim ? [[s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', `Treffpunkt ${esc(ORTE.heim)}`]]
-      : [[lage?.stau && lage.frueher ? `<s>${fZeit(los)}</s> ${fZeit(lage.neu)}` : los ? fZeit(los) : '–', 'Abfahrt'], [s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Ankunft'], [o ? `${Math.round(o.km_einfach)} km` : '–', 'je Strecke']]);
+      : [[lage?.stau && lage.frueher ? `<s>${fZeit(los)}</s> ${fZeit(lage.neu)}` : los ? fZeit(los) : '–', `Abfahrt ${esc(ORTE.auswaerts)}`], [s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Ankunft'], [o ? `${Math.round(o.km_einfach)} km` : '–', 'je Strecke']]);
     const angS = angebote.filter(x => x.spiel_id === s.id), mitS = mitfahrer.filter(x => x.spiel_id === s.id), fahrerS = fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id);
     const mann = p => { const f = FORM.get(p.profile_id)?.letzte ?? []; return `<li class="${p.position >= 7 ? 'ersatz' : ''} ${p.profile_id === S.ich.id ? 'ich' : ''}"><span class="nr">${p.position >= 7 ? 'E' : p.position}</span><span class="t"><b>${nameP(p.profile_id)}</b>${p.notiz ? `<small>${esc(p.notiz)}</small>` : ''}${eigeneNotiz(s, p)}</span><span class="f3">${f.slice().reverse().map(x => x.ges).join(', ')}</span></li>`; };
     const links = [
@@ -5112,7 +5112,7 @@ async function aPushLog() {
 // ----- Automatik: Cron-Jobs mit letztem und nächstem Lauf -----
 // stunde: Sollzeit in Deutschland. Diese Jobs starten wegen der Sommerzeit doppelt, nur der Lauf zur Sollstunde arbeitet.
 const JOBS = { trainingsumfrage: ['Trainingsumfrage (Push)', 12], 'training-feste-plaetze': ['Feste Trainingsplätze eintragen', 12], 'spiel-erinnerung': ['Erinnerung am Vortag', 18], 'rueckmelde-erinnerung': ['Montags-Erinnerung', 18],
-  'geburtstag-jubilaeum': ['Geburtstage und Jubiläen', 8], 'aufgaben-erinnerung': ['Fällige Aufgaben', 8], 'spieltag-ansage': ['Spieltags-Ansage', 7], 'stau-check': ['Stau-Prüfung'], 'termin-erinnerung': ['Erinnerung an Termine und Einsätze'], 'training-ergebnis': ['Erinnerung ans Trainingsergebnis'], 'wurf-nachricht': ['Würfe nach dem Durchgang'],
+  'geburtstag-jubilaeum': ['Geburtstage und Jubiläen', 8], 'aufgaben-erinnerung': ['Fällige Aufgaben', 8], 'spieltag-ansage': ['Spieltags-Ansage', 7], 'stau-check': ['Stau-Prüfung'], 'termin-erinnerung': ['Erinnerung an Termine und Einsätze'], 'training-ergebnis': ['Erinnerung ans Trainingsergebnis'], 'nachricht-geplant': ['Geplante Nachrichten'], 'wurf-nachricht': ['Würfe nach dem Durchgang'],
   'sicherung-woechentlich': ['Wöchentliche Datensicherung'], 'protokolle-aufraeumen': ['Alte Protokolle löschen'] };
 function cronPasst(plan) {
   const feld = (f, min, max) => new Set(f.split(',').flatMap(t => { const [b, s] = t.split('/'), [v, z] = b === '*' ? [min, max] : b.includes('-') ? b.split('-').map(Number) : [+b, s ? max : +b];

@@ -13,6 +13,7 @@
 //   termin_erinnerung: alle 15 Minuten; fällige Erinnerungen (erinnerung_am) an Termine ohne Antwort und einzeln an die Eingeteilten eines Arbeitseinsatzes
 //   wuerfe:     alle 2 Minuten, wenn etwas fällig ist; „Deine Würfe sind da“ nach dem Durchgang, Empfänger bestimmt wurf_nachrichten()
 //   spieltag:   täglich 7 Uhr, an die Aufgestellten der heutigen Spiele (Treffpunkt/Abfahrt, Wetter, Fahrzeit laut TomTom)
+//   news_geplant: alle 5 Minuten, wenn eine geplante Nachricht fällig ist: veröffentlicht sie und schickt auf Wunsch den Push an alle
 //   tabellen:   an den Vorstand, wenn Tabellen vom Wochenende fehlen (derzeit kein Cron-Job eingeplant)
 // Aufruf 3: aus der App durch jedes Mitglied -> { typ: "absage", saison, spieltag, profile_id }
 //   meldet dem Vorstand, wenn ein Aufgestellter absagt
@@ -75,6 +76,11 @@ Deno.serve(async (req) => {
 async function bearbeite(req: Request, body: any, admin: any): Promise<Response> {
   // Trainingszeiten und Plätze aus den Einstellungen
   const regel = async () => (await admin.rpc("training_regel")).data ?? { zeiten: [17, 18, 19, 20], max: 4 };
+  // Treffpunkte: Vorgaben wie in js/config.js, der Admin kann sie in der App ändern (einstellungen, Schlüssel "orte")
+  const treffpunkte = async () => {
+    const { data } = await admin.from("einstellungen").select("wert").eq("schluessel", "orte").maybeSingle();
+    return { heim: String(data?.wert?.heim ?? "").trim() || "Kegelstüble", auswaerts: String(data?.wert?.auswaerts ?? "").trim() || "Hansjakob-Halle" };
+  };
   // für das Push-Protokoll
   const protokoll = { art: String(body.art ?? body.typ ?? ""), quelle: req.headers.get("x-cron-secret") ? "automatisch" : body.jetzt === true ? "manuell" : "app", von: null as string | null };
   // Absenderangabe fest eingetragen: Apple lehnt den Wert aus dem Secret VAPID_SUBJECT ab (enthält Leerraum, BadJwtToken)
@@ -180,15 +186,15 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           .select("id, mannschaft, heim, gegner, anpfiff, spielorte(name, minuten_einfach), aufstellung(profile_id, position)")
           .gte("anpfiff", von).lte("anpfiff", bis);
         if (error) throw error;
-        const ergebnis = [];
+        const ergebnis = [], treff = await treffpunkte();
         for (const s of (spiele ?? []).filter((s) => berlin(new Date(s.anpfiff)).iso === morgen)) {
           const an = (s.aufstellung ?? []).map((a: { profile_id: string }) => a.profile_id);
           if (!an.length) continue;
           const ort = s.spielorte as unknown as { name: string; minuten_einfach: number } | null;
           const beginn = berlin(new Date(s.anpfiff)).zeit;
           const text = s.heim
-            ? `Heimspiel gegen ${s.gegner}, Spielbeginn ${beginn} Uhr. Treffpunkt ${berlin(new Date(new Date(s.anpfiff).getTime() - 3600000)).zeit} Uhr im Kegelstüble.`
-            : `Auswärts gegen ${s.gegner}, Spielbeginn ${beginn} Uhr. Abfahrt ${berlin(abfahrt(s.anpfiff, ort?.minuten_einfach ?? 0)).zeit} Uhr an der Hansjakob-Halle${ort ? ` (${ort.name})` : ""}.`;
+            ? `Heimspiel gegen ${s.gegner}, Spielbeginn ${beginn} Uhr. Treffpunkt ${berlin(new Date(new Date(s.anpfiff).getTime() - 3600000)).zeit} Uhr, ${treff.heim}.`
+            : `Auswärts gegen ${s.gegner}, Spielbeginn ${beginn} Uhr. Abfahrt ${berlin(abfahrt(s.anpfiff, ort?.minuten_einfach ?? 0)).zeit} Uhr, ${treff.auswaerts}${ort ? `. Spielort: ${ort.name}` : ""}.`;
           if (body.test) { ergebnis.push({ spiel: s.id, an: an.length, text }); continue; }
           ergebnis.push({ spiel: s.id, ...(await sende(`Morgen: ${MANNSCHAFTEN[s.mannschaft]}`, text, "./?tab=spiele", an, "erinnerung")) });
         }
@@ -247,7 +253,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           .select("id, mannschaft, heim, gegner, anpfiff, spielorte(id, name, adresse, minuten_einfach, lat, lon), aufstellung(profile_id, position)")
           .gte("anpfiff", `${tag}T00:00:00+03:00`).lte("anpfiff", `${tag}T23:59:59-03:00`);
         if (error) throw error;
-        const ergebnis = [];
+        const ergebnis = [], treff = await treffpunkte();
         for (const s of (spiele ?? []).filter((s) => berlin(new Date(s.anpfiff)).iso === tag && (body.test || new Date(s.anpfiff).getTime() > Date.now()))) {
           const an = (s.aufstellung ?? []).map((a: { profile_id: string }) => a.profile_id);
           if (!an.length && !body.test) continue;
@@ -261,8 +267,8 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           }
           const beginn = berlin(new Date(s.anpfiff)).zeit, ab = !s.heim && o ? abfahrt(s.anpfiff, o.minuten_einfach ?? 0) : null;
           const teile = [s.heim
-            ? `Heimspiel gegen ${s.gegner} um ${beginn} Uhr, Treffpunkt ${berlin(new Date(new Date(s.anpfiff).getTime() - 3600e3)).zeit} Uhr im Kegelstüble.`
-            : `Auswärts bei ${s.gegner} um ${beginn} Uhr, Abfahrt ${ab ? berlin(ab).zeit : "?"} Uhr an der Hansjakob-Halle.`];
+            ? `Heimspiel gegen ${s.gegner} um ${beginn} Uhr, Treffpunkt ${berlin(new Date(new Date(s.anpfiff).getTime() - 3600e3)).zeit} Uhr, ${treff.heim}.`
+            : `Auswärts bei ${s.gegner} um ${beginn} Uhr, Abfahrt ${ab ? berlin(ab).zeit : "?"} Uhr, ${treff.auswaerts}.`];
           // Wetter zur Spielzeit (Open-Meteo, ohne Schlüssel)
           if (ziel) {
             const w = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ziel.lat}&longitude=${ziel.lon}&hourly=temperature_2m,precipitation_probability,weather_code&timezone=Europe%2FBerlin&start_date=${tag}&end_date=${tag}`).then((r) => r.json()).catch(() => null);
@@ -283,6 +289,27 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           ergebnis.push({ spiel: s.id, ...(await sende(`🎳 Heute: ${MANNSCHAFTEN[s.mannschaft]}`, text, "./?tab=spiele", an, "erinnerung")) });
         }
         return antwort({ heute: tag, ergebnis });
+      }
+      if (body.typ === "news_geplant") {
+        const jetzt = new Date().toISOString();
+        const { data: faellig, error } = await admin.from("news").select("id, geplant").lte("geplant", jetzt).order("geplant");
+        if (error) throw error;
+        // Hat der Admin Pushs zu Nachrichten abgeschaltet, erscheint die Nachricht trotzdem, nur ohne Push
+        const { data: e } = await admin.from("einstellungen").select("wert").eq("schluessel", "push_aus").maybeSingle();
+        const ohnePush = Array.isArray(e?.wert) && e.wert.includes("news");
+        const ergebnis = [];
+        for (const n of faellig ?? []) {
+          // erst veröffentlichen, dann senden: überschneiden sich zwei Läufe, sendet nur einer. Text und Haken kommen aus dieser Zeile, falls sie eben noch geändert wurde
+          const { data: neu, error: f } = await admin.from("news").update({ geplant: null, created_at: n.geplant }).eq("id", n.id).eq("geplant", n.geplant).select("id, titel, text, geplant_push");
+          if (f) throw f;
+          if (!neu?.length) continue;
+          const x = neu[0];
+          // mehr als einen Tag überfällig (z. B. aus einer zurückgespielten Sicherung): ohne Push
+          if (!x.geplant_push || ohnePush || Date.now() - new Date(n.geplant).getTime() > 864e5) { ergebnis.push({ news: x.id, push: false }); continue; }
+          protokoll.art = "news";
+          ergebnis.push({ news: x.id, ...(await sende(x.titel.slice(0, 80), x.text.slice(0, 120), "./?tab=news", null, "news")) });
+        }
+        return antwort({ ergebnis });
       }
       if (body.typ === "termin_erinnerung") {
         // alle 15 Minuten: fällige Erinnerungen an Termine (wer noch nicht geantwortet hat) und Arbeitseinsätze (Eingeteilte).
