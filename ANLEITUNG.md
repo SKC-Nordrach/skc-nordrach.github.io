@@ -251,7 +251,9 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Dunkelmodus:** Die App folgt automatisch der Hell-/Dunkel-Einstellung des Handys. Unter Verein → Einstellungen → Schrift und Farben lässt sich Automatisch, Hell oder Dunkel fest wählen (gilt pro Gerät).
 
-**Neue Version:** Kommt ein Update, erscheint oben „Neue Version verfügbar – Jetzt aktualisieren“; ein Tipp lädt die App neu.
+**Neue Version:** Kommt ein Update, erscheint oben „Version … ist da“ mit den wichtigsten Änderungen; „Jetzt aktualisieren“ lädt die App neu, „Was ist neu?“ zeigt alle Änderungen.
+
+**Was ist neu? (v176):** Unter Verein → „Was ist neu?“ stehen alle Änderungen seit Version 1. Weil die App neue Versionen meist schon beim Öffnen lädt, steht nach einer beschriebenen Neuerung zusätzlich „Neu in der App“ auf der Startseite, bis man sie antippt, längstens 14 Tage. Die Texte stehen in `js/neues.js`: je Version eine Zeile, mit Beschreibung nur bei neuen Funktionen und sichtbaren Änderungen. Ohne Eintrag schlägt der Test fehl.
 
 **Kasse:** Unter Verein → „Mein Konto“ sieht jeder sein Fehlwurf-Geld und Fahrgeld je Saison und ob es schon erledigt ist. Die Listen für alle stehen unter Verein → Vorstand → Kasse (Kassenprüfer: Verein → Kasse) mit den Reitern „Fehlwurf-Geld“ und „Fahrgeld“. Fahrgeld wird nach der Hinrunde und nach der Rückrunde ausgezahlt, Fehlwurf-Geld wird am Saisonende bei der Generalversammlung bezahlt; beides wird getrennt abgerechnet, nicht gegengerechnet.
 
