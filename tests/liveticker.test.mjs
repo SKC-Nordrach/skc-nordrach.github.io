@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, satzText, duelleHtml, mitNamen, plaetze } from '../js/liveticker.js';
+import { imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, satzText, duelleHtml, mitNamen, plaetze, liesTraining, werteHtml } from '../js/liveticker.js';
 
 const JETZT = Date.parse('2027-01-09T13:35:00Z'), vor = min => new Date(JETZT - min * 6e4).toISOString();
 const paar = (z, h = {}, g = {}) => ({ z, h: { n: 'Muster', k: 402, w: 84, sp: 2, ...h }, g: { n: 'Kraus', k: 371, w: 83, sp: 0, ...g } });
@@ -66,6 +66,22 @@ test('Plätze zum Zuordnen: wer spielt, und Fertige ohne Namen', () => {
     ['Bahn 1/Bahn 3', 'Bahn 1/Bahn 3', 'Bahn 2/Bahn 4', 'Bahn 4/Bahn 2', 'Bahn 3/Bahn 1', 'Bahn 3/Bahn 1']);
   assert.equal(l([p('jetzt', { w: 5, b: 4 })])[0].wo, 'Bahn 4, Satz 1, Wurf 5'); assert.equal(l([p('jetzt', { w: 5, b: '<b>' })])[0].wo, 'Bahn 1, Satz 1, Wurf 5');
   assert.equal(l([p('jetzt', { w: 0 })])[0].wo, 'Bahn 1'); assert.equal(l([p('fertig', { w: 120 })])[0].wo, 'Fertig, 120 Wurf');
-  assert.deepEqual(l([paar('jetzt', { n: 'Wagner, Klaus', p: 'a', v: 'b' })]).map(x => [x.profil, x.von]), [['a', 'b']]);
+  assert.deepEqual(l([paar('jetzt', { n: 'Wagner, Klaus', profil: 'a', von: 'b', v: 180 })]).map(x => [x.profil, x.von, x.volle]), [['a', 'b', 180]]);
   assert.deepEqual(plaetze(undefined, JETZT), []);
+});
+test('Laufendes Training: Namen, Werte, Grenzen', () => {
+  const leute = { a: { vorname: 'Klaus', nachname: 'Wagner' } }, b = x => ({ i: 0, b: 1, n: '', w: 54, k: 231, v: 180, rz: 31, e: 1.8e9, ...x });
+  const z = (bahnen, min = 1, namen = {}) => ({ stand: { id: 'x-training', bahnen }, namen, aktualisiert: new Date(JETZT - min * 60e3).toISOString() }), l = (...a) => liesTraining(z(...a), id => leute[id], JETZT);
+  const t = l([b(), b({ i: 5, b: 3, n: '<b>' }), b({ i: 7, b: 4, w: 120 })], 1, { 0: { p: 'a', v: 'c' }, 5: { p: 'a', v: 'c' }, 7: { p: 'weg', v: 'c' } });
+  assert.deepEqual(t.bahnen.map(p => [p.platz, p.name, p.profil, p.wo]), [[0, 'Wagner, Klaus', 'a', 'Bahn 1, Satz 2, Wurf 24'], [5, '<b>', null, 'Bahn 3, Satz 2, Wurf 24'], [7, '', null, 'Bahn 4, fertig']]);
+  assert.equal(t.live, true); assert.equal(l([b()], 6).live, false); assert.equal(l([b()], 61), null); assert.equal(l([]), null);
+  for (const x of [undefined, null, {}, { stand: { bahnen: 'x' } }]) assert.equal(liesTraining(x, () => null, JETZT), null);
+  assert.equal(l([b({ b: 9 }), b({ i: '<b>' }), null, b({ k: 'x' })]), null);
+});
+test('Live-Werte: Volle, Abräumen, Gesamt, Restzeit; Fehlendes fällt weg', () => {
+  const w = p => werteHtml({ holz: 231, volle: 180, rest: 31, ende: 60, ...p }, ms => `t${ms}`).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  assert.equal(w({}), 'Volle 180 Abräumen 51 Gesamt 231 Noch 3 Min. im Satz, fertig gegen t60000 Uhr'); assert.equal(w({ rest: null, ende: null }), 'Volle 180 Abräumen 51 Gesamt 231');
+  assert.match(w({ rest: null }), /231 Fertig gegen/); assert.match(w({ rest: 4 }), /Noch unter 1 Min\./); assert.equal(w({ volle: null }), '');
+  const p = plaetze(zeile({ paare: [paar('jetzt', { v: 100, rz: '<b>', e: 5 }), paar('jetzt')] }), JETZT);
+  assert.deepEqual(p.map(x => [x.platz, x.volle, x.rest, x.ende]), [[0, 100, null, 5]]);
 });
