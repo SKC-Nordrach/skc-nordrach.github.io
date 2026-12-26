@@ -89,7 +89,7 @@ begin
   if not public.ist_mitglied() then raise exception 'Nur für Mitglieder.'; end if;
   select * into t from public.training_live l where l.datum = (now() at time zone 'Europe/Berlin')::date for update;
   select b into bahn from jsonb_array_elements(t.stand -> 'bahnen') b where b ->> 'i' = platz::text;
-  if bahn is null then raise exception 'Auf dieser Bahn läuft der Durchgang nicht mehr. Du kannst ihn gleich unter „Würfe“ zuordnen.'; end if;
+  if bahn is null then raise exception 'Auf dieser Bahn läuft der Durchgang nicht mehr. Du kannst ihn gleich unter „Wer hat das gespielt?“ zuordnen.'; end if;
   alt := t.namen -> platz::text;
   if alt is not null and ich::text is distinct from alt ->> 'p' and ich::text is distinct from alt ->> 'v' and not public.ist_sportleitung() then
     raise exception 'Hier ist schon jemand zugeordnet.';
@@ -243,7 +243,7 @@ end $function$;
 
 -- RÜCKNAHME (App vorher auf v174 zurückstellen):
 -- drop function public.liveticker_melden(text, bigint, jsonb), dann aus 20261222_liveticker.sql neu anlegen, mit revoke und grant;
--- wurf_melden aus 20261227_pruefung_v174.sql und wurf_zuordnen aus 20261224_wurfauswertung.sql wieder anlegen (create or replace);
+-- wurf_melden aus 20261225_speichern_kasse_training.sql und wurf_zuordnen aus 20261224_wurfauswertung.sql wieder anlegen (create or replace);
 -- drop function public.spiel_name_setzen(bigint, integer, uuid), public.liveticker_name_am_pc(jsonb, text);
 -- drop function public.training_name_setzen(integer, uuid), public.training_live_melden(text, jsonb); drop table public.training_live;
 -- alter table public.liveticker drop column namen; (sicherung_anlegen kann so bleiben)
