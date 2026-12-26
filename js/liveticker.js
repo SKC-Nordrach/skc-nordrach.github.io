@@ -27,9 +27,51 @@ export function liesTicker(zeile, jetzt = Date.now()) {
   return { holz, punkte, paare, ende, live: !ende && jetzt - am < 5 * 60e3, am };
 }
 
+// Zeile der Tabelle liveticker mit den in der App gewählten Namen. Steht am PC ein Name, gilt der; person(id) liefert { vorname, nachname }
+export function mitNamen(zeile, person) {
+  const paare = zeile?.stand?.paare;
+  if (!Array.isArray(paare)) return zeile;
+  return { ...zeile, stand: { ...zeile.stand, paare: paare.map((p, i) => {
+    const wahl = zeile.namen?.[i], wer = !p?.h?.n && wahl && person(wahl.p);
+    return wer ? { ...p, h: { ...p.h, n: `${wer.nachname}, ${wer.vorname}`, profil: wahl.p, von: wahl.v } } : p;
+  }) } };
+}
+// Bahnen der eigenen Spieler in den vier Sätzen, erster und zweiter Starter (DKBC-Sportordnung Teil B, 2.4 e); b: Bahn laut PC
+const BAHNEN = [[1, 2, 4, 3], [3, 4, 2, 1]];
+// Volle, Restzeit des Satzes in Minuten und geschätztes Ende, so weit der PC sie nennt (ab dem Programm mit gelesener Restzeit)
+const werte = x => ({ volle: zahl(x?.v), rest: zahl(x?.rz, 120), ende: zahl(x?.e, 1e11) });
+// Karte „Wer spielt gerade?“: wer noch einen Namen bekommen kann (spielt gerade, oder ist fertig und hat keinen), und alle mit Live-Werten
+export function plaetze(zeile, jetzt = Date.now()) {
+  const t = liesTicker(zeile, jetzt);
+  return (t?.paare ?? []).map((p, platz) => { const h = zeile.stand.paare[platz].h ?? {}, w = p.wir.wurf;
+    return { platz, name: p.wir.name, holz: p.wir.holz ?? 0, profil: h.profil ?? null, von: h.von ?? null, jetzt: p.lage === 'jetzt', lage: p.lage, ...werte(h),
+      wo: p.lage === 'fertig' ? `Fertig, ${w} Wurf` : [`Bahn ${zahl(h.b, 4) || BAHNEN[platz % 2][Math.min(3, Math.max(0, Math.ceil(w / 30) - 1))]}`, satzText(w)].filter(Boolean).join(', ') }; })
+    .filter(p => p.lage === 'jetzt' && (!p.name || p.profil || p.volle != null) || p.lage === 'fertig' && !p.name);
+}
+
+// Zeile der Tabelle training_live: wer beim Training gerade auf den Bahnen steht, mit denselben Feldern wie plaetze(); null, wenn nichts läuft
+export function liesTraining(zeile, person, jetzt = Date.now()) {
+  const l = zeile?.stand?.bahnen, am = new Date(zeile?.aktualisiert ?? NaN).getTime();
+  if (!Array.isArray(l) || !(jetzt - am < STD)) return null;
+  const bahnen = l.slice(0, 4).filter(b => Number.isInteger(b?.i) && zahl(b.b, 4) && zahl(b.k) != null).map(b => {
+    const wahl = zeile.namen?.[b.i], amPc = String(b.n ?? '').slice(0, 40).trim(), wer = !amPc && wahl && person(wahl.p), w = zahl(b.w, 120) ?? 0;
+    return { platz: b.i, name: amPc || (wer ? `${wer.nachname}, ${wer.vorname}` : ''), holz: b.k, profil: wer ? wahl.p : null, von: wer ? wahl.v : null, jetzt: true, lage: 'jetzt', ...werte(b),
+      wo: `Bahn ${b.b}, ${w === 120 ? 'fertig' : satzText(w)}` };
+  });
+  return bahnen.length ? { bahnen, am, live: jetzt - am < 5 * 60e3, id: String(zeile.stand.id ?? '') } : null;
+}
+// Volle, Abräumen und Gesamt nebeneinander, darunter Restzeit und Ende; uhr(ms) schreibt die Uhrzeit
+export function werteHtml(p, uhr) {
+  if (p.volle == null) return '';
+  const feld = (wert, wort) => `<div><small>${wort}</small><b>${wert}</b></div>`;
+  const zeit = [p.rest == null ? '' : `Noch ${p.rest < 10 ? 'unter 1' : Math.round(p.rest / 10)} Min. im Satz`, p.ende ? `fertig gegen ${uhr(p.ende * 1000)} Uhr` : ''].filter(Boolean).join(', ');
+  return `<div class="wlive">${feld(p.volle, 'Volle')}${feld(Math.max(0, p.holz - p.volle), 'Abräumen')}${feld(p.holz, 'Gesamt')}</div>${zeit ? `<p class="wzeit">${zeit[0].toUpperCase()}${zeit.slice(1)}</p>` : ''}`;
+}
+
 export const holzText = t => `${t.holz[0]} : ${t.holz[1]}`;
 export const punkteText = (t, trenner = ':') => t.punkte ? t.punkte.map(komma).join(trenner) : '';
 export function abstandText({ holz: [a, b] }) { return a === b ? 'Gleichstand' : `${Math.abs(a - b)} Holz ${a > b ? 'Vorsprung' : 'Rückstand'}`; }
+export const aktivMarke = live => `<span class="livem ${live ? '' : 'aus'}">Liveticker ${live ? 'aktiv' : 'aus'}</span>`;
 export const marke = t => t.live ? '<span class="livem">Live</span>' : `<span class="livem aus">${t.ende ? 'Endstand' : 'Zwischenstand'}</span>`;
 // Satz und Wurf aus der Zahl aller Würfe eines Spielers (30 je Satz)
 export const satzText = w => w > 0 ? `Satz ${Math.min(4, Math.ceil(w / 30))}, Wurf ${(w - 1) % 30 + 1}` : '';

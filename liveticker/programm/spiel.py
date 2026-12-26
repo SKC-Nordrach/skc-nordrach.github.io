@@ -64,6 +64,30 @@ class Spiel:
             return None
         return sum(e["k"] for e in fertig)
 
+    def aus_app(self, i):
+        """Der Name dieses eigenen Spielers kommt aus der Vereins-App, am PC steht keiner."""
+        n = self.d.get("namen_app", {}).get(str(i))
+        return bool(n) and self.d["spieler"]["heim"][i] == n
+
+    def uebernimm(self, namen):
+        """Namen aus der App {"0": "Nachname, Vorname"}: nur fuer leere Plaetze und solche, die schon von dort sind."""
+        app, heim, neu = self.d.setdefault("namen_app", {}), self.d["spieler"]["heim"], False
+        for i in range(6):
+            if heim[i].strip() and not self.aus_app(i):
+                app.pop(str(i), None)
+                continue
+            n = str(namen.get(str(i)) or "").strip()[:40]
+            neu |= n != heim[i]
+            heim[i] = n
+            app.pop(str(i), None)
+            if n:
+                app[str(i)] = n
+        return neu
+
+    def von_hand(self, team, i):
+        """Hier steht ein Name, der am PC eingetragen wurde."""
+        return bool(self.d["spieler"][team][i].strip()) and not (team == "heim" and self.aus_app(i))
+
     # --- Eingaben vom Leser ---
     def melde(self, bahn, wurf, kegel, fehl):
         b = self.belegung(bahn)
@@ -85,13 +109,17 @@ class Spiel:
         e = self.d["erg"][b[0]][b[1]][b[2] - 1] if b and b[2] else None
         if e and not e.get("hand") and 0 <= e["k"] + d <= 270:
             e["k"] += d
+            e["berichtigt"] = True
 
     def naechster_satz(self, bahn):
         """Tafel hat neu begonnen. Nur weiterschalten, wenn der Satz wirklich gespielt wurde."""
         z = self.d["bahn"][bahn]
         if z["satz"] > 3 or not self.d["laeuft"]:
             return False
-        if z["gesehen"] < 3:
+        b = self.belegung(bahn)
+        e = self.d["erg"][b[0]][b[1]][b[2]]
+        # nach einer Umstellung von Hand sind vielleicht nur noch wenige Wuerfe zu sehen
+        if z["gesehen"] < 3 and not (e and e["w"] >= 10):
             return False
         z["satz"] += 1
         z["gesehen"] = 0
@@ -103,12 +131,12 @@ class Spiel:
     def starte(self, durchgang):
         self.d["durchgang"] = durchgang
         self.d["bahn"] = [{"satz": 0, "gesehen": 0} for _ in range(4)]
-        self.d["laeuft"], self.d["probe"] = True, False
+        self.d["laeuft"], self.d["probe"], self.d["ruht"] = True, False, False
 
     # --- Ablauf ohne Knopfdruck ---
     def letzter_durchgang(self):
         """2, oder 1 bei 4er-Mannschaften (Aufstellung eingetragen, Zeilen 5 und 6 leer)."""
-        n = [bool(self.d["spieler"][t][i].strip()) for t in TEAMS for i in range(6)]
+        n = [self.von_hand(t, i) for t in TEAMS for i in range(6)]
         return 1 if any(n) and not any(n[4:6] + n[10:12]) else 2
 
     def durchgang_gespielt(self):
@@ -144,7 +172,7 @@ class Spiel:
             for i in (0, 1):
                 d["erg"][t][d["durchgang"] * 2 + i] = [None] * 4
         d["bahn"] = [{"satz": 0, "gesehen": 0} for _ in range(4)]
-        d["laeuft"], d["probe"] = False, True
+        d["laeuft"], d["probe"], d["ruht"] = False, True, False
         return True
 
     def korrigiere(self, team, i, satz, k, f=None):
@@ -191,7 +219,7 @@ class Spiel:
                         geg += 1 if b > a else .5 if a == b else 0
                     saetze.append({"k": e["k"] if e else None, "art": art, "hand": bool(e and e.get("hand"))})
                 es = [e for e in d["erg"][t][i] if e]
-                zeilen.append({"name": d["spieler"][t][i], "saetze": saetze, "sp": sp, "sp_gegner": geg,
+                zeilen.append({"name": d["spieler"][t][i], "app": t == "heim" and self.aus_app(i), "saetze": saetze, "sp": sp, "sp_gegner": geg,
                                "fertig": fertig, "w": sum(e["w"] for e in es), "k": sum(e["k"] for e in es),
                                "f": sum(e["f"] for e in es), "begonnen": bool(es),
                                "dran": (d["laeuft"] or d["probe"]) and i // 2 == d["durchgang"]})

@@ -1,5 +1,6 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><title>Live-Tabelle SKC Nordrach</title>
-<!-- /tv: ganzer Bildschirm fuer den Fernseher, /obs-heim und /obs-gast: je eine Tafel fuer den Stream, fuellt die Breite der OBS-Quelle -->
+<!-- /tv: ganzer Bildschirm fuer den Fernseher, /obs-heim und /obs-gast: je eine Tafel fuer den Stream, fuellt die Breite der OBS-Quelle,
+     /obs-bahnen: vier Bahnanzeigen genau ueber den echten, so gross wie das ganze Kamerabild -->
 <style>
 @font-face{font-family:Anton;src:url(/bilder/anton.woff2)}@font-face{font-family:Inter;src:url(/bilder/inter.woff2);font-weight:100 900}
 :root{--navy:#0A1F44;--blau:#1546D8;--gruen:#2E7D32;--grau:#5B6472;--hell:#E3E7EE}
@@ -33,11 +34,16 @@
 .z .n{font-weight:700;font-size:21px;text-align:left;overflow:hidden}.g .n{text-align:right}.z .s{height:35px;line-height:35px;font-size:22px}.z .k{font-size:29px;line-height:1.3}.z .w,.z .p{font-size:18px;font-weight:600}.z .w{color:var(--grau)}
 .z.kl{height:28px;border:0;color:var(--grau)}.z.kl>*{font-size:14px;font-weight:600}.z.leer{height:38px;color:var(--grau)}
 #kurz{position:absolute;left:0;top:0;display:flex;gap:8px;padding:10px;background:var(--navy);border-bottom-right-radius:16px}#kurz div{width:104px;padding:6px;border-radius:10px;background:#fff;text-align:center;font-size:15px;font-weight:600}#kurz b{display:block;font-size:34px;line-height:1.25}
+/* Bahnanzeigen ueber den echten Tafeln */
+.bt{position:absolute;width:138px;height:107px;transform-origin:0 0;overflow:hidden;border-radius:0 0 6px 6px;background:#050B18;color:#fff}
+.bt .n{height:20px;padding:0 4px;line-height:20px;font-size:15px;font-weight:700;text-align:center;overflow:hidden;background:var(--navy)}
+.bt .r{display:grid;grid-template-columns:1fr .6fr 1fr;height:24px;font:400 21px/24px Anton,Impact,sans-serif;text-align:center}.bt .r>:last-child{color:#46FF5E}.bt .p{color:#FFD23F;margin-right:3px}
+.lu{position:absolute;background:#050B18}.bt svg{display:block;width:101px;height:37px;margin:0 auto}
 </style>
 <div id="b"></div>
 <script src="/logos.js"></script>
 <script>
-const TV=location.pathname=='/tv',GAST=location.pathname=='/obs-gast',B=document.getElementById('b'),E=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),
+const TV=location.pathname=='/tv',GAST=location.pathname=='/obs-gast',BAHNEN=location.pathname=='/obs-bahnen',B=document.getElementById('b'),E=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),
 Z=v=>v==null?'':String(v).replace('.',','),oder=v=>v==null?'–':v,c=(k,v)=>`<span class="${k}">${v??''}</span>`,
 diff=d=>(d>0?'+':d<0?'−':'')+Math.abs(d),vorn=(a,b)=>'k A'+(a.k<b.k?' hinten':a.k&&a.k==b.k?' gleich':''),abr=t=>t.volle==null?null:t.k-t.volle;
 // "Nachname, Vorname" wird getrennt gezeigt, sonst bleibt der Name, wie er eingetragen ist
@@ -64,20 +70,32 @@ function tafel(s,l){
   <div class="z kl">${d([c('n',lauf(s).replace('<br>',', ')),...['Wurf','1','2','3','4','SP','Kegel','MP'].map(x=>c('',x))])}</div>`+
   t.zeilen.map((z,i)=>!z.name&&!z.begonnen?'':`<div class="z ${z.dran?'dran':z.begonnen?'':'leer'}">${d([c('n',E(kurz(z,t))),c('w',z.w||''),...z.saetze.map(x=>c(z.begonnen||z.dran?'s '+x.art:'',x.k)),c('p',z.fertig?Z(z.sp):''),c(vorn(z,o.zeilen[i]),z.begonnen?z.k:''),c(z.mp==null?'':'s '+(z.mp==1?'sieg':z.mp==0?'nieder':'gleich'),Z(z.mp))])}</div>`).join('')+
   `<div class="fu"><span>Volle <b>${oder(t.volle)}</b></span><span>Abr. <b>${oder(abr(t))}</b></span><span>Fehlwürfe <b>${t.f}</b></span></div></div>`}
+// Kegel 1 (der Vordere) ist unten, wie auf der Tafel
+const KEGEL={1:[0,4],2:[-1,3],3:[1,3],4:[-2,2],5:[0,2],6:[2,2],7:[-1,1],8:[1,1],9:[0,0]};
+function bahntafeln(s){
+  if(!s.platz)return'';   // ohne Kamerabild bleiben die echten Tafeln zu sehen
+  // Die Kegel stehen dicht unter der Tafel. Alle vier gleich gross, so breit wie der Abstand der Bahnen erlaubt
+  const P=s.platz.map(p=>p.map(v=>v*1920)),m=P.map(p=>p[0]+p[2]/2),ab=(m[3]-m[0])/3,unten=Math.min(...P.map(p=>p[1]+.785*p[2])),f=Math.min((ab-2)/138,unten/107),wert=v=>v??'';
+  return s.bahnen.map((b,i)=>{const t=b.tafel;if(!t)return'';
+    // die Luecke zur naechsten Tafel fuellen, sonst blitzen die Kegel an der Wand durch
+    return(i<3&&s.bahnen[i+1].tafel?`<div class="lu" style="left:${m[0]+(i+.4)*ab}px;top:${unten-107*f}px;width:${ab*.2}px;height:${107*f}px"></div>`:'')+`<div class="bt" style="left:${m[0]+i*ab-69*f}px;top:${unten-107*f}px;transform:scale(${f})"><div class="n">${E(teile(t.name)[0])}</div>
+    <div class="r"><span>${t.probe?'<i class="p">P</i>':''}${t.wurf}</span><span>${wert(t.letzter)}</span><span>${t.bahn}</span></div>
+    <svg viewBox="-50.5 -6.5 101 37">${Object.entries(KEGEL).map(([k,[x,y]])=>t.lampen.includes(+k)?`<circle cx="${x*22}" cy="${y*6}" r="4.5" fill="#FF3B24"/>`:`<circle cx="${x*22}" cy="${y*6}" r="3.2" fill="none" stroke="#fff" stroke-width="2"/>`).join('')}</svg>
+    <div class="r"><span>${t.zeit==null?'':(t.zeit/10).toFixed(1).replace('.',',')}</span><span>${t.fehl}</span><span>${wert(t.gesamt)}</span></div></div>`}).join('')}
 // zu lange Namen verkleinern statt abschneiden
 function passend(){B.querySelectorAll('.nn,.n,.tn b').forEach(e=>{const m=e.tagName=='B'?e.parentNode:e;let f=parseFloat(getComputedStyle(e).fontSize);const min=f*.4;while(m.scrollWidth>m.clientWidth&&f>min)e.style.fontSize=(f-=1)+'px'})}
 let alt='',nr;
 async function neu(){
   try{
-    const s=await(await fetch('/api/stand')).json(),j=JSON.stringify([s.tabelle,s.aufstellung,s.laeuft,s.probe,s.ende,s.begonnen,s.bahnen]);
+    const s=await(await fetch('/api/stand')).json(),j=JSON.stringify([s.tabelle,s.aufstellung,s.laeuft,s.probe,s.ende,s.begonnen,s.bahnen,s.platz]);
     if(nr!==undefined&&nr!==s.update.hier.nr)return location.reload();nr=s.update.hier.nr;   // nach einem Update
     if(j!==alt){alt=j;
-      B.innerHTML=TV?fernseher(s):s.aufstellung?tafel(s,!GAST):GAST?'':'<div id="kurz">'+s.bahnen.map((b,i)=>`<div>Bahn ${i+1}<b class="A">${b.kegel??'–'}</b>${b.wurf??'–'} Wurf</div>`).join('')+'</div>';
+      B.innerHTML=TV?fernseher(s):BAHNEN?bahntafeln(s):s.aufstellung?tafel(s,!GAST):GAST?'':'<div id="kurz">'+s.bahnen.map((b,i)=>`<div>Bahn ${i+1}<b class="A">${b.kegel??'–'}</b>${b.wurf??'–'} Wurf</div>`).join('')+'</div>';
       await document.fonts.ready;passend();
     }
-  }catch(e){}
-  setTimeout(neu,500);
+  }catch(e){if(BAHNEN)B.innerHTML=alt=''}
+  setTimeout(neu,BAHNEN?250:500);
 }
-(onresize=()=>{const f=TV?Math.min(innerWidth/1920,innerHeight/1080):innerWidth/624;B.style.transform=TV?`translate(${(innerWidth-1920*f)/2}px,${(innerHeight-1080*f)/2}px) scale(${f})`:`scale(${f})`;if(TV)document.body.style.background='#0A1F44'})();
+(onresize=()=>{const f=TV?Math.min(innerWidth/1920,innerHeight/1080):innerWidth/(BAHNEN?1920:624);B.style.transform=TV?`translate(${(innerWidth-1920*f)/2}px,${(innerHeight-1080*f)/2}px) scale(${f})`:`scale(${f})`;if(TV)document.body.style.background='#0A1F44'})();
 neu();
 </script></html>

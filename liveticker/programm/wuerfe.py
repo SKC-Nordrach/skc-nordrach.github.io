@@ -26,7 +26,8 @@ def _nach_lampen(kegel, zeiten, sicht):
         if not lauf and zahl == lampen:
             continue
         lauf.append((n, zahl, lampen))
-        if sum(z for _, z, _ in lauf) == sum(x for _, _, x in lauf):
+        # nur wenn jede Abweichung genau 8 ist; sonst gehoeren die Lampen vielleicht schon zum naechsten Wurf
+        if sum(z for _, z, _ in lauf) == sum(x for _, _, x in lauf) and all(abs(z - x) in (0, 8) for _, z, x in lauf):
             stand = kegel[n] - sum(x for _, _, x in lauf)
             for m, _, x in lauf:
                 stand += x
@@ -79,19 +80,75 @@ def geraeumt(liste):
     return [w["n"] for w in liste if w["n"] > 15 and w.get("steht") == []]
 
 
+def stand(s):
+    """Wurf, Kegel und Volle eines Durchgangs."""
+    saetze = [z for z in s["saetze"] if z]
+    # Ging es mit einem Satz weiter, war der Satz davor zu Ende, auch wenn der letzte Wurf kurz vor dem Umschalten fehlt
+    wurf = sum(30 if j < len(saetze) - 1 and z[-1]["n"] >= 28 else z[-1]["n"] for j, z in enumerate(saetze))
+    # Nach einer Berichtigung von Hand kann der Endstand unter dem Stand beim 15. Wurf liegen
+    volle = sum(min(z[-1]["s"], max((w["s"] for w in z if w["n"] <= 15), default=0)) for z in saetze)
+    return wurf, sum(z[-1]["s"] for z in saetze), volle
+
+
+SATZZEIT = 720   # Sekunden je Satz
+
+
+def fertig_um(saetze, jetzt, rest=None, satz=None):
+    """Geschaetztes Ende des Durchgangs aus dem bisherigen Tempo, auf Minuten gerundet, oder None.
+
+    rest: gelesene Restzeit des laufenden Satzes in Sekunden, satz: Nummer des laufenden Satzes ab 0. Ein Satz endet nach
+    30 Wurf oder wenn die Zeit um ist. Zwischen zwei Saetzen zaehlt die bisherige Pause, sonst eine Minute."""
+    saetze = [z for z in saetze if z]
+    wuerfe = sum(z[-1]["n"] - z[0]["n"] for z in saetze)
+    if wuerfe < 5:
+        return None
+    tempo = sum(z[-1]["z"] - z[0]["z"] for z in saetze) / wuerfe
+    pausen = [b[0]["z"] - a[-1]["z"] - tempo * b[0]["n"] for a, b in zip(saetze, saetze[1:])]
+    pause = min(300, max(0, sum(pausen) / len(pausen))) if pausen else 60
+    n, z = saetze[-1][-1]["n"], saetze[-1][-1]["z"]
+    ende = max(jetzt, z + (30 - n) * tempo)
+    if rest is not None and n < 30:
+        ende = min(ende, jetzt + rest)
+    offen = max(0, 3 - (len(saetze) - 1 if satz is None else satz))
+    return round((ende + offen * (min(30 * tempo, SATZZEIT) + pause)) / 60) * 60
+
+
+def laufend(d, bahnen, zeiten, jetzt):
+    """Wer beim Training gerade spielt, fuer die Live-Ansicht der App.
+
+    bahnen: je Bahn (Spieler, Satz) oder None, zeiten: gelesene Restzeit je Bahn in Zehntelminuten oder None."""
+    aus = []
+    for i, s in enumerate(d["spieler"]):
+        saetze = [z for z in s["saetze"] if z]
+        if not saetze:
+            continue
+        bahn = next((b for b, p in enumerate(bahnen) if p and p[0] == i), None)
+        still = jetzt - max(z[-1]["z"] for z in saetze)
+        wurf, kegel, volle = stand(s)
+        # Ein neuer Eintrag gehoert vielleicht zu jemandem, der nur die Bahn gewechselt hat; das zeigt sich nach ein paar Wuerfen
+        if wurf < 5 or wurf > 120 or still > (120 if wurf == 120 else 600 if bahn is not None else 180) or bahn is None and "bahn" not in s:
+            continue
+        z = {"i": i, "b": (s["bahn"] if bahn is None else bahn) + 1, "n": "" if s.get("app") else s["name"][:40], "w": wurf, "k": kegel, "v": volle}
+        rest = zeiten[bahn] if bahn is not None and wurf < 120 else None
+        if rest is not None:
+            z["rz"] = rest
+        if wurf < 120 and (e := fertig_um(saetze, jetzt, None if rest is None else rest * 6)):
+            z["e"] = e
+        aus.append((bahn is None, still, z))
+    aus.sort(key=lambda x: x[:2])   # wer gerade die Bahn wechselt, faellt als Erster weg
+    return sorted((z for _, _, z in aus[:4]), key=lambda z: (z["b"], z["i"]))
+
+
 def fuer_app(d, i):
     """Ein Durchgang mit Summen und Einzelwuerfen fuer die Vereins-App oder None, solange kein Satz voll ist."""
     s = d["spieler"][i]
     saetze = [z for z in s["saetze"] if z]
-    # Ging es mit einem Satz weiter, war der Satz davor zu Ende, auch wenn der letzte Wurf kurz vor dem Umschalten fehlt
-    wurf = sum(30 if j < len(saetze) - 1 and z[-1]["n"] >= 28 else z[-1]["n"] for j, z in enumerate(saetze))
+    wurf, ges, volle = stand(s)
     if not 30 <= wurf <= 120:
         return None
-    ges = sum(z[-1]["s"] for z in saetze)
-    # Nach einer Berichtigung von Hand kann der Endstand unter dem Stand beim 15. Wurf liegen
-    volle = sum(min(z[-1]["s"], max((w["s"] for w in z if w["n"] <= 15), default=0)) for z in saetze)
     return {"quelle": f"{d['id']}/{i}", "art": d["art"], "datum": time.strftime("%Y-%m-%d", time.localtime(d["am"])),
-            "titel": d["titel"][:80], "name": s["name"][:60], "wurf": wurf, "ges": ges, "volle": volle, "abr": ges - volle,
+            "titel": d["titel"][:80], "name": "" if s.get("app") else s["name"][:60],   # Namen aus der App kennt sie schon
+            "wurf": wurf, "ges": ges, "volle": volle, "abr": ges - volle,
             "fw": sum(w["k"] == 0 for z in saetze for w in z),
             **({"spiel": d["app_spiel"]} if d.get("app_spiel") else {}),   # das Spiel in der App
             "saetze": [[{f: w[f] for f in ("n", "k", "s", "vor", "steht", "g") if f in w} for w in z] for z in saetze]}
@@ -189,7 +246,9 @@ class Wuerfe:
         b = self.bahn[bahn]
         alt, neu = self.d["spieler"][b.platz[0]], self.d["spieler"][ziel]
         neu["saetze"].append(alt["saetze"].pop(b.platz[1]))
-        neu["name"] = neu["name"] or alt["name"]
+        if alt["name"] and not alt.get("app") and (not neu["name"] or neu.get("app")):   # am PC eingetragen, der gilt
+            neu["name"] = alt["name"]
+            neu.pop("app", None)
         platz = ziel, len(neu["saetze"]) - 1
         self.umzug[b.platz] = platz
         b.platz = platz

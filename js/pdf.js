@@ -319,7 +319,7 @@ const kachel = (doc, s, n, x, y, b, h, size) => {
   text(doc, k ?? '–', x + b / 2, y + h / 2 + size * 0.125, { size, fett: true, farbe: k === 9 ? WEISS : k === 0 ? ROT : NAVY, align: 'center' });
 };
 const wurfWerte = p => { const alle = p.saetze.filter(Boolean); return { neun: alle.flatMap(s => s.w ?? []).filter(k => k === 9).length, fehl: summeVon(alle, s => s.f), volle: alle.some(s => s.v == null) ? null : summeVon(alle, s => s.v) }; };
-// Ein Spieler: große Kacheln wie im Reiter „Würfe“; eine Mannschaft: je Satz eine Zeile, sechs Spieler auf einer Seite
+// Ein Spieler: große Kacheln wie unter „Meine Ergebnisse“; eine Mannschaft: je Satz eine Zeile, sechs Spieler auf einer Seite
 function wurfliste(doc, spieler) {
   const w = breite(doc);
   if (spieler.length === 1) {

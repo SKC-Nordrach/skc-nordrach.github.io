@@ -49,7 +49,8 @@ Alle 47 Tabellen haben RLS aktiviert [L]. Spalte „Lesen/Schreiben“ beschreib
 | `abwesenheit_gruende` | 1 | PK `abwesenheit_id` | selbst, S / über `abwesenheit_eintragen()` | Grund |
 | `mitfahrt_angebote`, `mitfahrer` | 2 / 1 | zusammengesetzte PKs, FK mit Kaskade | M / selbst, S | Mitfahrbörse, Platzgrenze per Trigger |
 | `verkehr` | 0 | PK `spiel_id` | M / SR | letzte Stauprüfung |
-| `liveticker` | neu | PK `spiel_id` (FK `spiele`, Löschen kaskadierend) | M / nur über `liveticker_melden()`, Löschen Sportleitung | Zwischenstand eines Heimspiels von den Anzeigetafeln, nach 14 Tagen gelöscht, nicht in den Sicherungen |
+| `liveticker` | neu | PK `spiel_id` (FK `spiele`, Löschen kaskadierend) | M / nur über `liveticker_melden()`, `spiel_name_setzen()` und `wurf_zuordnen()`, Löschen Sportleitung | Zwischenstand eines Heimspiels von den Anzeigetafeln, in `namen` die in der App zugeordneten Spieler je Platz, nach 14 Tagen gelöscht, nicht in den Sicherungen |
+| `training_live` | neu | PK `datum` | M / nur über `training_live_melden()`, `training_name_setzen()` und `wurf_zuordnen()` | wer im Training gerade spielt, mit Zwischenstand, in `namen` die in der App zugeordneten Spieler je Platz, nicht in den Sicherungen |
 | `liveticker_geraet` | neu | PK `id` (höchstens eine Zeile) | Sportleitung ohne Prüfsumme / über `liveticker_code()`, Löschen Sportleitung | Prüfsumme des Codes für den Streaming-PC |
 | `pokalspiele` | neu | PK `id` | M (Test nur Admin) / Sportleitung (Test nur Admin), `stand` nur über `pokal_melden()` | Pokalspiele mit Zwischenstand, getrennt von `spiele`. `mannschaften`: unsere Pokal-Mannschaften ({1}, {2}, im Finale {1,2}), `gegner`: bis zu drei `{n: Mannschaft, l: Liga}`. Namen anderer Vereine werden 14 Tage nach dem Spiel entfernt, sobald sich der Streaming-PC wieder meldet |
 | `spiel_protokolle` | neu | PK `spiel_id` (FK `spiele`, Löschen kaskadierend) | M / nur über `spiel_protokoll_melden()` | Heimspiele mit allen Sätzen und Würfen beider Mannschaften für die PDFs; Löschen nach Saisonende nur von Hand und nur nach bestätigter Sicherung in Google Drive, in den Sicherungen enthalten |
@@ -98,7 +99,8 @@ Fast alle personenbezogenen Tabellen verweisen per Fremdschlüssel auf `profiles
 | `sicherung_anlegen`, `sicherung_jetzt`, `sicherung_vergleich`, `sicherung_zurueck`, `sicherung_diff`, `sicherung_bereich` | SECURITY DEFINER | Sicherung und Wiederherstellung |
 | `aenderung_merken` (Trigger) | SECURITY DEFINER | Änderungsprotokoll |
 | `tipp_sieger`, `bahn_melden`, `aufstellung_notiz`, `push_uebersicht`, `automatik_status`, `nutzung_melden` | SECURITY DEFINER | Einzelfunktionen |
-| `liveticker_code`, `liveticker_spiele`, `liveticker_melden`, `liveticker_code_pruefen` | SECURITY DEFINER | Code erzeugen (Sportleitung); Heimspiele abrufen und Zwischenstand melden (anon, nur mit gültigem Code) |
+| `liveticker_code`, `liveticker_spiele`, `liveticker_melden`, `liveticker_code_pruefen` | SECURITY DEFINER | Code erzeugen (Sportleitung); Heimspiele abrufen und Zwischenstand melden (anon, nur mit gültigem Code), Antwort: in der App zugeordnete Namen |
+| `spiel_name_setzen`, `liveticker_name_am_pc` | SECURITY DEFINER, INVOKER (intern) | Platz im laufenden Heimspiel zuordnen (M, ändern nur Betroffene, Zuordnende, Sportleitung); ein Name am PC gilt |
 | `pokal_spiele`, `pokal_melden` | SECURITY DEFINER | Pokalspiele abrufen und Zwischenstand melden (anon, nur mit dem Code des Streaming-PCs) |
 | `spiel_protokoll_melden` | SECURITY DEFINER | Heimspiel nach dem Ende vom Streaming-PC annehmen (anon, nur mit gültigem Code, bis 14 Tage nach dem Spiel) |
 | `wurf_melden`, `wurf_zuordnen`, `wurf_verknuepfen` | SECURITY DEFINER | Durchgang vom Streaming-PC annehmen (anon, nur mit gültigem Code); einem Mitglied zuordnen (M, ändern nur Betroffene, Zuordnende, Sportleitung); Trainingsergebnis mitführen (intern) |
