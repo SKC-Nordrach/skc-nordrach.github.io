@@ -1,19 +1,20 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL } from './config.js?v=175';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL } from './config.js?v=176';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=175';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=175';
-import { parseLigaTabelle } from './ligatabelle.js?v=175';
-import { parseLigaliste } from './ligaliste.js?v=175';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=175';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=176';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=176';
+import { parseLigaTabelle } from './ligatabelle.js?v=176';
+import { parseLigaliste } from './ligaliste.js?v=176';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=176';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=175';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=175';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml } from './liveticker.js?v=175';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=175';
-import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=175';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=175';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=175';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=176';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=176';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml } from './liveticker.js?v=176';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=176';
+import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=176';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=176';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=176';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=176';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -99,21 +100,39 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', wendeThe
 const VERSION = new URL(import.meta.url).searchParams.get('v');
 // Sanftes Scrollen nur, wenn das Gerät nicht „Bewegung reduzieren“ eingestellt hat
 const SANFT = matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-const updateHtml = () => S.update ? '<div class="updatebanner" id="updateBanner">🔄 Neue Version verfügbar <button id="updateKnopf">Jetzt aktualisieren</button></div>' : '';
-function bindeUpdate() { const k = document.getElementById('updateKnopf'); if (k) k.onclick = () => location.reload(); }
+// Die laufende App kennt nur ihre eigenen Änderungen: S.neues ist der Changelog der neuen Version, frisch vom Server
+const updateHtml = () => { if (!S.update) return '';
+  const text = S.neues ? kurzfassung(seit(+VERSION, S.neues)) : '';
+  return `<div class="updatebanner" id="updateBanner"><p><b>${text ? `Version ${neuste(S.neues)} ist da` : 'Neue Version verfügbar'}</b>${text ? `Neu: ${esc(text)}` : ''}</p>
+    <div>${text ? '<button type="button" class="zweit" id="updateNeues">Was ist neu?</button>' : ''}<button type="button" id="updateKnopf">Jetzt aktualisieren</button></div></div>`; };
+function bindeUpdate() {
+  const k = document.getElementById('updateKnopf'), n = document.getElementById('updateNeues');
+  if (k) k.onclick = () => location.reload();
+  if (n) n.onclick = () => geheZu('profil', { profil: 'neues' });
+}
+let updateLaeuft = false;
 async function pruefeUpdate() {
-  if (!VERSION || S.update) return;
+  if (!VERSION || S.update || updateLaeuft) return;
+  updateLaeuft = true;
   try {
     navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {});
     const t = await (await fetch('./index.html?pruef=' + Date.now(), { cache: 'no-store' })).text();
     const m = t.match(/app\.js\?v=(\d+)/);
     if (m && m[1] !== VERSION) {
+      S.neues = await import(`./neues.js?v=${m[1]}`).then(x => x.NEUES, () => null);   // ohne Changelog steht nur „Neue Version verfügbar“ da
       S.update = true;
       const h = document.querySelector('#app header');
       if (h && !document.getElementById('updateBanner')) { h.insertAdjacentHTML('beforebegin', updateHtml()); bindeUpdate(); }
     }
-  } catch { /* offline */ }
+  } catch { /* offline */ } finally { updateLaeuft = false; }
 }
+// Bis zu welcher Version der Changelog auf diesem Gerät schon angesehen wurde
+const NEUES_KEY = 'skc-neues';
+const neuesGesehen = () => { try { return +localStorage.getItem(NEUES_KEY) || null; } catch { return +VERSION; } };
+const neuesZeile = () => {
+  const l = VERSION && !S.ansicht ? fuerStart(neuesGesehen(), +VERSION, heuteIso()) : [];
+  return l.length ? ab('', rz('Neu in der App', { sym: 'stern', unter: esc(kurzfassung(l)), ziel: zu('profil', { profil: 'neues' }) })) : '';
+};
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; pruefeUpdate(); zwischenWeg(); if (S.ich?.freigegeben) { nutzungMelden(); ladeEinstellungen().then(zeigeHinweis).catch(() => {}); } });
 setInterval(pruefeUpdate, 30 * 60e3);
 
@@ -1050,7 +1069,7 @@ function startHtml(d) {
     document.querySelectorAll('[data-zeig]').forEach(b => b.onclick = () => { S.sub.springe = b.dataset.zeig; springe(); });
   };
   return { html: `<div class="kopfteil"><div class="vzeile"><img src="icons/icon-192.png" alt="" width="36" height="36">${esc(VEREIN)}</div>${held}${streamKnopf(sp)}${stand}</div>
-    ${offen.html ? ab('Wartet auf deine Antwort', offen.html, { zahl: offen.n, klasse: 'fragen' }) : ''}
+    ${neuesZeile()}${offen.html ? ab('Wartet auf deine Antwort', offen.html, { zahl: offen.n, klasse: 'fragen' }) : ''}
     ${festeHtml()}${vorstandZeile}${alsNaechstes}${letzteHtml}${frisch || pokalOben.length ? '' : weitere}${zahlenHtml}
     <div id="pushHinweis">${pushHinweisHtml()}</div>`, binde };
 }
@@ -4431,6 +4450,7 @@ async function verein() {
       ${rz('Material', { sym: 'kiste', ziel: zu('profil', { profil: 'material' }) })}
       ${rz('Vereinsshop', { sym: 'tasche', href: SHOP_URL, ziel: 'target="_blank" rel="noopener"' })}
       ${rz('Regeln kurz erklärt', { sym: 'blatt', unter: 'Das Wichtigste vom Verband', ziel: zu('profil', { profil: 'regeln' }) })}
+      ${rz('Was ist neu?', { sym: 'stern', unter: 'Alle Änderungen an der App', ziel: zu('profil', { profil: 'neues' }) })}
       ${rz('Anleitung und Datenschutz', { sym: 'frage', ziel: zu('profil', { profil: 'hilfe' }) })}`)}`);
 }
 
@@ -4493,7 +4513,7 @@ function abstimmungSeite() {
 // ---------- Einstellungen und weitere Unterseiten (S.tab „profil“) ----------
 // Je Seite: Überschrift, übergeordnete Seite
 const PSEITEN = { einstellungen: ['Einstellungen', 'verein'], daten: ['Meine Daten', 'einstellungen'], push: ['Push-Nachrichten', 'einstellungen'], darstellung: ['Schrift und Farben', 'einstellungen'], kalender: ['Handy-Kalender', 'einstellungen'],
-  abwesenheit: ['Urlaub und Abwesenheit', 'verein'], hilfe: ['Anleitung und Datenschutz', 'verein'], regeln: ['Regeln kurz erklärt', 'verein'], teilen: ['App teilen', 'hilfe'], material: ['Material', 'verein'], aufgaben: ['Aufgaben', 'vorstand'], verwaltung: ['Spielplan, Orte, Saison', 'vorstand'] };
+  abwesenheit: ['Urlaub und Abwesenheit', 'verein'], hilfe: ['Anleitung und Datenschutz', 'verein'], regeln: ['Regeln kurz erklärt', 'verein'], neues: ['Was ist neu?', 'verein'], teilen: ['App teilen', 'hilfe'], material: ['Material', 'verein'], aufgaben: ['Aufgaben', 'vorstand'], verwaltung: ['Spielplan, Orte, Saison', 'vorstand'] };
 function pKopf(seite) {
   const [titel, von] = PSEITEN[seite];
   return von === 'verein' ? seitenkopf(titel, 'Verein', 'verein') : von === 'vorstand' ? seitenkopf(titel, 'Vorstand', 'vorstand', { vorstand: null }) : seitenkopf(titel, PSEITEN[von][0], 'profil', { profil: von });
@@ -4510,7 +4530,18 @@ async function profil() {
       ${rz('Datenschutz', { sym: 'schloss', unter: 'Welche Daten die App speichert und wer sie sieht', href: 'datenschutz.html' })}${rz('App teilen', { sym: 'link', unter: 'Link für andere Mitglieder', ziel: zu('profil', { profil: 'teilen' }) })}`)}
     ${!installiert() && !istIOS() ? '<p class="ab fussz">Tipp: Über das Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ liegt die App wie eine normale App auf dem Handy.</p>' : ''}`);
   if (seite === 'regeln') return regelSeite();
+  if (seite === 'neues') return neuesSeite();
   return profilSeite(seite);
+}
+// Changelog: neueste Version oben, nach Monaten; Neues mit Beschreibung, Kleines als eine Zeile
+function neuesSeite() {
+  const liste = S.neues ?? NEUES, monat = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), tag = iso => `${+iso.slice(8)}. ${monat(iso).split(' ')[0]}`;
+  const zeile = ([nr, am, titel, text]) => text ? `<div class="cl"><small>Version ${nr} · ${tag(am)}</small><h3>${esc(titel)}</h3><p>${esc(text)}</p></div>`
+    : `<div class="cl kurz"><small><span class="nurvor">Version </span>${nr}</small><span>${esc(titel)}</span></div>`;
+  const gruppen = new Map();
+  for (const e of [...liste].reverse()) { const g = S.update && e[0] > +VERSION ? 'Kommt mit dem Aktualisieren' : monat(e[1]); gruppen.set(g, [...(gruppen.get(g) ?? []), e]); }
+  zeigeFuer('profil')(`${pKopf('neues')}${[...gruppen].map(([g, l]) => ab(g, l.map(zeile).join(''))).join('')}`);
+  if (!S.ansicht) try { localStorage.setItem(NEUES_KEY, neuste(liste)); } catch { /* privat */ }
 }
 // Das Wichtigste aus den Durchführungsbestimmungen des Verbands; jede Saison mit der neuen Fassung vergleichen (Zahlen: REGELN in js/logic.js)
 function regelSeite() {
