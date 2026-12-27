@@ -113,6 +113,8 @@ class Update(threading.Thread):
             time.sleep(24 * 3600 if self.suche() else 600)
 
     def suche(self):
+        if self.hier.get("eigen"):   # Fassung mit Zusatz, den das naechste Update noch nicht kennt: es wuerde ihn entfernen
+            return True
         try:
             d = lies_stand(_hole(f"stand.json?t={int(time.time())}", 200_000))
         except Exception:

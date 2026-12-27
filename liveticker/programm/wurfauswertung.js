@@ -1,6 +1,6 @@
 // Auswertung einzelner Würfe, dieselbe Datei im Liveticker-Programm und in der Vereins-App.
-// Ein Wurf: { n: Nummer im Satz (1–30), k: Kegel (null: nicht gesehen), s: Stand im Satz, vor: Kegel, die vorher standen, steht: die danach noch stehen, g: Gasse }.
-// vor und steht sind null, wenn das Kegelbild nicht zu sehen war. g (r, l, v, x) fehlt, solange die Gasse nicht erkannt wird.
+// Ein Wurf: { n: Nummer im Satz (1–30), k: Kegel (null: nicht gesehen), s: Stand im Satz, vor: Kegel, die vorher standen, steht: die danach noch stehen, g: Gasse, kmh: Tempo }.
+// vor und steht sind null, wenn das Kegelbild nicht zu sehen war. g (r, l, v, x) fehlt, solange die Gasse nicht erkannt wird, kmh, wenn das Tempo nicht zu messen war.
 export const LINKS = [2, 4, 7], RECHTS = [3, 6, 8];
 export const GASSEN = { r: 'Rechte Gasse', l: 'Linke Gasse', v: 'Voll auf den Vorderen', x: 'Am Vorderen vorbei' };
 export const prozent = (a, b) => b ? Math.round(100 * a / b) : null;
@@ -10,6 +10,12 @@ const nur = (bild, seite) => bild.length > 0 && bild.every(k => seite.includes(k
 
 // Räumt der Wurf im Abräumen das Bild, stehen danach wieder alle neun
 export const raeumt = w => w.n > 15 && w.steht?.length === 0;
+
+// Durchschnitt, höchstes und niedrigstes Tempo in km/h; null, wenn kein Wurf gemessen ist
+export function tempo(saetze) {
+  const l = saetze.flat().map(w => w?.kmh).filter(v => typeof v === 'number' && v > 0 && v < 100);
+  return l.length ? { n: l.length, schnitt: summe(l, x => x) / l.length, max: Math.max(...l), min: Math.min(...l) } : null;
+}
 
 export function werte(saetze) {
   const gespielt = saetze.filter(s => s?.length), alle = gespielt.flat().filter(w => w.k != null);

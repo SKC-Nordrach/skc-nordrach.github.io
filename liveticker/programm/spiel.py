@@ -1,5 +1,6 @@
 """Spielstand: Aufstellung, Ergebnisse je Satz, Bahnwechsel und Wertung."""
 import copy
+from difflib import SequenceMatcher
 
 # Bahnwechsel bei 120 Wurf auf vier Bahnen (DKBC-Sportordnung Teil B, 2.4 e).
 # Je Satz: wer steht auf Bahn 1 bis 4 (Mannschaft, erster oder zweiter Starter des Durchgangs)
@@ -88,6 +89,42 @@ class Spiel:
         """Hier steht ein Name, der am PC eingetragen wurde."""
         return bool(self.d["spieler"][team][i].strip()) and not (team == "heim" and self.aus_app(i))
 
+    # --- Auswechslung ---
+    def pruefe_wechsel(self, schluessel, bekannt):
+        """Steht auf einem Platz, auf dem schon gespielt wurde, eine andere Person als beim ersten Wurf, ist das eine Auswechslung.
+        Die Gesamtzahl gehoert dann keinem von beiden. Ein Wechsel vor dem ersten Wurf zaehlt nicht (wie in der App).
+        bekannt: Schluessel der Spieler aus der App; zwei von ihnen sind nie nur verschieden geschriebene Namen."""
+        wer, wechsel = self.d.setdefault("wer", {}), self.d.setdefault("wechsel", {})
+        jetzt = {(t, i): schluessel(self.d["spieler"][t][i]) for t in TEAMS for i in range(6)}
+        fest = dict(wer)
+        for (t, i), name in jetzt.items():
+            k, erg = f"{t}-{i}", self.d["erg"][t][i]
+            gespielt = [s for s in range(4) if erg[s]]
+            if not gespielt:
+                wer.pop(k, None)
+                wechsel.pop(k, None)
+                continue
+            if not name:
+                continue
+            alt = wer.setdefault(k, name)
+            if "/" in name:
+                wechsel.setdefault(k, gespielt[-1])
+            elif name == alt:
+                wechsel.pop(k, None)          # zurueckgeaendert
+            elif k in wechsel:
+                continue
+            elif (all(erg) and all(e["w"] >= 30 for e in erg)                               # nach 120 Wurf wechselt niemand mehr
+                  or name in [n for j, n in fest.items() if j != k and j.startswith(t)]     # nur die Reihenfolge berichtigt
+                  or not {name, alt} <= bekannt and SequenceMatcher(None, name, alt).ratio() >= .85):
+                wer[k] = name
+            else:
+                wechsel[k] = gespielt[-1]
+
+    def kein_wechsel(self, team, i, schluessel):
+        """Von Hand: Der Name war nur falsch, es hat die ganze Zeit dieselbe Person gespielt."""
+        self.d.setdefault("wer", {})[f"{team}-{i}"] = schluessel(self.d["spieler"][team][i])
+        self.d.setdefault("wechsel", {}).pop(f"{team}-{i}", None)
+
     # --- Eingaben vom Leser ---
     def melde(self, bahn, wurf, kegel, fehl):
         b = self.belegung(bahn)
@@ -171,6 +208,8 @@ class Spiel:
         for t in TEAMS:
             for i in (0, 1):
                 d["erg"][t][d["durchgang"] * 2 + i] = [None] * 4
+        weg = tuple(f"{t}-{d['durchgang'] * 2 + i}-" for t in TEAMS for i in (0, 1))
+        d["gezeigt"] = [m for m in d.get("gezeigt", []) if not m.startswith(weg)]   # auch die besonderen Momente davon
         d["bahn"] = [{"satz": 0, "gesehen": 0} for _ in range(4)]
         d["laeuft"], d["probe"], d["ruht"] = False, True, False
         return True
@@ -217,9 +256,9 @@ class Spiel:
                         art = "sieg" if a > b else "nieder" if a < b else "gleich"
                         sp += 1 if a > b else .5 if a == b else 0
                         geg += 1 if b > a else .5 if a == b else 0
-                    saetze.append({"k": e["k"] if e else None, "art": art, "hand": bool(e and e.get("hand"))})
+                    saetze.append({"k": e["k"] if e else None, "w": e["w"] if e else 0, "art": art, "hand": bool(e and e.get("hand"))})
                 es = [e for e in d["erg"][t][i] if e]
-                zeilen.append({"name": d["spieler"][t][i], "app": t == "heim" and self.aus_app(i), "saetze": saetze, "sp": sp, "sp_gegner": geg,
+                zeilen.append({"name": d["spieler"][t][i], "app": t == "heim" and self.aus_app(i), "wechsel": d.get("wechsel", {}).get(f"{t}-{i}"), "saetze": saetze, "sp": sp, "sp_gegner": geg,
                                "fertig": fertig, "w": sum(e["w"] for e in es), "k": sum(e["k"] for e in es),
                                "f": sum(e["f"] for e in es), "begonnen": bool(es),
                                "dran": (d["laeuft"] or d["probe"]) and i // 2 == d["durchgang"]})

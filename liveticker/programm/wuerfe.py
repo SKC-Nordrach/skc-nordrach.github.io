@@ -80,6 +80,12 @@ def geraeumt(liste):
     return [w["n"] for w in liste if w["n"] > 15 and w.get("steht") == []]
 
 
+def tempo(saetze):
+    """Durchschnitt aller gemessenen Wuerfe in km/h oder None."""
+    v = [w["kmh"] for z in saetze for w in z if w.get("kmh")]
+    return round(sum(v) / len(v), 1) if v else None
+
+
 def stand(s):
     """Wurf, Kegel und Volle eines Durchgangs."""
     saetze = [z for z in s["saetze"] if z]
@@ -134,6 +140,10 @@ def laufend(d, bahnen, zeiten, jetzt):
             z["rz"] = rest
         if wurf < 120 and (e := fertig_um(saetze, jetzt, None if rest is None else rest * 6)):
             z["e"] = e
+        if (schnitt := tempo(saetze)) is not None:
+            z["kmh"] = schnitt
+            if saetze[-1][-1].get("kmh"):
+                z["kmh1"] = saetze[-1][-1]["kmh"]   # der letzte Wurf
         aus.append((bahn is None, still, z))
     aus.sort(key=lambda x: x[:2])   # wer gerade die Bahn wechselt, faellt als Erster weg
     return sorted((z for _, _, z in aus[:4]), key=lambda z: (z["b"], z["i"]))
@@ -151,7 +161,7 @@ def fuer_app(d, i):
             "wurf": wurf, "ges": ges, "volle": volle, "abr": ges - volle,
             "fw": sum(w["k"] == 0 for z in saetze for w in z),
             **({"spiel": d["app_spiel"]} if d.get("app_spiel") else {}),   # das Spiel in der App
-            "saetze": [[{f: w[f] for f in ("n", "k", "s", "vor", "steht", "g") if f in w} for w in z] for z in saetze]}
+            "saetze": [[{f: w[f] for f in ("n", "k", "s", "vor", "steht", "g", "kmh") if f in w and (f != "kmh" or w[f])} for w in z] for z in saetze]}
 
 
 class Bahn:
@@ -178,18 +188,21 @@ class Bahn:
     def wuerfe(self):
         neu = {n: {"n": n, "z": round(self.zeiten[n], 1), **w} for n, w in rechne(self.kegel, self.zeiten, self.sicht).items()}
         for n, w in neu.items():
-            for f in ("video", "g", "cm"):   # kommen erst spaeter dazu
+            for f in ("video", "g", "cm", "kmh"):   # kommen erst spaeter dazu
                 if f in self.alt.get(n, {}):
                     w[f] = self.alt[n][f]
-        return [w for _, w in sorted({**self.alt, **neu}.items())]
+        # Ein Lesefehler, zu dem schon etwas nachgetragen war, hat selbst nie Kegel bekommen
+        alt = {n: w for n, w in self.alt.items() if w["k"] is not None or w["s"]}
+        return [w for _, w in sorted({**alt, **neu}.items())]
 
 
 class Wuerfe:
     """Speichert je Training oder Spiel eine Datei wuerfe/<id>.json."""
 
-    def __init__(self, ordner, neuer_wurf=lambda *_: None):
-        """neuer_wurf(zeit, bahn, id, name, film, volles_bild) bestellt Gasse und Video eines Wurfs."""
-        self.ordner, self.neuer_wurf = ordner, neuer_wurf
+    def __init__(self, ordner, neuer_wurf=lambda *_: None, miss=lambda *_: None):
+        """neuer_wurf(zeit, bahn, id, name, film, volles_bild) bestellt Gasse und Video eines Wurfs,
+        miss(zeit, bahn, id, name) sein Tempo."""
+        self.ordner, self.neuer_wurf, self.miss = ordner, neuer_wurf, miss
         self.bahn = [None] * 4
         self.d = None         # das laufende Training oder Spiel
         self.umzug = {}       # Saetze, die nachtraeglich einem Spieler zugeordnet wurden
@@ -230,6 +243,8 @@ class Wuerfe:
         if not any(w["k"] is not None for w in liste):
             return                               # nur ein stehen gebliebener Stand, noch kein Wurf
         saetze[platz[1]] = liste
+        if stand and stand[0] == (vorher or 0) + 1:   # auch der erste Wurf eines Satzes
+            self.miss(zeit, bahn, self.d["id"], f"{platz[0]}-{platz[1]}-{stand[0]}")
         if stand and vorher is not None and stand[0] == vorher + 1:
             name, w = f"{platz[0]}-{platz[1]}-{stand[0]}", next((w for w in liste if w["n"] == stand[0]), {})
             if video:
@@ -255,7 +270,7 @@ class Wuerfe:
         return platz
 
     def ergaenze(self, ident, name, **werte):
-        """Traegt Video oder Gasse beim Wurf "spieler-satz-nummer" nach, auch wenn dort schon der naechste laeuft."""
+        """Traegt Video, Gasse oder Tempo beim Wurf "spieler-satz-nummer" nach, auch wenn dort schon der naechste laeuft."""
         if not self.d or self.d["id"] != ident:
             return
         i, satz, n = (int(x) for x in name.split("-"))

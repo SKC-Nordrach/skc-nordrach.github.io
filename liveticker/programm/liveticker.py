@@ -3,6 +3,7 @@
 Laeuft nur auf diesem PC (127.0.0.1). Ins Internet geht nur der Zwischenstand fuer die Vereins-App, und nur wenn
 ein Code eingetragen und ein Spiel gewaehlt ist (uebertragung.py). Bilder und Kamera-Anmeldung bleiben hier.
 """
+import base64
 import copy
 import json
 import os
@@ -13,7 +14,7 @@ import time
 import webbrowser
 import zlib
 from collections import deque
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, urlsplit
@@ -25,18 +26,23 @@ import numpy as np  # noqa: E402
 
 import aufstellung  # noqa: E402
 import autostart  # noqa: E402
+import excelbericht  # noqa: E402
 from bahntafel import Bahntafel  # noqa: E402
 import fernseher  # noqa: E402
+import lieder  # noqa: E402
+from momente import EIGENE, Momente, aus_spielen, schluessel  # noqa: E402
 from leser import Ansicht, Bahnleser, entzerre, finde_tafeln, gefallene  # noqa: E402
 from spiel import PLAN, TEAMS, Spiel  # noqa: E402
 from uebertragung import Uebertragung, gleicher_gegner, meldung, passendes_spiel  # noqa: E402
 from vergleich import Vergleich  # noqa: E402
 from kugel import erwartet, gasse, vorderer  # noqa: E402
 from video import Mitschnitt  # noqa: E402
+from tempo import Tempo, erste_reihe  # noqa: E402
 from tagesplan import merke, modus  # noqa: E402
 from update import NEUSTART, Update  # noqa: E402
 from protokoll import protokoll  # noqa: E402
-from wuerfe import Bahn, Wuerfe, fertig_um, fuer_app, geraeumt, laufend, stand as wurfstand  # noqa: E402
+from verband import Verband  # noqa: E402
+from wuerfe import Bahn, Wuerfe, fertig_um, fuer_app, geraeumt, laufend, stand as wurfstand, tempo  # noqa: E402
 
 HIER = Path(__file__).resolve().parent
 DATEN = Path(os.environ.get("LIVETICKER_DATEN", HIER.parent / "daten"))
@@ -73,7 +79,7 @@ class Kamera(threading.Thread):
         self.meldung = "Noch keine Kamera eingetragen."
         self.adresse, self.benutzer, self.passwort = "", "", ""
         self._neu = threading.Event()
-        self.mitschnitt = None
+        self.mitschnitt = self.tempo = None
 
     def setze(self, adresse, benutzer, passwort):
         self.adresse, self.benutzer, self.passwort = adresse.strip(), benutzer.strip(), passwort
@@ -123,16 +129,21 @@ class Kamera(threading.Thread):
         while not self._neu.is_set():
             if not cap.grab():
                 break
+            stempel = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000
             if datei:
                 time.sleep(1 / max(5, min(60, cap.get(cv2.CAP_PROP_FPS) or 25)))
             faellig, film = time.time() >= naechstes, self.mitschnitt and self.mitschnitt.will()
-            if not faellig and not film:
+            miss = self.tempo and self.tempo.an   # dafuer zaehlt jedes Bild
+            if not faellig and not film and not miss:
                 continue
             ok, b = cap.retrieve()
             if not ok:
                 break
             if film:
                 self.mitschnitt.nimm(b)
+            if miss:
+                self.tempo.datei = datei
+                self.tempo.nimm(b, stempel)
             if not faellig:
                 continue
             naechstes = time.time() + TAKT * .8
@@ -151,6 +162,7 @@ class Ticker(threading.Thread):
         self.einst = lade("einstellungen.json", {"adresse": "", "benutzer": "", "passwort": "", "tafeln": None})
         self.spiel = Spiel(lade("spiel.json", None))
         self.naechstes = lade("naechstes.json", None)  # vorbereitetes Spiel: name, spieler, app_spiel, app_hand
+        self.lieder = (None, [])   # Spiel in der App und die dort gewaehlten Lieder fuer die Probewuerfe
         self.leser = [Bahnleser() for _ in range(4)]
         self.anzeigen, self._platz = [Bahntafel() for _ in range(4)], None   # digitale Bahnanzeigen im Stream
         self.kamera = Kamera()
@@ -169,8 +181,13 @@ class Ticker(threading.Thread):
         self._gemeldet = lade("gemeldet.json", {})  # Durchgaenge, die schon in der App stehen, mit Pruefzahl
         self._bewegt, self._passt = 0.0, [{} for _ in range(4)]
         self.mitschnitt = self.kamera.mitschnitt = Mitschnitt(DATEN / "videos")
-        self.wuerfe = Wuerfe(DATEN / "wuerfe", self._neuer_wurf)
+        self.tempo = self.kamera.tempo = Tempo()
+        self.wuerfe = Wuerfe(DATEN / "wuerfe", self._neuer_wurf, self._miss_eigenen)
         self._wurf_da = [(None, 0.0)] * 4   # laufender Wurf je Bahn und seit wann er zu sehen ist
+        self._fertige_wuerfe = {}   # Wurfdatei eines Spiels, das nach einem Neustart nur noch angezeigt wird
+        self.momente, self._moment_zeit = Momente(), 0.0
+        self._app_werte = lade("bestwerte.json", {})   # aus der App, fuer Tage ohne Internet
+        self._satz_werte = None
         self._gast = [None] * 4   # laufender Satz der Gaeste
         self._alte_spiele = {}   # schon gelesene Dateien frueherer Spiele
         self._wurf_zeit, self._punkte, self._punkt_zeit = 0.0, [deque(maxlen=60) for _ in range(4)], 0.0
@@ -179,7 +196,8 @@ class Ticker(threading.Thread):
         self._gesichert = json.dumps(self.spiel.d)
         self.app = Uebertragung(self._fuer_app, lade("nachtrag.json", []), lambda n: sichere("nachtrag.json", n),
                                 self._naechster_durchgang, self._durchgang_gemeldet, self._namen_aus_app,
-                                self._training_fuer_app, self._trainingsnamen)
+                                self._training_fuer_app, self._trainingsnamen, self._lieder_aus_app, self._bestwerte_da)
+        self.verband = Verband(DATEN / "verband")
         self.vergleich = Vergleich(self._fuer_vergleich)
         self.update = Update(self._update_gesperrt, self._beende_fuer_update)
         self.autostart = autostart.setze(self.einst.get("autostart", True), STARTER)
@@ -197,6 +215,7 @@ class Ticker(threading.Thread):
         self.vergleich.start()
         self.update.start()
         self.mitschnitt.start()
+        self.tempo.start()
         letzte = geraeumt = 0
         while True:
             t = time.time()
@@ -296,6 +315,7 @@ class Ticker(threading.Thread):
             self._zeige_tafeln(ansichten, entzerrt)
             self._sichere_wuerfe()
             self._letzter_satz_fertig()
+            self._sieh_momente()
             self._sichern()
 
     def _zeige_tafeln(self, ansichten, entzerrt):
@@ -332,10 +352,13 @@ class Ticker(threading.Thread):
             saetze, g = self.wuerfe.d.setdefault("gast", [[[] for _ in range(4)] for _ in range(6)])[b[1]], self._gast[bahn]
             if not g or g.platz != b[1:]:
                 g = self._gast[bahn] = Bahn(b[1:], saetze[b[2]])
-            g.sieh(zeit, self.leser[bahn].stand, gefallene(tafelbild) if self.leser[bahn].lesbar else None)
+            vorher, stand = max(g.kegel, default=0), self.leser[bahn].stand
+            g.sieh(zeit, stand, gefallene(tafelbild) if self.leser[bahn].lesbar else None)
             liste = g.wuerfe()
             if any(w["k"] is not None for w in liste):   # sonst nur ein stehen gebliebener Stand
-                saetze[b[2]] = [{f: w[f] for f in ("n", "k", "s", "steht")} for w in liste]
+                saetze[b[2]] = [{f: w[f] for f in ("n", "k", "s", "steht", "kmh") if f in w} for w in liste]
+                if stand and stand[0] == vorher + 1:
+                    self._miss_gast(zeit, bahn, g, saetze, stand[0])
             return
         self.wuerfe.d["titel"] = "gegen " + s.d["name"]["gast"]
         if self.einst.get("app_spiel"):
@@ -357,6 +380,7 @@ class Ticker(threading.Thread):
         with self.sperre:
             if self.einst.get("app_spiel") != spiel or not self.spiel.uebernimm(namen):
                 return
+            self._pruefe_wechsel()
             ident = self.spiel.d.get("wuerfe")
             laufend = self.wuerfe.d and self.wuerfe.d["id"] == ident
             if d := self.wuerfe.d if laufend else self.wuerfe.lade(ident) if ident else None:
@@ -364,6 +388,15 @@ class Ticker(threading.Thread):
                 if not laufend:
                     self.wuerfe.schreibe(d)
             self._sichern()
+
+    def _lieder_aus_app(self, spiel, liste):
+        with self.sperre:
+            self.lieder = (spiel, liste)
+
+    def _lieder(self):
+        """Je Platz der eigenen Aufstellung das Lied fuer die Probewuerfe oder None."""
+        spiel, liste = self.lieder
+        return lieder.ordne(self.spiel.d["spieler"]["heim"], liste if spiel == self.einst.get("app_spiel") else [])
 
     def _restzeit(self, bahn):
         """Restzeit des Satzes auf dieser Bahn in Zehntelminuten oder None, wenn sie nicht zu lesen ist."""
@@ -389,6 +422,65 @@ class Ticker(threading.Thread):
                 if s["name"]:
                     s["app"] = True
 
+    # --- besondere Momente ---
+    def _bestwerte_da(self, werte):
+        with self.sperre:
+            if werte != self._app_werte:
+                self._app_werte = werte
+                sichere("bestwerte.json", werte)
+
+    def _mannschaft_nr(self):
+        """1, 2 oder 3: aus dem gewaehlten Spiel der App, sonst aus dem Namen der Heimmannschaft."""
+        for s in self.app.spiele:
+            if s["id"] == self.einst.get("app_spiel"):
+                return s["mannschaft"]
+        return EIGENE.get((self.spiel.d["name"]["heim"].split() or [""])[-1].upper())
+
+    def _beste_saetze(self):
+        """Aus den Spielberichten der Saison (daten/saetze.json, mit Namen, daher nie im Update) und den gespeicherten Heimspielen."""
+        if self._satz_werte is None:
+            jetzt = datetime.now()
+            saison = f"{jetzt.year - (jetzt.month < 7)}-07-01"
+            try:
+                bericht = json.loads((DATEN / "saetze.json").read_text("utf-8"))
+            except (OSError, ValueError):
+                bericht = {"spieler": {}, "bis": ""}
+            r = {k: list(v) for k, v in bericht["spieler"].items()} if bericht["bis"] >= saison else {}
+            # Heimspiele nach dem letzten Bericht, das laufende zaehlt nicht mit
+            spiele = [d for n, d in self._spiele() if n != "jetzt" and (d.get("wuerfe") or "")[:10] > bericht["bis"]]
+            for k, (best, n) in aus_spielen(spiele, saison).items():
+                alt = r.get(k, [0, 0])
+                r[k] = [max(alt[0], best), alt[1] + n]
+            self._satz_werte = r
+        return self._satz_werte
+
+    def _momentwerte(self):
+        hand = self.einst.get("beste_mannschaft", {})
+        m = dict(self._app_werte.get("mannschaft", {}))
+        for nr, k in hand.items():
+            art = f"{nr}-{4 if nr == '3' else 6}"
+            m[art] = max(m.get(art) or 0, k)
+        return {"spieler": {schluessel(n): v for n, v in self._app_werte.get("spieler", {}).items()}, "saetze": self._beste_saetze(),
+                "mannschaft": m, "nr": self._mannschaft_nr(), "rekord": self._rekorde if self.einst.get("rekord_an") else {}}
+
+    @property
+    def _rekorde(self):
+        return self.einst.setdefault("rekorde", {})
+
+    def _pruefe_wechsel(self):
+        self.spiel.pruefe_wechsel(schluessel, {schluessel(n) for n in self._app_werte.get("spieler", {})})
+
+    def _sieh_momente(self):
+        t, d = time.time(), self.spiel.d
+        self._pruefe_wechsel()
+        if t - self._moment_zeit < 1 or not self.einst.get("momente", True) or not (d["laeuft"] or d.get("ruht") or self.spiel.ende()):
+            return
+        self._moment_zeit = t
+        alt = json.dumps(self._rekorde)
+        self.momente.sieh(t, self._auswertung(), self.spiel.ende(), d.setdefault("gezeigt", []), self._momentwerte())
+        if json.dumps(self._rekorde) != alt:
+            sichere("einstellungen.json", self.einst)
+
     def _wurf_seit(self, bahn, platz, wurf):
         """Seit wann die Tafel diesen Wurf zeigt."""
         merk = self._wurf_da[bahn]
@@ -399,6 +491,10 @@ class Ticker(threading.Thread):
     def _auswertung(self):
         """Tabelle des Spiels, bei jedem, der gerade spielt, mit den Wuerfen des laufenden Satzes (None: nicht gesehen)."""
         a, d = self.spiel.auswertung(), self.wuerfe.d
+        if w := self._wuerfe_des_spiels():
+            for t, saetze in (("heim", [s["saetze"] for s in w["spieler"]]), ("gast", w.get("gast", []))):
+                for z, s in zip(a[t]["zeilen"], saetze):
+                    z["kmh"] = tempo(s)
         for bahn in range(4) if self.spiel.d["laeuft"] else ():
             b, g = self.spiel.belegung(bahn), self._gast[bahn]
             liste = []
@@ -422,6 +518,14 @@ class Ticker(threading.Thread):
                     # Die Kegel kommen aus dem Spielstand; passt die Summe der Wuerfe nicht dazu, bleiben die Volle weg
                     z["live"] = {k: v for k, v in (("v", wurfstand(s)[2] if wurfstand(s)[1] == z["k"] else None), ("rz", rest), ("e", ende)) if v is not None}
         return a
+
+    def _wuerfe_des_spiels(self):
+        ident = self.spiel.d.get("wuerfe")
+        if not ident or self.wuerfe.d and self.wuerfe.d["id"] == ident:
+            return self.wuerfe.d if ident else None
+        if ident not in self._fertige_wuerfe:
+            self._fertige_wuerfe = {ident: self.wuerfe.lade(ident)}
+        return self._fertige_wuerfe[ident]
 
     def _sieh_wurf(self, bahn, zeit, tafelbild, platz, name):
         L = self.leser[bahn]
@@ -449,6 +553,9 @@ class Ticker(threading.Thread):
         an = bool(self.spiel.d["laeuft"] or self.training and time.time() - self._bewegt < 600)
         if an != self.mitschnitt.an:
             self.mitschnitt.schalte(an)
+            self.tempo.schalte(an)
+        if an:
+            self.tempo.richte(self.tafeln, bild.shape)
         if an and time.time() - self._punkt_zeit > 2:
             self._punkt_zeit = time.time()
             for i, t in enumerate(self.tafeln):
@@ -467,6 +574,39 @@ class Ticker(threading.Thread):
                     self.wuerfe.ergaenze(ident, name, g=gasse(abstand), cm=round(abstand, 1))
         if punkt or film:
             self.mitschnitt.bestelle(zeit, list(self.tafeln), bahn, punkt, ident, name, film, melde)
+
+    def _miss_eigenen(self, zeit, bahn, ident, name):
+        """Tempo eines eigenen Wurfs. name: Spieler, Satz und Wurf."""
+        n = int(name.split("-")[2])
+
+        def reihe():
+            with self.sperre:
+                return self._reihe(self.wuerfe.bahn[bahn], n)
+
+        def melde(kmh):
+            with self.sperre:
+                self.wuerfe.ergaenze(ident, name, kmh=kmh)
+        self.tempo.bestelle(zeit, list(self.tafeln), bahn, reihe, melde)
+
+    def _miss_gast(self, zeit, bahn, g, saetze, n):
+        satz = g.platz[1]
+
+        def reihe():
+            with self.sperre:
+                return self._reihe(g, n)
+
+        def melde(kmh):
+            with self.sperre:
+                for w in saetze[satz]:
+                    if w["n"] == n:
+                        w["kmh"] = kmh
+                        g.alt[n] = {**g.alt.get(n, {"n": n, "k": None, "s": 0, "vor": None, "steht": None}), "kmh": kmh}
+        self.tempo.bestelle(zeit, list(self.tafeln), bahn, reihe, melde)
+
+    @staticmethod
+    def _reihe(b, n):
+        w = next((w for w in b.wuerfe() if w["n"] == n), None) if b else None
+        return erste_reihe(w.get("vor"), w["steht"]) if w else None
 
     def _waehle_modus(self):
         """Heimspiel oder Training? Gilt fuer den ganzen Tag, siehe tagesplan.py."""
@@ -646,6 +786,8 @@ class Ticker(threading.Thread):
         if not self.training:
             self.wuerfe.beende()
         self.vergleich.leeren()
+        self.momente.leere()
+        self._satz_werte = None
         for L in self.leser:
             L.neu()
         self._start = [0] * 4
@@ -730,6 +872,69 @@ class Ticker(threading.Thread):
             d = next((d for n, d in self._spiele() if n == name), None)
             return d and self._protokoll(d)
 
+    # --- Excel-Spielbericht von kegel-sport.info ---
+    def excel(self, p):
+        """Ohne "kopf": sagt, welche Kopfdaten fehlen, mit Vorschlaegen. Mit "kopf": liefert die gefuellte Excel.
+
+        Ohne "datei" wird sie aus der leeren Vorlage des Verbands neu erstellt."""
+        roh = base64.b64decode(p["datei"], validate=True) if p.get("datei") else self.verband.vorlage()
+        with self.sperre:
+            d = copy.deepcopy(next((d for n, d in self._spiele() if n == p["spiel"]), None))
+            if not d:
+                raise ValueError("Dieses Spiel gibt es nicht mehr.")
+            if p["spiel"] == "jetzt" and (d["laeuft"] or d["probe"]):
+                raise ValueError("Das Spiel läuft noch. Die Excel lässt sich nach dem letzten Durchgang füllen.")
+            gemerkt = self.einst.get("excel", {})
+            plan = self.verband.spiel(d["name"]["heim"], d["name"]["gast"], (d.get("wuerfe") or d.get("tag") or "")[:10])
+            paesse = {t: self.verband.paesse(d["name"][t]) for t in TEAMS}
+            if "kopf" not in p:
+                m = excelbericht.Mappe(roh, d)
+                da, (vor, zeiten) = m.kopf(), self._kopfvorschlag(d, gemerkt, plan)
+                if plan and da.get("spiel_id", plan["spiel_id"]) != plan["spiel_id"]:
+                    raise ValueError(f"Die Excel ist für ein anderes Spiel. Dort steht die Spielnummer {da['spiel_id']}, "
+                                     f"{plan['heim']} gegen {plan['gast']} hat {plan['spiel_id']}.")
+                tag = date.fromisoformat(vor["datum"]) if vor["datum"] else None
+                dort = date(1899, 12, 30) + timedelta(int(da["datum"])) if da.get("datum", "").isdigit() else None
+                warnung = f"Achtung: In der Excel steht der {dort:%d.%m.%Y}, gespielt wurde am {tag:%d.%m.%Y}. " if tag and dort and tag != dort else ""
+                liste = aufstellung.spielerliste()
+                return {"ersatz": m.ersatz(), "spieler": m.spieler(d), "schiedsrichter": gemerkt.get("schiedsrichter", []),
+                        "club": {t: sorted({n for n, c in liste if gleicher_gegner(d["name"][t], c)} | set(paesse[t])) for t in TEAMS}, "zeiten": zeiten,
+                        "paesse": paesse, "ohne_pass": m.ohne_pass(d, paesse), "plan": bool(plan), "warnung": warnung, "nr": da.get("spiel_id") or vor.get("spiel_id", ""),
+                        "felder": [{"name": n, "wort": w, "art": a, "wert": vor.get(n, "")} for n, w, _, a in excelbericht.KOPF if n not in da],
+                        "da": [w for n, w, _, _ in excelbericht.KOPF if n in da]}
+            datei, saetze, hinweise, kopf = excelbericht.fuelle(roh, d, p["kopf"], p.get("in_ordnung") is True,
+                                                               p.get("besonderes", []), p.get("schiri_ok") is True, paesse)
+            heim = d["name"]["heim"]
+            je_team = gemerkt.get("teams", {}) | {heim: {k: kopf.get(k, "") for k in ("liga", "mf_heim")}}
+            schiri = [s for s in [kopf.get("schiedsrichter")] if s]
+            schiri += [s for s in gemerkt.get("schiedsrichter", []) if s not in schiri]
+            self.einst["excel"] = {"spielort": kopf.get("spielort", ""), "teams": je_team, "schiedsrichter": schiri[:20]}
+            sichere("einstellungen.json", self.einst)
+            return {"datei": base64.b64encode(datei).decode(), "saetze": saetze, "hinweise": hinweise}
+
+    def _kopfvorschlag(self, d, gemerkt, plan):
+        """Datum und Uhrzeiten aus Spielplan und Wuerfen, der Rest wie beim letzten Mal. Dazu die Uhrzeiten zum Anklicken."""
+        ident = d.get("wuerfe") or ""
+        zeiten = [w["z"] for s in ((self.wurfdatei(ident) if ident else None) or {}).get("spieler", [])
+                  for satz in s["saetze"] for w in satz if w.get("z")]
+        v = {"spielort": gemerkt.get("spielort", ""), "bahn_von": "1", "bahn_bis": "4", "datum": (ident or d.get("tag") or "")[:10],
+             **gemerkt.get("teams", {}).get(d["name"]["heim"], {})}
+        if plan:   # am Datum aendert der Plan nichts: gespielt wurde an dem Tag, an dem der Liveticker lief
+            v |= {k: plan[k] for k in ("spielort", "liga", "spieltag", "spiel_id", "bahn_von", "bahn_bis")}
+        knoepfe = {"beginn": [], "ende": []}
+        if zeiten:
+            v["beginn"], v["ende"] = (time.strftime("%H:%M", time.localtime(z)) for z in (min(zeiten), max(zeiten)))
+            knoepfe = {"beginn": [["Erster Wurf", v["beginn"]]], "ende": [["Letzter Wurf", v["ende"]]]}
+        if plan and plan["datum"] == v["datum"]:
+            v["beginn"] = plan["anpfiff"]
+            knoepfe["beginn"].insert(0, ["Spielplan", plan["anpfiff"]])
+        for s in self.plan:
+            beginn = datetime.fromisoformat(s["anpfiff"]).astimezone()
+            if s["id"] == d.get("app_spiel") and f"{beginn:%Y-%m-%d}" == v["datum"]:
+                v["beginn"] = f"{beginn:%H:%M}"
+                knoepfe["beginn"] = [["Spielplan", v["beginn"]]] + [k for k in knoepfe["beginn"] if k[0] != "Spielplan"]
+        return v, knoepfe
+
     def _durchgang_gemeldet(self, paket):
         with self.sperre:
             grenze = time.strftime("%Y-%m-%d", time.localtime(time.time() - 15 * 86400))
@@ -771,7 +976,10 @@ class Ticker(threading.Thread):
                     "naechstes": self.naechstes, "spielnr": self.spielnr, "begonnen": any(e for t in TEAMS for z in d["erg"][t] for e in z),
                     "update": self.update.stand(), "training": self._trainingsstand(), "autostart": self.autostart,
                     "vergleich": self.vergleich.stand(d, self.spiel.fertige()),
-                    "wuerfe": d.get("wuerfe"), "tabelle": self._auswertung()}
+                    "wuerfe": d.get("wuerfe"), "lieder": self._lieder(), "tabelle": self._auswertung(), "moment": self.momente.jetzt(time.time()),
+                    "momente": {"an": self.einst.get("momente", True), "rekord_an": bool(self.einst.get("rekord_an")), "rekorde": self._rekorde,
+                                "hand": self.einst.get("beste_mannschaft", {}), "app": self._app_werte.get("mannschaft", {}),
+                                "spieler": len(self._app_werte.get("spieler", {})), "saetze": len(self._beste_saetze())}}
 
     def _trainingsstand(self):
         t = self.training
@@ -781,8 +989,17 @@ class Ticker(threading.Thread):
             s = self.wuerfe.d["spieler"][p[0]] if p else None
             k, n = self.wuerfe.summe(p[0]) if p else (0, 0)
             r["bahnen"].append({"spieler": p[0], "name": s["name"], "satz": p[1], "kegel": k,
-                                "wurf": sum(z[-1]["n"] for z in s["saetze"] if z)} if p else None)
+                                "wurf": sum(z[-1]["n"] for z in s["saetze"] if z), **self._satz(s, p[1])} if p else None)
         return r
+
+    @staticmethod
+    def _satz(s, nr):
+        """Der laufende Satz fuer den Fernseher im Training."""
+        satz = s["saetze"][nr] if nr < len(s["saetze"]) else []
+        k = {w["n"]: w["k"] for w in satz}
+        _, ges, volle = wurfstand({"saetze": [satz]})
+        return {"kmh": tempo(s["saetze"]), "wuerfe": [k.get(n) for n in range(1, max(k, default=0) + 1)], "raus": geraeumt(satz),
+                "ges": ges, "volle": volle, "fehl": sum(w["k"] == 0 for w in satz)}
 
     def wurfliste(self):
         with self.sperre:
@@ -807,6 +1024,33 @@ class Ticker(threading.Thread):
             self.wuerfe.schreibe(d)
         self.wuerfe.bahn = [None] * 4
 
+    def _setze_momente(self, p):
+        if "probe" in p:
+            return self.momente.probe(time.time(), p["probe"])
+        if "kein_wechsel" in p:
+            team, i = p["kein_wechsel"]
+            if team not in TEAMS or not 0 <= int(i) <= 5:
+                raise ValueError("Spieler")
+            return self.spiel.kein_wechsel(team, int(i), schluessel)
+
+        def zahl(v, hoch):
+            v = str("" if v is None else v).strip().replace(".", "")
+            if v and not (v.isdecimal() and 1 <= int(v) <= hoch):
+                raise ValueError("Bitte bei den Kegeln nur mögliche Zahlen eintragen.")
+            return int(v) if v else None
+        neu = {}
+        if "mannschaft" in p:
+            neu["beste_mannschaft"] = {n: k for n in "123" if (k := zahl(p["mannschaft"].get(n), 6480))}
+        if "rekorde" in p:
+            neu["rekorde"] = {a: {"kegel": k, "wer": str(p["rekorde"][a].get("wer", "")).strip()[:60]}
+                              for a, hoch in (("einzel", 1080), ("satz", 270), ("mannschaft6", 6480), ("mannschaft4", 4320))
+                              if a in p["rekorde"] and (k := zahl(p["rekorde"][a].get("kegel"), hoch))}
+        neu.update({k: bool(p[k]) for k in ("momente", "rekord_an") if k in p})
+        self.einst.update(neu)
+        if not self.einst.get("momente", True):
+            self.momente.leere()
+        sichere("einstellungen.json", self.einst)
+
     def aktion(self, name, p):
         if name == "fenster":  # dauert einen Moment, darf das Mitschreiben nicht aufhalten
             r = aufstellung.hole()
@@ -826,6 +1070,8 @@ class Ticker(threading.Thread):
             return {}
         if name == "tv":
             return {"vollbild": fernseher.oeffne(f"http://127.0.0.1:{PORT}/tv", DATEN / "tv-fenster")}
+        if name == "lied":
+            return {"programm": lieder.oeffne(p["id"])}
         with self.sperre:
             s = self.spiel
             if name == "kamera":
@@ -867,7 +1113,9 @@ class Ticker(threading.Thread):
                 else:
                     if name["gast"] != s.d["name"]["gast"] and not self.einst.get("app_hand"):
                         self.einst["app_spiel"] = None
+                    self._pruefe_wechsel()   # wer bis hier gespielt hat
                     s.d.update(name=name, spieler=spieler, tag=time.strftime("%Y-%m-%d"))
+                    self._pruefe_wechsel()
                 self.app.frisch = True
                 self.app.neu.set()
             elif name == "verwerfen":
@@ -899,6 +1147,8 @@ class Ticker(threading.Thread):
                     self.einst["modus"] = alt
                     raise ValueError("Das Spiel läuft noch. Bitte zuerst unter „Liveticker“ auf „Alles leeren“ klicken.")
                 sichere("einstellungen.json", self.einst)
+            elif name == "momente":
+                self._setze_momente(p)
             elif name == "autostart":
                 self.einst["autostart"] = bool(p["an"])
                 sichere("einstellungen.json", self.einst)
@@ -1007,7 +1257,7 @@ class Seite(BaseHTTPRequestHandler):
         if not self._erlaubt():
             return self._antwort(403, "text/plain", b"")
         pfad = urlsplit(self.path).path
-        if pfad in ("/", "/obs-heim", "/obs-gast", "/obs-bahnen", "/tv"):
+        if pfad in ("/", "/obs-heim", "/obs-gast", "/obs-bahnen", "/obs-momente", "/tv"):
             datei = "bedienung.html" if pfad == "/" else "anzeige.html"
             return self._antwort(200, "text/html; charset=utf-8", (HIER / datei).read_bytes())
         bild = re.fullmatch(r"/bilder/(\w+\.(png|webp|woff2))", pfad)
@@ -1054,9 +1304,11 @@ class Seite(BaseHTTPRequestHandler):
             return self._antwort(403, "text/plain", b"")
         try:
             n = int(self.headers.get("Content-Length", 0))
-            if n > 100_000:
-                raise ValueError("Zu viel")
+            if n > (5_000_000 if self.path == "/api/excel" else 100_000):
+                raise ValueError("Die Datei ist zu groß.")
             p = json.loads(self.rfile.read(n) or b"{}")
+            if self.path == "/api/excel":
+                return self._json(self.ticker.excel(p))
             self._json(self.ticker.aktion(self.path.removeprefix("/api/"), p))
         except (ValueError, KeyError, TypeError, IndexError) as e:
             self._json({"fehler": str(e)}, 400)
