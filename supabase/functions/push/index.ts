@@ -366,6 +366,20 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
         }
         return antwort({ ergebnis });
       }
+      if (body.typ === "duell") {
+        const { data: faellig, error } = await admin.rpc("duell_nachrichten");
+        if (error) throw error;
+        const ergebnis = [];
+        for (const d of (faellig ?? []) as { art: string; an: string; gegner: string; eigen: number | null; fremd: number | null }[]) {
+          const seite = "./?tab=training&sub=schnitt";
+          const wie = (d.eigen ?? 0) > (d.fremd ?? 0) ? "Du hast gewonnen" : (d.eigen ?? 0) < (d.fremd ?? 0) ? "Du hast verloren" : "Unentschieden";
+          // jeder einzeln, weil jeder seine eigene Sicht bekommt
+          ergebnis.push(d.art === "anfrage" ? await sende(`🎳 ${d.gegner} fordert dich heraus`, "Trainings-Duell über 120 Wurf. In der App annehmen oder ablehnen.", "./?tab=news", [d.an], "duell")
+            : d.art === "zusage" ? await sende(`🎳 ${d.gegner} nimmt dein Duell an`, "Es zählt der erste Trainingstag, an dem ihr beide 120 Wurf spielt. Ihr habt 14 Tage Zeit.", seite, [d.an], "duell")
+            : await sende("🎳 Trainings-Duell entschieden", `${wie}: ${d.eigen}:${d.fremd} gegen ${d.gegner}.`, seite, [d.an], "duell"));
+        }
+        return antwort({ ergebnis });
+      }
       if (body.typ === "stau") {
         // alle 15 Minuten: vor Auswärtsfahrten die aktuelle Fahrzeit bei TomTom abfragen (60, 45, 30 und 15 Minuten vorher und zur Abfahrt)
         const key = Deno.env.get("TOMTOM_KEY");

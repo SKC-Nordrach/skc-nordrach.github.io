@@ -1,21 +1,22 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=179';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=181';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=179';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=179';
-import { parseLigaTabelle } from './ligatabelle.js?v=179';
-import { parseLigaliste } from './ligaliste.js?v=179';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=179';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=181';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=181';
+import { parseLigaTabelle } from './ligatabelle.js?v=181';
+import { parseLigaliste } from './ligaliste.js?v=181';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=181';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=179';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=179';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml } from './liveticker.js?v=179';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=179';
-import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=179';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=179';
-import { liesLink, holeLied, liedAdresse, sauber } from './lied.js?v=179';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=179';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=179';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=181';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=181';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml } from './liveticker.js?v=181';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=181';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=181';
+import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=181';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=181';
+import { liesLink, holeLied, liedAdresse, sauber } from './lied.js?v=181';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=181';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=181';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -199,11 +200,11 @@ async function alleZeilen(bau, seite = 1000) {
   }
 }
 // kat: Kategorie, die jeder unter Verein → Einstellungen → Push-Nachrichten abschalten kann (ohne kat geht die Nachricht immer raus)
-const PUSH_KATEGORIEN = [['training', 'Trainingsumfrage am Sonntag'], ['training_ergebnis', 'Erinnerung, das Trainingsergebnis einzutragen'], ['wuerfe', 'Deine Würfe nach dem Durchgang'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Erinnerung zum Zu-/Absagen (Montag)'],
+const PUSH_KATEGORIEN = [['training', 'Trainingsumfrage am Sonntag'], ['training_ergebnis', 'Erinnerung, das Trainingsergebnis einzutragen'], ['wuerfe', 'Deine Würfe nach dem Durchgang'], ['duell', 'Trainings-Duelle: Anfragen und Ergebnisse'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Erinnerung zum Zu-/Absagen (Montag)'],
   ['news', 'Nachrichten und Abstimmungen'], ['ergebnisse', 'Ergebnisse und Bestleistungen'], ['termine', 'Vereinstermine'], ['geburtstag', 'Geburtstage und Jubiläen']];
 // Push-Arten, die der Admin im Admin-Tab vereinsweit abschalten kann (einstellungen.push_aus)
 const PUSH_ARTEN = [
-  ['Automatisch', [['training', 'Trainingsumfrage (Sonntag 12 Uhr)'], ['training_ergebnis', 'Trainingsergebnis eintragen (1 Stunde nach Trainingsbeginn)'], ['wuerfe', 'Würfe nach dem Durchgang (Training und Heimspiel)'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Montags-Erinnerung zum Zu-/Absagen'],
+  ['Automatisch', [['training', 'Trainingsumfrage (Sonntag 12 Uhr)'], ['training_ergebnis', 'Trainingsergebnis eintragen (1 Stunde nach Trainingsbeginn)'], ['wuerfe', 'Würfe nach dem Durchgang (Training und Heimspiel)'], ['duell', 'Trainings-Duelle (Anfrage, Zusage, Ergebnis)'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Montags-Erinnerung zum Zu-/Absagen'],
     ['spieltag', 'Spieltags-Ansage um 7 Uhr (Wetter, Fahrzeit)'], ['stau', 'Stau-Hinweis vor Auswärtsfahrten'], ['geburtstag', 'Geburtstage und Jubiläen'], ['aufgaben', 'Erinnerung an fällige Aufgaben'],
     ['termin_erinnerung', 'Erinnerung an Termine ohne Antwort und an Arbeitseinsätze']]],
   ['Vom Vorstand ausgelöst', [['aufstellung', 'Aufstellung an die Eingeteilten'], ['spielaenderung', 'Geändertes Spiel an die Mannschaft'], ['news', 'Nachrichten und Abstimmungen'], ['termine', 'Vereinstermine'],
@@ -641,7 +642,7 @@ const MENUE = [['start', 'Start', 'start', 'news'], ['spiele', 'Spiele', 'liste'
 // Reiter im Kopf: Name, Ansicht, Unteransicht
 const REITER = {
   spiele: [['Spieltag', 'spiele', { aufst: 'spieltag', spiel: null }], ['Ergebnisse', 'schnitt', { schnitt: 'ergebnisse', bericht: null }], ['Tabelle', 'schnitt', { schnitt: 'tabelle', tabTeil: null }]],
-  training: [['Eintragen', 'training', { training: 'umfrage' }], ['Live', 'training', { training: 'live' }], ['Meine Ergebnisse', 'training', { training: 'schnitt', wurf: null, wer: null }]],
+  training: [['Eintragen', 'training', { training: 'umfrage' }], ['Live', 'training', { training: 'live' }], ['Meine Ergebnisse', 'training', { training: 'schnitt', wurf: null, wer: null, duell: null }]],
   statistik: [['Spiele', 'schnitt', { schnitt: 'liste', spieler: null }], ['Training', 'training', { training: 'liste' }], ['Mehr', 'schnitt', { schnitt: 'mehr' }]],
   kasse: [['Fehlwurf-Geld', 'kasse', { kasse: 'fwgeld' }], ['Fahrgeld', 'kasse', { kasse: 'fahrgeld' }]],
 };
@@ -716,7 +717,7 @@ async function zeigeAnsicht() {
 }
 // Zurück-Taste (Android) und Zurückwischen (iPhone): Jede geöffnete Seite wird im Verlauf gemerkt, „Zurück“ öffnet die vorige.
 // Je Ansicht die Felder aus S.sub, die eine eigene Seite ausmachen, mit ihrer Vorgabe
-const WEGE = { training: { training: 'umfrage', wurf: null, wer: null }, spiele: { aufst: 'spieltag', spiel: null, pokal: null }, schnitt: { schnitt: 'liste', spieler: null, bericht: null, tabTeil: null }, kasse: { kasse: 'konto' },
+const WEGE = { training: { training: 'umfrage', wurf: null, wer: null, duell: null }, spiele: { aufst: 'spieltag', spiel: null, pokal: null }, schnitt: { schnitt: 'liste', spieler: null, bericht: null, tabTeil: null }, kasse: { kasse: 'konto' },
   einsatz: { termine: 'uebersicht' }, profil: { profil: null }, mitglieder: { mitglied: null }, vorstand: { vorstand: null }, admin: { admin: null }, absage: { absageTag: null } };
 let ersterWeg = true, gehtZurueck = false;
 function wegMerken() {
@@ -796,7 +797,7 @@ function bindeReaktionen(box, reak) {
 // Alle Daten der Startseite in einer Runde, nichts wartet aufeinander
 async function ladeStart(id) {
   const regel = trainingstag();
-  const [liste, umfragen, stimmen, termine, antworten, trTage, sp, verf, trAlle, tabs, tipps, aufgaben, rb, meinErg, unterwegs, fehlt, lieder] = await Promise.all([
+  const [liste, umfragen, stimmen, termine, antworten, trTage, sp, verf, trAlle, tabs, tipps, aufgaben, rb, meinErg, unterwegs, fehlt, lieder, duelle] = await Promise.all([
     pruef(sb.from('news').select('*, reaktionen(news_id, profile_id, emoji)').order('created_at', { ascending: false }).limit(50)),
     pruef(sb.from('umfragen').select('*').order('created_at', { ascending: false }).limit(20)),
     pruef(sb.from('umfrage_stimmen').select('*')),
@@ -822,13 +823,14 @@ async function ladeStart(id) {
     heuteUnterwegs(id).catch(() => ({ verkehr: [], mit: [] })),
     ladeSpiele().then(x => ohneBericht(x.spiele)),
     ladeSpiele().then(x => liedSpiel(x, id) ? ladeLieder() : null),
+    ladeDuelle(),
   ]);
   if (trTage.error?.message?.includes(NICHT_DA) || aufgaben.error?.message?.includes(NICHT_DA)) throw trTage.error ?? aufgaben.error;
   const tr = trainingAus(regel, trTage.data?.[0]);
   const ergSaison = meinErg.filter(e => e.spielberichte && inSaison(e.spielberichte.datum, saisonVon()))
     .map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum, spieltag: e.spielberichte.spieltag }));
   const meinSchnitt = ergSaison.length ? schnittliste(ergSaison, S.mitglieder).zeilen[0]?.gesamt : null;
-  return { liste, umfragen, stimmen, termine, antworten, tr, sp, verf, training: trAlle.filter(t => t.datum === tr.tag), tabs, tipps, aufgaben: aufgaben.data ?? [], rb, meinSchnitt, ergSaison, unterwegs, fehlt, lieder };
+  return { liste, umfragen, stimmen, termine, antworten, tr, sp, verf, training: trAlle.filter(t => t.datum === tr.tag), tabs, tipps, aufgaben: aufgaben.data ?? [], rb, meinSchnitt, ergSaison, unterwegs, fehlt, lieder, duelle };
 }
 // Nur am Tag eines Auswärtsspiels: Verkehrslage und bei wem man mitfährt
 async function heuteUnterwegs(id) {
@@ -949,7 +951,7 @@ const ZEILE_ZEIT = (gross, klein) => `<span class="lz"><b>${gross}</b><small>${k
 
 // Was gerade eine Antwort braucht. Beantwortete Vereinstermine verschwinden sofort (ändern unter Verein → Termine),
 // das Training bleibt nach dem Eintragen bis zum Schließen der App mit „Ändern“ stehen (S.beantwortet).
-function offeneAntworten({ termine, antworten, tr, training, umfragen, stimmen, tipps, sp, lieder }) {
+function offeneAntworten({ termine, antworten, tr, training, umfragen, stimmen, tipps, sp, lieder, duelle }) {
   const jetzt = Date.now(), fertig = S.beantwortet ??= new Set(), zeilen = [];
   let n = 0;
   const erledigt = (titel, unter, attr) => `<div class="rz erl"><span class="ok">${symbol('haken')}</span><span class="t"><b>${titel}</b><small>${unter}</small></span><button type="button" class="link" ${attr}>Ändern</button></div>`;
@@ -964,6 +966,8 @@ function offeneAntworten({ termine, antworten, tr, training, umfragen, stimmen, 
   }
   const lied = liedFrage(sp, lieder);
   if (lied) { n++; zeilen.push(lied); }
+  // Trainings-Duell: Anfragen an mich
+  for (const d of duelle ?? []) if (d.stand === 'angefragt' && d.an === S.ich.id) { n++; zeilen.push(duellFrageHtml(d, duelle)); }
   // Vereinstermine
   for (const t of termine) {
     if (new Date(t.beginn) <= jetzt || (t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt)) continue;
@@ -1092,6 +1096,7 @@ function startHtml(d) {
         kommentar: alt?.kommentar ?? '', geaendert: new Date().toISOString() }, { onConflict: 'termin_id,profile_id' }), `${b.dataset.status === 'ja' ? 'Du kommst' : 'Du kommst nicht'}. Ändern unter Verein → Termine`).catch(() => {});
       news();
     });
+    bindeDuelle(news);
     document.querySelectorAll('[data-zeig]').forEach(b => b.onclick = () => { S.sub.springe = b.dataset.zeig; springe(); });
   };
   return { html: `<div class="kopfteil"><div class="vzeile"><img src="icons/icon-192.png" alt="" width="36" height="36">${esc(VEREIN)}</div>${held}${streamKnopf(sp)}${stand}</div>
@@ -1309,8 +1314,9 @@ function bindeUmfragen(umfragen, stimmen) {
 async function training() {
   if (S.sub.training === 'wuerfe') { S.sub.training = 'schnitt'; zeigeMenue(); }   // Adresse aus der Nachricht „Deine Würfe sind da“
   const sub = S.sub.training ?? 'umfrage';
+  if (sub === 'schnitt' && S.sub.duell) return duellSeite();
   if (sub === 'schnitt') {
-    zeigeFuer('training')(await meineTrainingsHtml()); bindeTrainingErgebnisse();
+    zeigeFuer('training')(await meineTrainingsHtml()); bindeTrainingErgebnisse(); bindeDuelle(training);
     if (S.sub.trForm) { S.sub.trForm = false; $('#trErgForm')?.closest('.ab').scrollIntoView(); }
     return;
   }
@@ -1483,7 +1489,7 @@ async function ladeTrainings() {
   return { saison, daten };
 }
 async function meineTrainingsHtml() {
-  const [{ saison, daten }, letztes, wuerfe] = await Promise.all([ladeTrainings(), letztesTraining(), wurfSeite()]);
+  const [{ saison, daten }, letztes, wuerfe, duelle] = await Promise.all([ladeTrainings(), letztesTraining(), wurfSeite(), ladeDuelle()]);
   if (S.sub.wer && S.sub.wer !== S.ich.id) return wuerfe;   // freigegebene Würfe eines anderen, für den Admin alle
   const meine = daten.filter(e => e.profile_id === S.ich.id), ich = trainingsListe(meine)[0];
   // Nummer des Durchgangs je Spieler und Tag für die Übersicht
@@ -1494,6 +1500,7 @@ async function meineTrainingsHtml() {
     <b class="wert">${e.ges}</b><button type="button" class="weg" data-trdel="${e.id}" aria-label="Ergebnis löschen">${symbol('kreuz')}</button></div>`;
   return `${ich ? `<section class="ab zahlen"><div><b>${n2(ich.ges)}</b><small>dein Schnitt im Training</small></div><div><b>${ich.bestes}</b><small>bester Durchgang</small></div><div><b>${ich.n}</b><small>${ich.n === 1 ? 'Durchgang' : 'Durchgänge'} an ${ich.tage} ${ich.tage === 1 ? 'Tag' : 'Tagen'}</small></div></section>` : ''}
     ${wuerfe}
+    ${duelleKarte(duelle)}
     ${ab(`Saison ${saison.replace('/20', '/')}`, meine.length ? meine.map(e => zeile(e)).join('') : '<p class="leerz">Noch kein Trainingsergebnis in dieser Saison.</p>')}
     ${ab('Ergebnis eintragen', `<form id="trErgForm">
         ${vorstand() ? `<label>Spieler<select name="profile_id">${waehlbar().map(m => `<option value="${m.id}" ${m.id === S.ich.id ? 'selected' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('')}</select></label>` : ''}
@@ -1505,6 +1512,79 @@ async function meineTrainingsHtml() {
         <div class="knopfzeile"><button type="button" class="btn zweit" id="dgPlus">+ Durchgang</button><button class="btn">Speichern</button></div>
       </form>`, { klasse: 'polster' })}
     ${vorstand() && daten.length ? `<details class="karte"><summary>Alle Trainingsergebnisse (${daten.length})</summary>${daten.map(e => zeile(e, true)).join('')}</details>` : ''}`;
+}
+// ----- Trainings-Duelle: zwei fordern sich heraus, es zählt der erste Trainingstag, an dem beide 120 Wurf spielen (Sicht duell_stand) -----
+// null, solange nichts geladen werden kann: Dann fehlt nur dieser Abschnitt
+const ladeDuelle = async () => (await sb.from('duell_stand').select('*').order('id', { ascending: false }).limit(1000)).data ?? null;
+const DUELL_REGEL = 'Es zählt der erste Trainingstag, an dem ihr beide 120 Wurf spielt. Ihr habt dafür 14 Tage Zeit. Spielt nur einer, gibt es keine Wertung.';
+const duellTag = iso => `${tagMonat(isoTag(iso))}${saisonVon(iso) === saisonVon() ? '' : ` ${iso.slice(0, 4)}`}`;
+const zurDuellseite = duell => zu('training', { training: 'schnitt', duell });
+const duellWort = a => a > 0 ? 'gewonnen' : a < 0 ? 'verloren' : 'unentschieden';
+const duellFrageHtml = (d, alle) => `<div class="frage"><button type="button" class="terminlink" ${zurDuellseite(d.von)}><b>${nameP(d.von)} fordert dich heraus</b>${symbol('rechts', 'pf')}<small>Trainings-Duell, Antwort bis ${duellTag(d.frist)}. ${standText(bilanz(alle, S.ich.id, d.von))}</small><span class="tx">${DUELL_REGEL}</span></button>
+      <div class="zweik"><button type="button" class="btn" data-duellja="${d.id}">Annehmen</button><button type="button" class="btn zweit" data-duellnein="${d.id}">Nein danke</button></div></div>`;
+// Offene Anfragen und laufende Duelle von mir
+function meineOffenenDuelle(alle, nur = null) {
+  return neueste(alle.filter(d => ['angefragt', 'laeuft'].includes(d.stand) && [d.von, d.an].includes(S.ich.id) && (!nur || [d.von, d.an].includes(nur)))).map(d => {
+    const g = d.von === S.ich.id ? d.an : d.von;
+    if (d.stand === 'angefragt' && d.an === S.ich.id) return duellFrageHtml(d, alle);
+    const titel = nur ? d.stand === 'laeuft' ? 'Duell läuft' : 'Anfrage verschickt' : nameP(g);
+    return d.stand === 'laeuft' ? rz(titel, { unter: `Zeit bis ${duellTag(d.frist)}`, rechts: '<span class="marke du">läuft</span>', ziel: nur ? '' : zurDuellseite(g) })
+      : `<div class="rz"><span class="t"><b>${titel}</b><small>Antwort offen bis ${duellTag(d.frist)}</small></span><button type="button" class="link" data-duellweg="${d.id}">Zurückziehen</button></div>`;
+  }).join('');
+}
+// Abschnitt unter „Meine Ergebnisse“: Laufendes, dann je Gegner die Bilanz
+function duelleKarte(alle) {
+  if (!alle) return '';
+  const offen = meineOffenenDuelle(alle), gegner = duellGegner(alle, S.ich.id).filter(person);
+  return ab('Trainings-Duelle', `${offen}${gegner.map(g => { const b = bilanz(alle, S.ich.id, g), d = b.l[0];
+    return rz(nameP(g), { unter: `Zuletzt ${d.eigen}:${d.fremd} ${duellWort(d.ausgang)}`, rechts: `<b class="wert">${b.siege}:${b.niederlagen}</b>`, ziel: zurDuellseite(g) }); }).join('')}
+    ${offen || gegner.length ? '' : `<p class="hinw">Fordere jemanden zu einem Durchgang heraus. ${DUELL_REGEL}</p>`}
+    <div class="duellk"><button type="button" class="btn voll" ${zurDuellseite('neu')}>Jemanden herausfordern</button></div>
+    ${alle.some(d => ['laeuft', 'fertig'].includes(d.stand)) ? rz('Alle Duelle im Verein', { sym: 'leute', ziel: zurDuellseite('alle') }) : ''}`);
+}
+// Unterseiten: 'neu' (wen herausfordern), 'alle' (Verein) oder die Bilanz gegen eine Person
+async function duellSeite() {
+  const alle = await ladeDuelle(), art = S.sub.duell, zeige = zeigeFuer('training'), kopf = titel => seitenkopf(titel, 'Meine Ergebnisse', 'training', { training: 'schnitt', duell: null });
+  if (!alle) return zeige(`${kopf('Trainings-Duell')}<p class="ab leer">Die Duelle lassen sich gerade nicht laden.</p>`);
+  if (art === 'neu') return duellNeu(alle, kopf);
+  if (art === 'alle') {
+    const l = neueste(alle.filter(d => ['laeuft', 'fertig', 'ohne'].includes(d.stand) && person(d.von) && person(d.an))), laeuft = l.filter(d => d.stand === 'laeuft'), rest = l.filter(d => d.stand !== 'laeuft');
+    const ich = d => [d.von, d.an].includes(S.ich.id) ? 'ez ich' : '';
+    const paar = d => { const vorn = d.stand !== 'fertig' || d.ges_von >= d.ges_an; return [vorn ? d.von : d.an, vorn ? d.an : d.von, vorn ? d.ges_von : d.ges_an, vorn ? d.ges_an : d.ges_von]; };   // Sieger zuerst
+    const zeile = d => { const [a, b, x, y] = paar(d); return rz(`${nameP(a)} gegen ${nameP(b)}`, { klasse: ich(d), unter: d.stand === 'fertig' ? `${duellTag(d.tag)}${x === y ? ', unentschieden' : ''}` : d.stand === 'laeuft' ? `Zeit bis ${duellTag(d.frist)}` : `bis ${duellTag(d.frist)}, nicht am selben Tag gespielt`, rechts: d.stand === 'fertig' ? `<b class="wert">${x}:${y}</b>` : `<span class="marke still">${d.stand === 'laeuft' ? 'läuft' : 'ohne Wertung'}</span>` }); };
+    return zeige(`${kopf('Alle Duelle')}${laeuft.length ? ab('Laufen gerade', laeuft.map(zeile).join('')) : ''}${rest.length ? ab('Gespielt', rest.map(zeile).join('')) : ''}${l.length ? '' : '<p class="ab leer">Noch keine Duelle.</p>'}`);
+  }
+  const p = person(art); if (!p) return geheZu('training', { training: 'schnitt', duell: null });
+  const b = bilanz(alle, S.ich.id, art), offen = meineOffenenDuelle(alle, art), eins = x => x.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const seite = m => `<span class="ps"><b>${esc(m.vorname)}<br>${esc(m.nachname)}</b></span>`;
+  zeige(`${kopf('')}<div class="kopfteil paarfeld duellkopf"><div class="paarung">${seite(S.ich)}<span class="pm"><b>${b.siege}:${b.niederlagen}</b><small>${b.siege > b.niederlagen ? 'für dich' : b.siege < b.niederlagen ? 'gegen dich' : 'ausgeglichen'}</small></span>${seite(p)}</div>
+      ${b.l.length ? `<div class="pfakten"><span><b>${b.l.length}</b><small>${b.l.length === 1 ? 'Duell' : 'Duelle'}</small></span><span><b>${eins(b.eigen)}</b><small>dein Schnitt</small></span><span><b>${eins(b.fremd)}</b><small>Schnitt ${esc(p.vorname)}</small></span></div>` : ''}</div>
+    ${offen ? ab('', offen) : ''}
+    ${b.l.length ? ab('Eure Duelle', b.l.map(d => rz(duellTag(d.tag), { unter: duellWort(d.ausgang), rechts: `<b class="wert">${d.eigen}:${d.fremd}</b>` })).join('')) : '<p class="ab leer">Noch kein gewertetes Duell.</p>'}
+    ${offen || !duellMoeglich(p) ? '' : ab('', `<div class="duellk"><button type="button" class="btn voll" data-duellneu="${p.id}">${b.l.length ? 'Revanche anbieten' : `${esc(p.vorname)} herausfordern`}</button></div>`)}`);
+  bindeDuelle(training);
+}
+const duellMoeglich = m => m.konto && m.freigegeben && m.id !== S.ich.id;
+// Zur Wahl stehen alle Aktiven mit App-Konto und Passive, die diese Saison trainiert haben. Wer schon Duelle mit mir hatte, steht oben
+async function duellNeu(alle, kopf) {
+  const { daten } = await ladeTrainings(), trainiert = new Set(daten.map(e => e.profile_id)), bekannt = duellGegner(alle, S.ich.id);
+  const rang = m => { const i = bekannt.indexOf(m.id); return i < 0 ? bekannt.length : i; };
+  const leute = waehlbar().filter(m => duellMoeglich(m) && (m.rolle !== 'passiv' || trainiert.has(m.id)) && !offenMit(alle, S.ich.id, m.id)).sort((a, b) => rang(a) - rang(b));
+  zeigeFuer('training')(`${kopf('Wen forderst du heraus?')}
+    ${leute.length ? `<section class="ab wahl">${leute.map(m => `<label class="wahlz"><input type="radio" name="gegner" value="${m.id}"><span class="t"><b>${nameP(m.id)}</b><small>${standText(bilanz(alle, S.ich.id, m.id))}</small></span></label>`).join('')}</section>
+    <section class="ab warum"><h2>So läuft es</h2><p class="hinw">${DUELL_REGEL} Alle Mitglieder sehen angenommene Duelle.</p>
+      <div class="duellunten"><button type="button" class="btn voll" id="duellLos" disabled>Bitte jemanden auswählen</button></div></section>` : '<p class="ab leer">Gerade ist niemand frei zum Herausfordern.</p>'}`);
+  const k = $('#duellLos');
+  document.querySelectorAll('[name=gegner]').forEach(r => r.onchange = () => { k.disabled = false; k.dataset.duellneu = r.value; k.textContent = `${person(r.value).vorname} ${person(r.value).nachname} herausfordern`; k.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+  if (k) bindeDuelle(() => geheZu('training', { training: 'schnitt', duell: null }), k.parentElement);
+}
+// Knöpfe Annehmen, Nein danke, Zurückziehen und Herausfordern; nachher zeichnet die Seite neu
+function bindeDuelle(nachher, wo = document) {
+  const los = (b, name, werte, text) => { b.disabled = true; return pruef(sb.rpc(name, werte), text).then(() => nachher(), () => nachher()); };
+  wo.querySelectorAll('[data-duellja]').forEach(b => b.onclick = () => los(b, 'duell_antworten', { duell: +b.dataset.duellja, ja: true }, 'Angenommen. Viel Spaß im Training'));
+  wo.querySelectorAll('[data-duellnein]').forEach(b => b.onclick = () => los(b, 'duell_antworten', { duell: +b.dataset.duellnein, ja: false }, 'Abgelehnt'));
+  wo.querySelectorAll('[data-duellweg]').forEach(b => b.onclick = () => los(b, 'duell_zurueckziehen', { duell: +b.dataset.duellweg }, 'Anfrage zurückgezogen'));
+  wo.querySelectorAll('.duellk [data-duellneu], #duellLos').forEach(b => b.onclick = () => los(b, 'duell_fordern', { gegner: b.dataset.duellneu }, `${person(b.dataset.duellneu)?.vorname ?? 'Dein Gegner'} bekommt deine Anfrage`));
 }
 async function trainingsListeHtml() {
   const [{ saison, daten }, beteiligung] = await Promise.all([ladeTrainings(), trainingStatistik()]);
@@ -3054,10 +3134,13 @@ async function berichtSeite(id) {
   const ich = `${S.ich.nachname} ${S.ich.vorname}`.trim(), l = erg.slice().sort((x, y) => y.gewertet - x.gewertet || y.ges - x.ges), w = spielAusgang(b), heute = saisonVon(b.datum) === saisonVon();
   const wir = `<span class="ps"><img class="rund" src="icons/icon-192.png" alt="" width="60" height="60"><b>Nordrach<br>${MANNSCHAFTEN[b.mannschaft] ?? ''}</b></span>`, sie = `<span class="ps">${gegnerBild(b.gegner, 60) || '<i class="ohnebild"></i>'}<b>${wieder(b.gegner)}</b></span>`;
   const diff = b.holz_wir && b.holz_gegner ? b.holz_wir - b.holz_gegner : null, besteId = l.find(e => e.gewertet)?.id;
+  // Kurve aus dem Protokoll, das spielPdfKarte gerade geladen hat. Weicht das Ende vom Spielbericht ab, wurde an den Tafeln etwas falsch gelesen: dann steht es dabei
+  const kurve = spielverlauf(S.protokoll?.teams), verlauf = kurve ? ab('Spielverlauf', `<div class="polster">${verlaufHtml(kurve)}</div><p class="hinw">${verlaufText(kurve)}${diff != null && diff !== kurve.at(-1) ? ` Von den Anzeigetafeln gelesen, laut Spielbericht waren es am Ende ${diff > 0 ? '+' : ''}${diff}.` : ''}</p>`, { rechts: 'Holz nach jedem Satz' }) : '';
   zeigeFuer('schnitt', 'kasse')(`${seitenkopf('', ...zur)}
     <div class="kopfteil paarfeld"><div class="paarung">${b.heim ? wir : sie}<span class="pm"><b>${b.mp_wir == null ? '–' : `${zahl1(b.mp_wir)}:${zahl1(b.mp_gegner)}`}</b><small>${ERG_WORT[w] ?? ''}</small></span>${b.heim ? sie : wir}</div>
       <div class="pfakten"><span><b>${b.holz_wir ?? '–'}</b><small>Holz Nordrach</small></span><span><b>${b.holz_gegner ?? '–'}</b><small>Holz Gegner</small></span>${diff == null ? '' : `<span><b>${diff > 0 ? '+' : ''}${diff}</b><small>Unterschied</small></span>`}</div></div>
     ${b.hinweis ? `<p class="ab hinweisz">${symbol('info')}${esc(b.hinweis)}</p>` : ''}
+    ${verlauf}
     ${l.length ? ab('Einzelergebnisse', l.map(e => `<button type="button" class="rz ez ${e.name === ich ? 'ich' : ''}" ${zu('schnitt', { schnitt: 'liste', spieler: e.name })}><span class="t"><b>${esc(schoenerName(e.name))}</b><small>Volle ${e.volle}, Abräumen ${e.abr}, Fehlwürfe ${e.fw}${e.gewertet ? '' : ', Wechsel'}</small></span>${e.id === besteId ? symbol('stern', 'o') : ''}<b class="wert">${e.ges}</b></button>`).join(''),
       { rechts: `Spieltag ${b.spieltag}, ${tagMonat(isoTag(b.datum))}${heute ? '' : ` ${b.datum.slice(0, 4)}`}` }) : '<p class="ab leer">Zu diesem Spiel gibt es keine Einzelergebnisse.</p>'}
     ${wuerfe}`);

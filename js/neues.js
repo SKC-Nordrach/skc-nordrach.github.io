@@ -182,6 +182,8 @@ export const NEUES = [
   [177, '2026-12-26', 'Nachrichten planen, Push bei geändertem Spiel', 'Ändern sich Zeit, Ort oder Gegner eines Spiels, kann der Vorstand die Mannschaft gleich benachrichtigen. Nachrichten lassen sich bearbeiten und für später planen. Fehlende Spielberichte stehen unter „Zu erledigen“, Treffpunkte und Links ändert der Admin selbst.'],
   [178, '2026-12-27', 'Anfahrt bei Auswärtsspielen', 'Oben beim Spiel stehen Abfahrt, Ankunft, Fahrzeit und Kilometer auf einen Blick, am Spieltag mit Verkehrslage. Der Knopf „Route in Google Maps“ startet die Navigation dort, wo du gerade bist.'],
   [179, '2026-12-27', 'Eigenes Lied für die Probewürfe', 'Bist du für ein Heimspiel aufgestellt, fragt dich die Startseite nach deinem Lied aus Spotify. Es steht dann in der Aufstellung.'],
+  [180, '2026-12-27', 'Spielverlauf bei Heimspielen', 'Bei den Ergebnissen eines Heimspiels zeigt eine Kurve, wie sich Vorsprung und Rückstand nach jedem Satz entwickelt haben. Die Zahlen kommen vom Liveticker.'],
+  [181, '2026-12-27', 'Trainings-Duelle', 'Unter Training → Meine Ergebnisse kannst du jemanden herausfordern. Es zählt der erste Trainingstag, an dem ihr beide 120 Wurf spielt. Alle Mitglieder sehen die angenommenen Duelle.'],
 ];
 
 export const neuste = liste => liste.at(-1)[0];
