@@ -1,0 +1,191 @@
+"""Besondere Momente: was am Fernseher und im Stream kurz gross eingeblendet wird.
+
+Gemeldet wird erst, was einige Sekunden unveraendert dasteht: Die Tafel zaehlt den Wurf gut vier Sekunden vor den Kegeln,
+und ein verlesener Wurf soll keine falsche Einblendung ausloesen. Jeder Moment erscheint nur einmal je Spiel.
+"""
+import re
+
+RUHE = 7.0      # so lange muss ein Ergebnis unveraendert dastehen
+RUHE_WURF = 2.0
+LUECKE = .8     # Pause zwischen zwei Einblendungen
+VERFALL = 90    # wartet eine laenger, passt sie nicht mehr zum Spiel
+DAUER = {"rekord": 8, "mannschaft": 8}
+RANG = ("rekord", "mannschaft", "best", "sechshundert", "neuner", "satz")
+SPIELE = 5      # so viele Ligaspiele braucht es, bevor "Neue Bestleistung" etwas heisst (wie in der App)
+SAETZE = 8      # dasselbe fuer den besten Satz: zwei Spiele
+EIGENE = {"1": 1, "X1": 2, "X2": 3}
+
+
+def schluessel(name):
+    """'Muster, Max' und 'Muster Max' sind dieselbe Person."""
+    return " ".join(sorted(re.sub(r"[,\s]+", " ", name or "").strip().lower().split()))
+
+
+def schoen(name):
+    nach, _, vor = name.partition(",")
+    return f"{vor.strip()} {nach.strip()}".strip()
+
+
+def tausend(k):
+    return f"{k // 1000}.{k % 1000:03}" if k > 999 else str(k)
+
+
+def serie(wuerfe):
+    """So viele Neuner in Folge am Ende des laufenden Satzes; ein nicht gesehener Wurf unterbricht."""
+    n = 0
+    for k in reversed(wuerfe or ()):
+        if k != 9:
+            break
+        n += 1
+    return n
+
+
+def aus_spielen(spiele, saison):
+    """Saetze je eigenem Spieler aus den gespeicherten Heimspielen dieser Saison: {schluessel: [bester, Anzahl]}."""
+    r = {}
+    for d in spiele:
+        if (d.get("wuerfe") or d.get("tag") or "") < saison:
+            continue
+        for i, (name, saetze) in enumerate(zip(d["spieler"]["heim"], d["erg"]["heim"])):
+            ab = d.get("wechsel", {}).get(f"heim-{i}", -1) + 1   # nach einer Auswechslung nur die Saetze des Neuen
+            merke_saetze(r, name, [e["k"] for e in saetze[ab:] if e])
+    return r
+
+
+def merke_saetze(r, name, werte):
+    if werte and (s := schluessel(name)):
+        alt = r.get(s, [0, 0])
+        r[s] = [max(alt[0], *werte), alt[1] + len(werte)]
+
+
+class Momente:
+    def __init__(self):
+        self.warten, self.laeuft, self._seit, self._nr = [], None, {}, 0
+
+    def leere(self):
+        self.warten, self.laeuft, self._seit = [], None, {}
+
+    # --- erkennen ---
+    def _steht(self, marke, wert, zeit, ruhe):
+        """True, sobald dieser Wert lange genug unveraendert ist."""
+        alt = self._seit.get(marke)
+        if not alt or alt[0] != wert:
+            self._seit[marke] = alt = wert, zeit
+        return zeit - alt[1] >= ruhe
+
+    def sieh(self, zeit, tabelle, ende, gezeigt, werte):
+        """tabelle: Spiel.auswertung() mit den Wuerfen des laufenden Satzes, gezeigt: Liste der schon gemeldeten Marken im
+        Spielstand, werte: {"spieler", "saetze", "mannschaft", "nr", "rekord"} (siehe Ticker._bestwerte)."""
+        for team in ("heim", "gast"):
+            for i, z in enumerate(tabelle[team]["zeilen"]):
+                if not z["begonnen"]:
+                    continue
+                wer = f"{team}-{i}"
+                name = schoen(z["name"]) or f"{'Heim' if team == 'heim' else 'Gast'} {i + 1}"
+                self._neuner(zeit, wer, name, z, gezeigt)
+                self._saetze(zeit, wer, name, z, gezeigt, werte, team)
+                self._gesamt(zeit, wer, name, z, gezeigt, werte, team)
+        if ende:
+            self._mannschaft(zeit, tabelle, gezeigt, werte)
+
+    def _neuner(self, zeit, wer, name, z, gezeigt):
+        n = serie(z.get("wuerfe"))
+        satz = next((s for s, x in enumerate(z["saetze"]) if x["art"] == "live"), None)
+        if n < 3 or satz is None:
+            return
+        ab = len(z["wuerfe"]) - n   # Beginn der Serie
+        if self._steht(f"{wer}-n", (satz, ab, n), zeit, RUHE_WURF):
+            self._neu(zeit, f"{wer}-{satz}-n{ab}-{n}", gezeigt, "neuner", str(n), "Neuner in Folge", name)
+
+    @staticmethod
+    def _fertig(x):
+        """Der Satz ist gespielt: 30 Wurf oder schon der naechste begonnen."""
+        return x["k"] is not None and (x["art"] != "live" or x["w"] == 30)
+
+    def _saetze(self, zeit, wer, name, z, gezeigt, werte, team):
+        w = z.get("wechsel")
+        for s, x in enumerate(z["saetze"]):
+            if w is not None and s <= w:
+                continue   # Auswechslung: diese Saetze gehoeren nicht oder nicht ganz dem Eingewechselten
+            if x["hand"] or not self._fertig(x) or not self._steht(f"{wer}-{s}", x["k"], zeit, RUHE):
+                continue
+            marke = f"{wer}-s{s}"
+            if marke in gezeigt:
+                continue
+            self._rekord(zeit, f"{wer}-rs{s}", gezeigt, werte, "satz", x["k"], "Bahnrekord 30 Wurf", name)
+            alt, anzahl = werte["saetze"].get(schluessel(z["name"]), (0, 0)) if team == "heim" else (0, 0)
+            vorher = max([alt] + [y["k"] for y in z["saetze"][0 if w is None else w + 1:s] if y["k"] is not None])
+            if anzahl >= SAETZE and x["k"] > vorher:
+                self._neu(zeit, marke, gezeigt, "satz", str(x["k"]), "Bester Satz der Saison", f"{name}, bisher {vorher} Kegel")
+            else:
+                gezeigt.append(marke)   # entschieden: spaetere Berichtigungen loesen nichts mehr aus
+
+    def _gesamt(self, zeit, wer, name, z, gezeigt, werte, team):
+        marke = f"{wer}-g"
+        # Auswechslung: Das Gesamtergebnis ist keine persoenliche Leistung, auch nicht fuer 600 und Bahnrekord
+        if z.get("wechsel") is not None or marke in gezeigt or not all(map(self._fertig, z["saetze"])) or not self._steht(marke, z["k"], zeit, RUHE):
+            return
+        gross = self._rekord(zeit, f"{wer}-rg", gezeigt, werte, "einzel", z["k"], "Bahnrekord", name)
+        alt, spiele = werte["spieler"].get(schluessel(z["name"]), (0, 0)) if team == "heim" else (0, 0)
+        if spiele >= SPIELE and z["k"] > alt:
+            self._neu(zeit, marke, gezeigt, "best", str(z["k"]), "Neue Bestleistung", f"{name}, bisher {alt} Kegel")
+        elif z["k"] >= 600 and not gross:
+            self._neu(zeit, marke, gezeigt, "sechshundert", str(z["k"]), "600 Kegel geschafft", name)
+        else:
+            gezeigt.append(marke)
+
+    def _mannschaft(self, zeit, tabelle, gezeigt, werte):
+        for team in ("heim", "gast"):
+            t, marke = tabelle[team], f"{team}-m"
+            zeilen = [z for z in t["zeilen"] if z["begonnen"]]
+            # Fehlt irgendwo ein Satz, ist die Summe nicht das Ergebnis
+            if marke in gezeigt or len(zeilen) not in (4, 6) or any(x["k"] is None for z in zeilen for x in z["saetze"]) \
+                    or not self._steht(marke, t["k"], zeit, RUHE):
+                continue
+            self._rekord(zeit, f"{team}-rm", gezeigt, werte, f"mannschaft{len(zeilen)}", t["k"], "Bahnrekord", t["name"])
+            alt = werte["mannschaft"].get(f"{werte['nr']}-{len(zeilen)}") if team == "heim" and werte["nr"] else None
+            if alt and t["k"] > alt:
+                self._neu(zeit, marke, gezeigt, "mannschaft", tausend(t["k"]), "Mannschaftsbestleistung", f"Mannschaft {werte['nr']}", f"bisher {tausend(alt)} Kegel")
+            else:
+                gezeigt.append(marke)
+
+    def _rekord(self, zeit, marke, gezeigt, werte, art, k, titel, name):
+        r = (werte.get("rekord") or {}).get(art)
+        if not r or k <= r["kegel"]:
+            return False
+        bisher = ", ".join(str(x) for x in (tausend(r["kegel"]), r.get("wer")) if x)
+        self._neu(zeit, marke, gezeigt, "rekord", tausend(k), titel, name, f"bisher {bisher}")
+        r["kegel"], r["wer"] = k, name   # gleich danach gilt der neue
+        return True
+
+    # --- zeigen ---
+    def _neu(self, zeit, marke, gezeigt, art, zahl, titel, text, unten=""):
+        if marke in gezeigt:
+            return
+        gezeigt.append(marke)
+        self.warten = [m for m in self.warten if not (art == "neuner" and m["art"] == art and m["text"] == text)]   # nur die laengste Serie
+        self._nr += 1
+        self.warten.append({"id": f"{int(zeit)}-{self._nr}", "art": art, "zahl": zahl, "titel": titel, "text": text, "unten": unten,
+                            "gross": art in DAUER, "eigen": marke.startswith(("heim", "probe")), "dauer": DAUER.get(art, 6), "ab": zeit})
+        self.warten.sort(key=lambda m: (RANG.index(m["art"]), m["ab"]))
+
+    def probe(self, zeit, art):
+        """Zum Ausprobieren beim Einrichten, mit erfundenen Werten."""
+        b = {"neuner": ("3", "Neuner in Folge", "Max Muster"), "satz": ("152", "Bester Satz der Saison", "Max Muster, bisher 149 Kegel"),
+             "best": ("602", "Neue Bestleistung", "Max Muster, bisher 588 Kegel"), "sechshundert": ("612", "600 Kegel geschafft", "Max Muster"),
+             "mannschaft": ("3.412", "Mannschaftsbestleistung", "Mannschaft 1", "bisher 3.335 Kegel"),
+             "rekord": ("634", "Bahnrekord", "Max Muster", "bisher 632, Karl Beispiel, 2019")}[art]
+        self._neu(zeit, f"probe{zeit}", [], art, *b)
+
+    def jetzt(self, zeit):
+        """Die laufende Einblendung mit ihrem Alter in Sekunden oder None."""
+        m = self.laeuft
+        if m and zeit - m["start"] >= m["dauer"] + LUECKE:
+            m = self.laeuft = None
+        if not m:
+            self.warten = [w for w in self.warten if zeit - w["ab"] < VERFALL]
+            if self.warten:
+                m = self.laeuft = {**self.warten.pop(0), "start": zeit}
+        if not m or zeit - m["start"] >= m["dauer"]:
+            return None
+        return {k: v for k, v in m.items() if k not in ("ab", "start")} | {"alter": round(zeit - m["start"], 2)}

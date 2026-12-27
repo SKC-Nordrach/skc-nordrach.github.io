@@ -7,6 +7,7 @@
 p{margin:6px 0}p:empty{display:none}h2{font-size:20px;line-height:1.25;margin:0 0 5px}
 .kopf{background:var(--navy);color:#fff}.innen{max-width:1560px;margin:0 auto;padding:0 24px}.kz{display:flex;align-items:center;gap:12px;height:58px}.kz>img{width:38px;height:38px;border-radius:50%;background:#fff}.kz>span{font:400 23px/1 var(--titel);text-transform:uppercase;letter-spacing:.3px}
 nav{display:flex;gap:28px;margin-left:34px;height:100%}.tab{height:100%;min-height:0;padding:4px 0 0;border:0;border-bottom:4px solid transparent;border-radius:0;background:none;color:var(--aufnavy);font-size:17px;font-weight:500}.tab[aria-current=page]{color:#fff;font-weight:700;border-color:#fff}
+#mul .z{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--linie)}#mul .z>span{min-width:0;font-weight:600;line-height:1.3}#mul .z b,#mul small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mul .z b{display:block;font-weight:600}#mul small{display:block;font-size:15px;font-weight:500;color:var(--grau)}#mul .z:first-child{border:0;padding-top:2px}
 /* Spielstand wie auf der Spielseite der App */
 #held{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:32px;padding:7px 0 11px;border-top:1px solid var(--navylinie)}
 .hs{display:flex;align-items:center;gap:16px;min-width:0;font-size:22px;font-weight:700;line-height:1.25}.hs.r{flex-direction:row-reverse;text-align:right}.hs img{width:76px;height:76px;flex:none;border-radius:50%;background:#fff;object-fit:contain}
@@ -42,6 +43,7 @@ details.karte{padding:0 20px}details.karte>summary{display:flex;align-items:cent
 .ewk{display:flex;justify-content:space-between;align-items:center;gap:12px}.ewk h2{margin:0}.ewz{display:grid;grid-template-columns:170px minmax(0,1fr);gap:10px;align-items:center;margin-top:6px}.ewz>b{overflow-wrap:anywhere;line-height:1.2}.ewz .satz{margin:0}.ewz .satz b:first-child{font-size:15px;font-weight:600;color:var(--grau)}
 .satz span.w{display:grid;place-items:center}.w.o{background:none;border:1px solid var(--linie)}
 @media(min-width:1000px){#ewl>.satz{margin-top:4px}#ewl>.satz .w{height:24px}#ewl>.satz b{line-height:24px}details.karte>summary{min-height:46px}}
+#xlk{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px 16px;align-items:start;margin:10px 0}#xlk :is(input,select){width:100%}.uhr{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:6px;margin-top:3px}.uhr input{margin:0;text-align:center;font-size:18px}.uhr button{padding:0}.uhrk{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.uhrk button{min-height:40px;padding:6px 11px;font-size:15px}.xlz{display:grid;grid-template-columns:200px repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;padding:10px 0;border-top:1px solid var(--linie)}.xlz :is(input,select){width:100%}.xlz .breit{grid-column:1/-2}.xlz button{grid-column:-2/-1}#xlz:not(:empty){margin-top:8px}.xlo{flex-wrap:nowrap;align-items:center;margin:14px 0}#xlh{margin:6px 0;padding-left:22px}#xlh:empty{display:none}#xll a{color:var(--knopf);font-weight:700}
 #gross{position:relative;margin-top:10px;user-select:none;touch-action:none}#gross img{width:100%;display:block}#gross i{position:absolute;border:3px solid #ffd54a;pointer-events:none}
 code{background:var(--stumm);padding:3px 7px;border-radius:5px;user-select:all}
 [hidden]{display:none!important}
@@ -87,6 +89,16 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
   <div class="lauter"><details class="karte" id="sp"><summary>Spielbericht und Wurfliste als PDF</summary>
    <p id="spm" class="leise" role="status"></p>
    <div class="reihe" id="spr"><label>Spiel<select id="spw"></select></label><button type="button" id="spb">Spielbericht</button><label>Wurfliste von<select id="spx"></select></label><button type="button" id="spl">Wurfliste</button></div></details>
+  <details class="karte" id="xl"><summary>Spielbericht für kegel-sport.info (Excel)</summary>
+   <p id="xlm" role="status"></p><ul id="xlh"></ul>
+   <div class="reihe" id="xlr"><label>Spiel<select id="xlw"></select></label><button type="button" class="jetzt" id="xln">Excel selbst erstellen</button><button type="button" id="xlb">Excel vom Verband auswählen</button></div>
+   <input type="file" id="xld" accept=".xlsx" hidden>
+   <form id="xlf" hidden><div id="xlk"></div>
+    <b>Besonderheiten</b><div id="xlz"></div><p><button type="button" id="xlplus">Besonderheit hinzufügen</button></p>
+    <label class="reihe xlo" id="xlso" hidden><input type="checkbox" id="xlsok"><span>Schiedsrichter war für Heim und Gast in Ordnung.</span></label>
+    <label class="reihe xlo"><input type="checkbox" id="xlok"><span id="xlot"></span></label>
+    <div class="reihe"><button class="jetzt">Excel speichern</button><button type="button" id="xlweg">Abbrechen</button></div></form>
+   <p id="xll" hidden><a href="https://kegel-sport.info" target="_blank" rel="noopener">kegel-sport.info zum Hochladen öffnen</a></p></details>
   <details class="karte" id="hb"><summary>Bahnen: Satz oder Spieler ändern</summary><img class="tafeln" alt="Die vier Anzeigetafeln aus dem Kamerabild" hidden><div class="bahnen" id="bahnen"></div></details>
   <details class="karte" id="vg"><summary>Vergleich mit eurer Tabelle</summary><div id="vtext"></div><p><button type="button" id="vjetzt">Jetzt vergleichen</button></p></details>
   <details class="karte" id="nh"><summary>Von Hand eingreifen (nur im Notfall)</summary>
@@ -95,6 +107,7 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
  </div>
  <div class="stapel rechts">
   <section id="tun" role="status"><div class="leise" id="tunk"></div><p class="lage" id="lauf"></p><p id="tunt"></p><div class="reihe" id="tunb"></div></section>
+  <section id="mu" hidden><h2 id="mut"></h2><div id="mul"></div></section>
   <section id="up" hidden><h2>Update verfügbar</h2><p id="upf"></p><p id="upn" class="leise"></p><div class="reihe" style="margin-top:10px"><button type="button" class="jetzt" data-update>Jetzt aktualisieren</button></div><p class="leise" id="uph"></p></section>
   <section><h2>Status</h2><ul class="stat"><li id="s-kam"></li><li id="s-app"></li><li id="s-tv"></li><li id="s-vgl"></li></ul>
    <label style="margin-top:10px" id="appl">Spiel in der App<select id="appsp"></select></label></section>
@@ -135,10 +148,16 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
    <form id="appf" class="reihe"><label>Code<input id="code" autocomplete="off" size="24" placeholder="XXXX-XXXX-XXXX-XXXX" required></label><button>Verbinden</button><button type="button" id="appweg">Trennen</button></form>
    <p id="appm" role="status"></p></section>
   <section><h2>Fernseher</h2><p><button type="button" id="tv">TV-Ansicht öffnen</button></p><p id="tvm" role="status">Öffnet auf dem oberen Bildschirm im Vollbild. Schließen mit Alt und F4.</p></section>
+  <section><h2>Besondere Momente</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="man"><span>Am Fernseher und im Stream einblenden</span></label>
+   <p>3 Neuner in Folge, bester Satz, neue Bestleistung, 600 Kegel und Mannschaftsbestleistung. Es zählen nur Ligaspiele.</p><p id="mwert" class="leise"></p><div id="mwe"></div>
+   <div class="reihe"><label>Ausprobieren<select id="mart"><option value="neuner">3 Neuner in Folge</option><option value="satz">Bester Satz</option><option value="best">Neue Bestleistung</option><option value="sechshundert">600 Kegel</option><option value="mannschaft">Mannschaftsbestleistung</option><option value="rekord">Bahnrekord</option></select></label><button type="button" id="mprobe">Einmal zeigen</button></div>
+   <details style="margin-top:12px"><summary>Beste Mannschaftsergebnisse</summary><p>Nur eintragen, wenn es früher schon ein höheres Ergebnis gab. Sonst gilt das beste aus der App.</p><div class="reihe" id="mman"></div></details>
+   <details style="margin-top:12px"><summary>Bahnrekorde</summary><label class="reihe" style="align-items:center"><input type="checkbox" id="mrek"><span>Bahnrekorde einblenden</span></label><p>Gilt auch für Gäste. Leere Zeilen werden nicht geprüft.</p><div id="mrl"></div></details>
+   <p><button type="button" id="mok">Werte speichern</button> <span id="mokm" role="status"></span></p></section>
   <section><h2>Update</h2><p id="uei"></p><p id="uen" class="gut"></p><p id="ueh" class="leise"></p><p id="uet" class="schlecht" role="status"></p>
    <div class="reihe"><button type="button" class="jetzt" id="uej" data-update>Jetzt aktualisieren</button><button type="button" id="uez">Vorige Fassung zurückholen</button></div></section>
   <section><h2>Start</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="astart"><span>Zusammen mit dem PC starten</span></label></section>
-  <section><h2>OBS</h2><p>Zwei Quellen vom Typ „Browser“ hinzufügen, jeweils Breite 960 und Höhe 720:<br>Heim <code id="obs1"></code><br>Gast <code id="obs2"></code></p><p>Bahnanzeigen über den echten Tafeln: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, über dem ganzen Kamerabild:<br>Bahnen <code id="obs3"></code></p>
+  <section><h2>OBS</h2><p>Zwei Quellen vom Typ „Browser“ hinzufügen, jeweils Breite 960 und Höhe 720:<br>Heim <code id="obs1"></code><br>Gast <code id="obs2"></code></p><p>Bahnanzeigen über den echten Tafeln: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, über dem ganzen Kamerabild:<br>Bahnen <code id="obs3"></code></p><p>Besondere Momente: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, ganz oben über allen anderen:<br>Momente <code id="obs4"></code></p>
    <p>Danach an der Ecke auf die gewünschte Größe ziehen und in die Bildecke schieben.</p></section>
  </div>
 </div>
@@ -219,6 +238,20 @@ $('nxweg').onclick=e=>sicher(e.target,'Nochmal klicken',async()=>{await tu('verw
 $('appsp2').onchange=e=>tu('app',{naechstes:true,spiel:+e.target.value||null});
 async function oeffneTv(){const r=await tu('tv');if(r&&!r.vollbild)$('tvm').textContent='Das Fenster auf den oberen Bildschirm ziehen und F11 drücken.'}
 $('tv').onclick=oeffneTv;
+// Besondere Momente
+const REK=[['einzel','Einzel, 120 Wurf'],['satz','Satz, 30 Wurf'],['mannschaft6','Mannschaft mit 6'],['mannschaft4','Mannschaft mit 4']];
+$('mman').innerHTML=[1,2,3].map(n=>`<label>Mannschaft ${n}<input id="mm-${n}" inputmode="numeric" size="8"></label>`).join('');
+$('mrl').innerHTML=REK.map(([k,n])=>`<div class="reihe" style="margin-top:8px"><label>${n}<input id="mr-${k}" inputmode="numeric" size="8" placeholder="Kegel"></label><label>Name, Verein, Jahr<input id="mw-${k}" size="26" maxlength="60"></label></div>`).join('');
+$('man').onchange=e=>tu('momente',{momente:e.target.checked});$('mrek').onchange=e=>tu('momente',{rekord_an:e.target.checked});$('mprobe').onclick=()=>tu('momente',{probe:$('mart').value});
+let mVoll=false;
+$('mwe').onclick=e=>{const w=e.target.dataset.w;if(w){const[t,i]=w.split('-');tu('momente',{kein_wechsel:[t,+i]})}};
+$('mok').onclick=async()=>{const m={},r={};for(const n of[1,2,3])m[n]=$('mm-'+n).value;for(const[k]of REK)r[k]={kegel:$('mr-'+k).value,wer:$('mw-'+k).value};if(await tu('momente',{mannschaft:m,rekorde:r})){text('mokm','Gespeichert.');setTimeout(()=>text('mokm',''),4000)}};
+function momente(){const M=S.momente;
+  html($('mwe'),T.flatMap(t=>S.tabelle[t].zeilen.map((z,i)=>z.wechsel==null?'':`<p>${E(z.name)} wurde eingewechselt. Das Gesamtergebnis zählt nicht als persönliche Bestleistung. <button type="button" data-w="${t}-${i}">Kein Wechsel, nur der Name war falsch</button></p>`)).join(''));
+$('man').checked=M.an;$('mrek').checked=M.rekord_an;
+  text('mwert',M.spieler?`Aus der App: Bestleistungen (${M.spieler} Spieler) und beste Sätze (${M.saetze} Spieler).`:'Bestleistungen sind noch nicht da. Sie kommen, sobald die Vereins-App verbunden ist.');
+  for(const n of[1,2,3])$('mm-'+n).placeholder=M.app[n+(n==3?'-4':'-6')]??'';
+  if(!mVoll){mVoll=true;for(const n of[1,2,3])$('mm-'+n).value=M.hand[n]??'';for(const[k]of REK){$('mr-'+k).value=M.rekorde[k]?.kegel??'';$('mw-'+k).value=M.rekorde[k]?.wer??''}}}
 // Was jetzt zu tun ist: genau ein Schritt, sonst laeuft alles von selbst
 function jetzt(){
   const n='Durchgang '+(S.durchgang+1),satz=S.bahnen.map(b=>b.satz).filter(x=>x<4),lesen=()=>{aufstellen(S.begonnen);lies()},hand=()=>aufstellen(S.begonnen);
@@ -245,13 +278,64 @@ const pdfFehler=e=>fehler('Das PDF konnte nicht erstellt werden. '+e.message);
 async function druck(b,wurf){b.disabled=true;try{const wer=wurf?$('spx').value:'';await spielWaehlen();await pdfjs.spielPdf(spiel,wer)}catch(e){pdfFehler(e)}b.disabled=false}
 $('spw').onchange=()=>spielWaehlen().catch(pdfFehler);$('spb').onclick=e=>druck(e.target,false);$('spl').onclick=e=>druck(e.target,true);
 $('sp').ontoggle=()=>{if($('sp').open)spieleLesen().catch(pdfFehler)};
+// Excel-Spielbericht von kegel-sport.info: auswaehlen, Fehlendes ergaenzen, fuellen (excelbericht.py)
+let excel=null;
+const xlSage=(t,art='',h=[])=>{$('xlm').className=art;$('xlm').textContent=t;$('xlh').innerHTML=h.map(x=>`<li>${E(x)}</li>`).join('')};
+function xlNeu(){excel=null;$('xlf').hidden=$('xll').hidden=true;$('xlr').hidden=!$('xlw').options.length;xlSage($('xlw').options.length?'Selbst erstellen: Das Programm nimmt die leere Vorlage und trägt Spielnummer, Aufstellung, Passnummern und Ergebnisse ein. Oder die Excel auswählen, die kegel-sport.info beim Spiel erzeugt.':'Sobald ein Spiel gespielt ist, lässt sich hier die Excel erstellen.')}
+async function xlRuf(d){const r=await fetch('/api/excel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({spiel:excel.spiel,datei:excel.datei,...d})}),j=await r.json();if(!r.ok)throw new Error(j.fehler);return j}
+$('xl').ontoggle=async()=>{if(!$('xl').open||excel)return;const l=await(await fetch('/api/spiele')).json();html($('xlw'),l.map(s=>`<option value="${E(s.id)}">${s.id=='jetzt'?'Jetziges Spiel':E(s.tag.split('-').reverse().join('.'))}, ${E(s.gast)}</option>`).join(''));xlNeu()};
+// Besonderheiten: je Zeile eine, die Felder haengen von der Art ab
+let xlTeams=null;const XLART={wechsel:'Auswechslung',frueher:'Spieler geht früher',verletzung:'Verletzung',verwarnung:'Verwarnung',sonstiges:'Sonstiges',protest:'Protest',bahn:'Bahn oder Kugeln nicht in Ordnung',pass:'Pass nicht in Ordnung',anlage:'Anlage'};
+const xlSchiri=()=>{const f=$('xlk').querySelector('[name=schiedsrichter]');$('xlso').hidden=!!f&&!f.value.trim();$('xlot').textContent=($('xlz').children.length?'Sonst':'Es')+' war alles in Ordnung: Bahnen, Kugeln, Pässe, kein Protest, keine Verletzung, keine Verwarnung, nichts Sonstiges, keine Anlagen.'};
+// Namen zum Auswaehlen: Gruppen [Ueberschrift, Namen], zuletzt die freie Eingabe
+const xlOpt=(gruppen,wert)=>gruppen.filter(g=>g[1].length).map(([g,l])=>`<optgroup label="${E(g)}">${l.map(n=>`<option value="${E(n)}"${n==wert?' selected':''}>${E(n)}</option>`).join('')}</optgroup>`).join('');
+const xlClub=(t,ohne)=>xlTeams.club[t].filter(n=>!ohne.includes(n));
+function xlName(x){const t=x.name=='mf_gast'?'gast':'heim',auf=xlTeams.spieler[t].filter(Boolean),ers=xlTeams.ersatz[t],schiri=x.name=='schiedsrichter',
+  g=schiri?[['Schon einmal eingetragen',xlTeams.schiedsrichter]]:[['Aufstellung',auf],['Ersatz',ers],['Weitere aus dem Club',xlClub(t,[...auf,...ers])]],da=g.some(y=>y[1].includes(x.wert)),frei=x.wert&&!da;
+  return`<label>${E(x.wort)}<select data-n="${x.name}"><option value="">${schiri?'Kein Schiedsrichter':'Bitte wählen'}</option>${xlOpt(g,x.wert)}<option value="*"${frei?' selected':''}>Von Hand eingeben</option></select><input name="${x.name}" value="${E(x.wert)}" aria-label="${E(x.wort)}" placeholder="${schiri?'Nummer und Name':'Name, Vorname'}" autocomplete="off"${frei?'':' hidden'}></label>`}
+const xlUhr=x=>`<div><label for="xl-${x.name}">${E(x.wort)}</label><div class="uhr"><button type="button" data-m="-5" aria-label="${E(x.wort)} 5 Minuten früher">−5</button><input id="xl-${x.name}" name="${x.name}" type="time" value="${E(x.wert)}"><button type="button" data-m="5" aria-label="${E(x.wort)} 5 Minuten später">+5</button></div><div class="uhrk">${xlTeams.zeiten[x.name].map(([n,z])=>`<button type="button" data-z="${z}">${n} ${z}</button>`).join('')}<button type="button" data-z="">Jetzt</button></div></div>`;
+$('xlk').onclick=e=>{const b=e.target.closest('button');if(!b)return;const f=b.closest('div:has(.uhr)').querySelector('input'),zwei=n=>String(n).padStart(2,'0'),j=new Date(),jetzt=zwei(j.getHours())+':'+zwei(j.getMinutes());
+  if(b.dataset.m){const[h,m]=(f.value||jetzt).split(':'),n=f.value?(+h*60+ +m+ +b.dataset.m+1440)%1440:+h*60+ +m;f.value=zwei(Math.floor(n/60))+':'+zwei(n%60)}else f.value=b.dataset.z||jetzt};
+$('xlk').onchange=e=>{const n=e.target.dataset.n;if(!n)return;const f=$('xlk').querySelector(`input[name=${n}]`),frei=e.target.value=='*';f.hidden=!frei;f.value=frei?'':e.target.value;if(frei)f.focus();xlSchiri()};
+$('xlk').oninput=xlSchiri;
+function xlZeile(z,art,alt={}){z.dataset.art=art;const w=art=='wechsel',mit=!['protest','bahn','anlage'].includes(art),wahl=(f,o,n)=>`<label>${n}<select data-f="${f}">${o.map(([v,t])=>`<option value="${E(v)}"${v==alt[f]?' selected':''}>${E(t)}</option>`).join('')}</select></label>`,feld=(f,n,x='')=>`<label${f=='text'?' class="breit"':''}>${n}<input data-f="${f}" value="${E(alt[f])}" autocomplete="off" ${x}></label>`,
+  wer=T.flatMap(t=>xlTeams.spieler[t].map((n,i)=>[t+'-'+i,`${t=='heim'?'Heim':'Gast'} ${i+1}: ${n}`]).filter((x,i)=>xlTeams.spieler[t][i])),t=alt.wer?.startsWith('gast-')?'gast':'heim',ers=xlTeams.ersatz[t],club=xlClub(t,[...xlTeams.spieler[t],...ers]),name=ers.includes(alt.name)||club.includes(alt.name)||alt.name=='*'?alt.name:ers[0]||(club.length?'':'*'),neu=w&&name=='*';
+  z.innerHTML=wahl('art',Object.entries(XLART),'Was').replace('data-f="art"','data-a').replace(`value="${art}"`,`value="${art}" selected`)+(mit?wahl('wer',w?wer:[...(art=='frueher'?[]:[['','Niemand bestimmtes']]),...wer,...T.flatMap(t=>xlTeams.ersatz[t].map(n=>['n'+n+(t=='heim'?' (Heim)':' (Gast)'),`${t=='heim'?'Heim':'Gast'} Ersatz: ${n}`])),['*','Von Hand eingeben']],w?'Wer geht raus':'Wer')+(!w&&alt.wer=='*'?feld('wername','Name, Vorname'):''):'')+(w||art=='frueher'?feld('wurf',w?'Ab Wurf':'Nach Wurf (freiwillig)','inputmode="numeric" maxlength="3"'):'')+(w?`<label>Wer kommt rein<select data-f="name">${name?'':'<option value="">Bitte wählen</option>'}${xlOpt([['Ersatz',ers],['Weitere aus dem Club',club]],name)}<option value="*"${neu?' selected':''}>Von Hand eingeben</option></select></label>`:'')+(neu?feld('neu','Name, Vorname'):'')+(w&&name&&!ers.includes(name)?`<label>Passnummer<input data-f="pass" value="${E(xlTeams.paesse[t][name]??(name==alt.name?alt.pass:''))}" autocomplete="off" inputmode="numeric"></label>`:'')+feld('text',w||art=='frueher'?'Bemerkung (freiwillig)':'Bemerkung')+'<button type="button">Entfernen</button>'}
+$('xlplus').onclick=()=>{const z=document.createElement('div');z.className='xlz';$('xlz').append(z);xlZeile(z,'wechsel');xlSchiri()};
+$('xlz').onclick=e=>{if(e.target.tagName=='BUTTON'){e.target.closest('.xlz').remove();xlSchiri()}};
+$('xlz').onchange=e=>{if(e.target.tagName!='SELECT')return;const z=e.target.closest('.xlz'),alt={};z.querySelectorAll('[data-f]').forEach(f=>alt[f.dataset.f]=f.value);if(e.target.dataset.f=='wer')delete alt.name;xlZeile(z,z.querySelector('[data-a]').value,alt)};
+$('xlb').onclick=()=>$('xld').click();$('xlweg').onclick=xlNeu;
+async function xlStart(name,datei){excel={spiel:$('xlw').value,name,datei};const j=await xlRuf({}),typ={zahl:'text" inputmode="numeric',datum:'date',zeit:'time',text:'text'};
+    if(!datei&&j.nr)excel.name=`Spielbericht_${j.nr}.xlsx`;
+    xlTeams=j;$('xlk').innerHTML=j.felder.map(x=>x.name in j.zeiten?xlUhr(x):/^mf_|^schieds/.test(x.name)?xlName(x):`<label>${E(x.wort)}<input name="${x.name}" type="${typ[x.art]}" value="${E(x.wert)}" autocomplete="off"></label>`).join('')+j.ohne_pass.map(x=>`<label>Passnummer ${E(x.name)} (${x.team=='heim'?'Heim':'Gast'})<input name="pass-${x.team}-${x.i}" inputmode="numeric" autocomplete="off"></label>`).join('');
+    $('xlz').innerHTML='';$('xlok').checked=$('xlsok').checked=false;xlSchiri();$('xlr').hidden=true;$('xlf').hidden=false;
+    xlSage((datei?j.da.length?'Steht schon in der Excel: '+j.da.join(', ')+'. ':'':j.plan?'Spielnummer, Liga und Halle sind aus dem Spielplan eingetragen. ':'Dieses Spiel steht nicht im Spielplan. Spielnummer, Spieltag und Liga bitte selbst eintragen. ')+(j.ohne_pass.length?'Einige Passnummern stehen nicht in der Liste. ':'')+j.warnung+'Bitte prüfen und ergänzen.',j.warnung?'schlecht':'')}
+$('xln').onclick=async()=>{xlNeu();try{await xlStart('Spielbericht.xlsx',null)}catch(e){excel=null;xlSage(e.message,'schlecht')}};
+$('xld').onchange=async()=>{const f=$('xld').files[0];if(!f)return;xlNeu();xlSage('Liest …');
+  try{const u=await new Promise((ja,nein)=>{const r=new FileReader();r.onload=()=>ja(r.result);r.onerror=()=>nein(new Error('Die Datei ließ sich nicht lesen. Ist sie noch in Excel offen?'));r.readAsDataURL(f)});
+    await xlStart(f.name,u.slice(u.indexOf(',')+1))
+  }catch(e){excel=null;xlSage(e.message,'schlecht')}$('xld').value=''};
+$('xlf').onsubmit=async e=>{e.preventDefault();const b=$('xlf').querySelector('.jetzt');b.disabled=true;
+  try{const j=await xlRuf({kopf:Object.fromEntries(new FormData($('xlf'))),in_ordnung:$('xlok').checked,schiri_ok:$('xlsok').checked,besonderes:[...$('xlz').children].map(z=>{const o={art:z.dataset.art};z.querySelectorAll('[data-f]').forEach(f=>o[f.dataset.f]=f.value);if(/^(heim|gast)-\d$/.test(o.wer))[o.team,o.spieler]=o.wer.split('-');else if(o.wer?.[0]=='n')o.wername=o.wer.slice(1);if(o.name=='*')o.name=o.neu;return o})}),a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(j.datei),c=>c.charCodeAt(0))],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=excel.datei?excel.name.replace(/\.xlsx$/i,'')+' fertig.xlsx':excel.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    xlNeu();$('xll').hidden=false;xlSage(`${j.saetze} Sätze eingetragen, die Excel liegt im Ordner „Downloads“. `+(j.hinweise.length?'Bitte noch ergänzen:':'In Excel öffnen, prüfen, speichern und drucken. Nach dem Unterschreiben hochladen.'),j.hinweise.length?'schlecht':'gut',j.hinweise)
+  }catch(x){xlSage(x.message,'schlecht')}b.disabled=false};
 const alsPdf=['Spiel als PDF',()=>{$('sp').open=true;$('sp').scrollIntoView({block:'center'})}];
 let knoepfe=[];$('tunb').onclick=e=>{const b=e.target.closest('button');if(b)knoepfe[+b.dataset.k][1]()};
 function zeichne(){
   const[k,l,t,...b]=jetzt();knoepfe=b;text('tunk',k);text('lauf',l);text('tunt',t);html($('tunb'),b.map(([n],i)=>`<button type="button" data-k="${i}"${i?'':' class="jetzt"'}>${n}</button>`).join(''));
-  held();einzeln();$('tabelle').hidden=offen;$('aufb').hidden=!offen;
+  held();einzeln();musik();$('tabelle').hidden=offen;$('aufb').hidden=!offen;
   $('nxjetzt').hidden=S.ende&&!offen;
 }
+// Lieder aus der App: bei den Probewuerfen und davor zum Abspielen, waehrend des Durchgangs nur als Vorschau, damit niemand aus Versehen klickt
+function musik(){
+  const l=S.lieder??[],z=S.tabelle.heim.zeilen,wer=i=>teileName(z[i].name)||`Platz ${i+1}`,dg=S.durchgang+(!S.probe&&(S.laeuft||z[S.durchgang*2].begonnen||z[S.durchgang*2+1].begonnen)?1:0);
+  $('mu').hidden=offen||S.ende||dg>2||!l.some((x,i)=>x&&i>=dg*2&&i<dg*2+2);if($('mu').hidden)return;
+  const zwei=[dg*2,dg*2+1];text('mut',`Musik ${S.probe?'jetzt':S.laeuft?'danach':'gleich'}: Durchgang ${dg+1}`);
+  html($('mul'),zwei.map(i=>`<div class="z"><span><b title="${l[i]?E(l[i].t):''}">${l[i]?E(l[i].t):'Kein Lied gewählt'}</b><small>${E(wer(i))}</small></span>${l[i]&&!S.laeuft?`<button type="button" class="${S.probe?'jetzt':''}" data-lied="${l[i].id}">Abspielen</button>`:''}</div>`).join(''));
+}
+const teileName=n=>{const[a,...r]=n.split(',');return(r.join(',').trim()+' '+a.trim()).trim()};
+$('mul').onclick=e=>{const b=e.target.closest('[data-lied]');if(b)tu('lied',{id:b.dataset.lied})};
 // Einzelne Wuerfe der eigenen Spieler: laufender Satz oder alle Saetze eines Spielers
 let ewDaten=null,ewZeit=0;
 const ewSatz=(satz,l,raus,summe)=>`<div class="satz"><b>Satz ${satz+1}</b>${Array.from({length:30},(_,n)=>{const k=l[n];return n<l.length?`<span class="w ${k===9?'n':k===0?'f':raus.includes(n+1)?'r':''}">${k??'–'}</span>`:'<span class="w o"></span>'}).join('')}<b>${summe??''}</b></div>`;
@@ -311,7 +395,7 @@ async function hole(){
   const lang=unlesbar&&Date.now()-unlesbar>10000;$('wbahn').hidden=!(gut&&(lang||su.length));
   text($('wbahn').firstElementChild,(su.length?`Bahn ${su.join(', ')}: Die Gesamtzahl passt nicht. Bitte Spieler und frühere Sätze prüfen. `:'')+(lang?`Bahn ${nl.join(', ')} ist gerade nicht lesbar.`:''));
   for(const t of T){text('en-'+t,S.tabelle[t].name);S.tabelle[t].zeilen.forEach((z,i)=>{text(`en-${t}-${i}`,z.name||`${i+1}. ${t=='heim'?'Heim':'Gast'}`);text(`es-${t}-${i}`,z.begonnen?String(z.k):'');$(`es-${t}-${i}`).classList.toggle('hinten',z.k<S.tabelle[t=='heim'?'gast':'heim'].zeilen[i].k);$(`e-${t}-${i}-0`).closest('tr').classList.toggle('dran',!!z.dran&&S.laeuft);z.saetze.forEach((s,j)=>{const e=$(`e-${t}-${i}-${j}`);setz(e.id,s.k??'');e.parentNode.classList.toggle('lauft',s.art=='live');e.parentNode.classList.toggle('hand',s.art!='live'&&s.hand)})})}
-  vergleich();
+  vergleich();momente();
   const A=S.app,ao='<option value="">Bitte wählen</option>'+A.spiele.map(s=>`<option value="${+s.id}">${E(new Date(s.anpfiff).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}, ${E(['','Männer 1','Mixed 1','Mixed 2'][s.mannschaft]??'')} gegen ${E(s.gegner)}</option>`).join('');
   if($('appsp').dataset.o!==ao){$('appsp').innerHTML=ao;$('appsp').dataset.o=ao}setz('appsp',A.spiel??'');$('appl').hidden=!A.verbunden;
   const w=S.naechstes;$('nx').hidden=!w;$('neut').hidden=!!w;text('nxauf',w?'Aufstellung ändern':'Vorbereiten');$('neues').hidden=!!w;$('nxweg').hidden=!w;if(w){if($('appsp2').dataset.o!==ao){$('appsp2').innerHTML=ao;$('appsp2').dataset.o=ao}setz('appsp2',w.app_spiel??'');$('appsp2').parentNode.hidden=!A.verbunden;text('nxn',w.name.heim+' gegen '+w.name.gast);
@@ -325,6 +409,6 @@ async function hole(){
   stat('s-tv',S.tv?'gut':'leise',S.tv?'Fernseher':'Fernseher noch zu');
   text('pause',S.laeuft?'Mitschreiben anhalten':'Mitschreiben fortsetzen');zeichne();
 }
-$('obs1').textContent=location.origin+'/obs-heim';$('obs2').textContent=location.origin+'/obs-gast';$('obs3').textContent=location.origin+'/obs-bahnen';
+$('obs1').textContent=location.origin+'/obs-heim';$('obs2').textContent=location.origin+'/obs-gast';$('obs3').textContent=location.origin+'/obs-bahnen';$('obs4').textContent=location.origin+'/obs-momente';
 (async function schleife(){await hole();setTimeout(schleife,1000)})();
 </script><script type="module" src="/training.js"></script></html>

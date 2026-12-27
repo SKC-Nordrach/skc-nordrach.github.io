@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 APP = os.environ.get("LIVETICKER_APP", "https://skc-nordrach.github.io")
 ABSTAND = 10   # Sekunden zwischen zwei Meldungen
 ABSTAND_TRAINING = 20
+ABSTAND_LIEDER = 60
 NACHFRAGEN = 1800  # so lange nach dem Ende noch nach Namen aus der App fragen, wenn welche fehlen
 LEBENSZEICHEN = 60  # auch ohne Aenderung, damit die App weiss, dass der Stand noch aktuell ist
 
@@ -32,6 +33,9 @@ def meldung(auswertung, durchgang, laeuft, ende=False):
         z = "offen" if not begonnen else "fertig" if h["fertig"] == 4 or i // 2 < durchgang else "jetzt"
         paar = {"z": z, "h": {"n": "" if h.get("app") else h["name"], "k": h["k"], "w": h["w"], "sp": h["sp"]},
                 "g": {"n": g["name"], "k": g["k"], "w": g["w"], "sp": g["sp"]}}
+        for m, w in ((paar["h"], h), (paar["g"], g)):
+            if w.get("kmh"):
+                m["kmh"] = w["kmh"]   # Durchschnitt aller Wuerfe
         if z == "jetzt" and any(k is not None for k in h.get("wuerfe", ())):
             paar["h"]["wf"] = h["wuerfe"]   # einzelne Wuerfe des laufenden Satzes, nur eigene Spieler
             paar["h"]["wr"] = h.get("raus", [])   # davon die, die ein Bild geraeumt haben
@@ -87,14 +91,17 @@ def passendes_spiel(spiele, heim, gast, ausser=None, heute=None):
 
 class Uebertragung(threading.Thread):
     def __init__(self, hole, nachtrag=(), merke=lambda liste: None, durchgang=lambda ausser: None, gemeldet=lambda paket: None,
-                 namen=lambda spiel, namen: None, training=lambda: None, trainingsnamen=lambda ident, namen: None):
+                 namen=lambda spiel, namen: None, training=lambda: None, trainingsnamen=lambda ident, namen: None,
+                 lieder=lambda spiel, liste: None, bestwerte=lambda werte: None):
         """hole() liefert (code, spiel_id, meldung oder None, bild_frisch).
 
         nachtrag: Endstaende beendeter Spiele [zeit, spiel_id, meldung], die noch in die App muessen;
         merke(liste) hebt sie auf, damit sie auch einen Neustart ueberstehen.
         durchgang(ausser) liefert den naechsten noch nicht gemeldeten Durchgang der Wurfauswertung, gemeldet(paket) hakt ihn ab.
         namen(spiel, {"0": "Nachname, Vorname"}) bekommt nach jeder Meldung die in der App zugeordneten Namen.
-        training() liefert {"id", "bahnen"} des laufenden Trainings oder None, trainingsnamen(id, namen) die Namen dazu."""
+        training() liefert {"id", "bahnen"} des laufenden Trainings oder None, trainingsnamen(id, namen) die Namen dazu.
+        lieder(spiel, [{"n", "p", "t", "id"}]) bekommt die in der App gewaehlten Lieder fuer die Probewuerfe.
+        bestwerte(werte) bekommt die Bestwerte aus Ligaspielen, so oft wie die Liste der Heimspiele geholt wird."""
         super().__init__(daemon=True)
         self.hole, self.neu = hole, threading.Event()
         self.nachtrag, self.merke, self._sperre = list(nachtrag), merke, threading.Lock()
@@ -103,7 +110,8 @@ class Uebertragung(threading.Thread):
         self._zugang = self._liste_fuer = self._leitung = None
         self.durchgang, self.gemeldet, self._durchgang_ab = durchgang, gemeldet, 0.0
         self.namen, self._neu_seit = namen, 0.0
-        self.training, self.trainingsnamen = training, trainingsnamen
+        self.training, self.trainingsnamen, self.bestwerte = training, trainingsnamen, bestwerte
+        self.lieder, self._lieder_ab, self._lieder_fuer = lieder, 0.0, None
         self._tr_gesendet, self._tr_wann, self._tr_ab = None, 0.0, 0.0
         self._abgelehnt = {}   # Durchgaenge, die die App nicht angenommen hat, mit der Zeit fuer den naechsten Versuch
         self._gesendet, self._wann, self._versuch, self._liste_wann = None, 0.0, 0.0, 0.0
@@ -190,6 +198,15 @@ class Uebertragung(threading.Thread):
             return
         self.gemeldet(paket)
 
+    def _hole_bestwerte(self, code):
+        """Klappt es nicht, gelten die zuletzt geholten."""
+        try:
+            werte = self._rpc("liveticker_bestwerte", {"code": code})
+        except Exception:
+            return
+        if isinstance(werte, dict):
+            self.bestwerte(werte)
+
     def _melde_training(self, code):
         """Wer gerade trainiert. Klappt es nicht, stoert das nichts anderes."""
         jetzt, stand = time.time(), self.training()
@@ -211,6 +228,19 @@ class Uebertragung(threading.Thread):
         if isinstance(namen, dict):
             self.trainingsnamen(stand["id"], namen)
 
+    def _hole_lieder(self, code, spiel):
+        """Schon vor dem ersten Wurf und bis zum Ende, denn waehrend des Spiels kann noch jemand waehlen. Klappt es nicht, stoert das nichts."""
+        jetzt = time.time()
+        if spiel == self._lieder_fuer and jetzt < self._lieder_ab:
+            return
+        self._lieder_fuer, self._lieder_ab = spiel, jetzt + 300
+        try:
+            liste = self._rpc("liveticker_lieder", {"code": code, "spiel": spiel})
+        except Exception:   # kein Netz, oder die App kennt die Lieder noch nicht: die bisherigen bleiben stehen
+            return
+        self._lieder_ab = jetzt + ABSTAND_LIEDER
+        self.lieder(spiel, liste if isinstance(liste, list) else [])
+
     def _schritt(self):
         code, spiel, stand, frisch = self.hole()
         jetzt = time.time()
@@ -227,6 +257,7 @@ class Uebertragung(threading.Thread):
             self.spiele = self._rpc("liveticker_spiele", {"code": code})
             self._liste_fuer, self._liste_wann = code, jetzt
             self.text, self.gut = "Verbunden.", True
+            self._hole_bestwerte(code)
         self._melde_durchgang(code)
         self._melde_training(code)
         if not spiel:
@@ -235,6 +266,8 @@ class Uebertragung(threading.Thread):
         if not any(s["id"] == spiel and jetzt - datetime.fromisoformat(s["anpfiff"]).timestamp() < 12 * 3600 for s in self.spiele):
             self.text, self.gut = "Verbunden. Das gewählte Spiel ist vorbei, es wird nichts mehr übertragen.", True
             return
+        if not stand or not stand["ende"]:
+            self._hole_lieder(code, spiel)
         if stand is None:
             self.text = "Verbunden. Die Übertragung beginnt mit dem ersten Wurf."
             return
