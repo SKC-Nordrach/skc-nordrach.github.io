@@ -559,10 +559,18 @@ CREATE OR REPLACE FUNCTION public.training_feste_eintragen(erzwingen boolean DEF
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-declare t timestamp := now() at time zone 'Europe/Berlin'; tag date := public.aktueller_trainingstag(); p record; n integer := 0;
+declare t timestamp := now() at time zone 'Europe/Berlin'; regel date; tag date; aus boolean; p record; n integer := 0;
 begin
-  if not erzwingen and not (extract(isodow from t) = 7 and extract(hour from t) >= 12) then return 0; end if;
-  if public.training_faellt_aus() then return 0; end if;
+  if erzwingen then
+    regel := public.regel_trainingstag();   -- laufende Umfrage, z. B. nach einer zurückgenommenen Absage
+  elsif extract(isodow from t) = 7 and t::time >= time '11:55' then
+    regel := t::date + 2;                   -- Dienstag der kommenden Woche, auch kurz vor dem Öffnen der Umfrage
+  else
+    return 0;
+  end if;
+  select datum, ausfall into tag, aus from public.training_tage where regeltag = regel;
+  if aus then return 0; end if;
+  tag := coalesce(tag, regel);
   if exists (select 1 from public.training_fest_lauf where datum = tag) then return 0; end if;
   insert into public.training_fest_lauf(datum) values (tag);
   for p in select pr.id, pr.training_fest from public.profiles pr

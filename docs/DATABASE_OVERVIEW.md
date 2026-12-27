@@ -110,7 +110,7 @@ Fast alle personenbezogenen Tabellen verweisen per Fremdschlüssel auf `profiles
 | Job | Zeitplan (UTC) | Aktion |
 |---|---|---|
 | `trainingsumfrage` | So 10, 11 Uhr | Push Umfrage (sendet nur um 12 Uhr deutscher Zeit) |
-| `training-feste-plaetze` | So 10:01, 11:01 | `training_feste_eintragen()` |
+| `training-feste-plaetze` | So 9–11 Uhr, je Minute 1 und 59 | `training_feste_eintragen()`, trägt um 11:59 Uhr deutscher Zeit ein, spätere Läufe nur als Rückfall |
 | `training-ergebnis` | täglich 7–21 Uhr stündlich | Edge Function `training-erinnerung` |
 | `spiel-erinnerung` | täglich 16, 17 Uhr | Vortags-Erinnerung |
 | `rueckmelde-erinnerung` | Mo 16, 17 Uhr | Montags-Hinweis |

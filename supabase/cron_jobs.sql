@@ -54,7 +54,7 @@ select cron.schedule('training-ergebnis', '0 7-21 * * *', $cron$
 select public.cron_senden('training-erinnerung', '{"typ":"training_ergebnis"}');
 $cron$);
 
-select cron.schedule('training-feste-plaetze', '1 10,11 * * 0', $cron$
+select cron.schedule('training-feste-plaetze', '1,59 9,10,11 * * 0', $cron$
 select public.training_feste_eintragen();
 $cron$);
 
