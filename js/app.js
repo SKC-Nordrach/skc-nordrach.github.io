@@ -1,20 +1,20 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=178';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=179';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=178';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=178';
-import { parseLigaTabelle } from './ligatabelle.js?v=178';
-import { parseLigaliste } from './ligaliste.js?v=178';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=178';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=179';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=179';
+import { parseLigaTabelle } from './ligatabelle.js?v=179';
+import { parseLigaliste } from './ligaliste.js?v=179';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=179';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=178';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=178';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml } from './liveticker.js?v=178';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=178';
-import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=178';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=178';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=178';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=178';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=179';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=179';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml } from './liveticker.js?v=179';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=179';
+import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=179';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=179';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=179';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=179';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -2967,10 +2967,13 @@ async function berichtSeite(id) {
   const ich = `${S.ich.nachname} ${S.ich.vorname}`.trim(), l = erg.slice().sort((x, y) => y.gewertet - x.gewertet || y.ges - x.ges), w = spielAusgang(b), heute = saisonVon(b.datum) === saisonVon();
   const wir = `<span class="ps"><img class="rund" src="icons/icon-192.png" alt="" width="60" height="60"><b>Nordrach<br>${MANNSCHAFTEN[b.mannschaft] ?? ''}</b></span>`, sie = `<span class="ps">${gegnerBild(b.gegner, 60) || '<i class="ohnebild"></i>'}<b>${wieder(b.gegner)}</b></span>`;
   const diff = b.holz_wir && b.holz_gegner ? b.holz_wir - b.holz_gegner : null, besteId = l.find(e => e.gewertet)?.id;
+  // Kurve aus dem Protokoll, das spielPdfKarte gerade geladen hat. Weicht das Ende vom Spielbericht ab, wurde an den Tafeln etwas falsch gelesen: dann steht es dabei
+  const kurve = spielverlauf(S.protokoll?.teams), verlauf = kurve ? ab('Spielverlauf', `<div class="polster">${verlaufHtml(kurve)}</div><p class="hinw">${verlaufText(kurve)}${diff != null && diff !== kurve.at(-1) ? ` Von den Anzeigetafeln gelesen, laut Spielbericht waren es am Ende ${diff > 0 ? '+' : ''}${diff}.` : ''}</p>`, { rechts: 'Holz nach jedem Satz' }) : '';
   zeigeFuer('schnitt', 'kasse')(`${seitenkopf('', ...zur)}
     <div class="kopfteil paarfeld"><div class="paarung">${b.heim ? wir : sie}<span class="pm"><b>${b.mp_wir == null ? '–' : `${zahl1(b.mp_wir)}:${zahl1(b.mp_gegner)}`}</b><small>${ERG_WORT[w] ?? ''}</small></span>${b.heim ? sie : wir}</div>
       <div class="pfakten"><span><b>${b.holz_wir ?? '–'}</b><small>Holz Nordrach</small></span><span><b>${b.holz_gegner ?? '–'}</b><small>Holz Gegner</small></span>${diff == null ? '' : `<span><b>${diff > 0 ? '+' : ''}${diff}</b><small>Unterschied</small></span>`}</div></div>
     ${b.hinweis ? `<p class="ab hinweisz">${symbol('info')}${esc(b.hinweis)}</p>` : ''}
+    ${verlauf}
     ${l.length ? ab('Einzelergebnisse', l.map(e => `<button type="button" class="rz ez ${e.name === ich ? 'ich' : ''}" ${zu('schnitt', { schnitt: 'liste', spieler: e.name })}><span class="t"><b>${esc(schoenerName(e.name))}</b><small>Volle ${e.volle}, Abräumen ${e.abr}, Fehlwürfe ${e.fw}${e.gewertet ? '' : ', Wechsel'}</small></span>${e.id === besteId ? symbol('stern', 'o') : ''}<b class="wert">${e.ges}</b></button>`).join(''),
       { rechts: `Spieltag ${b.spieltag}, ${tagMonat(isoTag(b.datum))}${heute ? '' : ` ${b.datum.slice(0, 4)}`}` }) : '<p class="ab leer">Zu diesem Spiel gibt es keine Einzelergebnisse.</p>'}
     ${wuerfe}`);

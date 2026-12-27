@@ -99,3 +99,42 @@ export function duelleHtml(t, ich = {}) {
   const wurf = Math.max(0, ...t.paare.filter(p => p.lage === 'jetzt').flatMap(p => [p.wir.wurf, p.sie.wurf]));
   return gruppe('jetzt', 'Spielen gerade', satzText(wurf)) + gruppe('fertig', 'Fertig') + gruppe('offen', 'Kommen noch');
 }
+
+// ----- Spielverlauf nach einem Heimspiel: teams aus dem Protokoll des Streaming-PCs (spiel_protokolle), je Spieler vier Sätze -----
+// Vorsprung in Holz nach jedem Satz, beginnend mit 0. Im Durchgang spielen immer zwei Paare gleichzeitig. Ohne einen einzigen Satz zählt ein
+// Spieler 0 (nicht angetreten); fehlt sonst ein Satz oder ein ganzer Durchgang, gibt es keine Kurve (null) statt einer falschen
+export function spielverlauf(teams) {
+  if (teams?.length !== 2) return null;
+  const n = Math.max(...teams.map(t => t.spieler?.length ?? 0)), k = (t, i, s) => teams[t].spieler[i]?.saetze?.[s]?.k ?? null, l = [0];
+  const holz = (t, i, s) => [0, 1, 2, 3].every(x => k(t, i, x) == null) ? 0 : k(t, i, s);
+  for (let d = 0; d < n; d += 2) {
+    const wer = [[0, d], [0, d + 1], [1, d], [1, d + 1]];
+    if (wer.every(([t, i]) => k(t, i, 0) == null)) return null;
+    for (let s = 0; s < 4; s++) {
+      const [a, b, x, y] = wer.map(([t, i]) => holz(t, i, s));
+      if ([a, b, x, y].includes(null)) return null;
+      l.push(l.at(-1) + a + b - x - y);
+    }
+  }
+  return l.length > 1 ? l : null;
+}
+export function verlaufText(l) {
+  const seite = Math.sign(l.at(-1));
+  if (!seite) return 'Am Ende gleich viel Holz.';
+  let ab = l.length - 1; while (Math.sign(l[ab - 1]) === seite) ab--;
+  return `${ab === 1 ? 'Vom ersten Satz an' : `Ab dem ${(ab - 1) % 4 + 1}. Satz im ${Math.ceil(ab / 4)}. Durchgang`} ${seite > 0 ? 'vorn' : 'in Rückstand'}.`;
+}
+// Eine Linie, beschriftet sind nur der höchste Vorsprung, der größte Rückstand und das Ende
+export function verlaufHtml(l) {
+  const W = 350, X1 = 300, OBEN = 26, UNTEN = 146, max = Math.max(...l), min = Math.min(...l), n = l.length - 1, zahl = v => v > 0 ? `+${v}` : `${v}`.replace('-', '−');
+  const x = i => 2 + i * (X1 - 2) / n, y = v => max === min ? (OBEN + UNTEN) / 2 : OBEN + (max - v) * (UNTEN - OBEN) / (max - min), ende = y(l[n]), null_ = y(0);
+  const punkt = i => `<circle cx="${x(i)}" cy="${y(l[i])}" r="4.5" class="vpkt"/>`, spitze = (v, dy) => { const i = l.indexOf(v); return v && i !== n ? `${punkt(i)}<text x="${Math.max(18, x(i))}" y="${y(v) + dy}" class="wertz" text-anchor="middle">${zahl(v)}</text>` : ''; };
+  const gleich = Math.abs(ende - null_) >= 18 ? null_ : ende + (null_ < ende ? -18 : 18);   // nicht auf dem Endwert
+  return `<svg class="grafik verlauf" viewBox="0 0 ${W} 190" role="img" aria-label="Vorsprung in Holz nach jedem Satz: ${l.slice(1).map(zahl).join(', ')}">
+    ${Array.from({ length: n / 4 - 1 }, (_, d) => `<line x1="${x(d * 4 + 4)}" x2="${x(d * 4 + 4)}" y1="8" y2="164" class="gitter"/>`).join('')}
+    <line x1="2" x2="${X1}" y1="${null_}" y2="${null_}" class="nulll"/>
+    <polyline class="schnittlinie" points="${l.map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/>
+    ${spitze(max, -11)}${spitze(min, 21)}${punkt(n)}<text x="${X1 + 9}" y="${ende + 6}" class="wertz ende">${zahl(l[n])}</text>${l[n] ? `<text x="${X1 + 9}" y="${gleich + 5}" class="achse">gleich</text>` : ''}
+    ${Array.from({ length: n / 4 }, (_, d) => `<text x="${x(d * 4 + 2)}" y="184" class="achse" text-anchor="middle">${d + 1}. Durchgang</text>`).join('')}
+  </svg>`;
+}
