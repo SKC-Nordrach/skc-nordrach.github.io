@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, satzText, duelleHtml, mitNamen, plaetze, liesTraining, werteHtml } from '../js/liveticker.js';
+import { kmhText, imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, satzText, duelleHtml, mitNamen, plaetze, liesTraining, werteHtml } from '../js/liveticker.js';
 
 const JETZT = Date.parse('2027-01-09T13:35:00Z'), vor = min => new Date(JETZT - min * 6e4).toISOString();
 const paar = (z, h = {}, g = {}) => ({ z, h: { n: 'Muster', k: 402, w: 84, sp: 2, ...h }, g: { n: 'Kraus', k: 371, w: 83, sp: 0, ...g } });
@@ -84,4 +84,12 @@ test('Live-Werte: Volle, Abräumen, Gesamt, Restzeit; Fehlendes fällt weg', () 
   assert.match(w({ rest: null }), /231 Fertig gegen/); assert.match(w({ rest: 4 }), /Noch unter 1 Min\./); assert.equal(w({ volle: null }), '');
   const p = plaetze(zeile({ paare: [paar('jetzt', { v: 100, rz: '<b>', e: 5 }), paar('jetzt')] }), JETZT);
   assert.deepEqual(p.map(x => [x.platz, x.volle, x.rest, x.ende]), [[0, 100, null, 5]]);
+});
+
+test('Tempo der Kugel: Durchschnitt beim Namen, letzter Wurf im Training, nichts ohne Messung', () => {
+  assert.equal(kmhText(24.94), 'Ø 24,9 km/h'); assert.equal(kmhText(25.1, 26.4), 'Ø 25,1 km/h, letzter Wurf 26'); assert.equal(kmhText(null, 26), '');
+  const mit = duelleHtml(liesTicker(zeile({ paare: [paar('jetzt', { kmh: 24.9 })] }), JETZT)), ohne = duelleHtml(liesTicker(zeile({ paare: [paar('jetzt', { kmh: '<b>' })] }), JETZT));
+  assert.match(mit, /<small>Ø 24,9 km\/h<\/small><small>\d/); assert.match(mit, /per Kamera gemessen/); assert.doesNotMatch(ohne, /km\/h|<b>/);
+  const t = liesTraining({ stand: { id: 'x', bahnen: [{ i: 0, b: 1, n: '', w: 5, k: 30, v: 30, kmh: 25.1, kmh1: 26.4 }, { i: 1, b: 2, w: 5, k: 30, kmh: -1 }] }, aktualisiert: new Date(JETZT).toISOString() }, () => null, JETZT);
+  assert.deepEqual(t.bahnen.map(b => [b.kmh, b.letzter]), [[25.1, 26.4], [null, null]]);
 });
