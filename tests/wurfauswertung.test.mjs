@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { werte, raeumt } from '../js/wurfauswertung.js';
+import { tempo, werte, raeumt } from '../js/wurfauswertung.js';
 
 const ALLE = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 // Baut einen Satz aus den Kegeln, die je Wurf fallen
@@ -33,4 +33,9 @@ test('Räumwurf: 7 und danach 2, nicht in den Vollen, nicht ohne Kegelbild', () 
   assert.deepEqual(s.filter(raeumt).map(w => [w.n, w.k]), [[17, 2], [20, 8]]);
   assert.equal(raeumt({ n: 17, k: 2, steht: null }), false);
   assert.equal(raeumt({ n: 17, k: 2 }), false);
+});
+
+test('Tempo: Durchschnitt, höchster und niedrigster Wert, nicht gemessene Würfe zählen nicht', () => {
+  assert.deepEqual(tempo([[{ n: 1, k: 5, kmh: 24 }, { n: 2, k: 5 }, { n: 3, k: 0, kmh: 27.5 }], [{ n: 1, k: 9, kmh: 20 }]]), { n: 3, schnitt: 71.5 / 3, max: 27.5, min: 20 });
+  assert.equal(tempo([[{ n: 1, k: 5 }], []]), null); assert.equal(tempo([[{ kmh: '<b>' }, { kmh: 0 }, { kmh: null }, null]]), null);
 });

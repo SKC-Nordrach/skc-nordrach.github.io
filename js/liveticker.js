@@ -4,6 +4,10 @@ const maske = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)
 const zahl = (x, max = 99999) => typeof x === 'number' && x >= 0 && x <= max ? x : null;
 const komma = x => String(x).replace('.', ',');
 const STD = 3600e3;
+// Tempo der Kugel, per Kamera gemessen: kmh ist der Durchschnitt, letzter der letzte Wurf (nur im Training)
+export const TOLERANZ = { wurf: 1, schnitt: '0,5' };
+const kmh = x => { const v = zahl(x, 99); return v ? v : null; };
+export const kmhText = (schnitt, letzter) => schnitt ? `Ø ${schnitt.toFixed(1).replace('.', ',')} km/h${letzter ? `, letzter Wurf ${Math.round(letzter)}` : ''}` : '';
 
 // Heimspiele, für die gerade ein Zwischenstand da sein kann (dieselben Grenzen wie in der Datenbank)
 export const imFenster = (spiele, jetzt = Date.now()) => spiele.filter(s => s.heim && s.anpfiff && Math.abs(jetzt - new Date(s.anpfiff) - 4.5 * STD) <= 7.5 * STD);
@@ -16,7 +20,7 @@ export function liesTicker(zeile, jetzt = Date.now()) {
   const r = zeile?.stand, am = new Date(zeile?.aktualisiert ?? NaN).getTime();
   if (!r || !Array.isArray(r.paare) || !Array.isArray(r.holz) || !(jetzt - am < 12 * STD)) return null;
   const holz = [zahl(r.holz[0]), zahl(r.holz[1])];
-  const seite = x => ({ name: String(x?.n ?? '').slice(0, 40).trim(), holz: zahl(x?.k), wurf: zahl(x?.w, 120) ?? 0, saetze: zahl(x?.sp, 4) ?? 0 });
+  const seite = x => ({ name: String(x?.n ?? '').slice(0, 40).trim(), holz: zahl(x?.k), wurf: zahl(x?.w, 120) ?? 0, saetze: zahl(x?.sp, 4) ?? 0, kmh: kmh(x?.kmh) });
   // Einzelne Würfe des laufenden Satzes, nur eigene Spieler und erst ab der Programmfassung vom 25.12.2026; null: nicht gesehen
   const wuerfe = p => p?.z === 'jetzt' && Array.isArray(p.h?.wf) ? p.h.wf.slice(0, 30).map(k => Number.isInteger(k) ? zahl(k, 9) : null) : [];
   const raus = p => Array.isArray(p?.h?.wr) ? p.h.wr : [];   // Nummern der Würfe, die im Abräumen ein Bild geräumt haben
@@ -39,7 +43,7 @@ export function mitNamen(zeile, person) {
 // Bahnen der eigenen Spieler in den vier Sätzen, erster und zweiter Starter (DKBC-Sportordnung Teil B, 2.4 e); b: Bahn laut PC
 const BAHNEN = [[1, 2, 4, 3], [3, 4, 2, 1]];
 // Volle, Restzeit des Satzes in Minuten und geschätztes Ende, so weit der PC sie nennt (ab dem Programm mit gelesener Restzeit)
-const werte = x => ({ volle: zahl(x?.v), rest: zahl(x?.rz, 120), ende: zahl(x?.e, 1e11) });
+const werte = x => ({ volle: zahl(x?.v), rest: zahl(x?.rz, 120), ende: zahl(x?.e, 1e11), kmh: kmh(x?.kmh), letzter: kmh(x?.kmh1) });
 // Karte „Wer spielt gerade?“: wer noch einen Namen bekommen kann (spielt gerade, oder ist fertig und hat keinen), und alle mit Live-Werten
 export function plaetze(zeile, jetzt = Date.now()) {
   const t = liesTicker(zeile, jetzt);
@@ -88,7 +92,7 @@ export function duelleHtml(t, ich = {}) {
   const bin = p => { const w = woerter(p), rest = w.filter(x => x !== nach); return !!nach && w.includes(nach) && (rest.length ? rest.some(x => x.endsWith('.') ? vor.startsWith(x.slice(0, -1)) : vor === x) : vettern === 1); };
   const zeile = (p, i) => {
     const offen = p.lage === 'offen', a = p.wir.holz ?? 0, b = p.sie.holz ?? 0, du = bin(p);
-    const n = (x, sonst, kl) => `<span class="n ${kl}">${maske(x.name || `${sonst} ${i + 1}`)}${offen ? '' : `<small>${wort(x.saetze)}</small>`}</span>`;
+    const n = (x, sonst, kl) => `<span class="n ${kl}">${maske(x.name || `${sonst} ${i + 1}`)}${offen ? '' : `${x.kmh ? `<small>${kmhText(x.kmh)}</small>` : ''}<small>${wort(x.saetze)}</small>`}</span>`;
     const h = (x, vorn) => `<span class="h ${vorn ? 'v' : ''}">${offen ? '–' : x}</span>`;
     return `<div class="ltduell ${p.lage === 'jetzt' ? 'jetzt' : ''}">${n(p.wir, 'Nordrach', du ? 'du' : '')}${h(a, a > b)}${h(b, b > a)}${n(p.sie, 'Gast', 'r')}${wuerfeHtml(p.wir.wuerfe, p.wir.raus)}</div>`;
   };
@@ -97,7 +101,8 @@ export function duelleHtml(t, ich = {}) {
     return l.length ? `<div class="dgk"><span>${titel}</span><span>${rechts}</span></div>${l.map(([p, i]) => zeile(p, i)).join('')}` : '';
   };
   const wurf = Math.max(0, ...t.paare.filter(p => p.lage === 'jetzt').flatMap(p => [p.wir.wurf, p.sie.wurf]));
-  return gruppe('jetzt', 'Spielen gerade', satzText(wurf)) + gruppe('fertig', 'Fertig') + gruppe('offen', 'Kommen noch');
+  const hinweis = t.paare.some(p => p.wir.kmh || p.sie.kmh) ? `<p class="hinw">Ø km/h per Kamera gemessen, auf etwa ${TOLERANZ.schnitt} genau (vorläufig).</p>` : '';
+  return hinweis + gruppe('jetzt', 'Spielen gerade', satzText(wurf)) + gruppe('fertig', 'Fertig') + gruppe('offen', 'Kommen noch');
 }
 
 // ----- Spielverlauf nach einem Heimspiel: teams aus dem Protokoll des Streaming-PCs (spiel_protokolle), je Spieler vier Sätze -----
