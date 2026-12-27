@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { kmhText, imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, satzText, duelleHtml, mitNamen, plaetze, liesTraining, werteHtml } from '../js/liveticker.js';
+import { kmhText, imFenster, imStream, liesTicker, holzText, punkteText, abstandText, marke, satzText, duelleHtml, mitNamen, plaetze, liesTraining, werteHtml, spielverlauf, verlaufText } from '../js/liveticker.js';
 
 const JETZT = Date.parse('2027-01-09T13:35:00Z'), vor = min => new Date(JETZT - min * 6e4).toISOString();
 const paar = (z, h = {}, g = {}) => ({ z, h: { n: 'Muster', k: 402, w: 84, sp: 2, ...h }, g: { n: 'Kraus', k: 371, w: 83, sp: 0, ...g } });
@@ -92,4 +92,26 @@ test('Tempo der Kugel: Durchschnitt beim Namen, letzter Wurf im Training, nichts
   assert.match(mit, /<small>Ø 24,9 km\/h<\/small><small>\d/); assert.match(mit, /per Kamera gemessen/); assert.doesNotMatch(ohne, /km\/h|<b>/);
   const t = liesTraining({ stand: { id: 'x', bahnen: [{ i: 0, b: 1, n: '', w: 5, k: 30, v: 30, kmh: 25.1, kmh1: 26.4 }, { i: 1, b: 2, w: 5, k: 30, kmh: -1 }] }, aktualisiert: new Date(JETZT).toISOString() }, () => null, JETZT);
   assert.deepEqual(t.bahnen.map(b => [b.kmh, b.letzter]), [[25.1, 26.4], [null, null]]);
+});
+// Spielverlauf nach einem Heimspiel: Vorsprung nach jedem Satz, aus dem Protokoll des Streaming-PCs
+const satz = k => k == null ? null : { k, f: 0, w: [], r: [] };
+const spielteam = reihen => ({ spieler: reihen.map(r => ({ name: '', saetze: r.map(satz) })) });
+test('Spielverlauf: je Durchgang spielen zwei Paare gleichzeitig, der Vorsprung läuft weiter', () => {
+  const wir = spielteam([[130, 130, 130, 130], [120, 120, 120, 120], [140, 140, 140, 140], [120, 120, 120, 120]]);
+  const sie = spielteam([[135, 125, 130, 130], [125, 120, 120, 120], [130, 130, 130, 130], [120, 120, 120, 125]]);
+  assert.deepEqual(spielverlauf([wir, sie]), [0, -10, -5, -5, -5, 5, 15, 25, 30]);
+});
+test('Spielverlauf: fehlender Spieler zählt 0, eine Lücke mitten im Spiel ergibt keine Kurve', () => {
+  const voll = [100, 100, 100, 100], leer = [null, null, null, null];
+  assert.deepEqual(spielverlauf([spielteam([voll, voll]), spielteam([voll, leer])]), [0, 100, 200, 300, 400]);
+  assert.equal(spielverlauf([spielteam([voll, [100, null, 100, 100]]), spielteam([voll, voll])]), null);
+  assert.equal(spielverlauf([spielteam([voll, voll, leer, leer]), spielteam([voll, voll, leer, leer])]), null);
+  assert.equal(spielverlauf([spielteam([]), spielteam([])]), null);
+  assert.equal(spielverlauf(undefined), null);
+});
+test('Spielverlauf in Worten', () => {
+  assert.equal(verlaufText([0, -8, -21, -34, -31, -19, -6, 5, 12]), 'Ab dem 3. Satz im 2. Durchgang vorn.');
+  assert.equal(verlaufText([0, 4, 9, 3, 8]), 'Vom ersten Satz an vorn.');
+  assert.equal(verlaufText([0, 4, 0, -3, -8]), 'Ab dem 3. Satz im 1. Durchgang in Rückstand.');
+  assert.equal(verlaufText([0, 4, 2, 3, 0]), 'Am Ende gleich viel Holz.');
 });
