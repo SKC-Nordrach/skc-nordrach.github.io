@@ -1,20 +1,21 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=178';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=179';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=178';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=178';
-import { parseLigaTabelle } from './ligatabelle.js?v=178';
-import { parseLigaliste } from './ligaliste.js?v=178';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=178';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=179';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=179';
+import { parseLigaTabelle } from './ligatabelle.js?v=179';
+import { parseLigaliste } from './ligaliste.js?v=179';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=179';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=178';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=178';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml } from './liveticker.js?v=178';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=178';
-import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=178';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=178';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=178';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=178';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=179';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=179';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml } from './liveticker.js?v=179';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=179';
+import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=179';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=179';
+import { liesLink, holeLied, liedAdresse, sauber } from './lied.js?v=179';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=179';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=179';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -795,7 +796,7 @@ function bindeReaktionen(box, reak) {
 // Alle Daten der Startseite in einer Runde, nichts wartet aufeinander
 async function ladeStart(id) {
   const regel = trainingstag();
-  const [liste, umfragen, stimmen, termine, antworten, trTage, sp, verf, trAlle, tabs, tipps, aufgaben, rb, meinErg, unterwegs, fehlt] = await Promise.all([
+  const [liste, umfragen, stimmen, termine, antworten, trTage, sp, verf, trAlle, tabs, tipps, aufgaben, rb, meinErg, unterwegs, fehlt, lieder] = await Promise.all([
     pruef(sb.from('news').select('*, reaktionen(news_id, profile_id, emoji)').order('created_at', { ascending: false }).limit(50)),
     pruef(sb.from('umfragen').select('*').order('created_at', { ascending: false }).limit(20)),
     pruef(sb.from('umfrage_stimmen').select('*')),
@@ -820,13 +821,14 @@ async function ladeStart(id) {
     })().catch(() => []),
     heuteUnterwegs(id).catch(() => ({ verkehr: [], mit: [] })),
     ladeSpiele().then(x => ohneBericht(x.spiele)),
+    ladeSpiele().then(x => liedSpiel(x, id) ? ladeLieder() : null),
   ]);
   if (trTage.error?.message?.includes(NICHT_DA) || aufgaben.error?.message?.includes(NICHT_DA)) throw trTage.error ?? aufgaben.error;
   const tr = trainingAus(regel, trTage.data?.[0]);
   const ergSaison = meinErg.filter(e => e.spielberichte && inSaison(e.spielberichte.datum, saisonVon()))
     .map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum, spieltag: e.spielberichte.spieltag }));
   const meinSchnitt = ergSaison.length ? schnittliste(ergSaison, S.mitglieder).zeilen[0]?.gesamt : null;
-  return { liste, umfragen, stimmen, termine, antworten, tr, sp, verf, training: trAlle.filter(t => t.datum === tr.tag), tabs, tipps, aufgaben: aufgaben.data ?? [], rb, meinSchnitt, ergSaison, unterwegs, fehlt };
+  return { liste, umfragen, stimmen, termine, antworten, tr, sp, verf, training: trAlle.filter(t => t.datum === tr.tag), tabs, tipps, aufgaben: aufgaben.data ?? [], rb, meinSchnitt, ergSaison, unterwegs, fehlt, lieder };
 }
 // Nur am Tag eines Auswärtsspiels: Verkehrslage und bei wem man mitfährt
 async function heuteUnterwegs(id) {
@@ -947,7 +949,7 @@ const ZEILE_ZEIT = (gross, klein) => `<span class="lz"><b>${gross}</b><small>${k
 
 // Was gerade eine Antwort braucht. Beantwortete Vereinstermine verschwinden sofort (ändern unter Verein → Termine),
 // das Training bleibt nach dem Eintragen bis zum Schließen der App mit „Ändern“ stehen (S.beantwortet).
-function offeneAntworten({ termine, antworten, tr, training, umfragen, stimmen, tipps, sp }) {
+function offeneAntworten({ termine, antworten, tr, training, umfragen, stimmen, tipps, sp, lieder }) {
   const jetzt = Date.now(), fertig = S.beantwortet ??= new Set(), zeilen = [];
   let n = 0;
   const erledigt = (titel, unter, attr) => `<div class="rz erl"><span class="ok">${symbol('haken')}</span><span class="t"><b>${titel}</b><small>${unter}</small></span><button type="button" class="link" ${attr}>Ändern</button></div>`;
@@ -960,6 +962,8 @@ function offeneAntworten({ termine, antworten, tr, training, umfragen, stimmen, 
         <div class="zeiten">${UHRZEITEN.map(h => { const frei = MAX_PRO_UHRZEIT - training.filter(t => t.uhrzeit === h).length; return `<button type="button" data-trein="${h}" ${frei > 0 ? '' : 'disabled'}><b>${h} Uhr</b><small>${frei > 0 ? `${frei} frei` : 'voll'}</small></button>`; }).join('')}</div></div>`);
     } else if (fertig.has('training')) zeilen.push(erledigt(titel, `du kommst um ${mein.map(m => m.uhrzeit).join(' und ')} Uhr`, zu('training', { training: 'umfrage' })));
   }
+  const lied = liedFrage(sp, lieder);
+  if (lied) { n++; zeilen.push(lied); }
   // Vereinstermine
   for (const t of termine) {
     if (new Date(t.beginn) <= jetzt || (t.zusage_bis && new Date(t.zusage_bis + 'T23:59:59') < jetzt)) continue;
@@ -1070,6 +1074,12 @@ function startHtml(d) {
   const zahlenHtml = zahlen.length ? `<section class="ab zahlen">${zahlen.join('')}</section>` : '';
   const binde = () => {
     bindeDoch(news);
+    document.querySelector('[data-liednein]')?.addEventListener('click', async e => {
+      e.target.disabled = true;
+      const error = await merkeLied();
+      toast(error ? error.message : 'Erledigt, beim nächsten Heimspiel fragen wir wieder', !!error);
+      news();
+    });
     document.querySelectorAll('[data-trein]').forEach(b => b.onclick = async () => {
       document.querySelectorAll('[data-trein]').forEach(x => { x.disabled = true; });
       await pruef(sb.from('training').insert({ uhrzeit: +b.dataset.trein, profile_id: S.ich.id, datum: tr.tag }), `Eingetragen für ${b.dataset.trein} Uhr`).then(() => S.beantwortet.add('training'), () => {});
@@ -2177,6 +2187,7 @@ async function spiele() {
     pruef(sb.from('absage_gruende').select('profile_id, grund').eq('saison', sw.saison).eq('spieltag', st)),
   ]);
   formBerechnen(berAlle, ergAlle, trForm, sw.saison);
+  const lieder = gewaehlt?.heim ? await ladeLieder() : null;
   const rueck = rueckMitStandard(rueckListe);
   const abwGruende = await (
     rueckListe.some(r => r.abwesenheit_id) ? pruef(sb.from('abwesenheit_gruende').select('*').in('abwesenheit_id', rueckListe.filter(r => r.abwesenheit_id).map(r => r.abwesenheit_id))) : []);
@@ -2204,7 +2215,7 @@ async function spiele() {
       : [['–', `Abfahrt ${esc(ORTE.auswaerts)}`], [s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Ankunft'], [o ? `${Math.round(o.km_einfach)} km` : '–', 'je Strecke']];
     const anfahrt = !s.heim && o && s.anpfiff ? anfahrtHtml(s, o, lage, !vorbei) : '';
     const angS = angebote.filter(x => x.spiel_id === s.id), mitS = mitfahrer.filter(x => x.spiel_id === s.id), fahrerS = fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id);
-    const mann = p => { const f = FORM.get(p.profile_id)?.letzte ?? []; return `<li class="${p.position >= 7 ? 'ersatz' : ''} ${p.profile_id === S.ich.id ? 'ich' : ''}"><span class="nr">${p.position >= 7 ? 'E' : p.position}</span><span class="t"><b>${nameP(p.profile_id)}</b>${p.notiz ? `<small>${esc(p.notiz)}</small>` : ''}${eigeneNotiz(s, p)}</span><span class="f3">${f.slice().reverse().map(x => x.ges).join(', ')}</span></li>`; };
+    const mann = p => { const f = FORM.get(p.profile_id)?.letzte ?? []; return `<li class="${p.position >= 7 ? 'ersatz' : ''} ${p.profile_id === S.ich.id ? 'ich' : ''}"><span class="nr">${p.position >= 7 ? 'E' : p.position}</span><span class="t"><b>${nameP(p.profile_id)}</b>${p.notiz ? `<small>${esc(p.notiz)}</small>` : ''}${s.heim ? liedLink(lieder?.von.get(p.profile_id)) : ''}${eigeneNotiz(s, p)}</span><span class="f3">${f.slice().reverse().map(x => x.ges).join(', ')}</span></li>`; };
     const links = [
       o && !(anfahrt && o.adresse && !vorbei) ? rz(esc(o.name), { sym: 'ort', unter: esc(o.adresse ?? ''), ...(o.adresse && !s.heim ? { href: esc(routeUrl(o)), ziel: 'target="_blank" rel="noopener"' } : {}) }) : '',
       o?.telefon && !s.heim ? rz('Halle anrufen', { sym: 'telefon', unter: esc(o.telefon), href: `tel:${esc(o.telefon.replace(/[^\d+]/g, ''))}` }) : '',
@@ -2216,8 +2227,9 @@ async function spiele() {
         ${ticker(s) ? tick('fakten', s, 'div', 'pfakten') : anfahrt || `<div class="pfakten">${fakten.map(([w, t]) => `<span><b>${w}</b><small>${t}</small></span>`).join('')}</div>`}${streamKnopf([s])}${deinSpiel ? meinStandHtml({ saison: sw.saison, st, spiele: tagSpiele, auf, row: rueckListe.find(r => r.profile_id === S.ich.id), fuerTag: berlinIso(s.anpfiff), nurSpiel: s.id }) : ''}</div>
       ${sportleitung() && S.spielPush?.id === s.id ? verlegtKarte(S.spielPush) : ''}
       ${s.hinweis ? `<p class="ab hinweisz">${symbol('info')}${esc(s.hinweis)}</p>` : ''}
+      ${lieder && !bearbeiten ? liedKarte(s, leute, lieder, ticker(s)) : ''}
       ${bearbeiten ? ab(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, aufstellungEditor(s, leute, rueckMitStandard(rueckListe, s.anpfiff ? berlinIso(s.anpfiff) : null)), { klasse: 'polster' })
-        : ticker(s) ? ab('Duelle', tick('duelle', s), { rechts: 'Holz', klasse: 'duelle' }) + werSpieltKarte([s]) : ab('Aufstellung', leute.length ? `<ol class="aufst">${leute.map(mann).join('')}</ol>` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: leute.length ? 'letzte 3 Ergebnisse' : '' })}
+        : ticker(s) ? ab('Duelle', tick('duelle', s), { rechts: 'Holz', klasse: 'duelle' }) + liederListe(leute, lieder, ticker(s)) + werSpieltKarte([s]) : ab('Aufstellung', leute.length ? `<ol class="aufst">${leute.map(mann).join('')}</ol>` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: leute.length ? 'letzte 3 Ergebnisse' : '' })}
       ${s.heim ? '' : ab('Mitfahren', mitfahrBlock(s, angS, mitS))}
       ${s.heim && vorbei ? await spielPdfKarte(s) + await spielWuerfe(s.id, !!ticker(s)) : ''}
       ${ab('', links)}
@@ -2332,6 +2344,7 @@ async function spiele() {
   });
   // Vorschlag: Zusagen der Stammmannschaft nach Saisonschnitt; Lücken mit Spielern ohne Stammmannschaft
   // bzw. mit Überzähligen anderer Mannschaften füllen. ❔ und ❌ werden nicht eingeplant.
+  bindeLied();
   document.querySelectorAll('[data-eignotiz]').forEach(b => b.onclick = () => { S.sub.notizOffen = +b.dataset.eignotiz; spiele(); });
   document.querySelector('[data-notizzu]')?.addEventListener('click', () => { S.sub.notizOffen = null; spiele(); });
   document.querySelectorAll('form.eignotiz').forEach(f => { f.querySelector('input').focus(); f.onsubmit = async e => {
@@ -2574,6 +2587,80 @@ function formTabelle(rueck) {
       <td>${f.letzte.slice().reverse().map(x => x.ges).join(' · ') || '–'}</td><td>${f.schnitt != null ? Math.round(f.schnitt) : '–'} ${formPfeil(f)}</td>
       <td>${f.tr != null ? Math.round(f.tr) : '–'}</td></tr>`; }).join('')}</tbody></table></div>
     <p class="klein">▲ letzte 3 Spiele mindestens 8 Holz über dem Saisonschnitt, ▼ mindestens 8 darunter (ab 3 Saisonspielen). Ø Training: Trainingsschnitt pro 120 Wurf der letzten 6 Wochen.</p></details>`;
+}
+
+// ----- Eigenes Lied für die Probewürfe beim Heimspiel (Tabelle lieder, ein Lied je Mitglied, js/lied.js) -----
+// Der Streaming-PC holt die Lieder über liveticker_lieder(). Ohne Netz oder ohne Tabelle fehlt nur dieser Teil der Seite
+const ladeLieder = () => zwischen('lieder', ['lieder'], async () => {
+  const { data, error } = await sb.from('lieder').select('profile_id, spotify_id, titel, gefragt'); if (error) throw error;
+  return { von: new Map(data.filter(l => l.spotify_id).map(l => [l.profile_id, l])), gefragt: new Map(data.map(l => [l.profile_id, l.gefragt])) };
+}, 60000).catch(() => null);
+// Frage auf der Startseite: nur beim nächsten eigenen Heimspiel (Ersatz wird nicht gefragt), je Spieltag einmal.
+// „gefragt“ steht in der Datenbank, damit die Antwort auf allen Geräten gilt
+const liedSpiel = ({ spiele, auf }, id = S.ich.id) => spiele.filter(s => s.heim && s.anpfiff && new Date(s.anpfiff) > Date.now() && auf.some(a => a.spiel_id === s.id && a.profile_id === id && a.position < 7))
+  .sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff))[0];
+const liedTag = s => `${saisonVon(s.anpfiff)}-${s.spieltag}`;
+// Speichert das Lied (oder nur die Antwort) und merkt sich den Spieltag
+async function merkeLied(werte = {}) {
+  const s = liedSpiel(await ladeSpiele());
+  const { error } = await sb.from('lieder').upsert({ profile_id: S.ich.id, ...werte, ...(s ? { gefragt: liedTag(s) } : {}) }, { onConflict: 'profile_id' });
+  if (!error) zwischenWeg('lieder');
+  return error;
+}
+function liedFrage(sp, lieder) {
+  const s = lieder && liedSpiel(sp); if (!s || lieder.gefragt.get(S.ich.id) === liedTag(s)) return '';
+  const l = lieder.von.get(S.ich.id), waehlen = zu('spiele', { aufst: 'spieltag', saison: saisonVon(s.anpfiff), spieltag: s.spieltag, spiel: s.id, liedOffen: s.id });
+  return `<div class="frage"><b>${l ? 'Bleibt es bei deinem Lied?' : 'Welches Lied soll für dich laufen?'}</b><small>${l ? `${esc(l.titel)}, ` : ''}Probewürfe am ${wochentag(s.anpfiff)}, ${tagMonat(s.anpfiff)}, gegen ${wieder(s.gegner)}</small>
+      <div class="zweik">${l ? `<button type="button" class="btn" data-liednein>Behalten</button><button type="button" class="btn zweit" ${waehlen}>Anderes Lied</button>`
+        : `<button type="button" class="btn" ${waehlen}>Lied wählen</button><button type="button" class="btn zweit" data-liednein>Kein Lied</button>`}</div></div>`;
+}
+const liedLink = l => l ? `<a class="lied" href="${esc(liedAdresse(l.spotify_id))}" target="_blank" rel="noopener">${symbol('note')}${esc(l.titel)}</a>` : '';
+function liedKarte(s, leute, lieder, t) {
+  const dabei = S.ich.mannschaft === s.mannschaft || leute.some(x => x.profile_id === S.ich.id);
+  if (!dabei || t?.ende || !s.anpfiff || Date.now() - new Date(s.anpfiff) > 4 * 36e5) return '';
+  const l = lieder.von.get(S.ich.id), auf = S.sub.liedOffen === s.id;
+  if (auf) return ab('Dein Lied', `<form id="liedForm"><label>Link aus Spotify<input name="l" inputmode="url" autocomplete="off" placeholder="https://open.spotify.com/track/…"></label>
+      <p class="klein">In Spotify beim Lied auf die drei Punkte, dann „Teilen“ und „Link kopieren“.</p>
+      <label id="liedTitel" hidden>Titel<input name="t" maxlength="100" autocomplete="off"></label><p class="klein" id="liedInfo" role="status"></p>
+      <div class="knopfzeile"><button type="button" class="btn zweit" data-liedzu>Abbrechen</button><button class="btn">Speichern</button></div>
+      ${l ? '<button type="button" class="link" id="liedWeg">Mein Lied entfernen</button>' : ''}</form>`, { rechts: 'für die Probewürfe', klasse: 'polster' });
+  return ab('Dein Lied', (l ? rz(esc(l.titel), { sym: 'note', unter: 'Gilt, bis du ein anderes wählst', href: esc(liedAdresse(l.spotify_id)), ziel: 'target="_blank" rel="noopener"' }) : '')
+    + rz(l ? 'Anderes Lied wählen' : 'Lied wählen', { sym: l ? 'stift' : 'note', unter: l ? '' : 'Es läuft bei deinen Probewürfen', ziel: `id="liedAuf" data-liedauf="${s.id}"` }), { rechts: 'für die Probewürfe' });
+}
+// Läuft der Liveticker, steht statt der Aufstellung der Spielstand da, deshalb die Lieder als eigene Liste
+function liederListe(leute, lieder, t) {
+  const l = t?.ende ? [] : leute.filter(p => p.position < 7 && lieder?.von.has(p.profile_id)).map(p => ({ p, l: lieder.von.get(p.profile_id) }));
+  return l.length ? ab('Lieder für die Probewürfe', l.map(({ p, l }) => rz(esc(l.titel), { sym: 'note', unter: `Durchgang ${Math.ceil(p.position / 2)}, ${nameP(p.profile_id)}`,
+    href: esc(liedAdresse(l.spotify_id)), ziel: 'target="_blank" rel="noopener"' })).join('')) : '';
+}
+function bindeLied() {
+  const zu_ = auf => { S.sub.liedOffen = auf || null; spiele(); };
+  $('#liedAuf')?.addEventListener('click', e => zu_(+e.currentTarget.dataset.liedauf));
+  document.querySelector('[data-liedzu]')?.addEventListener('click', () => zu_(false));
+  const f = $('#liedForm'); if (!f) return;
+  const feld = f.elements.l, titel = f.elements.t, info = $('#liedInfo'); let id = null, nr = 0, laeuft = null;
+  const suche = async () => {
+    const n = ++nr, link = liesLink(feld.value); id = null; $('#liedTitel').hidden = true; titel.value = '';
+    info.textContent = link?.fehler ?? (link ? 'Titel wird geholt …' : ''); if (!link || link.fehler) return;
+    const d = await holeLied(link); if (n !== nr) return;   // inzwischen steht ein anderer Link da
+    if (d.fehler) { info.textContent = d.fehler; return; }
+    id = d.id; titel.value = d.titel; $('#liedTitel').hidden = false; info.textContent = d.titel ? '' : 'Der Titel ließ sich nicht holen, bitte selbst eintragen.';
+  };
+  feld.oninput = () => { laeuft = suche(); };
+  f.onsubmit = async e => {
+    e.preventDefault(); await laeuft; if (!f.isConnected) return;
+    if (!id) return toast(info.textContent || 'Bitte einen Link aus Spotify einfügen', true);
+    const t = sauber(titel.value); if (!t) return toast('Bitte den Titel eintragen', true);
+    const error = await merkeLied({ spotify_id: id, titel: t, geaendert: new Date().toISOString() });
+    if (error) return toast(error.message, true);
+    toast('Lied gespeichert'); zu_(false);
+  };
+  $('#liedWeg')?.addEventListener('click', async () => {
+    const error = await merkeLied({ spotify_id: null, titel: null, geaendert: new Date().toISOString() });
+    if (error) return toast(error.message, true);
+    toast('Lied entfernt'); zu_(false);
+  });
+  feld.focus();
 }
 
 // Eigene Notiz eines Aufgestellten (bis Spielbeginn), z. B. „komme 15 Min später“
