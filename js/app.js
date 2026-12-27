@@ -1,22 +1,22 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=182';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=183';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=182';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=182';
-import { parseLigaTabelle } from './ligatabelle.js?v=182';
-import { parseLigaliste } from './ligaliste.js?v=182';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=182';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=183';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=183';
+import { parseLigaTabelle } from './ligatabelle.js?v=183';
+import { parseLigaliste } from './ligaliste.js?v=183';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=183';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=182';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=182';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=182';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=182';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=182';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=182';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=182';
-import { liesLink, holeLied, liedAdresse, sauber } from './lied.js?v=182';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=182';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=182';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=183';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=183';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=183';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=183';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=183';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=183';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=183';
+import { liesLink, holeLied, liedAdresse, sauber } from './lied.js?v=183';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=183';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=183';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -642,7 +642,7 @@ const MENUE = [['start', 'Start', 'start', 'news'], ['spiele', 'Spiele', 'liste'
 // Reiter im Kopf: Name, Ansicht, Unteransicht
 const REITER = {
   spiele: [['Spieltag', 'spiele', { aufst: 'spieltag', spiel: null }], ['Ergebnisse', 'schnitt', { schnitt: 'ergebnisse', bericht: null }], ['Tabelle', 'schnitt', { schnitt: 'tabelle', tabTeil: null }]],
-  training: [['Eintragen', 'training', { training: 'umfrage' }], ['Live', 'training', { training: 'live' }], ['Meine Ergebnisse', 'training', { training: 'schnitt', wurf: null, wer: null, duell: null }]],
+  training: [['Eintragen', 'training', { training: 'umfrage' }], ['Live', 'training', { training: 'live' }], ['Ergebnisse', 'training', { training: 'schnitt', wurf: null, wer: null }], ['Duell', 'training', { training: 'duell', duell: null }]],
   statistik: [['Spiele', 'schnitt', { schnitt: 'liste', spieler: null }], ['Training', 'training', { training: 'liste' }], ['Mehr', 'schnitt', { schnitt: 'mehr' }]],
   kasse: [['Fehlwurf-Geld', 'kasse', { kasse: 'fwgeld' }], ['Fahrgeld', 'kasse', { kasse: 'fahrgeld' }]],
 };
@@ -702,7 +702,8 @@ function zeichneRahmen() {
 function zeigeMenue() {
   const h = haupt();
   document.querySelectorAll('nav [data-punkt]').forEach(b => { const an = b.dataset.punkt === h; b.classList.toggle('an', an); an ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
-  document.querySelectorAll('#kopf .kreiter button').forEach((b, i) => { const r = REITER[b.parentElement.dataset.punkt]?.[i], an = !!r && reiterAn(r); b.classList.toggle('an', an); an ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+  document.querySelectorAll('#kopf .kreiter button').forEach((b, i) => { const r = REITER[b.parentElement.dataset.punkt]?.[i], an = !!r && reiterAn(r); b.classList.toggle('an', an); an ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+    if (an) b.parentElement.scrollLeft = b.offsetLeft + b.offsetWidth / 2 - b.parentElement.clientWidth / 2; });   // bei großer Schrift passen nicht alle Reiter nebeneinander
   const z = $('nav .offenzahl'); if (!z) return;
   z.hidden = h === 'start' || !S.offen; z.textContent = S.offen || '';
 }
@@ -1309,14 +1310,14 @@ function bindeUmfragen(umfragen, stimmen) {
 }
 
 // ---------- Training ----------
-// Eintragen (umfrage): wann komme ich. Live (live): wer spielt gerade und wer hat gespielt, für alle. Meine Ergebnisse (schnitt): Schnitt,
-// einzelne Würfe und Saison. Dazu die Trainings-Schnittliste unter Statistik (liste)
+// Eintragen (umfrage): wann komme ich. Live (live): wer spielt gerade und wer hat gespielt, für alle. Ergebnisse (schnitt): eigener Schnitt,
+// einzelne Würfe und Saison. Duell (duell): Trainings-Duelle. Dazu die Trainings-Schnittliste unter Statistik (liste)
 async function training() {
   if (S.sub.training === 'wuerfe') { S.sub.training = 'schnitt'; zeigeMenue(); }   // Adresse aus der Nachricht „Deine Würfe sind da“
   const sub = S.sub.training ?? 'umfrage';
-  if (sub === 'schnitt' && S.sub.duell) return duellSeite();
+  if (sub === 'duell') return duellSeite();
   if (sub === 'schnitt') {
-    zeigeFuer('training')(await meineTrainingsHtml()); bindeTrainingErgebnisse(); bindeDuelle(training);
+    zeigeFuer('training')(await meineTrainingsHtml()); bindeTrainingErgebnisse();
     if (S.sub.trForm) { S.sub.trForm = false; $('#trErgForm')?.closest('.ab').scrollIntoView(); }
     return;
   }
@@ -1489,7 +1490,7 @@ async function ladeTrainings() {
   return { saison, daten };
 }
 async function meineTrainingsHtml() {
-  const [{ saison, daten }, letztes, wuerfe, duelle] = await Promise.all([ladeTrainings(), letztesTraining(), wurfSeite(), ladeDuelle()]);
+  const [{ saison, daten }, letztes, wuerfe] = await Promise.all([ladeTrainings(), letztesTraining(), wurfSeite()]);
   if (S.sub.wer && S.sub.wer !== S.ich.id) return wuerfe;   // freigegebene Würfe eines anderen, für den Admin alle
   const meine = daten.filter(e => e.profile_id === S.ich.id), ich = trainingsListe(meine)[0];
   // Nummer des Durchgangs je Spieler und Tag für die Übersicht
@@ -1500,7 +1501,6 @@ async function meineTrainingsHtml() {
     <b class="wert">${e.ges}</b><button type="button" class="weg" data-trdel="${e.id}" aria-label="Ergebnis löschen">${symbol('kreuz')}</button></div>`;
   return `${ich ? `<section class="ab zahlen"><div><b>${n2(ich.ges)}</b><small>dein Schnitt im Training</small></div><div><b>${ich.bestes}</b><small>bester Durchgang</small></div><div><b>${ich.n}</b><small>${ich.n === 1 ? 'Durchgang' : 'Durchgänge'} an ${ich.tage} ${ich.tage === 1 ? 'Tag' : 'Tagen'}</small></div></section>` : ''}
     ${wuerfe}
-    ${duelleKarte(duelle)}
     ${ab(`Saison ${saison.replace('/20', '/')}`, meine.length ? meine.map(e => zeile(e)).join('') : '<p class="leerz">Noch kein Trainingsergebnis in dieser Saison.</p>')}
     ${ab('Ergebnis eintragen', `<form id="trErgForm">
         ${vorstand() ? `<label>Spieler<select name="profile_id">${waehlbar().map(m => `<option value="${m.id}" ${m.id === S.ich.id ? 'selected' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('')}</select></label>` : ''}
@@ -1514,11 +1514,11 @@ async function meineTrainingsHtml() {
     ${vorstand() && daten.length ? `<details class="karte"><summary>Alle Trainingsergebnisse (${daten.length})</summary>${daten.map(e => zeile(e, true)).join('')}</details>` : ''}`;
 }
 // ----- Trainings-Duelle: zwei fordern sich heraus, es zählt der erste Trainingstag, an dem beide 120 Wurf spielen (Sicht duell_stand) -----
-// null, solange nichts geladen werden kann: Dann fehlt nur dieser Abschnitt
+// null, solange nichts geladen werden kann
 const ladeDuelle = async () => (await sb.from('duell_stand').select('*').order('id', { ascending: false }).limit(1000)).data ?? null;
 const DUELL_REGEL = 'Es zählt der erste Trainingstag, an dem ihr beide 120 Wurf spielt. Ihr habt dafür 14 Tage Zeit. Spielt nur einer, gibt es keine Wertung.';
 const duellTag = iso => `${tagMonat(isoTag(iso))}${saisonVon(iso) === saisonVon() ? '' : ` ${iso.slice(0, 4)}`}`;
-const zurDuellseite = duell => zu('training', { training: 'schnitt', duell });
+const zurDuellseite = duell => zu('training', { training: 'duell', duell });
 const duellWort = a => a > 0 ? 'gewonnen' : a < 0 ? 'verloren' : 'unentschieden';
 const duellFrageHtml = (d, alle) => `<div class="frage"><button type="button" class="terminlink" ${zurDuellseite(d.von)}><b>${nameP(d.von)} fordert dich heraus</b>${symbol('rechts', 'pf')}<small>Trainings-Duell, Antwort bis ${duellTag(d.frist)}. ${standText(bilanz(alle, S.ich.id, d.von))}</small><span class="tx">${DUELL_REGEL}</span></button>
       <div class="zweik"><button type="button" class="btn" data-duellja="${d.id}">Annehmen</button><button type="button" class="btn zweit" data-duellnein="${d.id}">Nein danke</button></div></div>`;
@@ -1532,20 +1532,20 @@ function meineOffenenDuelle(alle, nur = null) {
       : `<div class="rz"><span class="t"><b>${titel}</b><small>Antwort offen bis ${duellTag(d.frist)}</small></span><button type="button" class="link" data-duellweg="${d.id}">Zurückziehen</button></div>`;
   }).join('');
 }
-// Abschnitt unter „Meine Ergebnisse“: Laufendes, dann je Gegner die Bilanz
+// Der Reiter „Duell“: Laufendes, dann je Gegner die Bilanz
 function duelleKarte(alle) {
-  if (!alle) return '';
   const offen = meineOffenenDuelle(alle), gegner = duellGegner(alle, S.ich.id).filter(person);
-  return ab('Trainings-Duelle', `${offen}${gegner.map(g => { const b = bilanz(alle, S.ich.id, g), d = b.l[0];
+  return ab('Deine Duelle', `${offen}${gegner.map(g => { const b = bilanz(alle, S.ich.id, g), d = b.l[0];
     return rz(nameP(g), { unter: `Zuletzt ${d.eigen}:${d.fremd} ${duellWort(d.ausgang)}`, rechts: `<b class="wert">${b.siege}:${b.niederlagen}</b>`, ziel: zurDuellseite(g) }); }).join('')}
     ${offen || gegner.length ? '' : `<p class="hinw">Fordere jemanden zu einem Durchgang heraus. ${DUELL_REGEL}</p>`}
     <div class="duellk"><button type="button" class="btn voll" ${zurDuellseite('neu')}>Jemanden herausfordern</button></div>
     ${alle.some(d => ['laeuft', 'fertig'].includes(d.stand)) ? rz('Alle Duelle im Verein', { sym: 'leute', ziel: zurDuellseite('alle') }) : ''}`);
 }
-// Unterseiten: 'neu' (wen herausfordern), 'alle' (Verein) oder die Bilanz gegen eine Person
+// Ohne Angabe der Reiter selbst, sonst eine Unterseite: 'neu' (wen herausfordern), 'alle' (Verein) oder die Bilanz gegen eine Person
 async function duellSeite() {
-  const alle = await ladeDuelle(), art = S.sub.duell, zeige = zeigeFuer('training'), kopf = titel => seitenkopf(titel, 'Meine Ergebnisse', 'training', { training: 'schnitt', duell: null });
-  if (!alle) return zeige(`${kopf('Trainings-Duell')}<p class="ab leer">Die Duelle lassen sich gerade nicht laden.</p>`);
+  const alle = await ladeDuelle(), art = S.sub.duell, zeige = zeigeFuer('training'), kopf = titel => seitenkopf(titel, 'Duell', 'training', { training: 'duell', duell: null });
+  if (!alle) return zeige(`${art ? kopf('Trainings-Duell') : ''}<p class="ab leer">Die Duelle lassen sich gerade nicht laden.</p>`);
+  if (!art) { zeige(duelleKarte(alle)); return bindeDuelle(training); }
   if (art === 'neu') return duellNeu(alle, kopf);
   if (art === 'alle') {
     const l = neueste(alle.filter(d => ['laeuft', 'fertig', 'ohne'].includes(d.stand) && person(d.von) && person(d.an))), laeuft = l.filter(d => d.stand === 'laeuft'), rest = l.filter(d => d.stand !== 'laeuft');
@@ -1554,7 +1554,7 @@ async function duellSeite() {
     const zeile = d => { const [a, b, x, y] = paar(d); return rz(`${nameP(a)} gegen ${nameP(b)}`, { klasse: ich(d), unter: d.stand === 'fertig' ? `${duellTag(d.tag)}${x === y ? ', unentschieden' : ''}` : d.stand === 'laeuft' ? `Zeit bis ${duellTag(d.frist)}` : `bis ${duellTag(d.frist)}, nicht am selben Tag gespielt`, rechts: d.stand === 'fertig' ? `<b class="wert">${x}:${y}</b>` : `<span class="marke still">${d.stand === 'laeuft' ? 'läuft' : 'ohne Wertung'}</span>` }); };
     return zeige(`${kopf('Alle Duelle')}${laeuft.length ? ab('Laufen gerade', laeuft.map(zeile).join('')) : ''}${rest.length ? ab('Gespielt', rest.map(zeile).join('')) : ''}${l.length ? '' : '<p class="ab leer">Noch keine Duelle.</p>'}`);
   }
-  const p = person(art); if (!p) return geheZu('training', { training: 'schnitt', duell: null });
+  const p = person(art); if (!p) return geheZu('training', { training: 'duell', duell: null });
   const b = bilanz(alle, S.ich.id, art), offen = meineOffenenDuelle(alle, art), eins = x => x.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const seite = m => `<span class="ps"><b>${esc(m.vorname)}<br>${esc(m.nachname)}</b></span>`;
   zeige(`${kopf('')}<div class="kopfteil paarfeld duellkopf"><div class="paarung">${seite(S.ich)}<span class="pm"><b>${b.siege}:${b.niederlagen}</b><small>${b.siege > b.niederlagen ? 'für dich' : b.siege < b.niederlagen ? 'gegen dich' : 'ausgeglichen'}</small></span>${seite(p)}</div>
@@ -1576,7 +1576,7 @@ async function duellNeu(alle, kopf) {
       <div class="duellunten"><button type="button" class="btn voll" id="duellLos" disabled>Bitte jemanden auswählen</button></div></section>` : '<p class="ab leer">Gerade ist niemand frei zum Herausfordern.</p>'}`);
   const k = $('#duellLos');
   document.querySelectorAll('[name=gegner]').forEach(r => r.onchange = () => { k.disabled = false; k.dataset.duellneu = r.value; k.textContent = `${person(r.value).vorname} ${person(r.value).nachname} herausfordern`; k.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
-  if (k) bindeDuelle(() => geheZu('training', { training: 'schnitt', duell: null }), k.parentElement);
+  if (k) bindeDuelle(() => geheZu('training', { training: 'duell', duell: null }), k.parentElement);
 }
 // Knöpfe Annehmen, Nein danke, Zurückziehen und Herausfordern; nachher zeichnet die Seite neu
 function bindeDuelle(nachher, wo = document) {
@@ -1706,7 +1706,7 @@ async function wuerfeVon(wer) {
   return await pruef((wer === 'offen' ? q.is('profile_id', null) : q.eq('profile_id', wer)).order('datum', { ascending: false }).order('id', { ascending: false }).limit(200));
 }
 const wurfName = wer => wer === 'offen' ? 'Noch ohne Namen' : `${person(wer)?.nachname ?? '?'} ${person(wer)?.vorname ?? ''}`.trim();
-// Teil von „Meine Ergebnisse“: oben Person und Durchgang wählen, dann gleich die einzelnen Würfe, darunter Gasse und Abräumen.
+// Teil von „Ergebnisse“: oben Person und Durchgang wählen, dann gleich die einzelnen Würfe, darunter Gasse und Abräumen.
 // Zur Wahl stehen man selbst und wer freigegeben hat; der Admin sieht alle, um Erkennungsfehler zu prüfen (die Datenbank gibt anderen nichts heraus)
 async function wurfSeite() {
   const [alle, frei] = await Promise.all([alleZeilen(() => sb.from('wurf_durchgaenge').select('id, datum, profile_id').order('datum', { ascending: false }).order('id', { ascending: false })), pruef(sb.from('wurf_freigaben').select('profile_id'))]);
