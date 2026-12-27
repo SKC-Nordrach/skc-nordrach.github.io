@@ -371,7 +371,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
         if (error) throw error;
         const ergebnis = [];
         for (const d of (faellig ?? []) as { art: string; an: string; gegner: string; eigen: number | null; fremd: number | null }[]) {
-          const seite = "./?tab=training&sub=schnitt";
+          const seite = "./?tab=training&sub=duell";
           const wie = (d.eigen ?? 0) > (d.fremd ?? 0) ? "Du hast gewonnen" : (d.eigen ?? 0) < (d.fremd ?? 0) ? "Du hast verloren" : "Unentschieden";
           // jeder einzeln, weil jeder seine eigene Sicht bekommt
           ergebnis.push(d.art === "anfrage" ? await sende(`🎳 ${d.gegner} fordert dich heraus`, "Trainings-Duell über 120 Wurf. In der App annehmen oder ablehnen.", "./?tab=news", [d.an], "duell")
