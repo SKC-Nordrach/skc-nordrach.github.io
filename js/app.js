@@ -1,20 +1,20 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=177';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=178';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=177';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=177';
-import { parseLigaTabelle } from './ligatabelle.js?v=177';
-import { parseLigaliste } from './ligaliste.js?v=177';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=177';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung } from './logic.js?v=178';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=178';
+import { parseLigaTabelle } from './ligatabelle.js?v=178';
+import { parseLigaliste } from './ligaliste.js?v=178';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=178';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=177';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=177';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml } from './liveticker.js?v=177';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=177';
-import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=177';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=177';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=177';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=177';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=178';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=178';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml } from './liveticker.js?v=178';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=178';
+import { werte, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=178';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild } from './design.js?v=178';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=178';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=178';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -940,7 +940,8 @@ function bindeDoch(nachher) {
     zwischenWeg('verfuegbarkeit'); nachher();
   });
 }
-const routeUrl = o => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent('Im Dorf 29, 77787 Nordrach')}&destination=${encodeURIComponent(o.adresse)}`;
+// Ohne Start nimmt Google Maps den eigenen Standort und beginnt gleich mit der Navigation. Immer die Adresse, der Hallenname allein führt manchmal an einen anderen Ort
+const routeUrl = o => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(o.adresse)}&travelmode=driving&dir_action=navigate`;
 const treffText = (s, o) => s.heim ? `Treffpunkt ${fZeit(ankunft(s.anpfiff))}` : o ? `Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))}` : 'auswärts';
 const ZEILE_ZEIT = (gross, klein) => `<span class="lz"><b>${gross}</b><small>${klein}</small></span>`;
 
@@ -2133,9 +2134,17 @@ function verkehrLage(s, o, v) {
   const sofort = neu <= new Date(v.stand);   // die frühere Abfahrtszeit war bei der Prüfung schon vorbei
   return { mehr, stau: mehr >= VERKEHR_AB, plan, neu, sofort, frueher: neu < plan && !sofort, min: v.minuten, stand: v.stand };
 }
-const verkehrHtml = (l, o) => !l ? '' : l.stau
-  ? `<div class="verkehr stau">${symbol('warnung')}<div><b>Stau: ${l.mehr} Minuten länger</b><span>${l.sofort ? 'Am besten sofort losfahren' : l.frueher ? `Abfahrt ${fZeit(l.neu)} Uhr statt ${fZeit(l.plan)} Uhr` : 'Lieber etwas früher losfahren'}</span><small>${l.min} statt ${o.minuten_einfach} Minuten, Stand ${fZeit(l.stand)} Uhr, Daten von TomTom</small></div></div>`
-  : `<div class="verkehr frei">${symbol('haken')}<div><b>Kein Stau</b><small>Fahrzeit ${l.min} Minuten, Stand ${fZeit(l.stand)} Uhr, Daten von TomTom</small></div></div>`;
+
+// Kopf eines Auswärtsspiels: Abfahrt und Ankunft, dazwischen Fahrzeit und Kilometer, am Spieltag mit Verkehrslage, darunter die Route
+function anfahrtHtml(s, o, lage, mitRoute) {
+  const los = abfahrt(s.anpfiff, o.minuten_einfach), stau = lage?.stau, min = lage?.min ?? o.minuten_einfach, km = Math.round(o.km_einfach);
+  const rat = !stau ? '' : lage.sofort ? ' Am besten sofort losfahren.' : !lage.frueher ? ' Lieber etwas früher losfahren.' : '';
+  return `<div class="anf"><div class="anfz"><b>${stau && lage.frueher ? `<s>${fZeit(los)}</s>${fZeit(lage.neu)}` : fZeit(los)}</b>
+      <span class="anfl ${stau ? 'stau' : ''}">${min ? `<em>${min} Min.</em>` : ''}${symbol('auto')}${km ? `<em>${km} km</em>` : ''}</span><b>${fZeit(ankunft(s.anpfiff))}</b></div>
+    <div class="anfo"><span>Abfahrt<br>${esc(ORTE.auswaerts)}</span><span>${stau && lage.sofort ? 'Ankunft geplant' : 'Ankunft'}<br>${esc(o.name)}</span></div>
+    ${lage ? `<div class="anfh ${stau ? 'stau' : ''}">${symbol(stau ? 'warnung' : 'haken')}<span>${stau ? `Stau, ${lage.mehr} Minuten länger als sonst.${rat}` : 'Zurzeit kein Stau.'}<br>Verkehrslage: TomTom, ${fZeit(lage.stand)} Uhr</span></div>` : ''}
+    ${mitRoute && o.adresse ? `<a class="anfk" href="${esc(routeUrl(o))}" target="_blank" rel="noopener">${symbol('ort')}<span><b>Route in Google Maps</b><small>${esc(o.adresse)}</small></span>${symbol('rechts')}</a>` : ''}</div>`;
+}
 
 let festNamen = new Set();   // wer im gerade bearbeiteten Spiel festgespielt ist
 let regelnPruefen = () => {};   // Hinweis zu den Durchführungsbestimmungen in der offenen Aufstellung
@@ -2182,7 +2191,7 @@ async function spiele() {
 
   // ----- Ein Spiel mit allem, was dazugehört -----
   const spielSeite = async s => {
-    const o = ort(s.spielort_id), leute = leuteVon(s), los = !s.heim && o && s.anpfiff ? abfahrt(s.anpfiff, o.minuten_einfach) : null;
+    const o = ort(s.spielort_id), leute = leuteVon(s);
     const lage = verkehrLage(s, o, verkehr.find(x => x.spiel_id === s.id)), bearbeiten = S.sub.bearbeite === s.id && sportleitung();
     const vorbei = s.anpfiff && new Date(s.anpfiff) < jetzt, deinSpiel = s.anpfiff && !vorbei && (S.ich.mannschaft === s.mannschaft || leute.some(x => x.profile_id === S.ich.id));
     const offenTipp = !vorbei && tippWochenende(alleSpiele.filter(x => x.anpfiff && new Date(x.anpfiff) > jetzt).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff))).some(x => x.id === s.id);
@@ -2190,21 +2199,23 @@ async function spiele() {
     const hin = berAlle.filter(b => b.mannschaft === s.mannschaft && b.gegner === s.gegner && s.anpfiff && inSaison(b.datum, saisonVon(s.anpfiff)) && b.datum < berlinIso(s.anpfiff)).at(-1);
     const wir = `<span class="ps"><img class="rund" src="icons/icon-192.png" alt="" width="60" height="60"><b>Nordrach<br>${MANNSCHAFTEN[s.mannschaft]}</b></span>`;
     const sie = `<span class="ps">${gegnerBild(s.gegner, 60) || '<i class="ohnebild"></i>'}<b>${wieder(s.gegner)}</b></span>`;
-    const fakten = (s.heim ? [[s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', `Treffpunkt ${esc(ORTE.heim)}`]]
-      : [[lage?.stau && lage.frueher ? `<s>${fZeit(los)}</s> ${fZeit(lage.neu)}` : los ? fZeit(los) : '–', `Abfahrt ${esc(ORTE.auswaerts)}`], [s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Ankunft'], [o ? `${Math.round(o.km_einfach)} km` : '–', 'je Strecke']]);
+    // Auswärts ohne Uhrzeit oder Ort lässt sich keine Fahrt anzeigen
+    const fakten = s.heim ? [[s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', `Treffpunkt ${esc(ORTE.heim)}`]]
+      : [['–', `Abfahrt ${esc(ORTE.auswaerts)}`], [s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Ankunft'], [o ? `${Math.round(o.km_einfach)} km` : '–', 'je Strecke']];
+    const anfahrt = !s.heim && o && s.anpfiff ? anfahrtHtml(s, o, lage, !vorbei) : '';
     const angS = angebote.filter(x => x.spiel_id === s.id), mitS = mitfahrer.filter(x => x.spiel_id === s.id), fahrerS = fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id);
     const mann = p => { const f = FORM.get(p.profile_id)?.letzte ?? []; return `<li class="${p.position >= 7 ? 'ersatz' : ''} ${p.profile_id === S.ich.id ? 'ich' : ''}"><span class="nr">${p.position >= 7 ? 'E' : p.position}</span><span class="t"><b>${nameP(p.profile_id)}</b>${p.notiz ? `<small>${esc(p.notiz)}</small>` : ''}${eigeneNotiz(s, p)}</span><span class="f3">${f.slice().reverse().map(x => x.ges).join(', ')}</span></li>`; };
     const links = [
-      o ? rz(esc(o.name), { sym: 'ort', unter: esc(o.adresse ?? ''), ...(o.adresse && !s.heim ? { href: esc(routeUrl(o)), ziel: 'target="_blank" rel="noopener"' } : {}) }) : '',
+      o && !(anfahrt && o.adresse && !vorbei) ? rz(esc(o.name), { sym: 'ort', unter: esc(o.adresse ?? ''), ...(o.adresse && !s.heim ? { href: esc(routeUrl(o)), ziel: 'target="_blank" rel="noopener"' } : {}) }) : '',
       o?.telefon && !s.heim ? rz('Halle anrufen', { sym: 'telefon', unter: esc(o.telefon), href: `tel:${esc(o.telefon.replace(/[^\d+]/g, ''))}` }) : '',
       offenTipp ? rz(tipp ? `Dein Tipp: ${mp(tipp.wir)}:${mp(tipp.gegner)} für uns` : 'Dein Tipp fehlt noch', { sym: 'ziel', unter: `bis ${wochentag(s.anpfiff)}, ${fZeit(s.anpfiff)} Uhr`, ziel: zu('schnitt', { schnitt: 'tipp' }) }) : '',
       hin ? rz(`Hinspiel ${zahl1(hin.mp_wir)}:${zahl1(hin.mp_gegner)} ${ERG_WORT[spielAusgang(hin)] ?? ''}`, { sym: 'balken', unter: hin.holz_wir ? `${hin.holz_wir}${hin.holz_gegner ? ` zu ${hin.holz_gegner}` : ''} Holz` : '', ziel: zu('schnitt', { schnitt: 'ergebnisse', bericht: hin.id }) }) : '',
       !s.heim && !vorbei ? rz('Taktik', { sym: 'regler', unter: 'Aufstellungen durchrechnen', ziel: zu('spiele', { aufst: 'taktik', tk: { spiel: s.id, club: null, zettel: [], kader: null, wahl: null } }) }) : ''].join('');
     return `${seitenkopf('', `Spieltag ${st}`, 'spiele', { aufst: 'spieltag', spiel: null, bearbeite: null, spielForm: null, fahrer: null })}
       <div class="kopfteil paarfeld"><div class="paarung">${s.heim ? wir : sie}${ticker(s) ? tick('mitte', s, 'span', 'pm') : `<span class="pm"><b>${s.anpfiff ? fZeit(s.anpfiff) : '–'}</b><small>${s.anpfiff ? `${wochentag(s.anpfiff).slice(0, 2)}, ${tagMonat(s.anpfiff)}` : 'Zeit offen'}</small></span>`}${s.heim ? sie : wir}</div>
-        ${ticker(s) ? tick('fakten', s, 'div', 'pfakten') : `<div class="pfakten">${fakten.map(([w, t]) => `<span><b>${w}</b><small>${t}</small></span>`).join('')}</div>`}${streamKnopf([s])}${deinSpiel ? meinStandHtml({ saison: sw.saison, st, spiele: tagSpiele, auf, row: rueckListe.find(r => r.profile_id === S.ich.id), fuerTag: berlinIso(s.anpfiff), nurSpiel: s.id }) : ''}</div>
+        ${ticker(s) ? tick('fakten', s, 'div', 'pfakten') : anfahrt || `<div class="pfakten">${fakten.map(([w, t]) => `<span><b>${w}</b><small>${t}</small></span>`).join('')}</div>`}${streamKnopf([s])}${deinSpiel ? meinStandHtml({ saison: sw.saison, st, spiele: tagSpiele, auf, row: rueckListe.find(r => r.profile_id === S.ich.id), fuerTag: berlinIso(s.anpfiff), nurSpiel: s.id }) : ''}</div>
       ${sportleitung() && S.spielPush?.id === s.id ? verlegtKarte(S.spielPush) : ''}
-      ${s.hinweis ? `<p class="ab hinweisz">${symbol('info')}${esc(s.hinweis)}</p>` : ''}${lage ? `<section class="ab">${verkehrHtml(lage, o)}</section>` : ''}
+      ${s.hinweis ? `<p class="ab hinweisz">${symbol('info')}${esc(s.hinweis)}</p>` : ''}
       ${bearbeiten ? ab(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, aufstellungEditor(s, leute, rueckMitStandard(rueckListe, s.anpfiff ? berlinIso(s.anpfiff) : null)), { klasse: 'polster' })
         : ticker(s) ? ab('Duelle', tick('duelle', s), { rechts: 'Holz', klasse: 'duelle' }) + werSpieltKarte([s]) : ab('Aufstellung', leute.length ? `<ol class="aufst">${leute.map(mann).join('')}</ol>` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: leute.length ? 'letzte 3 Ergebnisse' : '' })}
       ${s.heim ? '' : ab('Mitfahren', mitfahrBlock(s, angS, mitS))}
