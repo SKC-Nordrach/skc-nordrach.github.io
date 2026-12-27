@@ -180,7 +180,8 @@ export const NEUES = [
   [175, '2026-12-26', 'Training live', 'Der Reiter „Live“ zeigt jede Bahn mit Volle, Abräumen, Gesamt und Restzeit. Namen lassen sich schon während des Kegelns zuordnen, auch beim Heimspiel. Jeder Wurf steht jetzt unter „Meine Ergebnisse“.'],
   [176, '2026-12-26', 'Alle Änderungen zum Nachlesen', 'Unter Verein steht bei „Was ist neu?“ jede Version seit dem Start. Der Hinweis auf eine neue Version sagt jetzt, was sich ändert.'],
   [177, '2026-12-26', 'Nachrichten planen, Push bei geändertem Spiel', 'Ändern sich Zeit, Ort oder Gegner eines Spiels, kann der Vorstand die Mannschaft gleich benachrichtigen. Nachrichten lassen sich bearbeiten und für später planen. Fehlende Spielberichte stehen unter „Zu erledigen“, Treffpunkte und Links ändert der Admin selbst.'],
-  [178, '2026-12-28', 'Geschwindigkeit der Kugel in km/h', 'Unter „Meine Ergebnisse“ steht jeder Wurf mit km/h, dazu Durchschnitt, höchste und niedrigste Geschwindigkeit. Live steht der Durchschnitt beim Namen, im Spiel und im Training.'],
+  [178, '2026-12-27', 'Anfahrt bei Auswärtsspielen', 'Oben beim Spiel stehen Abfahrt, Ankunft, Fahrzeit und Kilometer auf einen Blick, am Spieltag mit Verkehrslage. Der Knopf „Route in Google Maps“ startet die Navigation dort, wo du gerade bist.'],
+  [179, '2026-12-28', 'Geschwindigkeit der Kugel in km/h', 'Unter „Meine Ergebnisse“ steht jeder Wurf mit km/h, dazu Durchschnitt, höchste und niedrigste Geschwindigkeit. Live steht der Durchschnitt beim Namen, im Spiel und im Training.'],
 ];
 
 export const neuste = liste => liste.at(-1)[0];

@@ -24,6 +24,9 @@ FELDER = {
 }
 # Lampen des Kegelbilds auf der entzerrten Tafel, Kegel 1 (der Vordere) ist unten. Eine Lampe leuchtet, wenn der Kegel gefallen ist.
 LAMPEN = {1: (262, 390), 2: (176, 342), 3: (350, 342), 4: (90, 292), 5: (262, 292), 6: (436, 292), 7: (176, 240), 8: (350, 240), 9: (262, 190)}
+# Auf Bahn 1 sitzen die Ziffern anders zum blauen Feld als auf den uebrigen: (Kopfzeile, Fusszeile) in Bildpunkten nach
+# rechts, gemessen an den Fotos vom Dezember 2026 und am Video gegen ESV Villingen.
+SCHIEF = {0: (-9, 5)}
 UNSCHAERFEN = (1.8, 3.0)
 RAND = 3
 ZEITRAND = 6  # die Zeit sitzt nicht auf jeder Tafel genau gleich
@@ -131,9 +134,11 @@ def gefallene(tafelbild):
 class Ansicht:
     """Eine entzerrte Tafel. aehnlich() bewertet, wie gut eine Zahl zum Bild passt (0..1)."""
 
-    def __init__(self, tafelbild):
+    def __init__(self, tafelbild, bahn=None):
         self.felder, self._merk = {}, {}
+        oben, unten = SCHIEF.get(bahn, (0, 0))
         for f, (x, y, b, h, _, _) in FELDER.items():
+            x += oben if y < 100 else unten
             if f == "zeit":
                 r = 2 * ZEITRAND
                 p = tafelbild[y - r:y + h + r, x - r:x + b + r, 1].astype(np.float32)
