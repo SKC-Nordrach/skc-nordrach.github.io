@@ -159,7 +159,8 @@ class Ticker(threading.Thread):
         self.tv_zeit = 0.0  # zuletzt von der TV-Ansicht abgefragt
         self.spielnr = 0  # zaehlt hoch, wenn umgeschaltet wird
         self._lagen = deque(maxlen=15)
-        self._basis, self._abweichung = None, 0   # Ausgangslage der Tafeln im Bild
+        self._basis, self._abweichung, self._erste = None, 0, []   # Ausgangslage der Tafeln im Bild
+        self._verstellt = set()   # Bahnen, deren Tafel gerade verdeckt oder aufgeklappt ist
         self._probe, self._start = [0] * 4, [0] * 4  # so viele Bilder nacheinander gesehen, je Bahn
         self.vorschau = None
         self.training = lade("training.json", None)  # laufendes Training: id und je Bahn [Spieler, Satz]
@@ -169,6 +170,7 @@ class Ticker(threading.Thread):
         self._bewegt, self._passt = 0.0, [{} for _ in range(4)]
         self.mitschnitt = self.kamera.mitschnitt = Mitschnitt(DATEN / "videos")
         self.wuerfe = Wuerfe(DATEN / "wuerfe", self._neuer_wurf)
+        self._wurf_da = [(None, 0.0)] * 4   # laufender Wurf je Bahn und seit wann er zu sehen ist
         self._gast = [None] * 4   # laufender Satz der Gaeste
         self._alte_spiele = {}   # schon gelesene Dateien frueherer Spiele
         self._wurf_zeit, self._punkte, self._punkt_zeit = 0.0, [deque(maxlen=60) for _ in range(4)], 0.0
@@ -218,19 +220,29 @@ class Ticker(threading.Thread):
         if neu is None:
             return self.tafeln
         if self.tafeln is None:
-            self._basis, self._abweichung = neu, 0
-            return neu
+            self._basis, self._abweichung, self._erste = neu, 0, []
         # Jedes Bild einzeln ausrichten: Zittert oder verrutscht die Kamera, wandern alle vier Tafeln gemeinsam.
         d = np.subtract(neu, self._basis)
         m, g = np.median(d, 0), max(1, self._basis[0][2] / 90)   # g: Massstab, bei 1080p ist eine Tafel etwa 90 breit
-        if np.abs(d - m).max() <= 2 * g and abs(m[2]) <= g and np.abs(m[:2]).max() <= 8 * g:
-            self._abweichung = 0
-            return [(x + float(m[0]), y + float(m[1]), w) for x, y, w in self._basis]
-        self._abweichung += 1  # Kamera geschwenkt oder gezoomt? Erst uebernehmen, wenn es so bleibt.
-        if self._abweichung >= 4:
-            self._basis, self._abweichung = neu, 0
-            return neu
-        return self.tafeln
+        gut = np.abs(d - m).max(1) <= 2 * g
+        klein = abs(m[2]) <= g and np.abs(m[:2]).max() <= 8 * g
+        if gut.all() and klein:
+            self._abweichung, self._verstellt = 0, set()
+            if len(self._erste) < 15:   # Ausgangslage aus mehreren Bildern, ein einzelnes kann um einen Bildpunkt danebenliegen
+                self._erste.append(np.subtract(neu, [m[0], m[1], 0]))
+                self._basis = [tuple(t) for t in np.mean(self._erste, 0).tolist()]
+        else:
+            self._abweichung += 1
+            if self._abweichung >= 3:   # solange lieber keine digitale Tafel als eine mit falschen Zahlen
+                self._verstellt = set(np.flatnonzero(~gut).tolist())
+            # Passen drei Tafeln, steht vor der vierten jemand oder sie ist aufgeklappt: die Lage gilt weiter.
+            # Sonst wurde die Kamera geschwenkt oder gezoomt: erst uebernehmen, wenn es so bleibt.
+            if self._abweichung >= (170 if gut.sum() == 3 and klein else 4):
+                self._basis, self._abweichung, self._erste, self._verstellt = neu, 0, [], set()
+                return neu
+            if gut.sum() < 3 or not klein:
+                return self.tafeln
+        return [(x + float(m[0]), y + float(m[1]), w) for x, y, w in self._basis]
 
     def verarbeite(self, bild):
         self.tafeln = self._lage(bild)
@@ -238,7 +250,7 @@ class Ticker(threading.Thread):
             self.vorschau = None
             return
         entzerrt = [entzerre(bild, t) for t in self.tafeln]
-        ansichten = [Ansicht(e) for e in entzerrt]
+        ansichten = [Ansicht(e, i) for i, e in enumerate(entzerrt)]
         self.vorschau = np.hstack(entzerrt)
         # Die Einblendung soll bei Vibration ruhig stehen: Mittelwert (Median) der letzten Bilder
         self._lagen.append([tuple(t) for t in self.tafeln])
@@ -291,6 +303,8 @@ class Ticker(threading.Thread):
             b = self.spiel.belegung(i) if self.spiel.d["laeuft"] and not self.training else None
             self.anzeigen[i].sieh(a, entzerrt[i], self.leser[i], bool(self._probe[i]),
                                   self.spiel.vorher(i, b[2]) if b else None, time.time())
+            if i in self._verstellt:
+                self.anzeigen[i].werte = None
 
     def _auf_bahn(self, i):
         """Wer auf dieser Bahn steht, auch noch nach dem letzten Satz und schon bei den Probewuerfen."""
@@ -375,6 +389,13 @@ class Ticker(threading.Thread):
                 if s["name"]:
                     s["app"] = True
 
+    def _wurf_seit(self, bahn, platz, wurf):
+        """Seit wann die Tafel diesen Wurf zeigt."""
+        merk = self._wurf_da[bahn]
+        if merk[0] != (*platz, wurf["n"]):
+            merk = self._wurf_da[bahn] = (*platz, wurf["n"]), time.time()
+        return merk[1]
+
     def _auswertung(self):
         """Tabelle des Spiels, bei jedem, der gerade spielt, mit den Wuerfen des laufenden Satzes (None: nicht gesehen)."""
         a, d = self.spiel.auswertung(), self.wuerfe.d
@@ -388,6 +409,9 @@ class Ticker(threading.Thread):
                 liste = g.wuerfe()
             if b:
                 k = {w["n"]: w["k"] for w in liste}
+                # Die Tafel zaehlt den Wurf gut vier Sekunden vor den Kegeln: bis dahin ist eine Null noch kein Fehlwurf
+                if liste and liste[-1]["k"] == 0 and time.time() - self._wurf_seit(bahn, b, liste[-1]) < 7:
+                    del k[liste[-1]["n"]]
                 z = a[b[0]]["zeilen"][b[1]]
                 z["wuerfe"] = [k.get(n) for n in range(1, max(k, default=0) + 1)]
                 z["raus"] = geraeumt(liste)
