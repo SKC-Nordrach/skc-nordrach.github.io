@@ -1,11 +1,10 @@
-"""Eigene Lieder fuer die Probewuerfe: ordnet die in der App gewaehlten Lieder der Aufstellung zu und oeffnet sie in Spotify."""
+"""Eigene Lieder fuer die Probewuerfe: ordnet die in der App gewaehlten Lieder der Aufstellung zu und sucht sie in Spotify."""
 import os
 import re
 import sys
 import unicodedata
 import webbrowser
-
-ID = re.compile(r"[A-Za-z0-9]{22}")
+from urllib.parse import quote
 
 
 def _schluessel(name):
@@ -18,17 +17,17 @@ def _schluessel(name):
 
 
 def ordne(namen, liste):
-    """Je Platz der Aufstellung {"t": Titel, "id": Kennung} oder None.
+    """Je Platz der Aufstellung {"t": Name des Liedes} oder None.
 
-    liste: [{"n": "Nachname, Vorname", "p": Platz in der App oder None, "t", "id"}]. Der Name am PC gilt; nur wo keiner
+    liste: [{"n": "Nachname, Vorname", "p": Platz in der App oder None, "t"}]. Der Name am PC gilt; nur wo keiner
     steht, zaehlt die Aufstellung in der App."""
-    gueltig = [e for e in liste if isinstance(e, dict) and ID.fullmatch(str(e.get("id"))) and e.get("t")]
+    gueltig = [e for e in liste if isinstance(e, dict) and str(e.get("t") or "").strip()]
     keys, plaetze = [_schluessel(str(e.get("n", ""))) for e in gueltig], [_schluessel(n) for n in namen]
     aus = []
     for i, k in enumerate(plaetze):
         treffer = ([j for j, q in enumerate(keys) if q == k] if k else
                    [j for j, e in enumerate(gueltig) if e.get("p") == i and keys[j] not in plaetze])
-        aus.append({"t": str(gueltig[treffer[0]]["t"])[:100], "id": gueltig[treffer[0]]["id"]} if len(treffer) == 1 else None)
+        aus.append({"t": str(gueltig[treffer[0]]["t"])[:100]} if len(treffer) == 1 else None)
     return aus
 
 
@@ -43,15 +42,17 @@ def _spotify_da():
         return False
 
 
-def oeffne(ident):
-    """Oeffnet das Lied im Programm Spotify, ohne Spotify am PC im Browser. Liefert True, wenn es das Programm war."""
-    if not ID.fullmatch(str(ident)):
+def oeffne(titel):
+    """Sucht das Lied im Programm Spotify, ohne Spotify am PC im Browser. Liefert True, wenn es das Programm war."""
+    titel = " ".join(str(titel or "").split())[:100]
+    if not titel:
         raise ValueError("Dieses Lied gibt es nicht.")
+    suche = quote(titel, safe="")
     if _spotify_da():
         try:
-            os.startfile(f"spotify:track:{ident}")
+            os.startfile(f"spotify:search:{suche}")
             return True
         except OSError:
             pass
-    webbrowser.open(f"https://open.spotify.com/track/{ident}")
+    webbrowser.open(f"https://open.spotify.com/search/{suche}")
     return False

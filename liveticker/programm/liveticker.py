@@ -1111,7 +1111,8 @@ class Ticker(threading.Thread):
         if name == "tv":
             return {"vollbild": fernseher.oeffne(f"http://127.0.0.1:{PORT}/tv", DATEN / "tv-fenster")}
         if name == "lied":
-            return {"programm": lieder.oeffne(p["id"])}
+            lied = self._lieder()[int(p["platz"])]
+            return {"programm": lieder.oeffne(lied and lied["t"])}
         with self.sperre:
             s = self.spiel
             if name == "kamera":

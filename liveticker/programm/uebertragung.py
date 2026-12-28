@@ -101,7 +101,7 @@ class Uebertragung(threading.Thread):
         durchgang(ausser) liefert den naechsten noch nicht gemeldeten Durchgang der Wurfauswertung, gemeldet(paket) hakt ihn ab.
         namen(spiel, {"0": "Nachname, Vorname"}) bekommt nach jeder Meldung die in der App zugeordneten Namen.
         training() liefert {"id", "bahnen"} des laufenden Trainings oder None, trainingsnamen(id, namen) die Namen dazu.
-        lieder(spiel, [{"n", "p", "t", "id"}]) bekommt die in der App gewaehlten Lieder fuer die Probewuerfe.
+        lieder(spiel, [{"n", "p", "t"}]) bekommt die in der App gewaehlten Lieder fuer die Probewuerfe.
         bestwerte(werte) bekommt die Bestwerte aus Ligaspielen, so oft wie die Liste der Heimspiele geholt wird.
         gaeste(spiel, {"stand", "spieler"}) bekommt die Bestleistungen der Gaeste aus den Schnittlisten des Verbands."""
         super().__init__(daemon=True)
