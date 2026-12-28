@@ -70,6 +70,9 @@ def sichere(name, wert):
     os.replace(neu, DATEN / name)
 
 
+LISTE_GILT = 21   # Tage, so lange darf die Schnittliste des Verbands fuer eine Einblendung alt sein
+
+
 class Kamera(threading.Thread):
     """Haelt immer das neueste Bild bereit und verbindet sich bei Ausfall neu."""
 
@@ -187,6 +190,7 @@ class Ticker(threading.Thread):
         self._fertige_wuerfe = {}   # Wurfdatei eines Spiels, das nach einem Neustart nur noch angezeigt wird
         self.momente, self._moment_zeit = Momente(), 0.0
         self._app_werte = lade("bestwerte.json", {})   # aus der App, fuer Tage ohne Internet
+        self._gast_werte = lade("gaeste.json", {})     # ebenso, Bestleistungen der Gaeste eines Spiels
         self._satz_werte = None
         self._gast = [None] * 4   # laufender Satz der Gaeste
         self._alte_spiele = {}   # schon gelesene Dateien frueherer Spiele
@@ -196,7 +200,7 @@ class Ticker(threading.Thread):
         self._gesichert = json.dumps(self.spiel.d)
         self.app = Uebertragung(self._fuer_app, lade("nachtrag.json", []), lambda n: sichere("nachtrag.json", n),
                                 self._naechster_durchgang, self._durchgang_gemeldet, self._namen_aus_app,
-                                self._training_fuer_app, self._trainingsnamen, self._lieder_aus_app, self._bestwerte_da)
+                                self._training_fuer_app, self._trainingsnamen, self._lieder_aus_app, self._bestwerte_da, self._gaeste_da)
         self.verband = Verband(DATEN / "verband")
         self.vergleich = Vergleich(self._fuer_vergleich)
         self.update = Update(self._update_gesperrt, self._beende_fuer_update)
@@ -429,6 +433,27 @@ class Ticker(threading.Thread):
                 self._app_werte = werte
                 sichere("bestwerte.json", werte)
 
+    def _gaeste_da(self, spiel, werte):
+        with self.sperre:
+            neu = {"spiel": spiel, **werte}
+            if neu != self._gast_werte:
+                self._gast_werte = neu
+                sichere("gaeste.json", neu)
+
+    def _bestleistungen(self, team):
+        """{Schluessel: [bestes Ergebnis, Ligaspiele]} der eigenen Spieler oder der Gaeste des gewaehlten Spiels."""
+        w = self._app_werte
+        if team == "gast":
+            w = self._gast_werte if self._gast_werte.get("spiel") == self.einst.get("app_spiel") else {}
+        return {schluessel(n): v for n, v in (w.get("spieler") or {}).items()}
+
+    def _gaeste_frisch(self):
+        """Ist die Liste des Verbands zu alt, kann ein Gast laengst mehr gespielt haben: dann keine Einblendung."""
+        try:
+            return (datetime.now() - datetime.fromisoformat(self._gast_werte["stand"])).days <= LISTE_GILT
+        except (KeyError, TypeError, ValueError):
+            return False
+
     def _mannschaft_nr(self):
         """1, 2 oder 3: aus dem gewaehlten Spiel der App, sonst aus dem Namen der Heimmannschaft."""
         for s in self.app.spiele:
@@ -460,7 +485,7 @@ class Ticker(threading.Thread):
         for nr, k in hand.items():
             art = f"{nr}-{4 if nr == '3' else 6}"
             m[art] = max(m.get(art) or 0, k)
-        return {"spieler": {schluessel(n): v for n, v in self._app_werte.get("spieler", {}).items()}, "saetze": self._beste_saetze(),
+        return {"spieler": self._bestleistungen("heim"), "gaeste": self._bestleistungen("gast") if self._gaeste_frisch() else {}, "saetze": self._beste_saetze(),
                 "mannschaft": m, "nr": self._mannschaft_nr(), "rekord": self._rekorde if self.einst.get("rekord_an") else {}}
 
     @property
@@ -468,7 +493,7 @@ class Ticker(threading.Thread):
         return self.einst.setdefault("rekorde", {})
 
     def _pruefe_wechsel(self):
-        self.spiel.pruefe_wechsel(schluessel, {schluessel(n) for n in self._app_werte.get("spieler", {})})
+        self.spiel.pruefe_wechsel(schluessel, {*self._bestleistungen("heim"), *self._bestleistungen("gast")})
 
     def _sieh_momente(self):
         t, d = time.time(), self.spiel.d
@@ -491,6 +516,12 @@ class Ticker(threading.Thread):
     def _auswertung(self):
         """Tabelle des Spiels, bei jedem, der gerade spielt, mit den Wuerfen des laufenden Satzes (None: nicht gesehen)."""
         a, d = self.spiel.auswertung(), self.wuerfe.d
+        for t in TEAMS:
+            werte = self._bestleistungen(t)
+            for z in a[t]["zeilen"]:
+                if best := (werte.get(schluessel(z["name"])) or [0])[0]:
+                    # Wer sie gerade uebertroffen hat, sieht gleich die neue, nach einer Auswechslung zaehlt das Ergebnis nicht
+                    z["best"] = max(best, z["k"]) if z.get("wechsel") is None else best
         if w := self._wuerfe_des_spiels():
             for t, saetze in (("heim", [s["saetze"] for s in w["spieler"]]), ("gast", w.get("gast", []))):
                 for z, s in zip(a[t]["zeilen"], saetze):
@@ -985,10 +1016,11 @@ class Ticker(threading.Thread):
         t = self.training
         r = {"an": bool(t), "modus": self.modus, "grund": self.grund, "video_ja": self.einst.get("video_ja", []),
              "id": self.wuerfe.d["id"] if self.wuerfe.d else None, "bahnen": []}
+        werte = self._bestleistungen("heim") if t else {}
         for p in t["bahn"] if t else ():
             s = self.wuerfe.d["spieler"][p[0]] if p else None
             k, n = self.wuerfe.summe(p[0]) if p else (0, 0)
-            r["bahnen"].append({"spieler": p[0], "name": s["name"], "satz": p[1], "kegel": k,
+            r["bahnen"].append({"spieler": p[0], "name": s["name"], "best": (werte.get(schluessel(s["name"])) or [None])[0], "satz": p[1], "kegel": k,
                                 "wurf": sum(z[-1]["n"] for z in s["saetze"] if z), **self._satz(s, p[1])} if p else None)
         return r
 
