@@ -190,6 +190,7 @@ export const NEUES = [
   [185, '2026-12-28', 'Gasse und Abräumen erklärt', 'Unter Training → Ergebnisse kannst du jede Zeile bei Gasse und Abräumen antippen. Ein Bild zeigt dann, was die Zahl bedeutet.'],
   [186, '2026-12-28', 'Erklärung für alle sichtbar', 'Unter Training → Ergebnisse steht jetzt „Gasse und Abräumen erklärt“ zum Aufklappen, auch wenn die Kamera noch keine Würfe von dir aufgezeichnet hat.'],
   [187, '2026-12-28', 'Lied für die Probewürfe ohne Link', 'Du trägst nur noch den Namen deines Liedes ein, einen Link aus Spotify brauchst du nicht mehr. Das geht direkt auf der Startseite.'],
+  [188, '2026-12-28', 'Genauigkeit der km/h nicht mehr als vorläufig gekennzeichnet'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184];

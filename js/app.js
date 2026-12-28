@@ -1,21 +1,21 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=187';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=188';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName } from './logic.js?v=187';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=187';
-import { parseLigaTabelle } from './ligatabelle.js?v=187';
-import { parseLigaliste } from './ligaliste.js?v=187';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=187';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName } from './logic.js?v=188';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=188';
+import { parseLigaTabelle } from './ligatabelle.js?v=188';
+import { parseLigaliste } from './ligaliste.js?v=188';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=188';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=187';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=187';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=187';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=187';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=187';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=187';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=187';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=187';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=187';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=188';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=188';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=188';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=188';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=188';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=188';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=188';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=188';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=188';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1639,7 +1639,7 @@ function werSpieltHtml(s) {
   if (!l.length) return '';
   const vergeben = new Set(training ? l.map(p => p.profil) : Object.values(S.ticker.get(s.id).namen ?? {}).map(n => n.p));
   const wahl = waehlbar().filter(m => m.id !== S.ich.id && !vergeben.has(m.id)).map(m => `<option value="${m.id}">${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('');
-  return ab('Wer spielt gerade?', `${stand}<p class="hinw">${training ? 'Du kannst auch für andere zuordnen.' : `${MANNSCHAFTEN[s.mannschaft]} gegen ${esc(s.gegner)}.`} Die Würfe kommen nach dem Durchgang von selbst zu diesem Namen.</p>${training && l.some(p => p.kmh) ? `<p class="hinw">km/h per Kamera gemessen: ein Wurf auf etwa ${TOLERANZ.wurf} km/h genau, der Durchschnitt auf etwa ${TOLERANZ.schnitt} (vorläufig).</p>` : ''}${l.map(p => {
+  return ab('Wer spielt gerade?', `${stand}<p class="hinw">${training ? 'Du kannst auch für andere zuordnen.' : `${MANNSCHAFTEN[s.mannschaft]} gegen ${esc(s.gegner)}.`} Die Würfe kommen nach dem Durchgang von selbst zu diesem Namen.</p>${training && l.some(p => p.kmh) ? `<p class="hinw">km/h per Kamera gemessen: ein Wurf auf etwa ${TOLERANZ.wurf} km/h genau, der Durchschnitt auf etwa ${TOLERANZ.schnitt}.</p>` : ''}${l.map(p => {
     const live = t.live && p.jetzt ? werteHtml(p, fZeit) : '';
     const kopf = (titel, unter) => `<div class="wk"><span class="t"><b>${titel}</b>${p.kmh ? `<small class="wkmh">${kmhText(p.kmh, p.letzter)}</small>` : ''}<small>${unter}</small></span>${live ? '' : `<b class="erg">${p.holz}</b>`}</div>${live}`, [bahn, ...rest] = p.wo.split(', ');
     return `<div class="wurfz">${p.profil ? `${kopf(werName(p), p.wo)}${[p.profil, p.von].includes(S.ich.id) || sportleitung() ? `<button type="button" class="link" data-platz="${p.platz}">Zurücknehmen</button>` : ''}`
@@ -1749,7 +1749,7 @@ async function wurfSeite() {
   const a = werte(saetze), g = a.gasse, v = tempo(saetze);
   return `${wahl}
     ${d ? ab('Jeder Wurf', `${v ? `<div class="wtempo"><b>Geschwindigkeit in km/h</b><div class="wlive"><div><small>Durchschnitt</small><b>${komma(v.schnitt)}</b></div><div><small>Höchste</small><b>${Math.round(v.max)}</b></div><div><small>Niedrigste</small><b>${Math.round(v.min)}</b></div></div>
-      <p>Per Kamera gemessen. Ein Wurf kann um etwa ${TOLERANZ.wurf} km/h abweichen, der Durchschnitt um etwa ${TOLERANZ.schnitt} (vorläufig).${v.n < a.wurf ? ' Ein Strich heißt: nicht gemessen.' : ''}</p></div>` : ''}<div class="wsaetze">${saetze.map((s, i) => { const m = new Map(s.map(w => [w.n, w])); return `<div class="wkopf"><b>Satz ${i + 1}</b><b>${s.at(-1).s}</b></div><div class="wreihe ${v ? 'mitkmh' : ''}">${Array.from({ length: s.at(-1).n }, (_, n) => { const w = m.get(n + 1), k = w?.k; return `${v ? '<div>' : ''}<span class="${k === 9 ? 'neun' : k === 0 ? 'null' : w && raeumt(w) ? 'raus' : ''}">${k ?? '–'}</span>${v ? `<small>${w?.kmh ? Math.round(w.kmh) : '–'}</small></div>` : ''}`; }).join('')}</div>`; }).join('')}</div><p class="fussz">Dunkel ist eine Neun, rot umrandet ein Fehlwurf, grün unterstrichen ein geräumtes Bild.${v ? ' Darunter steht die Geschwindigkeit.' : ''} Obere Zeile Volle, untere Zeile Abräumen.</p>`) : ''}
+      <p>Per Kamera gemessen. Ein Wurf kann um etwa ${TOLERANZ.wurf} km/h abweichen, der Durchschnitt um etwa ${TOLERANZ.schnitt}.${v.n < a.wurf ? ' Ein Strich heißt: nicht gemessen.' : ''}</p></div>` : ''}<div class="wsaetze">${saetze.map((s, i) => { const m = new Map(s.map(w => [w.n, w])); return `<div class="wkopf"><b>Satz ${i + 1}</b><b>${s.at(-1).s}</b></div><div class="wreihe ${v ? 'mitkmh' : ''}">${Array.from({ length: s.at(-1).n }, (_, n) => { const w = m.get(n + 1), k = w?.k; return `${v ? '<div>' : ''}<span class="${k === 9 ? 'neun' : k === 0 ? 'null' : w && raeumt(w) ? 'raus' : ''}">${k ?? '–'}</span>${v ? `<small>${w?.kmh ? Math.round(w.kmh) : '–'}</small></div>` : ''}`; }).join('')}</div>`; }).join('')}</div><p class="fussz">Dunkel ist eine Neun, rot umrandet ein Fehlwurf, grün unterstrichen ein geräumtes Bild.${v ? ' Darunter steht die Geschwindigkeit.' : ''} Obere Zeile Volle, untere Zeile Abräumen.</p>`) : ''}
     <section class="ab zahlen"><div><b>${a.neuner}</b><small>Neuner</small></div><div><b>${d ? a.kegel : Math.round(a.kegel / l.length)}</b><small>${d ? 'Holz' : 'Holz im Schnitt'}</small></div><div><b>${d ? a.fehl : komma(a.fehl / l.length)}</b><small>${d ? 'Fehlwürfe' : 'Fehlwürfe im Schnitt'}</small></div></section>
     ${ab('Gasse', g ? `<div class="wbalken" aria-hidden="true">${Object.keys(GASSEN).map(k => g[k].n ? `<i class="g${k}" style="flex:${g[k].n}">${g[k].anteil >= 8 ? g[k].anteil : ''}</i>` : '').join('')}</div>${Object.keys(GASSEN).map(k => gasseZeile(k, g[k])).join('')}` : '<p class="leerz">In diesen Würfen war die Kugel nicht klar genug zu sehen.</p>')}
     ${ab('Abräumen', abraeumZeilen(a))}

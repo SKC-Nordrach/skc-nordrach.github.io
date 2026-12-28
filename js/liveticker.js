@@ -101,7 +101,7 @@ export function duelleHtml(t, ich = {}) {
     return l.length ? `<div class="dgk"><span>${titel}</span><span>${rechts}</span></div>${l.map(([p, i]) => zeile(p, i)).join('')}` : '';
   };
   const wurf = Math.max(0, ...t.paare.filter(p => p.lage === 'jetzt').flatMap(p => [p.wir.wurf, p.sie.wurf]));
-  const hinweis = t.paare.some(p => p.wir.kmh || p.sie.kmh) ? `<p class="hinw">Ø km/h per Kamera gemessen, auf etwa ${TOLERANZ.schnitt} genau (vorläufig).</p>` : '';
+  const hinweis = t.paare.some(p => p.wir.kmh || p.sie.kmh) ? `<p class="hinw">Ø km/h per Kamera gemessen, auf etwa ${TOLERANZ.schnitt} genau.</p>` : '';
   return hinweis + gruppe('jetzt', 'Spielen gerade', satzText(wurf)) + gruppe('fertig', 'Fertig') + gruppe('offen', 'Kommen noch');
 }
 
