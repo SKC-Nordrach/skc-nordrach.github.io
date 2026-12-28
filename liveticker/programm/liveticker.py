@@ -1293,7 +1293,7 @@ class Seite(BaseHTTPRequestHandler):
         if not self._erlaubt():
             return self._antwort(403, "text/plain", b"")
         pfad = urlsplit(self.path).path
-        if pfad in ("/", "/obs-heim", "/obs-gast", "/obs-bahnen", "/obs-momente", "/tv"):
+        if pfad in ("/", "/obs-heim", "/obs-gast", "/obs-bahnen", "/obs-momente", "/obs-training", "/tv"):
             datei = "bedienung.html" if pfad == "/" else "anzeige.html"
             return self._antwort(200, "text/html; charset=utf-8", (HIER / datei).read_bytes())
         bild = re.fullmatch(r"/bilder/(\w+\.(png|webp|woff2))", pfad)

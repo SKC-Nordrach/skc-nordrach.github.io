@@ -1,5 +1,6 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><title>Live-Tabelle SKC Nordrach</title>
 <!-- /tv: ganzer Bildschirm fuer den Fernseher, /obs-heim und /obs-gast: je eine Tafel fuer den Stream, fuellt die Breite der OBS-Quelle,
+     /obs-training: vier Kacheln fuer den Stream im Training, sonst leer,
      /obs-momente: besondere Momente, durchsichtig ueber dem ganzen Kamerabild (am Fernseher in /tv enthalten),
      /obs-bahnen: vier Bahnanzeigen genau ueber den echten, so gross wie das ganze Kamerabild -->
 <style>
@@ -34,7 +35,7 @@
 .g .z{grid-template-columns:30px 86px 28px repeat(4,57px) 38px minmax(0,1fr);padding:0 16px 0 12px}
 .z .n{font-weight:700;font-size:21px;text-align:left;overflow:hidden}.g .n{text-align:right}.z .s{height:38px;line-height:38px;font-size:28px}.z .k{font-size:38px;line-height:1.15}.z .w,.z .p{font-size:18px;font-weight:600}.z .w{color:var(--grau)}
 .z.kl{height:28px;border:0;color:var(--grau)}.z.kl>*{font-size:14px;font-weight:600}.z.leer{height:38px;color:var(--grau)}
-#kurz{position:absolute;left:0;top:0;display:flex;gap:8px;padding:10px;background:var(--navy);border-bottom-right-radius:16px}#kurz div{width:104px;padding:6px;border-radius:10px;background:#fff;text-align:center;font-size:15px;font-weight:600}#kurz b{display:block;font-size:34px;line-height:1.25}
+#kurz{position:absolute;left:0;top:0;display:flex;gap:8px;padding:10px;background:var(--navy);border-radius:16px}#kurz div{width:104px;padding:6px;border-radius:10px;background:#fff;text-align:center;font-size:15px;font-weight:600}#kurz b{display:block;font-size:34px;line-height:1.25}
 /* Bahnanzeigen ueber den echten Tafeln */
 .bt{position:absolute;width:138px;height:107px;transform-origin:0 0;overflow:hidden;border-radius:0 0 6px 6px;background:#050B18;color:#fff}
 .bt .n{height:20px;padding:0 4px;line-height:20px;font-size:15px;font-weight:700;text-align:center;overflow:hidden;background:var(--navy)}
@@ -63,7 +64,7 @@
 <script src="/logos.js"></script>
 <script>
 // Gesamt (erg): sobald fertig, zaehlt der Mannschaftspunkt (Spieler) bzw. die Punkte (Mannschaft), vorher der Stand der Kegel
-const TV=location.pathname=='/tv',GAST=location.pathname=='/obs-gast',BAHNEN=location.pathname=='/obs-bahnen',MOM=location.pathname=='/obs-momente',MO=document.getElementById('mo'),B=document.getElementById('b'),E=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),
+const TV=location.pathname=='/tv',GAST=location.pathname=='/obs-gast',BAHNEN=location.pathname=='/obs-bahnen',TRAIN=location.pathname=='/obs-training',MOM=location.pathname=='/obs-momente',MO=document.getElementById('mo'),B=document.getElementById('b'),E=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),
 Z=v=>v==null?'':String(v).replace('.',','),oder=v=>v==null?'–':v,c=(k,v)=>`<span class="${k}">${v??''}</span>`,
 diff=d=>(d>0?'+':d<0?'−':'')+Math.abs(d),mittel=v=>`Ø ${v.toFixed(1).replace('.',',')} km/h`,vorn=(a,b)=>'k A'+(a.k<b.k?' hinten':a.k&&a.k==b.k?' gleich':''),erg=(a,b,x,y,fertig)=>fertig&&x!=null?'k A '+(x>y?'sieg':x<y?'hinten':'gleich'):vorn(a,b),duell=(a,b)=>erg(a,b,a.mp,b.mp,a.fertig==4),dfarbe=d=>d>0?'sieg':d<0?'minus':'gleich',abr=t=>t.volle==null?null:t.k-t.volle;
 // "Nachname, Vorname" wird getrennt gezeigt, sonst bleibt der Name, wie er eingetragen ist
@@ -96,6 +97,8 @@ function tafel(s,l){
   <div class="z kl">${d([c('n',s.ende?'Endstand':s.probe?'Probewürfe':''),...['Wurf','1','2','3','4','SP','Kegel','MP'].map(x=>c('',x))])}</div>`+
   t.zeilen.map((z,i)=>!z.name&&!z.begonnen?'':`<div class="z ${z.dran?'dran':z.begonnen?'':'leer'}">${d([`<span class="n"><span class="nm">${E(kurz(z,t))}</span>${z.kmh?`<em>${mittel(z.kmh)}</em>`:''}</span>`,c('w',z.w||''),...z.saetze.map(x=>c(z.begonnen||z.dran?'s '+x.art:'',x.k)),c('p',z.fertig?Z(z.sp):''),c(duell(z,o.zeilen[i]),z.begonnen?z.k:''),c(z.mp==null?'':'s '+(z.mp==1?'sieg':z.mp==0?'nieder':'gleich'),Z(z.mp))])}</div>`).join('')+
   `<div class="fu"><span>Volle <b>${oder(t.volle)}</b></span><span>Abr. <b>${oder(abr(t))}</b></span><span>Fehlwürfe <b>${t.f}</b></span></div></div>`}
+// Training im Stream: eine Kachel je Bahn, dieselben Zahlen wie am Fernseher
+const kacheln=s=>`<div id="kurz">${s.training.bahnen.map((p,i)=>{const da=p?.wuerfe.length;return`<div><u>${E(teile(p?.name||'')[0]||'Bahn '+(i+1))}</u><small>${p?.kmh?mittel(p.kmh):'&nbsp;'}</small><b class="A">${da?p.ges:'–'}</b>${da||'–'} Wurf</div>`}).join('')}</div>`;
 // Kegel 1 (der Vordere) ist unten, wie auf der Tafel
 const KEGEL={1:[0,4],2:[-1,3],3:[1,3],4:[-2,2],5:[0,2],6:[2,2],7:[-1,1],8:[1,1],9:[0,0]};
 function bahntafeln(s){
@@ -136,17 +139,17 @@ function bewege(){
 let alt='',nr;
 async function neu(){
   try{
-    const s=await(await fetch('/api/stand')).json(),j=JSON.stringify([s.tabelle,s.aufstellung,s.laeuft,s.probe,s.ende,s.begonnen,s.bahnen,s.platz,s.training.bahnen]);
+    const s=await(await fetch('/api/stand')).json(),j=JSON.stringify([s.tabelle,s.aufstellung,s.laeuft,s.probe,s.ende,s.begonnen,s.bahnen,s.platz,s.training.an,s.training.bahnen]);
     if(nr!==undefined&&nr!==s.update.hier.nr)return location.reload();nr=s.update.hier.nr;   // nach einem Update
     if(TV||MOM){await document.fonts.ready;moment(s.moment)}
     if(!MOM&&j!==alt){alt=j;
       B.style.setProperty('--takt',-(Date.now()%2000)+'ms');   // der Punkt pulsiert auch nach einer Aenderung im selben Takt weiter
-      B.innerHTML=TV?(s.training.an?training(s):fernseher(s)):BAHNEN?bahntafeln(s):s.aufstellung?tafel(s,!GAST):GAST?'':'<div id="kurz">'+s.bahnen.map((b,i)=>`<div><u>${E(teile(s.training.bahnen[i]?.name||'')[0]||'Bahn '+(i+1))}</u>${s.training.bahnen[i]?.kmh?`<small>${mittel(s.training.bahnen[i].kmh)}</small>`:''}<b class="A">${b.kegel??'–'}</b>${b.wurf??'–'} Wurf</div>`).join('')+'</div>';
+      B.innerHTML=TV?(s.training.an?training(s):fernseher(s)):BAHNEN?bahntafeln(s):TRAIN?s.training.an?kacheln(s):'':s.aufstellung&&!s.training.an?tafel(s,!GAST):'';
       await document.fonts.ready;passend();
     }
   }catch(e){if(BAHNEN)B.innerHTML=alt=''}
   setTimeout(neu,BAHNEN?250:500);
 }
-(onresize=()=>{const f=TV?Math.min(innerWidth/1920,innerHeight/1080):innerWidth/(BAHNEN||MOM?1920:624);MO.style.transform=B.style.transform=TV?`translate(${(innerWidth-1920*f)/2}px,${(innerHeight-1080*f)/2}px) scale(${f})`:`scale(${f})`;if(TV)document.body.style.background='#0A1F44'})();
+(onresize=()=>{const f=TV?Math.min(innerWidth/1920,innerHeight/1080):innerWidth/(BAHNEN||MOM?1920:TRAIN?604:624);MO.style.transform=B.style.transform=TV?`translate(${(innerWidth-1920*f)/2}px,${(innerHeight-1080*f)/2}px) scale(${f})`:`scale(${f})`;if(TV)document.body.style.background='#0A1F44'})();
 neu();
 </script></html>
