@@ -60,6 +60,12 @@ h2 { font-size: 20px; line-height: 1.25; font-weight: 700; } h3 { font-size: 17p
 /* Startfeld */
 .vzeile { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 var(--rand); font: 400 21px/1 var(--titel); text-transform: uppercase; letter-spacing: .3px; }
 .vzeile img { border-radius: 50%; background: #fff; }
+.adminknopf { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin-left: auto; padding: 0 14px 0 11px; border: 1.5px solid #6f82a8; border-radius: 12px; background: none; color: #fff; font: 600 17px/1 Inter, system-ui, sans-serif; letter-spacing: 0; } .adminknopf .sym { width: 22px; height: 22px; }
+/* schmale Handys und große Schrift: „SKC Nordrach“ bleibt in einer Zeile, dafür fällt das Schild weg, zuletzt das Logo */
+@media (max-width: 345px) { .adminknopf { padding: 0 12px; } .adminknopf .sym, [data-schrift="gross"] .vzeile:has(.adminknopf) img { display: none; } }
+@media (max-width: 370px) { [data-schrift="sehrgross"] .vzeile:has(.adminknopf) img { display: none; } }
+@media (max-width: 385px) { [data-schrift="gross"] .adminknopf { padding: 0 12px; } [data-schrift="gross"] .adminknopf .sym { display: none; } }
+@media (max-width: 430px) { [data-schrift="sehrgross"] .adminknopf { padding: 0 12px; } [data-schrift="sehrgross"] .adminknopf .sym { display: none; } }
 .held { padding: 2px var(--rand) 16px; }
 .held .ue { font-size: 16px; font-weight: 500; line-height: 1.35; color: var(--aufnavy); }
 #kopf .held h1 { display: block; min-height: 0; padding: 0; line-height: 1.12; font-size: min(56px, calc((100vw - 40px) / var(--z) / (var(--n, 13) * .47))); }
