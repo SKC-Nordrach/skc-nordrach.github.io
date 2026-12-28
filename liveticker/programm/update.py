@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -98,14 +99,29 @@ def bereite_vor(d):
 class Update(threading.Thread):
     """Sieht beim Start und danach einmal am Tag nach (rund 5 KB). Klappt das nicht, stoert es den Liveticker nicht."""
 
-    def __init__(self, gesperrt, beende):
+    def __init__(self, gesperrt, beende, rest):
         """gesperrt() liefert den Grund, warum gerade nicht aktualisiert werden darf, oder "".
-        beende() sichert alles und beendet das Programm zum Neustart, liefert sonst den Grund."""
+        beende() sichert alles und beendet das Programm zum Neustart, liefert sonst den Grund.
+        rest() liefert die Sekunden, bis es erlaubt ist, 0: sofort, None: offen, weil ein Spiel laeuft."""
         super().__init__(daemon=True)
-        self.gesperrt, self.beende = gesperrt, beende
-        self.hier, self.neu, self.text = fassung(), None, ""
+        self.gesperrt, self.beende, self.rest = gesperrt, beende, rest
+        self.hier, self.neu, self.text = fassung(), None, self._gescheitert()
+        self._merke = None   # vorgemerkt: startet von selbst, sobald die Bahnen ruhig sind
         self.melden, self.laeuft = False, False   # melden: Meldung in der Mitte, nur beim Start
         self._erstes = True
+
+    def _gescheitert(self):
+        """Hinweis, wenn "Liveticker starten.bat" das letzte Update nicht uebernehmen konnte, sonst "".
+
+        Die Datei selbst kommt nie per Update und meldet das nur im schwarzen Fenster oder gar nicht."""
+        nr = fassung()["nr"]
+        if (NEU / "fertig").is_file():   # der Tausch ging nicht, ein Ordner war noch in Benutzung
+            return (f"Das Update ist beim Neustart nicht übernommen worden, Fassung {nr} läuft weiter. Bitte alle Fenster "
+                    "schließen, in denen der Ordner des Livetickers offen ist, und das Update noch einmal starten.")
+        # jede Fassung, die einmal lief, hat "laeuft": fehlt es in der neueren, ist sie nicht gestartet
+        if fassung(ALT)["nr"] > nr and not (ALT / "laeuft").is_file():
+            return f"Fassung {fassung(ALT)['nr']} ist nicht gestartet, Fassung {nr} läuft weiter."
+        return ""
 
     def run(self):
         shutil.rmtree(NEU, ignore_errors=True)   # Rest eines abgebrochenen Updates
@@ -129,7 +145,43 @@ class Update(threading.Thread):
     def stand(self):
         return {"hier": self.hier, "neu": self.neu and {k: self.neu[k] for k in ("nr", "datum", "neu")},
                 "melden": self.melden and not self.laeuft, "gesperrt": self.gesperrt(), "laeuft": self.laeuft, "text": self.text,
+                "rest": (r := self.rest()) and math.ceil(r), "vorgemerkt": bool(self._merke),
                 "zurueck": fassung(ALT) if (ALT / "liveticker.py").is_file() else None}
+
+    def merke(self, an):
+        """Merkt das Update vor oder hebt das auf. Waehrend eines Spiels geht es nicht, da ist das Ende offen."""
+        if not an:
+            self._merke = None
+            return
+        if self.laeuft or self._merke:
+            return
+        if not self.neu:
+            raise ValueError("Es gibt kein Update.")
+        rest = self.rest()
+        if rest is None:
+            raise ValueError(self.gesperrt() or "Das Update geht gerade nicht.")
+        if not rest:
+            return self.starte()
+        self.melden, self.text, self._merke = False, "", object()
+        threading.Thread(target=self._warte, args=(self._merke,), daemon=True).start()
+
+    def _warte(self, merke):
+        while True:
+            time.sleep(1)
+            if self._merke is not merke:   # aufgehoben, vielleicht schon neu vorgemerkt
+                return
+            rest = self.rest()
+            if rest:
+                continue
+            self._merke = None
+            if rest is None:
+                self.text = "Ein Spiel hat begonnen, das vorgemerkte Update ist aufgehoben."
+                return
+            try:
+                self.starte()
+            except ValueError as e:   # genau jetzt hat ein Spiel oder ein Wurf begonnen
+                self.text = str(e)
+            return
 
     def starte(self, zurueck=False):
         if self.laeuft:
@@ -140,7 +192,7 @@ class Update(threading.Thread):
             raise ValueError("Es gibt kein Update.")
         if zurueck and not (ALT / "liveticker.py").is_file():
             raise ValueError("Es gibt keine vorige Fassung.")
-        self.laeuft, self.melden, self.text = True, False, ""
+        self.laeuft, self.melden, self.text, self._merke = True, False, "", None
         threading.Thread(target=self._spiele_ein, args=(zurueck,), daemon=True).start()
 
     def _spiele_ein(self, zurueck):

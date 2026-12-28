@@ -171,6 +171,57 @@ def fuer_app(d, i):
             "saetze": [[{f: w[f] for f in ("n", "k", "s", "vor", "steht", "g", "kmh") if f in w and (f != "kmh" or w[f])} for w in z] for z in saetze]}
 
 
+class Vorab:
+    """Der laufende Wurf, solange die Kegel der Tafel noch fehlen, nur fuer die Anzeige.
+
+    Mit der Wurfzahl springt die mittlere Zahl der Kopfzeile auf 0 und zeigt etwa eine Sekunde spaeter diesen Wurf, gut drei
+    Sekunden vor den Kegeln. Sie gilt nur, wenn die Lampen dasselbe sagen und beides ein paar Bilder lang so bleibt."""
+    BILDER = 3
+    HOECHSTENS = 10.0   # spaetestens dann stehen die Kegel auf der Tafel (Sekunden)
+
+    def __init__(self):
+        self.wurf, self._zahl, self._gleich, self._ab = None, None, 0, None   # wurf: (Nummer, Kegel) oder None
+
+    def sieh(self, zeit, ansicht, leser, lampen, liste):
+        """liste: Wuerfe des Satzes auf dieser Bahn, auch vom laufenden schon der Eintrag mit 0 Kegeln."""
+        offen = leser.stand and leser.davor is not None and leser.davor == leser.stand[1]
+        if not offen or self._ab and self._ab[0] != leser.stand[0]:
+            self.__init__()
+        if not offen:
+            return
+        self._ab = self._ab or (leser.stand[0], zeit)
+        if zeit - self._ab[1] > self.HOECHSTENS:
+            self.wurf = None
+            return
+        if not leser.lesbar or not lampen:   # bei 8 und 9 blinken die Lampen, dann zaehlt das naechste Bild
+            return
+        n, m, vor = leser.stand[0], None, 0   # vor: Lampen, die schon vor diesem Wurf leuchteten
+        if n > 16:
+            w = next((w for w in liste if w["n"] == n - 1), None)
+            if not w or w["steht"] is None:
+                return
+            vor = 9 - len(w["steht"]) if w["steht"] else 0
+        zahl, unten = len(lampen) - vor, max(ansicht.alle("letzter")) - .03
+        # Wer nur knapp hinter der besten Zahl liegt, gilt auch: 0, 6, 8 und 9 sehen unscharf fast gleich aus, die Lampen entscheiden
+        if 1 <= zahl <= 9 and ansicht.aehnlich("letzter", zahl) >= unten:
+            m = zahl
+        elif self._zahl and ansicht.aehnlich("letzter", self._zahl) >= unten:   # beim Blinken halb erloschen
+            return
+        self._gleich = self._gleich + 1 if m == self._zahl else 1
+        self._zahl = m
+        if self._gleich >= self.BILDER and m:
+            self.wurf = n, m
+
+
+def mit_vorab(satz, vorab):
+    """Der Satz mit den vorab gelesenen Kegeln beim letzten Wurf (Nummer, Kegel)."""
+    if not vorab or not satz or satz[-1]["n"] != vorab[0] or satz[-1]["k"] != 0:
+        return satz
+    n, m = vorab
+    vor = satz[-1].get("vor")
+    return [*satz[:-1], {**satz[-1], "k": m, "s": satz[-1]["s"] + m, "steht": [] if n > 15 and vor is not None and len(vor) == m else satz[-1].get("steht")}]
+
+
 class Bahn:
     """Sammelt die Beobachtungen eines Satzes auf einer Bahn."""
 
