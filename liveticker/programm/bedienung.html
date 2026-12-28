@@ -5,7 +5,7 @@
 :root{--navy:#0a1f44;--aufnavy:#cfd8e8;--navylinie:#1d3a6b;--akzent:#f26010;--bg:#f2f4f7;--grau:#5b6472;--linie:#dde2ea;--stumm:#e6eaf2;--knopf:#1546d8;--tint:#e6edf8;--feld:#cfd6e2;--rot:#c62828;--rotbg:#fdecea;--gruen:#2e7d32;--gruenbg:#e2f0d9;--titel:Anton,"Arial Narrow",Impact,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--navy);font:16px/1.4 Inter,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
 p{margin:6px 0}p:empty{display:none}h2{font-size:20px;line-height:1.25;margin:0 0 5px}
-.kopf{background:var(--navy);color:#fff}.innen{max-width:1560px;margin:0 auto;padding:0 24px}.kz{display:flex;align-items:center;gap:12px;height:58px}.kz>img{width:38px;height:38px;border-radius:50%;background:#fff}.kz>span{font:400 23px/1 var(--titel);text-transform:uppercase;letter-spacing:.3px}
+.kopf{background:var(--navy);color:#fff}.innen{max-width:1560px;margin:0 auto;padding:0 24px}.kz{display:flex;align-items:center;gap:12px;height:58px}.kz>img{width:38px;height:38px;border-radius:50%;background:#fff}.kz>span{font:400 23px/1 var(--titel);text-transform:uppercase;letter-spacing:.3px}.kz small{display:block;font:600 15px/1.2 Inter,sans-serif;text-transform:none;letter-spacing:0;opacity:.85}.uhr{font:400 46px/1.15 var(--titel);margin:8px 0 0}
 nav{display:flex;gap:28px;margin-left:34px;height:100%}.tab{height:100%;min-height:0;padding:4px 0 0;border:0;border-bottom:4px solid transparent;border-radius:0;background:none;color:var(--aufnavy);font-size:17px;font-weight:500}.tab[aria-current=page]{color:#fff;font-weight:700;border-color:#fff}
 #mul .z{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--linie)}#mul .z>span{min-width:0;font-weight:600;line-height:1.3}#mul .z b,#mul small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mul .z b{display:block;font-weight:600}#mul small{display:block;font-size:15px;font-weight:500;color:var(--grau)}#mul .z:first-child{border:0;padding-top:2px}
 /* Spielstand wie auf der Spielseite der App */
@@ -65,7 +65,7 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
  #erg td:first-child,#erg td:last-child{grid-column:1/-1;text-align:left}#erg td:last-child{grid-row:3}#erg .g{grid-row:4}#erg .g4{order:4}#erg .g3{order:3}#erg .g2{order:2}#erg .g1{order:1}#erg .kegel{order:5;min-width:0}}
 @media(min-width:1401px) and (min-height:850px){#erg td{padding:6px 2px}}
 </style>
-<header class="kopf"><div class="innen"><div class="kz"><img src="/bilder/nordrach.png" alt=""><span>SKC Nordrach</span><nav><button type="button" class="tab" data-tab="spieltag">Liveticker</button><button type="button" class="tab" data-tab="training">Training</button><button type="button" class="tab" id="umsch" data-tab="einrichten">Einrichten</button></nav></div>
+<header class="kopf"><div class="innen"><div class="kz"><img src="/bilder/nordrach.png" alt=""><span>SKC Nordrach<small id="fnr"></small></span><nav><button type="button" class="tab" data-tab="spieltag">Liveticker</button><button type="button" class="tab" data-tab="training">Training</button><button type="button" class="tab" id="umsch" data-tab="einrichten">Einrichten</button></nav></div>
 <div id="held" hidden></div></div></header>
 <dialog id="ud" aria-labelledby="udt"><p class="lage" id="udt"></p><p id="udf"></p><p id="udn" class="leise"></p><div class="reihe" id="udb"><button type="button" class="jetzt" data-update>Jetzt aktualisieren</button><button type="button" id="udw">Später</button></div><p class="leise" id="udh"></p></dialog>
 <main>
@@ -108,7 +108,7 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
  <div class="stapel rechts">
   <section id="tun" role="status"><div class="leise" id="tunk"></div><p class="lage" id="lauf"></p><p id="tunt"></p><div class="reihe" id="tunb"></div></section>
   <section id="mu" hidden><h2 id="mut"></h2><div id="mul"></div></section>
-  <section id="up" hidden><h2>Update verfügbar</h2><p id="upf"></p><p id="upn" class="leise"></p><div class="reihe" style="margin-top:10px"><button type="button" class="jetzt" data-update>Jetzt aktualisieren</button></div><p class="leise" id="uph"></p></section>
+  <section id="up" hidden><h2>Update verfügbar</h2><p id="upf"></p><p id="upn" class="leise"></p><p id="upt" class="schlecht" role="status"></p><p class="uhr" data-uhr hidden></p><p data-warten hidden></p><div class="reihe" style="margin-top:10px"><button type="button" class="jetzt" data-update>Jetzt aktualisieren</button></div><p class="leise" id="uph"></p></section>
   <section><h2>Status</h2><ul class="stat"><li id="s-kam"></li><li id="s-app"></li><li id="s-tv"></li><li id="s-vgl"></li></ul>
    <label style="margin-top:10px" id="appl">Spiel in der App<select id="appsp"></select></label></section>
   <section><h2>Nächstes Spiel</h2>
@@ -154,7 +154,7 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
    <details style="margin-top:12px"><summary>Beste Mannschaftsergebnisse</summary><p>Nur eintragen, wenn es früher schon ein höheres Ergebnis gab. Sonst gilt das beste aus der App.</p><div class="reihe" id="mman"></div></details>
    <details style="margin-top:12px"><summary>Bahnrekorde</summary><label class="reihe" style="align-items:center"><input type="checkbox" id="mrek"><span>Bahnrekorde einblenden</span></label><p>Gilt auch für Gäste. Leere Zeilen werden nicht geprüft.</p><div id="mrl"></div></details>
    <p><button type="button" id="mok">Werte speichern</button> <span id="mokm" role="status"></span></p></section>
-  <section><h2>Update</h2><p id="uei"></p><p id="uen" class="gut"></p><p id="ueh" class="leise"></p><p id="uet" class="schlecht" role="status"></p>
+  <section><h2>Update</h2><p id="uei"></p><p id="uen" class="gut"></p><p id="ueh" class="leise"></p><p id="uet" class="schlecht" role="status"></p><p class="uhr" data-uhr hidden></p><p data-warten hidden></p>
    <div class="reihe"><button type="button" class="jetzt" id="uej" data-update>Jetzt aktualisieren</button><button type="button" id="uez">Vorige Fassung zurückholen</button></div></section>
   <section><h2>Start</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="astart"><span>Zusammen mit dem PC starten</span></label></section>
   <section><h2>OBS</h2><p>Zwei Quellen vom Typ „Browser“ hinzufügen, jeweils Breite 960 und Höhe 720:<br>Heim <code id="obs1"></code><br>Gast <code id="obs2"></code></p><p>Bahnanzeigen über den echten Tafeln: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, über dem ganzen Kamerabild:<br>Bahnen <code id="obs3"></code></p><p>Training: noch eine Quelle „Browser“, Breite 960 und Höhe 210. Sie zeigt nur im Training etwas, Heim und Gast nur im Spiel:<br>Training <code id="obs5"></code></p><p>Besondere Momente: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, ganz oben über allen anderen:<br>Momente <code id="obs4"></code></p>
@@ -359,19 +359,25 @@ function held(){
 }
 // Update: Meldung in der Mitte nur beim Start, sonst ein Hinweis rechts; waehrend eines Spiels gesperrt
 let fnr,wirdNeu=0;
-alle('[data-update]').forEach(b=>b.onclick=()=>tu('update'));$('udw').onclick=()=>tu('update_spaeter');$('ud').oncancel=e=>{e.preventDefault();if(!wirdNeu)tu('update_spaeter')};
+// Im Training laeuft die Zeit bis zum Update rueckwaerts, es laesst sich vormerken. Bei einem Spiel ist das Ende offen.
+let ubis=0;const uhr=()=>{const s=Math.max(0,Math.round((ubis-Date.now())/1000));alle('[data-uhr]').forEach(e=>text(e,Math.floor(s/60)+':'+String(s%60).padStart(2,'0')))};setInterval(uhr,250);
+alle('[data-update]').forEach(b=>b.onclick=()=>S.update.vorgemerkt||S.update.rest?tu('update_vormerken',{an:!S.update.vorgemerkt}):tu('update'));$('udw').onclick=()=>tu('update_spaeter');$('ud').oncancel=e=>{e.preventDefault();if(!wirdNeu)tu('update_spaeter')};
 $('uez').onclick=e=>sicher(e.target,'Nochmal klicken zum Zurückholen',()=>tu('update',{zurueck:true}));
 function updates(){
-  const U=S.update,n=U.neu,f=x=>x.datum?'Fassung vom '+x.datum:'Fassung ohne Datum',ruhe='Dauert etwa eine Minute. Spiele und Einstellungen bleiben erhalten.';
+  const U=S.update,n=U.neu,f=x=>'Fassung '+(x.nr||'ohne Nummer')+(x.datum?' vom '+x.datum:''),warten=!!n&&U.rest>0&&!U.laeuft,ruhe='Dauert etwa eine Minute. Spiele und Einstellungen bleiben erhalten.';
   if(fnr!==undefined&&fnr!==U.hier.nr)return location.reload();fnr=U.hier.nr;
   if(wirdNeu&&!U.laeuft)fehler(U.text||'Das Update hat nicht geklappt. Die bisherige Fassung läuft weiter.');
   wirdNeu=U.laeuft?wirdNeu||Date.now():0;
   text('udt',U.laeuft?'Wird aktualisiert':'Update verfügbar');text('udf',U.laeuft?'Das Programm startet gleich von selbst neu.':n?f(n):'');text('udn',!U.laeuft&&n?n.neu:'');$('udb').hidden=U.laeuft;text('udh',U.laeuft?'Bitte das schwarze Fenster offen lassen.':ruhe);
   const d=$('ud'),auf=U.laeuft||U.melden&&!U.gesperrt&&!offen;if(auf&&!d.open)d.showModal();else if(!auf&&d.open)d.close();
   const ort=$('training').hidden?$('tun').parentNode:$('wv').parentNode;if($('up').parentNode!==ort)ort.insertBefore($('up'),ort.firstElementChild.id=='tun'?ort.children[1]:ort.firstElementChild);   // an Trainingstagen steht der Hinweis im Reiter Training
-  $('up').hidden=!n||!!U.gesperrt;text('upf',n?f(n):'');text('upn',n?n.neu:'');text('uph',ruhe);
-  text('uei','Installiert: '+f(U.hier));text('uen',n?'Verfügbar: '+f(n):'');text('ueh',(n||U.zurueck)&&U.gesperrt||'');text('uet',U.text);
-  $('uej').hidden=!n;$('uej').disabled=$('uez').disabled=!!U.gesperrt;$('uez').hidden=!U.zurueck;$('uez').title=U.zurueck?f(U.zurueck):'';
+  $('up').hidden=!n||!!U.gesperrt&&!warten;text('upf',n?f(n):'');text('upn',n?n.neu:'');text('uph',warten?'':ruhe);text('upt',U.text);text('fnr',U.hier.nr?'Fassung '+U.hier.nr:'');
+  if(warten){const bis=Date.now()+U.rest*1000;if(Math.abs(bis-ubis)>1500)ubis=bis;uhr()}
+  alle('[data-uhr],[data-warten]').forEach(e=>e.hidden=!warten);
+  alle('[data-warten]').forEach(e=>html(e,U.vorgemerkt?'<b>Vorgemerkt.</b> Dann aktualisiert sich das Programm von selbst und ist etwa eine Minute weg. Fällt ein Wurf, beginnen die fünf Minuten neu.':'bis das Update möglich ist. Fällt ein Wurf, beginnen die fünf Minuten neu.'));
+  alle('[data-update]').forEach(b=>{text(b,!warten?'Jetzt aktualisieren':U.vorgemerkt?'Vormerkung aufheben':'Update, sobald möglich');b.classList.toggle('jetzt',!(warten&&U.vorgemerkt))});
+  text('uei','Installiert: '+f(U.hier));text('uen',n?'Verfügbar: '+f(n):'');text('ueh',!warten&&(n||U.zurueck)&&U.gesperrt||'');text('uet',U.text);
+  $('uej').hidden=!n;$('uej').disabled=!!U.gesperrt&&!warten;$('uez').disabled=!!U.gesperrt;$('uez').hidden=!U.zurueck;$('uez').title=U.zurueck?f(U.zurueck):'';
 }
 async function hole(){
   try{S=await(await fetch('/api/stand')).json()}catch(e){if(wirdNeu&&Date.now()-wirdNeu<180000)return;if($('ud').open)$('ud').close();$('wkam').hidden=false;text($('wkam').firstChild,'Das Programm läuft nicht mehr. Bitte neu starten.');return}

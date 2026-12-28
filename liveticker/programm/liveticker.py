@@ -183,6 +183,7 @@ class Ticker(threading.Thread):
         self.modus, self.grund = "", ""
         self._gemeldet = lade("gemeldet.json", {})  # Durchgaenge, die schon in der App stehen, mit Pruefzahl
         self._bewegt, self._passt = 0.0, [{} for _ in range(4)]
+        self._luecke = [{} for _ in range(4)]   # je Bahn: wessen Satz davor unvollstaendig gelesen wurde, siehe _suche_luecke
         self.mitschnitt = self.kamera.mitschnitt = Mitschnitt(DATEN / "videos")
         self.tempo = self.kamera.tempo = Tempo()
         self.wuerfe = Wuerfe(DATEN / "wuerfe", self._neuer_wurf, self._miss_eigenen)
@@ -203,7 +204,7 @@ class Ticker(threading.Thread):
                                 self._training_fuer_app, self._trainingsnamen, self._lieder_aus_app, self._bestwerte_da, self._gaeste_da)
         self.verband = Verband(DATEN / "verband")
         self.vergleich = Vergleich(self._fuer_vergleich)
-        self.update = Update(self._update_gesperrt, self._beende_fuer_update)
+        self.update = Update(self._update_gesperrt, self._beende_fuer_update, self._update_rest)
         self.autostart = autostart.setze(self.einst.get("autostart", True), STARTER)
         # nach einem Neustart dort weitermachen, wo es aufgehoert hat
         for i in range(4):
@@ -685,7 +686,7 @@ class Ticker(threading.Thread):
             if not platz or neu == "neu" or alt and L.stand[0] <= 3 and L.stand[0] < alt[0] - 5:
                 platz = t["bahn"][i] = [len(W.d["spieler"]), 0]
                 W.d["spieler"].append({"name": "", "bahn": i, "saetze": []})
-                self._passt[i] = {}
+                self._passt[i], self._luecke[i] = {}, {}
                 sichere("training.json", t)
             self._sieh_wurf(i, zeit, entzerrt[i], tuple(platz), "" if W.d["spieler"][platz[0]].get("app") else W.d["spieler"][platz[0]]["name"])   # Videos nur mit einem am PC eingetragenen Namen
             if platz[1] == 0 and L.lesbar:
@@ -711,6 +712,8 @@ class Ticker(threading.Thread):
             plan = [j for j in gut if (n := W.summe(j)[1]) and "bahn" in W.d["spieler"][j]
                     and PLAN[n - 1][W.d["spieler"][j]["bahn"]] == PLAN[n][bahn]]
             gut = plan if frueh else plan or gut
+        if not gut:
+            self._suche_luecke(bahn, a, stand, belegt)
         z = self._passt[bahn]
         for j in set(z) - set(gut):
             del z[j]
@@ -720,6 +723,55 @@ class Ticker(threading.Thread):
             t["bahn"][bahn] = list(W.ziehe_um(bahn, gut[0]))
             W.d["spieler"][gut[0]]["bahn"] = bahn
             sichere("training.json", t)
+
+    def _suche_luecke(self, bahn, a, stand, belegt):
+        """Niemand passt genau: Fehlen dem Spieler, der nach dem ueblichen Bahnwechsel hierher kommt, Kegel am Ende seines
+        letzten Satzes (Tafel verdeckt, Programm neu gestartet)?
+
+        Dann liegt die Gesamtzahl der Tafel immer um gleich viel ueber dem, was mitgeschrieben ist. Einzelne unscharfe Bilder
+        reichen dafuer nicht, der Abstand muss ueber drei verschiedene Kegelstaende hinweg der beste sein."""
+        W, L = self.wuerfe, self._luecke[bahn]
+        spieler = W.d["spieler"]
+        kommt = []
+        for j, s in enumerate(spieler):
+            n = sum(map(bool, s["saetze"]))
+            if j not in belegt and 0 < n < 4 and "bahn" in s and PLAN[n - 1][s["bahn"]] == PLAN[n][bahn]:
+                letzter = [z for z in s["saetze"] if z][-1][-1]
+                if time.time() - letzter["z"] < 3600:
+                    kommt.append((letzter["z"], j))
+        zahl, gesamt = a.alle("bahn"), a.alle("gesamt")
+        if not kommt or stand[1] >= len(zahl) or zahl[stand[1]] < max(zahl) - .01:   # Leser und Tafel sind gerade nicht gleich weit
+            return
+        j = max(kommt)[1]
+        k, letzter = W.summe(j)[0], [z for z in spieler[j]["saetze"] if z][-1][-1]
+        hoechstens = min(270 - letzter["s"], 9 * (30 - letzter["n"]) + 9 - (letzter["k"] or 0))
+        if L.get("j") != j:
+            L.clear()
+            L.update(j=j, bilder=0, staende=set(), punkte=[0.0] * (hoechstens + 1), ohne=0.0)
+        beste = max(gesamt)
+        L["bilder"] += 1
+        L["staende"].add(stand[1])
+        L["ohne"] += gesamt[stand[1]] - beste   # wer neu beginnt, hat als Gesamtzahl nur diesen Satz
+        for d in range(min(len(L["punkte"]), hoechstens + 1)):
+            w = k + d + stand[1]
+            L["punkte"][d] += (gesamt[w] if w < len(gesamt) else 0) - beste
+        if L["bilder"] < 20 or len(L["staende"]) < 3:
+            return
+        reihe = sorted(((v / L["bilder"], d) for d, v in enumerate(L["punkte"])), reverse=True)
+        zweiter = max([L["ohne"] / L["bilder"]] + [v for v, _ in reihe[1:2]])
+        v, d = reihe[0]
+        if d == 0 or v < -.015 or v < zweiter + .01:
+            return
+        satz = [z for z in spieler[j]["saetze"] if z][-1]
+        if letzter["n"] < 30:
+            satz.append({"n": 30, "k": None, "s": letzter["s"] + d, "vor": None, "steht": None, "z": letzter["z"]})
+        else:
+            letzter["s"] += d
+            letzter["k"] = None if letzter["k"] is None else letzter["k"] + d
+        self.training["bahn"][bahn] = list(W.ziehe_um(bahn, j))
+        spieler[j]["bahn"] = bahn
+        self._luecke[bahn] = {}
+        sichere("training.json", self.training)
 
     def _beende_training(self):
         self.training = None
@@ -781,7 +833,7 @@ class Ticker(threading.Thread):
             sichere("spiel.json", self.spiel.d)
             self._gesichert = s
 
-    def _update_gesperrt(self):
+    def _update_gesperrt(self, nur_spiel=False):
         """Grund, warum gerade nicht aktualisiert werden darf, oder ""."""
         with self.sperre:
             d = self.spiel.d
@@ -792,9 +844,18 @@ class Ticker(threading.Thread):
             tage = {(d.get("wuerfe") or "")[:10], d.get("tag") or ""} - {""}   # ein Rest von frueher sperrt nicht
             if begonnen and not self.spiel.ende() and (not tage or heute in tage):
                 return "Das Spiel ist noch nicht zu Ende. Das Update geht erst nach dem Spielende."
-            if self.training and time.time() - self._bewegt < 300:
+            if not nur_spiel and self._training_rest():
                 return "Auf den Bahnen wird gerade gespielt. Das Update geht fünf Minuten nach dem letzten Wurf."
             return ""
+
+    def _training_rest(self):
+        """Sekunden, bis die Bahnen im Training fuenf Minuten lang ruhig waren."""
+        return max(0.0, min(300.0, self._bewegt + 300 - time.time())) if self.training else 0.0
+
+    def _update_rest(self):
+        """Sekunden, bis aktualisiert werden darf, 0: sofort, None: ein Spiel sperrt, das Ende ist offen."""
+        with self.sperre:
+            return None if self._update_gesperrt(nur_spiel=True) else self._training_rest()
 
     def _beende_fuer_update(self):
         with self.sperre:
@@ -1101,6 +1162,9 @@ class Ticker(threading.Thread):
             return r
         if name == "update":
             self.update.starte(bool(p.get("zurueck")))
+            return {}
+        if name == "update_vormerken":
+            self.update.merke(bool(p.get("an")))
             return {}
         if name == "update_spaeter":
             self.update.melden = False
