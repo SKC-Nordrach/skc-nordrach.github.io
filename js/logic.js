@@ -1,5 +1,5 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=186';
+import { EINSTELLUNGEN } from './config.js?v=187';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
 export function saisonVon(datum) {
@@ -347,3 +347,6 @@ export function pruefeAufstellung({ spiel, stamm, ersatz = [], einsaetze, spiele
   }
   return hinweise;
 }
+
+// Name eines Liedes, wie ihn die Datenbank annimmt: eine Zeile, höchstens 100 Zeichen. Eingefügte Links ergeben nichts
+export const liedName = t => String(t ?? '').replace(/https?:\/\/\S+|spotify:\S+/gi, ' ').replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim().slice(0, 100).trim();
