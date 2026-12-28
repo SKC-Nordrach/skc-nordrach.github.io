@@ -2563,16 +2563,14 @@ revoke all on function public.pokal_spiele(text), public.pokal_melden(text, bigi
 -- anon: das Programm hat kein App-Konto, es weist sich mit dem Code aus
 grant execute on function public.pokal_spiele(text), public.pokal_melden(text, bigint, jsonb) to anon;
 
--- Ergänzt am 27.12.2026: Lieder für die Probewürfe (migrations/20261231_lieder.sql)
+-- Ergänzt am 27.12.2026: Lieder für die Probewürfe (migrations/20261231_lieder.sql, seit 28.12.2026 ohne Kennung von Spotify: 20261231_z_lieder_ohne_link.sql)
 -- 1. Ein Lied je Mitglied
 create table public.lieder (
   profile_id uuid primary key references public.profiles(id) on update cascade on delete cascade,
-  spotify_id text check (spotify_id ~ '^[A-Za-z0-9]{22}$'),
   titel text check (length(titel) between 1 and 100 and titel = btrim(titel) and titel !~ '[[:cntrl:]]'),
   -- Für diesen Spieltag ist die Frage auf der Startseite beantwortet oder weggetippt, z. B. 2026/2027-12
   gefragt text check (gefragt ~ '^\d{4}/\d{4}-\d{1,2}$'),
-  geaendert timestamptz not null default now(),
-  check ((spotify_id is null) = (titel is null))
+  geaendert timestamptz not null default now()
 );
 alter table public.lieder enable row level security;
 revoke all on table public.lieder from public, anon, authenticated, service_role;
@@ -2587,7 +2585,7 @@ create policy "eigenes ändern" on public.lieder for update to authenticated
 create policy "eigenes entfernen, sportleitung jedes" on public.lieder for delete to authenticated
   using (((select public.ist_mitglied()) and profile_id = (select auth.uid())) or (select public.ist_sportleitung()));
 
--- 2. Lieder für den Streaming-PC: [{"n": "Nachname, Vorname", "p": Platz in der Aufstellung (0 bis 5) oder null, "t": Titel, "id": Kennung}]
+-- 2. Lieder für den Streaming-PC: [{"n": "Nachname, Vorname", "p": Platz in der Aufstellung (0 bis 5) oder null, "t": Name des Liedes}]
 -- Nur mit gültigem Code und nur rund um ein Heimspiel (wie liveticker_melden), sonst null.
 -- Auch Mitglieder ohne Platz, falls kurzfristig jemand einspringt: Am PC gilt der Name, der dort steht
 create function public.liveticker_lieder(code text, spiel bigint) returns jsonb
@@ -2597,11 +2595,11 @@ begin
   perform public.liveticker_code_pruefen(code);
   if not exists (select 1 from public.spiele s where s.id = spiel and s.heim
                    and now() between s.anpfiff - interval '3 hours' and s.anpfiff + interval '12 hours') then return null; end if;
-  select coalesce(jsonb_agg(jsonb_build_object('n', left(p.nachname || ', ' || p.vorname, 40), 'p', a.position - 1, 't', l.titel, 'id', l.spotify_id)
+  select coalesce(jsonb_agg(jsonb_build_object('n', left(p.nachname || ', ' || p.vorname, 40), 'p', a.position - 1, 't', l.titel)
                             order by a.position nulls last, p.nachname, p.vorname), '[]'::jsonb) into aus
     from public.lieder l join public.profiles p on p.id = l.profile_id and p.freigegeben
     left join public.aufstellung a on a.spiel_id = spiel and a.profile_id = l.profile_id and a.position between 1 and 6
-    where l.spotify_id is not null;
+    where l.titel is not null;
   return aus;
 end $$;
 revoke all on function public.liveticker_lieder(text, bigint) from public, anon, authenticated, service_role;
