@@ -173,7 +173,7 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Push-Einstellungen:** Unter Verein → Einstellungen → Push-Nachrichten wählt jeder selbst, welche Nachrichten er bekommt: Trainingsumfrage, Erinnerung ans Trainingsergebnis, Erinnerung am Vortag eines Spiels, Montags-Erinnerung zum Zu-/Absagen, Nachrichten und Abstimmungen, Ergebnisse und Bestleistungen, Vereinstermine, Geburtstage und Jubiläen. Die Wahl gilt für alle Geräte. Immer kommen die eigene Aufstellung, die Einteilung zum Arbeitseinsatz, persönliche Erinnerungen (z. B. offenes Fehlwurf-Geld), Trainingsausfall und die Hinweise für Amtsträger.
 
-**Admin:** Wer den Haken „Admin“ hat, findet unter Verein → Vorstand ganz unten „Admin“. Dort steht alles für den Admin, jede Funktion auf einer eigenen Seite. Fehlerprotokoll und Datensicherung finden die anderen Amtsträger unter Spielplan, Orte, Saisonwechsel. Datenbank-Teil: `supabase/06_admin_funktionen.sql`.
+**Admin:** Wer den Haken „Admin“ hat, findet oben rechts auf der Startseite den Knopf „Admin“ (seit v184), dazu wie bisher unter Verein → Vorstand ganz unten. Dort steht alles für den Admin, jede Funktion auf einer eigenen Seite. Fehlerprotokoll und Datensicherung finden die anderen Amtsträger unter Spielplan, Orte, Saisonwechsel. Datenbank-Teil: `supabase/06_admin_funktionen.sql`.
 
 - **Wer hat Push aktiviert:** je Mitglied Anzahl und Art der Geräte, seit wann, was selbst abgewählt ist.
 - **Push-Protokoll:** jede Nachricht mit Zeit, Auslöser und Empfängern (zugestellt, kein Push, selbst abgewählt, Fehler), 90 Tage. Der Text wird nicht gespeichert, weil er Persönliches enthalten kann. Tabelle `push_log`.
@@ -262,7 +262,7 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Neue Version:** Kommt ein Update, erscheint oben „Version … ist da“ mit den wichtigsten Änderungen; „Jetzt aktualisieren“ lädt die App neu, „Was ist neu?“ zeigt alle Änderungen.
 
-**Was ist neu? (v176):** Unter Verein → „Was ist neu?“ stehen alle Änderungen seit Version 1. Weil die App neue Versionen meist schon beim Öffnen lädt, steht nach einer beschriebenen Neuerung zusätzlich „Neu in der App“ auf der Startseite, bis man sie antippt, längstens 14 Tage. Die Texte stehen in `js/neues.js`: je Version eine Zeile, mit Beschreibung nur bei neuen Funktionen und sichtbaren Änderungen. Ohne Eintrag schlägt der Test fehl.
+**Was ist neu? (v176):** Admin-Themen stehen seit v184 nicht mehr darin; Versionen nur für den Admin kommen mit ihrer Nummer in `NUR_ADMIN` in `js/neues.js`. Unter Verein → „Was ist neu?“ stehen alle Änderungen seit Version 1. Weil die App neue Versionen meist schon beim Öffnen lädt, steht nach einer beschriebenen Neuerung zusätzlich „Neu in der App“ auf der Startseite, bis man sie antippt, längstens 14 Tage. Die Texte stehen in `js/neues.js`: je Version eine Zeile, mit Beschreibung nur bei neuen Funktionen und sichtbaren Änderungen. Ohne Eintrag schlägt der Test fehl.
 
 **Kasse:** Unter Verein → „Mein Konto“ sieht jeder sein Fehlwurf-Geld und Fahrgeld je Saison und ob es schon erledigt ist. Die Listen für alle stehen unter Verein → Vorstand → Kasse (Kassenprüfer: Verein → Kasse) mit den Reitern „Fehlwurf-Geld“ und „Fahrgeld“. Fahrgeld wird nach der Hinrunde und nach der Rückrunde ausgezahlt, Fehlwurf-Geld wird am Saisonende bei der Generalversammlung bezahlt; beides wird getrennt abgerechnet, nicht gegengerechnet.
 

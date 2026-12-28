@@ -1,6 +1,7 @@
 // Changelog der App („Was ist neu?“ unter Verein). Je Version eine Zeile: Nummer, Tag, Titel, Beschreibung.
 // Neue Funktionen und sichtbare Änderungen bekommen eine Beschreibung, Kleines und Änderungen an der Datenbank nur den Titel.
 // Bei jeder neuen Version hier unten eine Zeile ergänzen, sonst schlägt der Test fehl.
+// Admin-Themen kommen seit Version 184 nicht mehr in den Changelog: Betrifft eine Version nur den Admin, steht ihre Nummer statt einer Zeile in NUR_ADMIN.
 // Die Datei ist öffentlich: keine Namen von Mitgliedern, keine Einzelheiten zu Sicherheitslücken.
 export const NEUES = [
   [1, '2026-11-27', 'Die Vereins-App startet', 'Schnittliste aus den Spielberichten, Aufstellung, Trainingsumfrage für Dienstag mit vier Plätzen je Uhrzeit, Nachrichten, Arbeitseinsätze, Fehlwurf-Geld, Fahrgeld und Push-Nachrichten.'],
@@ -187,6 +188,8 @@ export const NEUES = [
   [182, '2026-12-27', 'Duelle mit eigenem Reiter', 'Unter Training heißt „Meine Ergebnisse“ jetzt „Ergebnisse“. Daneben steht der neue Reiter „Duell“ mit allen Trainings-Duellen.'],
   [183, '2026-12-27', 'Geschwindigkeit der Kugel in km/h', 'Unter Training → Ergebnisse steht jeder Wurf mit km/h, dazu Durchschnitt, höchste und niedrigste Geschwindigkeit. Live steht der Durchschnitt beim Namen, im Spiel und im Training.'],
 ];
+// Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
+export const NUR_ADMIN = [184];
 
 export const neuste = liste => liste.at(-1)[0];
 export const seit = (nr, liste = NEUES) => liste.filter(e => e[0] > nr);
@@ -199,5 +202,6 @@ export function kurzfassung(eintraege) {
 // Zeile auf der Startseite: nur Beschriebenes, das auf diesem Gerät noch niemand gesehen hat und höchstens 14 Tage alt ist
 export function fuerStart(gesehen, version, heute, liste = NEUES) {
   const ab = new Date(Date.parse(heute) - 14 * 864e5).toISOString().slice(0, 10);
-  return seit(gesehen ?? version - 1, liste).filter(e => e[0] <= version && e[3] && e[1] >= ab);
+  const da = liste.filter(e => e[0] <= version);
+  return seit(gesehen ?? neuste(da) - 1, da).filter(e => e[3] && e[1] >= ab);
 }
