@@ -79,6 +79,20 @@ export const seitenkopf = (titel, zurueck, tab, mit) => `<button type="button" c
 // Ein Kegel als Platzanzeige: 'belegt' gefüllt, 'du' eigener Platz (orange), 'frei' nur Umriss
 export const kegelBild = art => `<svg class="kg ${art}" viewBox="6.6 1.4 10.8 21.2" aria-hidden="true">${P.kegel}</svg>`;
 
+// Erklärbilder zur Wurfauswertung: Kegelstand von oben, Maße in cm (Kegel 1 bis 9 und 4 bis 6 je 100 cm), gespielt wird von unten
+const STAND = { 1: [0, 0], 2: [-25, -25], 3: [25, -25], 4: [-50, -50], 5: [0, -50], 6: [50, -50], 7: [-25, -75], 8: [25, -75], 9: [0, -100] };
+const kegelPunkt = (n, r, klasse, schrift) => { const [x, y] = STAND[n]; return `<circle class="${klasse}" cx="${x}" cy="${y}" r="${r}"/>${schrift ? `<text class="${klasse}" x="${x}" y="${y}" dy=".36em" font-size="${schrift}">${n}</text>` : ''}`; };
+// Welche Kegel noch stehen (dunkel mit Nummer), die übrigen sind schon weg
+export const restBild = steht => `<svg class="stand" viewBox="-62 -112 124 124" role="img" aria-label="${steht.length ? `Es stehen noch: ${steht.join(', ')}` : 'Alle Kegel sind weg'}">${Object.keys(STAND).map(Number).map(n => steht.includes(n) ? kegelPunkt(n, 11, 'da', 14) : kegelPunkt(n, 10, 'weg')).join('')}</svg>`;
+// Wo die Kugel ankommt, gezeichnet bei der ersten Berührung; art wie in GASSEN
+export function gasseBild(art) {
+  const kugel = (x, klasse) => {
+    const [zx, zy] = Math.abs(x) > 14 ? STAND[x > 0 ? 3 : 2] : STAND[1], y = zy + Math.sqrt(13 ** 2 - (x - zx) ** 2);
+    return `<g class="${klasse}"><rect x="${x - 8}" y="${y}" width="16" height="${42 - y}" opacity=".18"/><circle cx="${x}" cy="${y}" r="8"/></g>`;
+  };
+  return `<svg class="stand k${art}" viewBox="-62 -108 124 150" aria-hidden="true">${{ r: kugel(8, 'ku'), l: kugel(-8, 'ku'), v: kugel(0, 'ku'), x: kugel(19, 'ku') + kugel(-19, 'ku') }[art]}${Object.keys(STAND).map(n => kegelPunkt(n, 6, n === '1' ? 'vorn' : 'da', 8)).join('')}</svg>`;
+}
+
 // Emojis in der Oberfläche werden zu Liniensymbolen. Nachrichtentexte, Reaktionen und Auswahllisten bleiben, wie sie sind.
 const E = { '🏠': 'start', '🎳': 'kegel', '📋': 'liste', '📊': 'balken', '💶': 'euro', '📅': 'kalender', '🗓': 'kalender', '👥': 'leute', '🤝': 'leute', '👤': 'person', '🛡': 'schild', '📲': 'handy', '📱': 'handy',
   '🔔': 'glocke', '📨': 'brief', '🔑': 'schluessel', '🔐': 'schloss', '👁': 'auge', '📢': 'megafon', '⚙': 'regler', '✏': 'stift', '✎': 'stift', '📝': 'stift', '⚠': 'warnung o', '🐞': 'kaefer', '💾': 'diskette', '🚦': 'ampel',
