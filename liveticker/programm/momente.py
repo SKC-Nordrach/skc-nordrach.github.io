@@ -75,7 +75,7 @@ class Momente:
 
     def sieh(self, zeit, tabelle, ende, gezeigt, werte):
         """tabelle: Spiel.auswertung() mit den Wuerfen des laufenden Satzes, gezeigt: Liste der schon gemeldeten Marken im
-        Spielstand, werte: {"spieler", "saetze", "mannschaft", "nr", "rekord"} (siehe Ticker._bestwerte)."""
+        Spielstand, werte: {"spieler", "gaeste", "saetze", "mannschaft", "nr", "rekord"} (siehe Ticker._bestwerte)."""
         for team in ("heim", "gast"):
             for i, z in enumerate(tabelle[team]["zeilen"]):
                 if not z["begonnen"]:
@@ -126,9 +126,10 @@ class Momente:
         if z.get("wechsel") is not None or marke in gezeigt or not all(map(self._fertig, z["saetze"])) or not self._steht(marke, z["k"], zeit, RUHE):
             return
         gross = self._rekord(zeit, f"{wer}-rg", gezeigt, werte, "einzel", z["k"], "Bahnrekord", name)
-        alt, spiele = werte["spieler"].get(schluessel(z["name"]), (0, 0)) if team == "heim" else (0, 0)
+        # Gaeste: aus den Schnittlisten des Verbands, die erst 2018 beginnen
+        alt, spiele = werte["spieler" if team == "heim" else "gaeste"].get(schluessel(z["name"]), (0, 0))
         if spiele >= SPIELE and z["k"] > alt:
-            self._neu(zeit, marke, gezeigt, "best", str(z["k"]), "Neue Bestleistung", f"{name}, bisher {alt} Kegel")
+            self._neu(zeit, marke, gezeigt, "best", str(z["k"]), "Neue Bestleistung" if team == "heim" else "Bestleistung seit 2018", f"{name}, bisher {alt} Kegel")
         elif z["k"] >= 600 and not gross:
             self._neu(zeit, marke, gezeigt, "sechshundert", str(z["k"]), "600 Kegel geschafft", name)
         else:

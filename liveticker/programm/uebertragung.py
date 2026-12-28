@@ -92,7 +92,8 @@ def passendes_spiel(spiele, heim, gast, ausser=None, heute=None):
 class Uebertragung(threading.Thread):
     def __init__(self, hole, nachtrag=(), merke=lambda liste: None, durchgang=lambda ausser: None, gemeldet=lambda paket: None,
                  namen=lambda spiel, namen: None, training=lambda: None, trainingsnamen=lambda ident, namen: None,
-                 lieder=lambda spiel, liste: None, bestwerte=lambda werte: None):
+                 lieder=lambda spiel, liste: None, bestwerte=lambda werte: None,
+                 gaeste=lambda spiel, werte: None):
         """hole() liefert (code, spiel_id, meldung oder None, bild_frisch).
 
         nachtrag: Endstaende beendeter Spiele [zeit, spiel_id, meldung], die noch in die App muessen;
@@ -101,7 +102,8 @@ class Uebertragung(threading.Thread):
         namen(spiel, {"0": "Nachname, Vorname"}) bekommt nach jeder Meldung die in der App zugeordneten Namen.
         training() liefert {"id", "bahnen"} des laufenden Trainings oder None, trainingsnamen(id, namen) die Namen dazu.
         lieder(spiel, [{"n", "p", "t", "id"}]) bekommt die in der App gewaehlten Lieder fuer die Probewuerfe.
-        bestwerte(werte) bekommt die Bestwerte aus Ligaspielen, so oft wie die Liste der Heimspiele geholt wird."""
+        bestwerte(werte) bekommt die Bestwerte aus Ligaspielen, so oft wie die Liste der Heimspiele geholt wird.
+        gaeste(spiel, {"stand", "spieler"}) bekommt die Bestleistungen der Gaeste aus den Schnittlisten des Verbands."""
         super().__init__(daemon=True)
         self.hole, self.neu = hole, threading.Event()
         self.nachtrag, self.merke, self._sperre = list(nachtrag), merke, threading.Lock()
@@ -112,6 +114,7 @@ class Uebertragung(threading.Thread):
         self.namen, self._neu_seit = namen, 0.0
         self.training, self.trainingsnamen, self.bestwerte = training, trainingsnamen, bestwerte
         self.lieder, self._lieder_ab, self._lieder_fuer = lieder, 0.0, None
+        self.gaeste, self._gaeste_ab, self._gaeste_fuer = gaeste, 0.0, None
         self._tr_gesendet, self._tr_wann, self._tr_ab = None, 0.0, 0.0
         self._abgelehnt = {}   # Durchgaenge, die die App nicht angenommen hat, mit der Zeit fuer den naechsten Versuch
         self._gesendet, self._wann, self._versuch, self._liste_wann = None, 0.0, 0.0, 0.0
@@ -207,6 +210,20 @@ class Uebertragung(threading.Thread):
         if isinstance(werte, dict):
             self.bestwerte(werte)
 
+    def _hole_gaeste(self, code, spiel):
+        """Klappt es nicht, gelten die zuletzt geholten."""
+        jetzt = time.time()
+        if spiel == self._gaeste_fuer and jetzt < self._gaeste_ab:
+            return
+        self._gaeste_fuer, self._gaeste_ab = spiel, jetzt + 300
+        try:
+            werte = self._rpc("liveticker_gaeste", {"code": code, "spiel": spiel})
+        except Exception:   # kein Netz, oder die App kennt die Bestleistungen noch nicht
+            return
+        self._gaeste_ab = jetzt + 3600
+        if isinstance(werte, dict):
+            self.gaeste(spiel, werte)
+
     def _melde_training(self, code):
         """Wer gerade trainiert. Klappt es nicht, stoert das nichts anderes."""
         jetzt, stand = time.time(), self.training()
@@ -268,6 +285,7 @@ class Uebertragung(threading.Thread):
             return
         if not stand or not stand["ende"]:
             self._hole_lieder(code, spiel)
+            self._hole_gaeste(code, spiel)
         if stand is None:
             self.text = "Verbunden. Die Übertragung beginnt mit dem ersten Wurf."
             return
