@@ -193,7 +193,7 @@ export const NEUES = [
   [188, '2026-12-28', 'Genauigkeit der km/h nicht mehr als vorläufig gekennzeichnet'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
-export const NUR_ADMIN = [184];
+export const NUR_ADMIN = [184, 189];
 
 export const neuste = liste => liste.at(-1)[0];
 export const seit = (nr, liste = NEUES) => liste.filter(e => e[0] > nr);

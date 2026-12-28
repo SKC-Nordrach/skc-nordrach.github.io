@@ -1,21 +1,21 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=188';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=189';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName } from './logic.js?v=188';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=188';
-import { parseLigaTabelle } from './ligatabelle.js?v=188';
-import { parseLigaliste } from './ligaliste.js?v=188';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=188';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName } from './logic.js?v=189';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=189';
+import { parseLigaTabelle } from './ligatabelle.js?v=189';
+import { parseLigaliste } from './ligaliste.js?v=189';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=189';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=188';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=188';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=188';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=188';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=188';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=188';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=188';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=188';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=188';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=189';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=189';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=189';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=189';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=189';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=189';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=189';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=189';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=189';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1614,7 +1614,8 @@ function zuordnenHtml(data) {
   if (!offen.length && !fuerAndere.length) return '';
   const wahl = waehlbar().filter(m => m.id !== S.ich.id).map(m => `<option value="${m.id}">${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('');
   return ab('Wer hat das gespielt?', `${offen.length ? '<p class="hinw">Von den Anzeigetafeln gelesen. Du kannst auch für andere zuordnen.</p>' : ''}${offen.map(d => `<div class="wurfz"><div class="wk"><span class="t"><b>${wurfTag(d)}${d.art === 'spiel' ? `, ${esc(d.titel || 'Heimspiel')}` : ''}</b><small>${wurfWerte(d)}${d.wurf < 120 ? `, nur ${d.wurf} Wurf` : ''}${d.name ? `, am PC „${esc(d.name)}“` : ''}</small></span><b class="erg">${d.ges}</b></div>
-      <div class="wknopf"><button type="button" class="btn" data-wzu="${d.id}">Das war ich</button><select data-wwer="${d.id}" aria-label="Anderer Name, ${d.ges} Holz"><option value="">Anderer Name</option>${wahl}</select></div></div>`).join('')}${
+      <div class="wknopf"><button type="button" class="btn" data-wzu="${d.id}">Das war ich</button><select data-wwer="${d.id}" aria-label="Anderer Name, ${d.ges} Holz"><option value="">Anderer Name</option>${wahl}</select></div>${
+      S.ich.admin ? `<button type="button" class="link rot wdel" data-wdel="${d.id}" aria-label="Löschen, ${d.ges} Holz">Löschen</button>` : ''}</div>`).join('')}${
     fuerAndere.map(d => `<div class="rz"><span class="t"><b>${nameP(d.profile_id)}: ${d.ges}</b><small>${wurfTag(d)}, von dir zugeordnet</small></span><button type="button" class="link" data-wweg="${d.id}">Zurücknehmen</button></div>`).join('')}`, { zahl: offen.length });
 }
 // ----- „Wer spielt gerade?“: Namen schon während des Trainings oder Heimspiels zuordnen, für jeden durch jeden. Der PC übernimmt sie, die Würfe kommen danach zu diesem Namen -----
@@ -1773,6 +1774,14 @@ function bindeWuerfe() {
   $('#wDg')?.addEventListener('change', e => { S.sub.wurf = e.target.value; training(); });
   document.querySelectorAll('[data-wzu]').forEach(b => b.onclick = () => { b.disabled = true; ordne(b.dataset.wzu, S.ich.id, 'Bei dir eingetragen'); });
   document.querySelectorAll('[data-wwer]').forEach(s => s.onchange = () => { if (s.value) { s.disabled = true; ordne(s.dataset.wwer, s.value, `Eingetragen für ${name(person(s.value))}`); } });
+  // Nur Admin und nur ohne Namen, das prüft auch die Datenbank
+  document.querySelectorAll('[data-wdel]').forEach(b => b.onclick = async () => {
+    if (!confirm(`${b.closest('.wurfz').querySelector('.erg').textContent} Holz endgültig löschen? Der Durchgang und seine Würfe sind dann weg.`)) return;
+    b.disabled = true;
+    const { error } = await sb.rpc('wurf_loeschen', { durchgang: +b.dataset.wdel });
+    toast(error ? error.message : 'Gelöscht', !!error);
+    if (S.tab === 'training') training(); else render();
+  });
   document.querySelectorAll('[data-wweg]').forEach(b => b.onclick = () => { if (confirm('Zuordnung zurücknehmen?')) ordne(b.dataset.wweg, null, 'Zurückgenommen'); });
 }
 
