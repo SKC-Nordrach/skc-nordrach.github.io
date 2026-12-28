@@ -188,6 +188,7 @@ export const NEUES = [
   [182, '2026-12-27', 'Duelle mit eigenem Reiter', 'Unter Training heißt „Meine Ergebnisse“ jetzt „Ergebnisse“. Daneben steht der neue Reiter „Duell“ mit allen Trainings-Duellen.'],
   [183, '2026-12-27', 'Geschwindigkeit der Kugel in km/h', 'Unter Training → Ergebnisse steht jeder Wurf mit km/h, dazu Durchschnitt, höchste und niedrigste Geschwindigkeit. Live steht der Durchschnitt beim Namen, im Spiel und im Training.'],
   [185, '2026-12-28', 'Gasse und Abräumen erklärt', 'Unter Training → Ergebnisse kannst du jede Zeile bei Gasse und Abräumen antippen. Ein Bild zeigt dann, was die Zahl bedeutet.'],
+  [186, '2026-12-28', 'Erklärung für alle sichtbar', 'Unter Training → Ergebnisse steht jetzt „Gasse und Abräumen erklärt“ zum Aufklappen, auch wenn die Kamera noch keine Würfe von dir aufgezeichnet hat.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184];
