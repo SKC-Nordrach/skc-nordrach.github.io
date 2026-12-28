@@ -1026,12 +1026,12 @@ class Ticker(threading.Thread):
 
     @staticmethod
     def _satz(s, nr):
-        """Der laufende Satz fuer den Fernseher im Training."""
+        """Der laufende Satz fuer den Fernseher im Training, dazu alle Saetze mit Volle und Fehlwuerfen (Kegel: summe)."""
         satz = ohne_offene_null(s["saetze"][nr]) if nr < len(s["saetze"]) else []
         k = {w["n"]: w["k"] for w in satz}
-        _, ges, volle = wurfstand({"saetze": [satz]})
         return {"kmh": tempo(s["saetze"]), "wuerfe": [k.get(n) for n in range(1, max(k, default=0) + 1)], "raus": geraeumt(satz),
-                "ges": ges, "volle": volle, "fehl": sum(w["k"] == 0 for w in satz)}
+                "ges": satz[-1]["s"] if satz else 0, "saetze": [z[-1]["s"] if z else None for z in s["saetze"]],
+                "volle": wurfstand(s)[2], "fehl": sum(w["k"] == 0 for z in s["saetze"] for w in ohne_offene_null(z))}
 
     def wurfliste(self):
         with self.sperre:
