@@ -42,7 +42,7 @@ from tagesplan import merke, modus  # noqa: E402
 from update import NEUSTART, Update  # noqa: E402
 from protokoll import protokoll  # noqa: E402
 from verband import Verband  # noqa: E402
-from wuerfe import Bahn, Wuerfe, fertig_um, fuer_app, geraeumt, laufend, stand as wurfstand, tempo  # noqa: E402
+from wuerfe import KEGEL_SPAETER, Bahn, Wuerfe, fertig_um, fuer_app, geraeumt, laufend, ohne_offene_null, stand as wurfstand, tempo  # noqa: E402
 
 HIER = Path(__file__).resolve().parent
 DATEN = Path(os.environ.get("LIVETICKER_DATEN", HIER.parent / "daten"))
@@ -537,7 +537,7 @@ class Ticker(threading.Thread):
             if b:
                 k = {w["n"]: w["k"] for w in liste}
                 # Die Tafel zaehlt den Wurf gut vier Sekunden vor den Kegeln: bis dahin ist eine Null noch kein Fehlwurf
-                if liste and liste[-1]["k"] == 0 and time.time() - self._wurf_seit(bahn, b, liste[-1]) < 7:
+                if liste and liste[-1]["k"] == 0 and time.time() - self._wurf_seit(bahn, b, liste[-1]) < KEGEL_SPAETER:
                     del k[liste[-1]["n"]]
                 z = a[b[0]]["zeilen"][b[1]]
                 z["wuerfe"] = [k.get(n) for n in range(1, max(k, default=0) + 1)]
@@ -688,25 +688,29 @@ class Ticker(threading.Thread):
                 self._passt[i] = {}
                 sichere("training.json", t)
             self._sieh_wurf(i, zeit, entzerrt[i], tuple(platz), "" if W.d["spieler"][platz[0]].get("app") else W.d["spieler"][platz[0]]["name"])   # Videos nur mit einem am PC eingetragenen Namen
-            if platz[1] == 0 and L.stand[0] >= 2 and L.stand[1] >= 5 and L.lesbar:
-                self._suche_spieler(i, a, L.stand)
+            if platz[1] == 0 and L.lesbar:
+                self._suche_spieler(i, a, L.stand, L.stand[0] < 2 or L.stand[1] < 5)
         self._sichere_wuerfe()
 
-    def _suche_spieler(self, bahn, a, stand):
-        """Steht unten rechts die Summe eines Spielers samt diesem Satz? Dann ist es dessen naechster Satz."""
+    def _suche_spieler(self, bahn, a, stand, frueh=False):
+        """Steht unten rechts die Summe eines Spielers samt diesem Satz? Dann ist es dessen naechster Satz.
+
+        frueh: vor dem zweiten Wurf gilt das nur fuer den, der nach dem ueblichen Bahnwechsel hierher kommt. Die Tafel koennte
+        noch die Summe dessen zeigen, der eben hier gespielt hat."""
         t, W, b = self.training, self.wuerfe, self.wuerfe.bahn[bahn]
         if not b or not W.d["spieler"][t["bahn"][bahn][0]]["saetze"] or a.summe(stand[1]):
             return
         belegt = {p[0] for p in t["bahn"] if p}
         gut = []
         for j, s in enumerate(W.d["spieler"]):
-            if j not in belegt and s["saetze"] and time.time() - s["saetze"][-1][-1]["z"] < 3600:
+            if j not in belegt and any(s["saetze"]) and time.time() - [z for z in s["saetze"] if z][-1][-1]["z"] < 3600:
                 k, n = W.summe(j)
                 if n < 4 and a.summe(k + stand[1]):
                     gut.append(j)
-        if len(gut) > 1:   # zwei mit derselben Gesamtzahl: dann gilt der uebliche Bahnwechsel
-            gut = [j for j in gut if (n := W.summe(j)[1]) and "bahn" in W.d["spieler"][j]
-                   and PLAN[n - 1][W.d["spieler"][j]["bahn"]] == PLAN[n][bahn]] or gut
+        if frueh or len(gut) > 1:   # zwei mit derselben Gesamtzahl: dann gilt der uebliche Bahnwechsel
+            plan = [j for j in gut if (n := W.summe(j)[1]) and "bahn" in W.d["spieler"][j]
+                    and PLAN[n - 1][W.d["spieler"][j]["bahn"]] == PLAN[n][bahn]]
+            gut = plan if frueh else plan or gut
         z = self._passt[bahn]
         for j in set(z) - set(gut):
             del z[j]
@@ -1026,12 +1030,12 @@ class Ticker(threading.Thread):
 
     @staticmethod
     def _satz(s, nr):
-        """Der laufende Satz fuer den Fernseher im Training."""
-        satz = s["saetze"][nr] if nr < len(s["saetze"]) else []
+        """Der laufende Satz fuer den Fernseher im Training, dazu alle Saetze mit Volle und Fehlwuerfen (Kegel: summe)."""
+        satz = ohne_offene_null(s["saetze"][nr]) if nr < len(s["saetze"]) else []
         k = {w["n"]: w["k"] for w in satz}
-        _, ges, volle = wurfstand({"saetze": [satz]})
         return {"kmh": tempo(s["saetze"]), "wuerfe": [k.get(n) for n in range(1, max(k, default=0) + 1)], "raus": geraeumt(satz),
-                "ges": ges, "volle": volle, "fehl": sum(w["k"] == 0 for w in satz)}
+                "ges": satz[-1]["s"] if satz else 0, "saetze": [z[-1]["s"] if z else None for z in s["saetze"]],
+                "volle": wurfstand(s)[2], "fehl": sum(w["k"] == 0 for z in s["saetze"] for w in ohne_offene_null(z))}
 
     def wurfliste(self):
         with self.sperre:
@@ -1039,8 +1043,12 @@ class Ticker(threading.Thread):
 
     def wurfdatei(self, ident):
         with self.sperre:
-            d = self.wuerfe.d if self.wuerfe.d and self.wuerfe.d["id"] == ident else self.wuerfe.lade(ident)
-            return copy.deepcopy(d)
+            if not self.wuerfe.d or self.wuerfe.d["id"] != ident:
+                return self.wuerfe.lade(ident)
+            d = copy.deepcopy(self.wuerfe.d)
+            for s in d["spieler"]:
+                s["saetze"] = [ohne_offene_null(z) for z in s["saetze"]]
+            return d
 
     def _loesche(self, passt, nur_videos):
         """Loescht Videos oder alles von den Eintraegen, fuer die passt(id, spieler) gilt."""
@@ -1103,7 +1111,8 @@ class Ticker(threading.Thread):
         if name == "tv":
             return {"vollbild": fernseher.oeffne(f"http://127.0.0.1:{PORT}/tv", DATEN / "tv-fenster")}
         if name == "lied":
-            return {"programm": lieder.oeffne(p["id"])}
+            lied = self._lieder()[int(p["platz"])]
+            return {"programm": lieder.oeffne(lied and lied["t"])}
         with self.sperre:
             s = self.spiel
             if name == "kamera":
@@ -1289,7 +1298,7 @@ class Seite(BaseHTTPRequestHandler):
         if not self._erlaubt():
             return self._antwort(403, "text/plain", b"")
         pfad = urlsplit(self.path).path
-        if pfad in ("/", "/obs-heim", "/obs-gast", "/obs-bahnen", "/obs-momente", "/tv"):
+        if pfad in ("/", "/obs-heim", "/obs-gast", "/obs-bahnen", "/obs-momente", "/obs-training", "/tv"):
             datei = "bedienung.html" if pfad == "/" else "anzeige.html"
             return self._antwort(200, "text/html; charset=utf-8", (HIER / datei).read_bytes())
         bild = re.fullmatch(r"/bilder/(\w+\.(png|webp|woff2))", pfad)

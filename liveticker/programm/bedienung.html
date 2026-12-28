@@ -157,7 +157,7 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
   <section><h2>Update</h2><p id="uei"></p><p id="uen" class="gut"></p><p id="ueh" class="leise"></p><p id="uet" class="schlecht" role="status"></p>
    <div class="reihe"><button type="button" class="jetzt" id="uej" data-update>Jetzt aktualisieren</button><button type="button" id="uez">Vorige Fassung zurückholen</button></div></section>
   <section><h2>Start</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="astart"><span>Zusammen mit dem PC starten</span></label></section>
-  <section><h2>OBS</h2><p>Zwei Quellen vom Typ „Browser“ hinzufügen, jeweils Breite 960 und Höhe 720:<br>Heim <code id="obs1"></code><br>Gast <code id="obs2"></code></p><p>Bahnanzeigen über den echten Tafeln: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, über dem ganzen Kamerabild:<br>Bahnen <code id="obs3"></code></p><p>Besondere Momente: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, ganz oben über allen anderen:<br>Momente <code id="obs4"></code></p>
+  <section><h2>OBS</h2><p>Zwei Quellen vom Typ „Browser“ hinzufügen, jeweils Breite 960 und Höhe 720:<br>Heim <code id="obs1"></code><br>Gast <code id="obs2"></code></p><p>Bahnanzeigen über den echten Tafeln: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, über dem ganzen Kamerabild:<br>Bahnen <code id="obs3"></code></p><p>Training: noch eine Quelle „Browser“, Breite 960 und Höhe 210. Sie zeigt nur im Training etwas, Heim und Gast nur im Spiel:<br>Training <code id="obs5"></code></p><p>Besondere Momente: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, ganz oben über allen anderen:<br>Momente <code id="obs4"></code></p>
    <p>Danach an der Ecke auf die gewünschte Größe ziehen und in die Bildecke schieben.</p></section>
  </div>
 </div>
@@ -327,15 +327,15 @@ function zeichne(){
   held();einzeln();musik();$('tabelle').hidden=offen;$('aufb').hidden=!offen;
   $('nxjetzt').hidden=S.ende&&!offen;
 }
-// Lieder aus der App: bei den Probewuerfen und davor zum Abspielen, waehrend des Durchgangs nur als Vorschau, damit niemand aus Versehen klickt
+// Lieder aus der App: bei den Probewuerfen und davor mit Suche in Spotify, waehrend des Durchgangs nur als Vorschau, damit niemand aus Versehen klickt
 function musik(){
   const l=S.lieder??[],z=S.tabelle.heim.zeilen,wer=i=>teileName(z[i].name)||`Platz ${i+1}`,dg=S.durchgang+(!S.probe&&(S.laeuft||z[S.durchgang*2].begonnen||z[S.durchgang*2+1].begonnen)?1:0);
   $('mu').hidden=offen||S.ende||dg>2||!l.some((x,i)=>x&&i>=dg*2&&i<dg*2+2);if($('mu').hidden)return;
   const zwei=[dg*2,dg*2+1];text('mut',`Musik ${S.probe?'jetzt':S.laeuft?'danach':'gleich'}: Durchgang ${dg+1}`);
-  html($('mul'),zwei.map(i=>`<div class="z"><span><b title="${l[i]?E(l[i].t):''}">${l[i]?E(l[i].t):'Kein Lied gewählt'}</b><small>${E(wer(i))}</small></span>${l[i]&&!S.laeuft?`<button type="button" class="${S.probe?'jetzt':''}" data-lied="${l[i].id}">Abspielen</button>`:''}</div>`).join(''));
+  html($('mul'),zwei.map(i=>`<div class="z"><span><b title="${l[i]?E(l[i].t):''}">${l[i]?E(l[i].t):'Kein Lied gewählt'}</b><small>${E(wer(i))}</small></span>${l[i]&&!S.laeuft?`<button type="button" class="${S.probe?'jetzt':''}" data-lied="${i}" title="In Spotify suchen">Suchen</button>`:''}</div>`).join(''));
 }
 const teileName=n=>{const[a,...r]=n.split(',');return(r.join(',').trim()+' '+a.trim()).trim()};
-$('mul').onclick=e=>{const b=e.target.closest('[data-lied]');if(b)tu('lied',{id:b.dataset.lied})};
+$('mul').onclick=e=>{const b=e.target.closest('[data-lied]');if(b)tu('lied',{platz:+b.dataset.lied})};
 // Einzelne Wuerfe der eigenen Spieler: laufender Satz oder alle Saetze eines Spielers
 let ewDaten=null,ewZeit=0;
 const ewSatz=(satz,l,raus,summe)=>`<div class="satz"><b>Satz ${satz+1}</b>${Array.from({length:30},(_,n)=>{const k=l[n];return n<l.length?`<span class="w ${k===9?'n':k===0?'f':raus.includes(n+1)?'r':''}">${k??'–'}</span>`:'<span class="w o"></span>'}).join('')}<b>${summe??''}</b></div>`;
@@ -409,6 +409,6 @@ async function hole(){
   stat('s-tv',S.tv?'gut':'leise',S.tv?'Fernseher':'Fernseher noch zu');
   text('pause',S.laeuft?'Mitschreiben anhalten':'Mitschreiben fortsetzen');zeichne();
 }
-$('obs1').textContent=location.origin+'/obs-heim';$('obs2').textContent=location.origin+'/obs-gast';$('obs3').textContent=location.origin+'/obs-bahnen';$('obs4').textContent=location.origin+'/obs-momente';
+$('obs1').textContent=location.origin+'/obs-heim';$('obs2').textContent=location.origin+'/obs-gast';$('obs3').textContent=location.origin+'/obs-bahnen';$('obs4').textContent=location.origin+'/obs-momente';$('obs5').textContent=location.origin+'/obs-training';
 (async function schleife(){await hole();setTimeout(schleife,1000)})();
 </script><script type="module" src="/training.js"></script></html>
