@@ -54,7 +54,8 @@ Alle 47 Tabellen haben RLS aktiviert [L]. Spalte „Lesen/Schreiben“ beschreib
 | `liveticker_geraet` | neu | PK `id` (höchstens eine Zeile) | Sportleitung ohne Prüfsumme / über `liveticker_code()`, Löschen Sportleitung | Prüfsumme des Codes für den Streaming-PC |
 | `pokalspiele` | neu | PK `id` | M (Test nur Admin) / Sportleitung (Test nur Admin), `stand` nur über `pokal_melden()` | Pokalspiele mit Zwischenstand, getrennt von `spiele`. `mannschaften`: unsere Pokal-Mannschaften ({1}, {2}, im Finale {1,2}), `gegner`: bis zu drei `{n: Mannschaft, l: Liga}`. Namen anderer Vereine werden 14 Tage nach dem Spiel entfernt, sobald sich der Streaming-PC wieder meldet |
 | `spiel_protokolle` | neu | PK `spiel_id` (FK `spiele`, Löschen kaskadierend) | M / nur über `spiel_protokoll_melden()` | Heimspiele mit allen Sätzen und Würfen beider Mannschaften für die PDFs; Löschen nach Saisonende nur von Hand und nur nach bestätigter Sicherung in Google Drive, in den Sicherungen enthalten |
-| `wurf_durchgaenge` | neu | PK `id`, `quelle` eindeutig, FK `profiles`, `training_ergebnisse`, `spiele` | M / nur über `wurf_melden()` und `wurf_zuordnen()` | Durchgänge aus Training und Heimspielen mit Summen und längster Folge von Neunern (`serie`, setzt der Trigger `wurf_serie_setzen`), ohne Zuordnung nach 14 Tagen gelöscht, nicht in den Sicherungen |
+| `wurf_durchgaenge` | neu | PK `id`, `quelle` eindeutig, FK `profiles`, `training_ergebnisse`, `spiele` | M / nur über `wurf_melden()`, `wurf_zuordnen()` und `wurf_loeschen()` | Durchgänge aus Training und Heimspielen mit Summen und längster Folge von Neunern (`serie`, setzt der Trigger `wurf_serie_setzen`), ohne Zuordnung nach 14 Tagen gelöscht, nicht in den Sicherungen |
+| `wurf_geloescht` | neu | PK `quelle` | niemand / nur über `wurf_loeschen()` und `wurf_melden()` | Kennung, Wurfzahl und Tag vom Admin gelöschter Durchgänge, damit der Streaming-PC sie nicht wieder anlegt, nach 14 Tagen gelöscht |
 | `wurf_details` | neu | PK `durchgang_id` | zugeordnete Person, Admin, nach Freigabe M / nur über `wurf_melden()` | einzelne Würfe mit Kegeln, Gasse und Geschwindigkeit, nach einem Jahr gelöscht, nicht in den Sicherungen |
 | `wurf_freigaben` | neu | PK `profile_id` | M / nur die Person selbst | wer seine einzelnen Würfe für alle freigegeben hat |
 | `tipps` | 41 | PK (`spiel_id`,`profile_id`) | eigene immer, fremde ab Anpfiff / selbst bis Anpfiff | Tippspiel |
@@ -103,6 +104,7 @@ Fast alle personenbezogenen Tabellen verweisen per Fremdschlüssel auf `profiles
 | `spiel_name_setzen`, `liveticker_name_am_pc` | SECURITY DEFINER, INVOKER (intern) | Platz im laufenden Heimspiel zuordnen (M, ändern nur Betroffene, Zuordnende, Sportleitung); ein Name am PC gilt |
 | `pokal_spiele`, `pokal_melden` | SECURITY DEFINER | Pokalspiele abrufen und Zwischenstand melden (anon, nur mit dem Code des Streaming-PCs) |
 | `spiel_protokoll_melden` | SECURITY DEFINER | Heimspiel nach dem Ende vom Streaming-PC annehmen (anon, nur mit gültigem Code, bis 14 Tage nach dem Spiel) |
+| `wurf_loeschen` | SECURITY DEFINER | Durchgang ohne Namen löschen (nur Admin) |
 | `wurf_melden`, `wurf_zuordnen`, `wurf_verknuepfen` | SECURITY DEFINER | Durchgang vom Streaming-PC annehmen (anon, nur mit gültigem Code); einem Mitglied zuordnen (M, ändern nur Betroffene, Zuordnende, Sportleitung); Trainingsergebnis mitführen (intern) |
 
 ## Cron-Jobs (live)

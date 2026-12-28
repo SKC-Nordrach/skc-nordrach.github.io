@@ -2733,3 +2733,33 @@ end $$;
 revoke all on function public.liveticker_bestwerte(text) from public, anon, authenticated, service_role;
 -- anon: das Programm hat kein App-Konto, es weist sich mit dem Code aus
 grant execute on function public.liveticker_bestwerte(text) to anon;
+
+-- Durchgänge ohne Namen löschen (Migration 20261231_z_wurf_loeschen.sql, dort auch die aktuelle Fassung von wurf_melden)
+-- 1. Merkzettel, damit der Streaming-PC einen gelöschten Durchgang nicht noch einmal anlegt. Keine Namen und keine Ergebnisse,
+-- nur Kennung, Wurfzahl und Tag; nach 14 Tagen räumt wurf_melden() auf
+create table public.wurf_geloescht (
+  quelle text primary key,
+  wurf smallint not null,
+  datum date not null
+);
+alter table public.wurf_geloescht enable row level security;
+-- Keine Policy und keine Rechte: nur die beiden Funktionen hier greifen darauf zu
+revoke all on table public.wurf_geloescht from public, anon, authenticated, service_role;
+
+-- 2. Löschen, nur Admin und nur ohne Namen. Die einzelnen Würfe (wurf_details) gehen durch die Kaskade mit
+create function public.wurf_loeschen(durchgang bigint) returns void
+language plpgsql security definer set search_path to '' as $$
+declare d public.wurf_durchgaenge; q text;
+begin
+  if not public.ist_admin() then raise exception 'Nur der Admin darf Durchgänge löschen.'; end if;
+  select w.quelle into q from public.wurf_durchgaenge w where w.id = durchgang;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(q, 0));   -- wie in wurf_melden()
+  select * into d from public.wurf_durchgaenge w where w.id = durchgang for update;
+  if not found then raise exception 'Diesen Durchgang gibt es nicht mehr.'; end if;
+  if d.profile_id is not null then raise exception 'Dieser Durchgang hat inzwischen einen Namen und bleibt.'; end if;
+  insert into public.wurf_geloescht as g (quelle, wurf, datum) values (d.quelle, d.wurf, d.datum)
+    on conflict (quelle) do update set wurf = excluded.wurf, datum = excluded.datum;
+  delete from public.wurf_durchgaenge w where w.id = durchgang;
+end $$;
+revoke all on function public.wurf_loeschen(bigint) from public, anon, authenticated, service_role;
+grant execute on function public.wurf_loeschen(bigint) to authenticated;
