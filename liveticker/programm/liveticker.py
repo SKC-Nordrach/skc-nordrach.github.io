@@ -688,25 +688,29 @@ class Ticker(threading.Thread):
                 self._passt[i] = {}
                 sichere("training.json", t)
             self._sieh_wurf(i, zeit, entzerrt[i], tuple(platz), "" if W.d["spieler"][platz[0]].get("app") else W.d["spieler"][platz[0]]["name"])   # Videos nur mit einem am PC eingetragenen Namen
-            if platz[1] == 0 and L.stand[0] >= 2 and L.stand[1] >= 5 and L.lesbar:
-                self._suche_spieler(i, a, L.stand)
+            if platz[1] == 0 and L.lesbar:
+                self._suche_spieler(i, a, L.stand, L.stand[0] < 2 or L.stand[1] < 5)
         self._sichere_wuerfe()
 
-    def _suche_spieler(self, bahn, a, stand):
-        """Steht unten rechts die Summe eines Spielers samt diesem Satz? Dann ist es dessen naechster Satz."""
+    def _suche_spieler(self, bahn, a, stand, frueh=False):
+        """Steht unten rechts die Summe eines Spielers samt diesem Satz? Dann ist es dessen naechster Satz.
+
+        frueh: vor dem zweiten Wurf gilt das nur fuer den, der nach dem ueblichen Bahnwechsel hierher kommt. Die Tafel koennte
+        noch die Summe dessen zeigen, der eben hier gespielt hat."""
         t, W, b = self.training, self.wuerfe, self.wuerfe.bahn[bahn]
         if not b or not W.d["spieler"][t["bahn"][bahn][0]]["saetze"] or a.summe(stand[1]):
             return
         belegt = {p[0] for p in t["bahn"] if p}
         gut = []
         for j, s in enumerate(W.d["spieler"]):
-            if j not in belegt and s["saetze"] and time.time() - s["saetze"][-1][-1]["z"] < 3600:
+            if j not in belegt and any(s["saetze"]) and time.time() - [z for z in s["saetze"] if z][-1][-1]["z"] < 3600:
                 k, n = W.summe(j)
                 if n < 4 and a.summe(k + stand[1]):
                     gut.append(j)
-        if len(gut) > 1:   # zwei mit derselben Gesamtzahl: dann gilt der uebliche Bahnwechsel
-            gut = [j for j in gut if (n := W.summe(j)[1]) and "bahn" in W.d["spieler"][j]
-                   and PLAN[n - 1][W.d["spieler"][j]["bahn"]] == PLAN[n][bahn]] or gut
+        if frueh or len(gut) > 1:   # zwei mit derselben Gesamtzahl: dann gilt der uebliche Bahnwechsel
+            plan = [j for j in gut if (n := W.summe(j)[1]) and "bahn" in W.d["spieler"][j]
+                    and PLAN[n - 1][W.d["spieler"][j]["bahn"]] == PLAN[n][bahn]]
+            gut = plan if frueh else plan or gut
         z = self._passt[bahn]
         for j in set(z) - set(gut):
             del z[j]
