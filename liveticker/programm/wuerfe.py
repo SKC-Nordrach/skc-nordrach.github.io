@@ -10,6 +10,7 @@ import time
 
 ALLE = frozenset(range(1, 10))
 VORLAUF = 3.0  # so lange vor der gelesenen Wurfzahl koennen die Lampen schon leuchten (Sekunden)
+KEGEL_SPAETER = 7.0  # so lange nach der Wurfzahl kann die Kegelzahl der Tafel noch fehlen, gemessen gut 4 bis 5 (Sekunden)
 
 
 def _nach_lampen(kegel, zeiten, sicht):
@@ -73,6 +74,12 @@ def rechne(kegel, zeiten, sicht):
         if voll:
             summe, unten = 0, frozenset()
     return aus
+
+
+def ohne_offene_null(satz):
+    """Der Satz ohne den letzten Wurf, solange dessen Null noch kein Fehlwurf sein muss, weil die Kegel erst spaeter kommen."""
+    offen = satz and satz[-1]["k"] == 0 and time.time() - satz[-1].get("z", 0) < KEGEL_SPAETER
+    return satz[:-1] if offen else satz
 
 
 def geraeumt(liste):

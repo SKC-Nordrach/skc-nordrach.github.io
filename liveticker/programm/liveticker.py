@@ -42,7 +42,7 @@ from tagesplan import merke, modus  # noqa: E402
 from update import NEUSTART, Update  # noqa: E402
 from protokoll import protokoll  # noqa: E402
 from verband import Verband  # noqa: E402
-from wuerfe import Bahn, Wuerfe, fertig_um, fuer_app, geraeumt, laufend, stand as wurfstand, tempo  # noqa: E402
+from wuerfe import KEGEL_SPAETER, Bahn, Wuerfe, fertig_um, fuer_app, geraeumt, laufend, ohne_offene_null, stand as wurfstand, tempo  # noqa: E402
 
 HIER = Path(__file__).resolve().parent
 DATEN = Path(os.environ.get("LIVETICKER_DATEN", HIER.parent / "daten"))
@@ -537,7 +537,7 @@ class Ticker(threading.Thread):
             if b:
                 k = {w["n"]: w["k"] for w in liste}
                 # Die Tafel zaehlt den Wurf gut vier Sekunden vor den Kegeln: bis dahin ist eine Null noch kein Fehlwurf
-                if liste and liste[-1]["k"] == 0 and time.time() - self._wurf_seit(bahn, b, liste[-1]) < 7:
+                if liste and liste[-1]["k"] == 0 and time.time() - self._wurf_seit(bahn, b, liste[-1]) < KEGEL_SPAETER:
                     del k[liste[-1]["n"]]
                 z = a[b[0]]["zeilen"][b[1]]
                 z["wuerfe"] = [k.get(n) for n in range(1, max(k, default=0) + 1)]
@@ -1027,7 +1027,7 @@ class Ticker(threading.Thread):
     @staticmethod
     def _satz(s, nr):
         """Der laufende Satz fuer den Fernseher im Training."""
-        satz = s["saetze"][nr] if nr < len(s["saetze"]) else []
+        satz = ohne_offene_null(s["saetze"][nr]) if nr < len(s["saetze"]) else []
         k = {w["n"]: w["k"] for w in satz}
         _, ges, volle = wurfstand({"saetze": [satz]})
         return {"kmh": tempo(s["saetze"]), "wuerfe": [k.get(n) for n in range(1, max(k, default=0) + 1)], "raus": geraeumt(satz),
@@ -1039,8 +1039,12 @@ class Ticker(threading.Thread):
 
     def wurfdatei(self, ident):
         with self.sperre:
-            d = self.wuerfe.d if self.wuerfe.d and self.wuerfe.d["id"] == ident else self.wuerfe.lade(ident)
-            return copy.deepcopy(d)
+            if not self.wuerfe.d or self.wuerfe.d["id"] != ident:
+                return self.wuerfe.lade(ident)
+            d = copy.deepcopy(self.wuerfe.d)
+            for s in d["spieler"]:
+                s["saetze"] = [ohne_offene_null(z) for z in s["saetze"]]
+            return d
 
     def _loesche(self, passt, nur_videos):
         """Loescht Videos oder alles von den Eintraegen, fuer die passt(id, spieler) gilt."""
