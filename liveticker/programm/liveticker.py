@@ -42,7 +42,7 @@ from tagesplan import merke, modus  # noqa: E402
 from update import NEUSTART, Update  # noqa: E402
 from protokoll import protokoll  # noqa: E402
 from verband import Verband  # noqa: E402
-from wuerfe import KEGEL_SPAETER, Bahn, Wuerfe, fertig_um, fuer_app, geraeumt, laufend, ohne_offene_null, stand as wurfstand, tempo  # noqa: E402
+from wuerfe import KEGEL_SPAETER, Bahn, Vorab, Wuerfe, fertig_um, fuer_app, geraeumt, laufend, mit_vorab, ohne_offene_null, stand as wurfstand, tempo  # noqa: E402
 
 HIER = Path(__file__).resolve().parent
 DATEN = Path(os.environ.get("LIVETICKER_DATEN", HIER.parent / "daten"))
@@ -193,6 +193,7 @@ class Ticker(threading.Thread):
         self._app_werte = lade("bestwerte.json", {})   # aus der App, fuer Tage ohne Internet
         self._gast_werte = lade("gaeste.json", {})     # ebenso, Bestleistungen der Gaeste eines Spiels
         self._satz_werte = None
+        self._vorab = [Vorab() for _ in range(4)]   # laufender Wurf, bevor seine Kegel auf der Tafel stehen
         self._gast = [None] * 4   # laufender Satz der Gaeste
         self._alte_spiele = {}   # schon gelesene Dateien frueherer Spiele
         self._wurf_zeit, self._punkte, self._punkt_zeit = 0.0, [deque(maxlen=60) for _ in range(4)], 0.0
@@ -317,6 +318,7 @@ class Ticker(threading.Thread):
                         self._gleiche_wuerfe_an(t, j, satz - 1)
                     L.versatz, L._reihe = 0, []
                 self._merke_wurf(i, zeit, entzerrt[i])
+                self._sieh_vorab(i, zeit, a, entzerrt[i], (self._gast[i] or self.wuerfe.bahn[i]) if laeuft else None)
             self._zeige_tafeln(ansichten, entzerrt)
             self._sichere_wuerfe()
             self._letzter_satz_fertig()
@@ -514,9 +516,11 @@ class Ticker(threading.Thread):
             merk = self._wurf_da[bahn] = (*platz, wurf["n"]), time.time()
         return merk[1]
 
-    def _auswertung(self):
-        """Tabelle des Spiels, bei jedem, der gerade spielt, mit den Wuerfen des laufenden Satzes (None: nicht gesehen)."""
-        a, d = self.spiel.auswertung(), self.wuerfe.d
+    def _auswertung(self, vorab=False):
+        """Tabelle des Spiels, bei jedem, der gerade spielt, mit den Wuerfen des laufenden Satzes (None: nicht gesehen).
+
+        vorab: den laufenden Wurf schon mitzaehlen, bevor seine Kegel auf der Tafel stehen. Nur fuer die Anzeige."""
+        a, d = self._spiel_vorab() if vorab else self.spiel.auswertung(), self.wuerfe.d
         for t in TEAMS:
             werte = self._bestleistungen(t)
             for z in a[t]["zeilen"]:
@@ -536,6 +540,8 @@ class Ticker(threading.Thread):
             elif b and g and g.platz == b[1:]:
                 liste = g.wuerfe()
             if b:
+                if vorab:
+                    liste = mit_vorab(liste, self._vorab[bahn].wurf)
                 k = {w["n"]: w["k"] for w in liste}
                 # Die Tafel zaehlt den Wurf gut vier Sekunden vor den Kegeln: bis dahin ist eine Null noch kein Fehlwurf
                 if liste and liste[-1]["k"] == 0 and time.time() - self._wurf_seit(bahn, b, liste[-1]) < KEGEL_SPAETER:
@@ -546,10 +552,27 @@ class Ticker(threading.Thread):
                 z["bahn"] = bahn + 1
                 if b[0] == "heim" and liste:
                     s, rest = d["spieler"][b[1]], self._restzeit(bahn)
+                    s = {**s, "saetze": [liste if j == b[2] else z for j, z in enumerate(s["saetze"])]}
                     ende = fertig_um(s["saetze"], time.time(), None if rest is None else rest * 6, b[2])
                     # Die Kegel kommen aus dem Spielstand; passt die Summe der Wuerfe nicht dazu, bleiben die Volle weg
                     z["live"] = {k: v for k, v in (("v", wurfstand(s)[2] if wurfstand(s)[1] == z["k"] else None), ("rz", rest), ("e", ende)) if v is not None}
         return a
+
+    def _spiel_vorab(self):
+        """Auswertung, als stuenden die vorab gelesenen Kegel schon auf den Tafeln. Der gespeicherte Stand bleibt, wie er ist."""
+        S, dazu = self.spiel, []
+        for bahn, v in enumerate(self._vorab):
+            b = S.belegung(bahn) if S.d["laeuft"] and v.wurf else None
+            e = S.d["erg"][b[0]][b[1]][b[2]] if b else None
+            if e and e["w"] == v.wurf[0] and not e.get("hand"):
+                dazu.append((b, {**e, "k": e["k"] + v.wurf[1], "v": e["v"] + v.wurf[1] if e["w"] <= 15 and e.get("v") is not None else e.get("v")}, e))
+        try:
+            for (t, i, s), neu, _ in dazu:
+                S.d["erg"][t][i][s] = neu
+            return S.auswertung()
+        finally:
+            for (t, i, s), _, alt in dazu:
+                S.d["erg"][t][i][s] = alt
 
     def _wuerfe_des_spiels(self):
         ident = self.spiel.d.get("wuerfe")
@@ -563,6 +586,14 @@ class Ticker(threading.Thread):
         L = self.leser[bahn]
         self.wuerfe.sieh(bahn, zeit, platz, L.stand, gefallene(tafelbild) if L.lesbar else None,
                          bool(name) and name in self.einst.get("video_ja", []))
+
+    def _sieh_vorab(self, bahn, zeit, ansicht, tafelbild, satz):
+        """satz: Bahn mit den Wuerfen des laufenden Satzes oder None."""
+        if satz is None:
+            self._vorab[bahn] = Vorab()
+        else:
+            L = self.leser[bahn]
+            self._vorab[bahn].sieh(zeit, ansicht, L, gefallene(tafelbild) if L.lesbar else None, satz.wuerfe() if L.stand and L.stand[0] > 16 else [])
 
     def _gleiche_wuerfe_an(self, team, i, satz):
         """Ein fertiger Satz wurde berichtigt: Die Wurfauswertung bekommt denselben Endstand."""
@@ -691,6 +722,7 @@ class Ticker(threading.Thread):
             self._sieh_wurf(i, zeit, entzerrt[i], tuple(platz), "" if W.d["spieler"][platz[0]].get("app") else W.d["spieler"][platz[0]]["name"])   # Videos nur mit einem am PC eingetragenen Namen
             if platz[1] == 0 and L.lesbar:
                 self._suche_spieler(i, a, L.stand, L.stand[0] < 2 or L.stand[1] < 5)
+            self._sieh_vorab(i, zeit, a, entzerrt[i], W.bahn[i])
         self._sichere_wuerfe()
 
     def _suche_spieler(self, bahn, a, stand, frueh=False):
@@ -1072,7 +1104,7 @@ class Ticker(threading.Thread):
                     "naechstes": self.naechstes, "spielnr": self.spielnr, "begonnen": any(e for t in TEAMS for z in d["erg"][t] for e in z),
                     "update": self.update.stand(), "training": self._trainingsstand(), "autostart": self.autostart,
                     "vergleich": self.vergleich.stand(d, self.spiel.fertige()),
-                    "wuerfe": d.get("wuerfe"), "lieder": self._lieder(), "tabelle": self._auswertung(), "moment": self.momente.jetzt(time.time()),
+                    "wuerfe": d.get("wuerfe"), "lieder": self._lieder(), "tabelle": self._auswertung(vorab=True), "moment": self.momente.jetzt(time.time()),
                     "momente": {"an": self.einst.get("momente", True), "rekord_an": bool(self.einst.get("rekord_an")), "rekorde": self._rekorde,
                                 "hand": self.einst.get("beste_mannschaft", {}), "app": self._app_werte.get("mannschaft", {}),
                                 "spieler": len(self._app_werte.get("spieler", {})), "saetze": len(self._beste_saetze())}}
@@ -1082,9 +1114,11 @@ class Ticker(threading.Thread):
         r = {"an": bool(t), "modus": self.modus, "grund": self.grund, "video_ja": self.einst.get("video_ja", []),
              "id": self.wuerfe.d["id"] if self.wuerfe.d else None, "bahnen": []}
         werte = self._bestleistungen("heim") if t else {}
-        for p in t["bahn"] if t else ():
+        for bahn, p in enumerate(t["bahn"] if t else ()):
             s = self.wuerfe.d["spieler"][p[0]] if p else None
-            k, n = self.wuerfe.summe(p[0]) if p else (0, 0)
+            if s and p[1] < len(s["saetze"]):
+                s = {**s, "saetze": [mit_vorab(z, self._vorab[bahn].wurf) if j == p[1] else z for j, z in enumerate(s["saetze"])]}
+            k = sum(z[-1]["s"] for z in s["saetze"] if z) if s else 0
             r["bahnen"].append({"spieler": p[0], "name": s["name"], "best": (werte.get(schluessel(s["name"])) or [None])[0], "satz": p[1], "kegel": k,
                                 "wurf": sum(z[-1]["n"] for z in s["saetze"] if z), **self._satz(s, p[1])} if p else None)
         return r
