@@ -1,0 +1,52 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Liveticker einrichten</title><style>@font-face{font-family:Anton;src:url(../bilder/anton.woff2)}@font-face{font-family:Inter;src:url(../bilder/inter.woff2);font-weight:100 900}
+@page{size:A4;margin:11mm 13mm 14mm;@bottom-center{content:"SKC Nordrach · Liveticker einrichten · Fassung 10 · 29. Dezember 2026 · Seite " counter(page) " von " counter(pages);font:500 9pt Inter;color:#5B6472}}
+*{box-sizing:border-box}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:500 12.5pt/1.38 Inter,sans-serif;color:#0A1F44;margin:0}
+@media screen{body{max-width:184mm;margin:0 auto;padding:8mm 4mm}}
+header{background:#0A1F44;color:#fff;border-bottom:1.6mm solid #FF6A13;padding:5mm 6mm;display:flex;align-items:center;gap:5mm}
+header img{width:19mm;height:19mm;border-radius:50%;background:#fff}
+h1,h2,h3{font-family:Anton;font-weight:400;text-transform:uppercase;letter-spacing:.2px;line-height:1.15;margin:0}
+h1{font-size:27pt}header p{margin:1mm 0 0;font-size:11.5pt;color:#D5DDED}header .st{margin-left:auto;text-align:right;font-size:10pt;white-space:nowrap}
+h2{font-size:19pt;margin:6mm 0 1mm;padding-bottom:1.4mm;border-bottom:.5mm solid #0A1F44;break-after:avoid}
+h3{font-size:15.5pt;margin-bottom:1mm}
+p{margin:0 0 1.8mm}ol,ul{margin:0 0 1.8mm;padding-left:6.5mm}li{margin-bottom:.9mm}
+b.k{background:#E6ECF8;color:#1240C4;border-radius:1.2mm;padding:0 1.4mm;white-space:nowrap}
+.s{display:grid;grid-template-rows:auto;grid-template-columns:11mm minmax(0,1fr);gap:0 4mm;padding:4mm 0 3mm;border-bottom:.3mm solid #D5DBE6;break-inside:avoid}
+.s>.n{font:400 15pt/10mm Anton;width:10mm;height:10mm;text-align:center;background:#0A1F44;color:#fff;border-radius:50%}
+.s>.n+div>:last-child{margin-bottom:0}
+.neben{display:grid;grid-template-columns:minmax(0,1fr) 54mm;gap:6mm;align-items:start}
+img.b{width:100%;display:block;border:.35mm solid #B9C3D6;border-radius:1.5mm;margin:2mm 0}.neben img.b{margin:0}
+.h{border-left:1.2mm solid #FF6A13;background:#F2F4F8;padding:2mm 3.5mm;margin:2mm 0;break-inside:avoid}
+.ab{list-style:none;padding:0;margin:0}.ab li{display:grid;grid-template-columns:6mm minmax(0,1fr);gap:3.5mm;padding:1.75mm 0;border-bottom:.3mm solid #D5DBE6;margin:0;break-inside:avoid}
+.ab li:before{content:"";width:5.4mm;height:5.4mm;border:.6mm solid #0A1F44;border-radius:1mm;margin-top:.3mm}
+table{border-collapse:collapse;width:100%;margin:1.5mm 0}td,th{text-align:left;vertical-align:top;padding:1.7mm 2mm;border-bottom:.3mm solid #D5DBE6}tr{break-inside:avoid}
+th{font-size:11pt;background:#F2F4F8}td:first-child{font-weight:700}.hilfe td:first-child{width:56mm}
+code{font:600 11pt ui-monospace,Consolas,"DejaVu Sans Mono",monospace;white-space:nowrap}
+.farben{display:flex;gap:8mm;font-weight:700}.neu{break-before:page}
+.wer{display:flex;gap:6mm;margin-top:5mm;font-weight:700}.wer span{flex:1;border-bottom:.4mm solid #0A1F44;padding-bottom:1mm}
+.druck{position:sticky;top:0;background:#fff;padding:2mm 0 4mm;z-index:1}.druck button{font:700 12pt Inter;background:#1546D8;color:#fff;border:0;border-radius:2mm;padding:3mm 6mm;cursor:pointer}@media print{.druck{display:none}}</style></head><body>
+<div class="druck"><button type="button" onclick="print()">Drucken</button></div><script>if(self!==top)document.querySelector(".druck").remove()</script>
+<header><img src="../bilder/nordrach.png" alt=""><div><h1>Liveticker einrichten</h1><p>Einmalig, Schritt für Schritt</p></div><div class="st">Fassung 10<br>29. Dezember 2026</div></header>
+<p style="margin-top:4mm">Das ist nur einmal nötig, oder wenn der PC, die Kamera oder das Netzwerk neu sind. Für den Spieltag gibt es ein eigenes Blatt.</p>
+<div class="s"><div class="n">1</div><div><h3>Programm auf den PC holen</h3><ol><li>In Google Drive den Ordner „Liveticker“ öffnen und die Datei <b class="k">Liveticker Fassung 10.zip</b> herunterladen. Steht dort eine höhere Nummer, diese nehmen.</li>
+<li>Rechtsklick auf die Datei, <b class="k">Alle extrahieren</b>, als Ziel zum Beispiel den Desktop.</li></ol>
+<div class="h">Diese Datei ist nur für den Vereins-PC. Bitte nicht weitergeben.</div>
+<p><b>Läuft schon ein Liveticker?</b> Dann ist das alles nicht nötig: beim Start <b class="k">Jetzt aktualisieren</b> klicken.</p></div></div>
+<div class="s"><div class="n">2</div><div><h3>Zum ersten Mal starten</h3><ol><li>Im neuen Ordner <b class="k">Liveticker starten</b> doppelklicken.</li><li>Warnt Windows: <b class="k">Weitere Informationen</b>, dann <b class="k">Trotzdem ausführen</b>.</li>
+<li>Warten. Beim ersten Start lädt das Programm etwa 85 MB nach. Danach öffnet sich die Bedienseite.</li></ol><p>Ab dann startet es mit dem PC. Abschalten lässt sich das unter „Einrichten“ bei „Start“. Die Seite steht jederzeit im Browser unter <code>http://127.0.0.1:8765</code></p></div></div>
+<div class="s"><div class="n">3</div><div><h3>Kamera verbinden</h3><ol><li>Oben auf <b class="k">Einrichten</b> klicken.</li><li>Die IP-Adresse der Kamera eintragen, vier Zahlen mit Punkten. Sie steht in OBS bei der Kamera-Quelle oder im Router. Dann <b class="k">Verbinden</b>.</li>
+<li>Verlangt die Kamera ein Passwort: „Anmeldung“ öffnen und eintragen.</li><li>Die gelesenen Zahlen mit den echten Tafeln vergleichen.</li></ol><img class="b" src="kamera.webp" alt="" style="width:92mm"><p>Die Kamera muss scharf auf die Tafeln gestellt sein, mit festem Fokus und in 1080p.</p></div></div>
+<div class="s"><div class="n">4</div><div><h3>Vereins-App verbinden</h3><ol><li>In der App als Vorstand oder Sportwart unter „Spiele“ ein Heimspiel öffnen.</li><li>Ganz unten <b class="k">Liveticker: Streaming-PC verbinden</b> antippen und einen Code erzeugen.</li>
+<li>Den Code am PC unter „Einrichten“ bei „Vereins-App“ eintragen und <b class="k">Verbinden</b> klicken.</li></ol><p>Der Code wird nur einmal angezeigt. Bitte nicht aufschreiben oder weitergeben. Ein neuer Code macht den alten ungültig.</p></div></div>
+<div class="s"><div class="n">5</div><div><h3>Livestream in OBS</h3><p>Für jede Anzeige unter „Quellen“ auf <b class="k">+</b> klicken, <b class="k">Browser</b> wählen und diese Werte eintragen:</p>
+<table><tr><th>Name</th><th>URL</th><th>Breite</th><th>Höhe</th></tr><tr><td>Momente</td><td><code>http://127.0.0.1:8765/obs-momente</code></td><td>1920</td><td>1080</td></tr><tr><td>Heim</td><td><code>http://127.0.0.1:8765/obs-heim</code></td><td>960</td><td>720</td></tr><tr><td>Gast</td><td><code>http://127.0.0.1:8765/obs-gast</code></td><td>960</td><td>720</td></tr><tr><td>Training</td><td><code>http://127.0.0.1:8765/obs-training</code></td><td>960</td><td>210</td></tr><tr><td>Bahnen</td><td><code>http://127.0.0.1:8765/obs-bahnen</code></td><td>1920</td><td>1080</td></tr></table>
+<p><b>In der Quellenliste muss es dieselbe Reihenfolge sein: Momente ganz oben, die Kamera ganz unten.</b></p>
+<ol><li>Heim und Gast an der Ecke auf die gewünschte Größe ziehen und in die Bildecken schieben, Training ebenso.</li><li>Bahnen muss genau so groß sein und liegen wie das Kamerabild. Die Zahlen legen sich dann über die echten Tafeln.</li>
+<li>Momente füllt das ganze Bild. Es ist unsichtbar, bis zum Beispiel jemand drei Neuner in Folge wirft.</li><li>Die alte Tabelle ausblenden, nicht löschen.</li></ol></div></div>
+<div class="s"><div class="n">6</div><div><h3>Fernseher prüfen</h3><p>Unter „Einrichten“ <b class="k">TV-Ansicht öffnen</b> klicken. Die Tabelle muss auf dem oberen Bildschirm erscheinen, der auf den Fernseher gespiegelt wird. Sonst das Fenster dorthin ziehen und F11 drücken. Schließen mit Alt und F4.</p><img class="b" src="tv.webp" alt="" style="width:112mm"></div></div>
+<div class="s"><div class="n">7</div><div><h3>Besondere Momente</h3><p>Unter „Einrichten“ bei „Besondere Momente“ lassen sich die Einblendungen ein- und ausschalten. <b class="k">Einmal zeigen</b> probiert sie aus. Bahnrekorde müssen dort erst eingetragen werden.</p></div></div>
+<div class="s"><div class="n">8</div><div><h3>Probe im Training</h3><ol><li>Stimmen die Zahlen am PC mit den Tafeln überein?</li><li>Zeigen Fernseher und Livestream das Training?</li><li>Läuft OBS dabei ruckelfrei?</li></ol><p>Im Training schreibt das Programm an Tagen ohne Heimspiel jeden Wurf von selbst mit. In der App unter „Training“, „Live“ wählt jeder seinen Namen dazu.</p></div></div>
+<div class="s"><div class="n">9</div><div><div class="neben"><div><h3>Neue Fassung einspielen</h3><p>Eine neue Fassung meldet das Programm beim Start. <b class="k">Jetzt aktualisieren</b> klicken, das schwarze Fenster offen lassen und etwa eine Minute warten. Spiele und Einstellungen bleiben erhalten. Während eines Spiels ist das Update gesperrt.</p><p>Zurück zur vorigen Fassung: „Einrichten“, „Update“, <b class="k">Vorige Fassung zurückholen</b>.</p></div><img class="b" src="update.webp" alt=""></div></div></div>
+<h2>Wenn etwas nicht klappt</h2><table class="hilfe"><tr><td>Keine Verbindung zur Kamera</td><td>IP-Adresse prüfen. Kamera und PC müssen im selben Netzwerk sein.</td></tr><tr><td>Tafeln werden nicht gefunden</td><td>Unter „Einrichten“ „Tafeln werden nicht gefunden?“ öffnen und mit der Maus um jedes der vier blauen Felder einen Rahmen ziehen.</td></tr><tr><td>Zahlen falsch oder nicht lesbar</td><td>Kamera scharf stellen, Fokus fest einstellen. Sonst „Testbild speichern“ klicken und das Bild aus dem Ordner daten, Unterordner testbilder, an den Sportwart schicken.</td></tr><tr><td>Neue Spieler fehlen in den Listen</td><td>In der Aufstellung „Von Hand eingeben“ wählen. Neue Listen vom Verband an den Sportwart schicken.</td></tr><tr><td>In OBS ist nichts zu sehen</td><td>Läuft das schwarze Fenster? Stimmt die Reihenfolge der Quellen? Heim und Gast zeigen nur das Spiel, Training nur das Training.</td></tr></table>
+
+<p style="font-size:9.5pt;color:#5B6472;margin-top:4mm">Namen und Zahlen in den Bildern sind erfunden.</p></body></html>

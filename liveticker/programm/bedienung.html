@@ -5,7 +5,7 @@
 :root{--navy:#0a1f44;--aufnavy:#cfd8e8;--navylinie:#1d3a6b;--akzent:#f26010;--bg:#f2f4f7;--grau:#5b6472;--linie:#dde2ea;--stumm:#e6eaf2;--knopf:#1546d8;--tint:#e6edf8;--feld:#cfd6e2;--rot:#c62828;--rotbg:#fdecea;--gruen:#2e7d32;--gruenbg:#e2f0d9;--titel:Anton,"Arial Narrow",Impact,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--navy);font:16px/1.4 Inter,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
 p{margin:6px 0}p:empty{display:none}h2{font-size:20px;line-height:1.25;margin:0 0 5px}
-.kopf{background:var(--navy);color:#fff}.innen{max-width:1560px;margin:0 auto;padding:0 24px}.kz{display:flex;align-items:center;gap:12px;height:58px}.kz>img{width:38px;height:38px;border-radius:50%;background:#fff}.kz>span{font:400 23px/1 var(--titel);text-transform:uppercase;letter-spacing:.3px}.kz small{display:block;font:600 15px/1.2 Inter,sans-serif;text-transform:none;letter-spacing:0;opacity:.85}.uhr{font:400 46px/1.15 var(--titel);margin:8px 0 0}
+.kopf{background:var(--navy);color:#fff}.innen{max-width:1560px;margin:0 auto;padding:0 24px}.kz{display:flex;align-items:center;gap:12px;height:58px}.kz>img{width:38px;height:38px;border-radius:50%;background:#fff}.kz>span{font:400 23px/1 var(--titel);text-transform:uppercase;letter-spacing:.3px}.kz small{display:block;font:600 15px/1.2 Inter,sans-serif;text-transform:none;letter-spacing:0;opacity:.85}.uhr[data-uhr]{font:400 46px/1.15 var(--titel);margin:8px 0 0}
 nav{display:flex;gap:28px;margin-left:34px;height:100%}.tab{height:100%;min-height:0;padding:4px 0 0;border:0;border-bottom:4px solid transparent;border-radius:0;background:none;color:var(--aufnavy);font-size:17px;font-weight:500}.tab[aria-current=page]{color:#fff;font-weight:700;border-color:#fff}
 #mul .z{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-top:1px solid var(--linie)}#mul .z>span{min-width:0;font-weight:600;line-height:1.3}#mul .z b,#mul small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mul .z b{display:block;font-weight:600}#mul small{display:block;font-size:15px;font-weight:500;color:var(--grau)}#mul .z:first-child{border:0;padding-top:2px}
 /* Spielstand wie auf der Spielseite der App */
@@ -68,8 +68,9 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
  #erg table,#erg tbody{display:block}#erg thead{display:none}#erg tr{display:grid;grid-template-columns:repeat(4,1fr) 62px;border-top:1px solid var(--linie);padding:5px 16px}#erg td,#erg td:first-child,#erg td:last-child{border:0;padding:2px;width:auto}#erg td input{width:100%}
  #erg td:first-child,#erg td:last-child{grid-column:1/-1;text-align:left}#erg td:last-child{grid-row:3}#erg .g{grid-row:4}#erg .g4{order:4}#erg .g3{order:3}#erg .g2{order:2}#erg .g1{order:1}#erg .kegel{order:5;min-width:0}}
 @media(min-width:1401px) and (min-height:850px){#erg td{padding:6px 2px}}
+#anleitung .reihe{margin-bottom:12px;align-items:center}#blattd{margin:0}#anleitung [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--knopf)}#blatt{display:block;width:100%;height:calc(100vh - 190px);min-height:420px;border:1px solid var(--linie)}
 </style>
-<header class="kopf"><div class="innen"><div class="kz"><img src="/bilder/nordrach.png" alt=""><span>SKC Nordrach<small id="fnr"></small></span><nav><button type="button" class="tab" data-tab="spieltag">Liveticker</button><button type="button" class="tab" data-tab="training">Training</button><button type="button" class="tab" id="umsch" data-tab="einrichten">Einrichten</button></nav></div>
+<header class="kopf"><div class="innen"><div class="kz"><img src="/bilder/nordrach.png" alt=""><span>SKC Nordrach<small id="fnr"></small></span><nav><button type="button" class="tab" data-tab="spieltag">Liveticker</button><button type="button" class="tab" data-tab="training">Training</button><button type="button" class="tab" id="umsch" data-tab="einrichten">Einrichten</button><button type="button" class="tab" data-tab="anleitung">Anleitung</button></nav></div>
 <div id="held" hidden></div></div></header>
 <dialog id="ud" aria-labelledby="udt"><p class="lage" id="udt"></p><p id="udf"></p><p id="udn" class="leise"></p><div class="reihe" id="udb"><button type="button" class="jetzt" data-update>Jetzt aktualisieren</button><button type="button" id="udw">Später</button></div><p class="leise" id="udh"></p></dialog>
 <main>
@@ -173,6 +174,10 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
    <p>Danach an der Ecke auf die gewünschte Größe ziehen und in die Bildecke schieben.</p></section>
  </div>
 </div>
+<section id="anleitung" hidden>
+ <div class="reihe"><button type="button" data-blatt="spieltag">Für den Spieltag</button><button type="button" data-blatt="einrichten">Einrichten</button><button type="button" class="jetzt" id="blattd">Drucken</button></div>
+ <iframe id="blatt" title="Anleitung"></iframe>
+</section>
 </main>
 <script src="/logos.js"></script>
 <script>
@@ -182,8 +187,11 @@ async function tu(a,d={}){const r=await fetch('/api/'+a,{method:'POST',headers:{
 let fuhr;function fehler(t){$('wfehler').hidden=false;$('wfehler').firstChild.textContent=/^Das (PDF|Update)/.test(t)?t:'Nicht übernommen: '+t;clearTimeout(fuhr);fuhr=setTimeout(()=>$('wfehler').hidden=true,8000)}
 // zweimal klicken statt Rueckfrage-Fenster
 function sicher(b,text,f){if(b.dataset.frage){delete b.dataset.frage;b.textContent=b.dataset.alt;f()}else{b.dataset.alt=b.textContent;b.dataset.frage=1;b.textContent=text;setTimeout(()=>{if(b.dataset.frage){delete b.dataset.frage;b.textContent=b.dataset.alt}},4000)}}
+// Anleitung: dieselben Seiten wie die PDFs zum Drucken, erst beim Oeffnen geladen
+function blatt(n){$('blatt').src='/anleitung/'+n+'.html';alle('[data-blatt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.blatt==n))}
+alle('[data-blatt]').forEach(b=>b.onclick=()=>blatt(b.dataset.blatt));$('blattd').onclick=()=>$('blatt').contentWindow.print();
 let tabHand=false;
-function zeige(n){for(const b of['spieltag','training','einrichten'])$(b).hidden=b!=n;alle('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab==n?'page':'false'));if(S)hole()}
+function zeige(n){for(const b of['spieltag','training','einrichten','anleitung'])$(b).hidden=b!=n;if(n=='anleitung'&&!$('blatt').getAttribute('src'))blatt('spieltag');alle('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab==n?'page':'false'));if(S)hole()}
 function bereich(ein){tabHand=true;zeige(ein?'einrichten':'spieltag')}
 alle('[data-tab]').forEach(b=>b.onclick=()=>{tabHand=true;zeige(b.dataset.tab)});zeige('spieltag');
 alle('[data-auf]').forEach(b=>b.onclick=()=>{const k=b.dataset.auf=='kam';bereich(k);const e=$(b.dataset.auf);if(!k)e.open=true;e.scrollIntoView({block:'center'})});
