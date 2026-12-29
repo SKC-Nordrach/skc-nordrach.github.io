@@ -1484,6 +1484,10 @@ class Seite(BaseHTTPRequestHandler):
         if bild and (HIER / "bilder" / bild[1]).is_file():
             typ = "font/woff2" if bild[2] == "woff2" else "image/" + bild[2]
             return self._antwort(200, typ, (HIER / "bilder" / bild[1]).read_bytes())
+        blatt = re.fullmatch(r"/anleitung/(\w+\.(html|webp))", pfad)   # erzeugt aus anleitung-drucken/bau.py
+        if blatt and (HIER / "anleitung" / blatt[1]).is_file():
+            typ = "text/html; charset=utf-8" if blatt[2] == "html" else "image/webp"
+            return self._antwort(200, typ, (HIER / "anleitung" / blatt[1]).read_bytes())
         if pfad == "/api/stand":
             if urlsplit(self.headers.get("Referer", "")).path == "/tv":
                 self.ticker.tv_zeit = time.time()
