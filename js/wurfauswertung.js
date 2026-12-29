@@ -17,17 +17,20 @@ export function tempo(saetze) {
   return l.length ? { n: l.length, schnitt: summe(l, x => x) / l.length, max: Math.max(...l), min: Math.min(...l) } : null;
 }
 
+// Stand nach den Vollen; null, wenn der 15. Wurf eines weiter gespielten Satzes nicht gesehen wurde: dann ist nicht zu trennen, was Volle und was Abräumen war
+const volleVon = s => s.at(-1).n > 15 && !s.some(w => w.n === 15) ? null : s.filter(w => w.n <= 15).at(-1)?.s ?? 0;
+
 export function werte(saetze) {
   const gespielt = saetze.filter(s => s?.length), alle = gespielt.flat().filter(w => w.k != null);
   // Kegel nach dem Stand der Tafel, damit ein übersehener Wurf nicht fehlt
-  const kegel = gespielt.map(s => s.at(-1).s), volle = gespielt.map(s => s.filter(w => w.n <= 15).at(-1)?.s ?? 0);
+  const kegel = gespielt.map(s => s.at(-1).s), volle = gespielt.map(volleVon), alleVolle = volle.includes(null) ? null : summe(volle, x => x);
   const abr = alle.filter(w => w.n > 15);
   const neun = alle.filter(w => w.n <= 15 || w.vor?.length === 9);
   const rest = abr.filter(w => w.vor && w.vor.length < 9);
   const treffer = f => { const l = rest.filter(w => f(w.vor)); return { n: l.length, t: l.filter(w => w.k).length }; };
   const mitGasse = neun.filter(w => GASSEN[w.g]);
   return {
-    wurf: summe(gespielt, s => s.at(-1).n), kegel: summe(kegel, x => x), volle: summe(volle, x => x), abr: summe(kegel, x => x) - summe(volle, x => x),
+    wurf: summe(gespielt, s => s.at(-1).n), kegel: summe(kegel, x => x), volle: alleVolle, abr: alleVolle == null ? null : summe(kegel, x => x) - alleVolle,
     neuner: neun.filter(w => w.k === 9).length, fehl: alle.filter(w => !w.k).length,
     saetze: gespielt.map((s, i) => ({ wurf: s.at(-1).n, kegel: kegel[i] })),
     neun: neun.length, schnitt: schnitt(neun),
