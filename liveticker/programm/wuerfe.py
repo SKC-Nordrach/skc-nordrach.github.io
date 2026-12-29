@@ -94,12 +94,15 @@ def tempo(saetze):
 
 
 def stand(s):
-    """Wurf, Kegel und Volle eines Durchgangs."""
+    """Wurf, Kegel und Volle eines Durchgangs. Volle ist None, wenn der 15. Wurf eines weiter gespielten Satzes nicht gesehen
+    wurde: dann laesst sich nicht trennen, was Volle und was Abraeumen war."""
     saetze = [z for z in s["saetze"] if z]
     # Ging es mit einem Satz weiter, war der Satz davor zu Ende, auch wenn der letzte Wurf kurz vor dem Umschalten fehlt
     wurf = sum(30 if j < len(saetze) - 1 and z[-1]["n"] >= 28 else z[-1]["n"] for j, z in enumerate(saetze))
     # Nach einer Berichtigung von Hand kann der Endstand unter dem Stand beim 15. Wurf liegen
     volle = sum(min(z[-1]["s"], max((w["s"] for w in z if w["n"] <= 15), default=0)) for z in saetze)
+    if any(z[-1]["n"] > 15 and all(w["n"] != 15 for w in z) for z in saetze):
+        volle = None
     return wurf, sum(z[-1]["s"] for z in saetze), volle
 
 
@@ -165,7 +168,7 @@ def fuer_app(d, i):
         return None
     return {"quelle": f"{d['id']}/{i}", "art": d["art"], "datum": time.strftime("%Y-%m-%d", time.localtime(d["am"])),
             "titel": d["titel"][:80], "name": "" if s.get("app") else s["name"][:60],   # Namen aus der App kennt sie schon
-            "wurf": wurf, "ges": ges, "volle": volle, "abr": ges - volle,
+            "wurf": wurf, "ges": ges, "volle": volle, "abr": None if volle is None else ges - volle,
             "fw": sum(w["k"] == 0 for z in saetze for w in z),
             **({"spiel": d["app_spiel"]} if d.get("app_spiel") else {}),   # das Spiel in der App
             "saetze": [[{f: w[f] for f in ("n", "k", "s", "vor", "steht", "g", "kmh") if f in w and (f != "kmh" or w[f])} for w in z] for z in saetze]}

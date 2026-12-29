@@ -79,7 +79,7 @@ haelfte=(p,name,von)=>{const l=p.wuerfe.slice(von,von+15);return`<h3><span>${nam
 function training(s){
   return`<div id="tb"><header class="A"><img src="/bilder/nordrach.png" alt="">Training</header><main>${s.training.bahnen.map((p,i)=>!p||!p.wuerfe.length&&!p.kegel?`<section><small>Bahn ${i+1}</small><h2>Noch kein Wurf</h2></section>`:
   `<section><small>Bahn ${i+1}, Wurf ${p.wuerfe.length} von 30</small><h2>${E(ganz(p.name)||'Ohne Namen')}</h2><p class="km">${[p.kmh?mittel(p.kmh):'',p.best?'Best '+p.best:''].filter(Boolean).join(' · ')}</p><small>Kegel gesamt</small><div class="ges A">${p.kegel}</div><div class="sz">${[0,1,2,3].map(n=>`<div class="${n==p.satz?'j':''}"><small>Satz ${n+1}</small><b>${p.saetze[n]??'–'}</b></div>`).join('')}</div>${haelfte(p,'Volle',0)}${haelfte(p,'Abräumen',15)}
-  <div class="un"><small class="al">Gesamt aus allen Sätzen</small>${[['Volle',p.volle],['Abräumen',p.kegel-p.volle],['Fehlwürfe',p.fehl]].map(([n,v])=>`<div><small>${n}</small><b class="A">${v}</b></div>`).join('')}</div></section>`).join('')}</main></div>`}
+  <div class="un"><small class="al">Gesamt aus allen Sätzen</small>${[['Volle',oder(p.volle)],['Abräumen',p.volle==null?'–':p.kegel-p.volle],['Fehlwürfe',p.fehl]].map(([n,v])=>`<div><small>${n}</small><b class="A">${v}</b></div>`).join('')}</div></section>`).join('')}</main></div>`}
 function fernseher(s){
   const h=s.tabelle.heim,g=s.tabelle.gast,sp=z=>z.fertig?Z(z.sp):'',mp=(a,b)=>`<i class="${a>b?'sieg':a<b?'hinten':'gleich'}">${Z(a)}</i>`,
   seite=(z,i,l)=>{const a=[`<span class="tn ${l?'':'r'}">${voll(z,i,l?'Heim':'Gast')}</span>`,c('w',z.w||''),...z.saetze.map(x=>c('s '+x.art,x.k)),c('p',sp(z))];return(l?a:a.reverse()).join('')},

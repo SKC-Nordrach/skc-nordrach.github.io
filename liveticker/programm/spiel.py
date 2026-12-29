@@ -26,6 +26,9 @@ def neues_spiel():
     }
 
 
+WECHSEL = 2   # Auswechslungen je Mannschaft und Spiel, 6er und 4er: SKVS-Durchfuehrungsbestimmungen 2026/27, 3.3.2 und 3.5
+
+
 class Spiel:
     def __init__(self, daten=None):
         self.d = neues_spiel()
@@ -124,6 +127,50 @@ class Spiel:
         """Von Hand: Der Name war nur falsch, es hat die ganze Zeit dieselbe Person gespielt."""
         self.d.setdefault("wer", {})[f"{team}-{i}"] = schluessel(self.d["spieler"][team][i])
         self.d.setdefault("wechsel", {}).pop(f"{team}-{i}", None)
+
+    def wechsle_aus(self, team, i, wurf, rein):
+        """Auswechslung waehrend des Spiels. Die Wuerfe bleiben auf dem Platz, ab jetzt steht dort der neue Name."""
+        raus, liste = self.d["spieler"][team][i].strip(), self.d.setdefault("ersatz", [])
+        hier = [e for e in liste if (e["team"], e["spieler"]) == (team, i)]
+        geworfen = sum(e["w"] for e in self.d["erg"][team][i] if e)
+        if not raus or not rein:
+            raise ValueError("Bitte auswählen, wer geht und wer kommt.")
+        if not geworfen and wurf != 1:   # ab Wurf 1 kam in einem echten Spielbericht vor
+            raise ValueError(f"{raus} hat noch nicht geworfen. Bitte den Namen in der Aufstellung ändern oder ab Wurf 1 eintragen.")
+        if rein in self.d["spieler"][team]:
+            raise ValueError(f"{rein} steht schon in der Aufstellung.")
+        if not 1 <= wurf <= min(120, geworfen + 1):
+            raise ValueError(f"Ab Wurf: eine Zahl von 1 bis {min(120, geworfen + 1)}.")
+        if sum(e["team"] == team for e in liste) >= WECHSEL:
+            raise ValueError(f"{self.d['name'][team]} hat schon {WECHSEL} Auswechslungen, mehr erlaubt der Verband nicht.")
+        if hier and wurf <= hier[-1]["wurf"]:
+            raise ValueError(f"Die zweite Auswechslung muss nach Wurf {hier[-1]['wurf']} sein.")
+        liste.append({"team": team, "spieler": i, "wurf": wurf, "raus": raus, "rein": rein})
+        self.d["spieler"][team][i] = rein
+
+    def wechsel_zurueck(self, nr):
+        e = self.d["ersatz"][nr]
+        if any((x["team"], x["spieler"]) == (e["team"], e["spieler"]) for x in self.d["ersatz"][nr + 1:]):
+            raise ValueError("Bitte zuerst die spätere Auswechslung auf diesem Platz zurücknehmen.")
+        del self.d["ersatz"][nr]
+        self.d["spieler"][e["team"]][e["spieler"]] = e["raus"]
+
+    def ordne_ersatz(self, neu):
+        """Nach einer geaenderten Aufstellung: Eine Auswechslung geht mit dem Namen auf den neuen Platz."""
+        aus = []
+        for t in TEAMS:
+            for i in range(6):
+                hier = [e for e in self.d.get("ersatz", []) if (e["team"], e["spieler"]) == (t, i)]
+                if not hier:
+                    continue
+                rein = hier[-1]["rein"]
+                j = neu[t].index(rein) if rein in neu[t] else i
+                if rein not in neu[t]:
+                    if not neu[t][i] or neu[t][i] == hier[0]["raus"]:   # doch keine Auswechslung
+                        continue
+                    hier[-1]["rein"] = neu[t][i]                         # Schreibweise berichtigt
+                aus += [{**e, "spieler": j} for e in hier]
+        self.d["ersatz"] = aus
 
     # --- Eingaben vom Leser ---
     def melde(self, bahn, wurf, kegel, fehl):
@@ -286,3 +333,11 @@ class Spiel:
             aus[t]["punkte"] = mp_summe[t] + (aus[t]["zusatz"] or 0) if irgend else None
             aus[t]["diff"] = x - y
         return aus
+
+
+def mit_startern(d):
+    """Dasselbe Spiel mit denen in der Aufstellung, die angefangen haben. So will es der Spielbericht."""
+    d = copy.deepcopy(d)
+    for e in reversed(d.get("ersatz", [])):
+        d["spieler"][e["team"]][e["spieler"]] = e["raus"]
+    return d

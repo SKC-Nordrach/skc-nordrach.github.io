@@ -32,7 +32,7 @@ import fernseher  # noqa: E402
 import lieder  # noqa: E402
 from momente import EIGENE, Momente, aus_spielen, schluessel  # noqa: E402
 from leser import Ansicht, Bahnleser, entzerre, finde_tafeln, gefallene  # noqa: E402
-from spiel import PLAN, TEAMS, Spiel  # noqa: E402
+from spiel import PLAN, TEAMS, Spiel, mit_startern  # noqa: E402
 from uebertragung import Uebertragung, gleicher_gegner, meldung, passendes_spiel  # noqa: E402
 from vergleich import Vergleich  # noqa: E402
 from kugel import erwartet, gasse, vorderer  # noqa: E402
@@ -200,10 +200,10 @@ class Ticker(threading.Thread):
         if self.training:
             self.wuerfe.beginne("training", "Training", [], self.training["id"])
         self._gesichert = json.dumps(self.spiel.d)
+        self.verband = Verband(DATEN / "verband")
         self.app = Uebertragung(self._fuer_app, lade("nachtrag.json", []), lambda n: sichere("nachtrag.json", n),
                                 self._naechster_durchgang, self._durchgang_gemeldet, self._namen_aus_app,
-                                self._training_fuer_app, self._trainingsnamen, self._lieder_aus_app, self._bestwerte_da, self._gaeste_da)
-        self.verband = Verband(DATEN / "verband")
+                                self._training_fuer_app, self._trainingsnamen, self._lieder_aus_app, self._bestwerte_da, self._gaeste_da, self.verband)
         self.vergleich = Vergleich(self._fuer_vergleich)
         self.update = Update(self._update_gesperrt, self._beende_fuer_update, self._update_rest)
         self.autostart = autostart.setze(self.einst.get("autostart", True), STARTER)
@@ -1005,13 +1005,23 @@ class Ticker(threading.Thread):
         """Ohne "kopf": sagt, welche Kopfdaten fehlen, mit Vorschlaegen. Mit "kopf": liefert die gefuellte Excel.
 
         Ohne "datei" wird sie aus der leeren Vorlage des Verbands neu erstellt."""
-        roh = base64.b64decode(p["datei"], validate=True) if p.get("datei") else self.verband.vorlage()
         with self.sperre:
-            d = copy.deepcopy(next((d for n, d in self._spiele() if n == p["spiel"]), None))
+            if p["spiel"] == "jetzt":   # ausfuellen geht schon vor dem ersten Wurf
+                echt = self.spiel.d
+                d = {**echt, "app_spiel": self.einst.get("app_spiel")}
+            else:
+                d = echt = next((d for n, d in self._spiele() if n == p["spiel"]), None)
             if not d:
                 raise ValueError("Dieses Spiel gibt es nicht mehr.")
-            if p["spiel"] == "jetzt" and (d["laeuft"] or d["probe"]):
-                raise ValueError("Das Spiel läuft noch. Die Excel lässt sich nach dem letzten Durchgang füllen.")
+            if "merken" in p:   # Zwischenstand der Eingaben
+                echt["bericht"] = {k: p["merken"].get(k) or leer for k, leer in (("kopf", {}), ("check", {}), ("besonderes", []))}
+                self._sichern() if p["spiel"] == "jetzt" else sichere(p["spiel"] + ".json", echt)
+                return {}
+        roh = base64.b64decode(p["datei"], validate=True) if p.get("datei") else self.verband.vorlage()
+        with self.sperre:
+            d = mit_startern(d)
+            if "kopf" in p and p["spiel"] == "jetzt" and (d["laeuft"] or d["probe"]):
+                raise ValueError("Das Spiel läuft noch. Die Excel lässt sich nach dem letzten Durchgang speichern, deine Eingaben sind gemerkt.")
             gemerkt = self.einst.get("excel", {})
             plan = self.verband.spiel(d["name"]["heim"], d["name"]["gast"], (d.get("wuerfe") or d.get("tag") or "")[:10])
             paesse = {t: self.verband.paesse(d["name"][t]) for t in TEAMS}
@@ -1024,14 +1034,27 @@ class Ticker(threading.Thread):
                 tag = date.fromisoformat(vor["datum"]) if vor["datum"] else None
                 dort = date(1899, 12, 30) + timedelta(int(da["datum"])) if da.get("datum", "").isdigit() else None
                 warnung = f"Achtung: In der Excel steht der {dort:%d.%m.%Y}, gespielt wurde am {tag:%d.%m.%Y}. " if tag and dort and tag != dort else ""
-                liste = aufstellung.spielerliste()
-                return {"ersatz": m.ersatz(), "spieler": m.spieler(d), "schiedsrichter": gemerkt.get("schiedsrichter", []),
+                liste, alt = aufstellung.spielerliste(), d.get("bericht") or {"kopf": {}, "check": {}, "besonderes": []}
+                vor |= {k: v for k, v in alt["kopf"].items() if v}
+                fest = {(b.get("team"), str(b.get("spieler")), str(b.get("wurf")), b.get("name")): b for b in alt["besonderes"] if b.get("fest")}
+                besonderes = [{"art": "wechsel", "fest": True, "team": e["team"], "spieler": e["spieler"], "wurf": e["wurf"], "name": e["rein"], "raus": e["raus"],
+                               **{k: fest.get((e["team"], str(e["spieler"]), str(e["wurf"]), e["rein"]), {}).get(k, "") for k in ("text", "pass")}} for e in d.get("ersatz", [])]
+                return {"besonderes": besonderes + [b for b in alt["besonderes"] if not b.get("fest")], "alt": alt["kopf"], "luecken": excelbericht.luecken(d),
+                        "check": [{"zeile": z, "frage": f, "ueblich": u, "da": m.daten.lies(f"B{z}"), "wert": m.daten.lies(f"B{z}") or (alt["check"].get(str(z)) or {}).get("wert", ""),
+                                   "text": m.daten.lies(f"C{z}") or (alt["check"].get(str(z)) or {}).get("text", "")} for z, (f, u) in excelbericht.CHECKLISTE.items()],
+                        "ersatz": m.ersatz(), "spieler": m.spieler(d), "schiedsrichter": gemerkt.get("schiedsrichter", []),
                         "club": {t: sorted({n for n, c in liste if gleicher_gegner(d["name"][t], c)} | set(paesse[t])) for t in TEAMS}, "zeiten": zeiten,
                         "paesse": paesse, "ohne_pass": m.ohne_pass(d, paesse), "plan": bool(plan), "warnung": warnung, "nr": da.get("spiel_id") or vor.get("spiel_id", ""),
                         "felder": [{"name": n, "wort": w, "art": a, "wert": vor.get(n, "")} for n, w, _, a in excelbericht.KOPF if n not in da],
                         "da": [w for n, w, _, _ in excelbericht.KOPF if n in da]}
-            datei, saetze, hinweise, kopf = excelbericht.fuelle(roh, d, p["kopf"], p.get("in_ordnung") is True,
-                                                               p.get("besonderes", []), p.get("schiri_ok") is True, paesse)
+            datei, saetze, hinweise, kopf = excelbericht.fuelle(roh, d, p["kopf"], p.get("check"), p.get("besonderes", []), paesse, self.verband.altersklassen())
+            for t in TEAMS:   # von Hand ergaenzte Nummern fuer das naechste Mal
+                for i in range(6):
+                    if nr := str(p["kopf"].get(f"pass-{t}-{i}") or "").strip():
+                        self.verband.merke(d["name"][t], d["spieler"][t][i], nr)
+            for b in p.get("besonderes", []):
+                if b.get("art") == "wechsel" and (nr := str(b.get("pass") or "").strip()):
+                    self.verband.merke(d["name"][b["team"]], str(b["name"]).strip(), nr)
             heim = d["name"]["heim"]
             je_team = gemerkt.get("teams", {}) | {heim: {k: kopf.get(k, "") for k in ("liga", "mf_heim")}}
             schiri = [s for s in [kopf.get("schiedsrichter")] if s]
@@ -1039,6 +1062,24 @@ class Ticker(threading.Thread):
             self.einst["excel"] = {"spielort": kopf.get("spielort", ""), "teams": je_team, "schiedsrichter": schiri[:20]}
             sichere("einstellungen.json", self.einst)
             return {"datei": base64.b64encode(datei).decode(), "saetze": saetze, "hinweise": hinweise}
+
+    def _auswahl(self, p):
+        """Fuer die Aufstellung: die naechsten Heimspiele und die Namen beider Clubs. Die Seite ist nur an diesem PC zu oeffnen."""
+        with self.sperre:
+            liste, heute = aufstellung.spielerliste(), datetime.now()
+            von, bis = (f"{heute + timedelta(n):%Y-%m-%d}" for n in (0, 21))
+            nummer = {m: n for n, m in EIGENE.items()}
+            spiele = []
+            for s in self.app.spiele:
+                b = datetime.fromisoformat(s["anpfiff"]).astimezone()
+                spiele.append({"id": s["id"], "datum": f"{b:%Y-%m-%d}", "beginn": f"{b:%H:%M}", "gast": s["gegner"],
+                               "heim": f"SKC Nordrach {nummer.get(s['mannschaft'], '')}".strip()})
+            for s in self.verband.heimspiele(von, bis):   # ohne Verbindung zur App
+                if not any(x["datum"] == s["datum"] and gleicher_gegner(x["gast"], s["gast"]) for x in spiele):
+                    spiele.append({"id": None, "datum": s["datum"], "beginn": s["anpfiff"], "heim": s["heim"], "gast": s["gast"]})
+            paesse = {t: self.verband.paesse(str(p[t])) if str(p.get(t) or "").strip() else {} for t in TEAMS}
+            return {"spiele": sorted(spiele, key=lambda s: (s["datum"], s["beginn"])), "paesse": paesse,
+                    "club": {t: sorted({n for n, c in liste if p.get(t) and gleicher_gegner(str(p[t]), c)} | set(paesse[t])) for t in TEAMS}}
 
     def _kopfvorschlag(self, d, gemerkt, plan):
         """Datum und Uhrzeiten aus Spielplan und Wuerfen, der Rest wie beim letzten Mal. Dazu die Uhrzeiten zum Anklicken."""
@@ -1101,7 +1142,7 @@ class Ticker(threading.Thread):
                             "hand": bool(self.einst.get("app_hand")), "offen": len(self.app.nachtrag),
                             "spiele": self.app.spiele, "text": self.app.text, "gut": self.app.gut},
                     "tv": time.time() - self.tv_zeit < 5,
-                    "naechstes": self.naechstes, "spielnr": self.spielnr, "begonnen": any(e for t in TEAMS for z in d["erg"][t] for e in z),
+                    "ersatz": d.get("ersatz", []), "naechstes": self.naechstes, "spielnr": self.spielnr, "begonnen": any(e for t in TEAMS for z in d["erg"][t] for e in z),
                     "update": self.update.stand(), "training": self._trainingsstand(), "autostart": self.autostart,
                     "vergleich": self.vergleich.stand(d, self.spiel.fertige()),
                     "wuerfe": d.get("wuerfe"), "lieder": self._lieder(), "tabelle": self._auswertung(vorab=True), "moment": self.momente.jetzt(time.time()),
@@ -1194,6 +1235,15 @@ class Ticker(threading.Thread):
                 r["naechstes"] = (any(e for t in TEAMS for z in d["erg"][t] for e in z)
                                   and not gleicher_gegner(r["name"]["gast"], d["name"]["gast"]))
             return r
+        if name == "auswahl":
+            return self._auswahl(p)
+        if name == "app_aufstellung":   # nicht unter der Sperre, das Netz kann dauern
+            if not self.einst.get("app_code"):
+                raise ValueError("Die Vereins-App ist nicht verbunden.")
+            try:
+                return self.app.aufstellung(self.einst["app_code"], int(p["spiel"]))
+            except RuntimeError as e:
+                raise ValueError(str(e)) from None
         if name == "update":
             self.update.starte(bool(p.get("zurueck")))
             return {}
@@ -1243,19 +1293,50 @@ class Ticker(threading.Thread):
             elif name == "aufstellung":
                 name = {t: str(p["name"][t]).strip()[:40] for t in TEAMS}
                 spieler = {t: [str(n).strip()[:40] for n in (list(p["spieler"][t]) + [""] * 6)[:6]] for t in TEAMS}
+                for t in TEAMS:
+                    da = [n for n in spieler[t] if n]
+                    if len(set(da)) < len(da):
+                        raise ValueError("Ein Name steht zweimal in der Aufstellung.")
+                    for i, nr in (p.get("paesse") or {}).get(t, {}).items():
+                        if str(nr).strip():
+                            self.verband.merke(name[t], spieler[t][int(i)], str(nr).strip())
+                app_spiel = int(p["app_spiel"]) if p.get("app_spiel") else None
                 if p.get("naechstes"):
                     alt = self.naechstes or {}
                     self.naechstes = {"name": name, "spieler": spieler, "app_spiel": None, "app_hand": False}
                     if alt.get("app_hand"):
                         self.naechstes.update(app_spiel=alt["app_spiel"], app_hand=True)
+                    if app_spiel:
+                        self.naechstes["app_spiel"] = app_spiel
                     sichere("naechstes.json", self.naechstes)
                 else:
                     if name["gast"] != s.d["name"]["gast"] and not self.einst.get("app_hand"):
                         self.einst["app_spiel"] = None
+                    if app_spiel:
+                        self.einst["app_spiel"] = app_spiel
+                        sichere("einstellungen.json", self.einst)
                     self._pruefe_wechsel()   # wer bis hier gespielt hat
+                    s.ordne_ersatz(spieler)
                     s.d.update(name=name, spieler=spieler, tag=time.strftime("%Y-%m-%d"))
                     self._pruefe_wechsel()
                 self.app.frisch = True
+                self.app.neu.set()
+            elif name == "auswechslung":
+                t, i, rein = p["team"], int(p["spieler"]), str(p["name"]).strip()[:40]
+                if t not in TEAMS or not 0 <= i < 6:
+                    raise ValueError("Spieler")
+                nr = str(p.get("pass") or "").strip()
+                if nr and not nr.isdigit():
+                    raise ValueError("Die Passnummer besteht nur aus Ziffern.")
+                self._pruefe_wechsel()
+                s.wechsle_aus(t, i, int(p.get("wurf") or 0), rein)
+                self._pruefe_wechsel()
+                if nr:
+                    self.verband.merke(s.d["name"][t], rein, nr)
+                self.app.neu.set()
+            elif name == "auswechslung_weg":
+                s.wechsel_zurueck(int(p["nr"]))
+                self._pruefe_wechsel()
                 self.app.neu.set()
             elif name == "verwerfen":
                 self.naechstes = None

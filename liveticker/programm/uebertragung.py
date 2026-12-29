@@ -93,7 +93,7 @@ class Uebertragung(threading.Thread):
     def __init__(self, hole, nachtrag=(), merke=lambda liste: None, durchgang=lambda ausser: None, gemeldet=lambda paket: None,
                  namen=lambda spiel, namen: None, training=lambda: None, trainingsnamen=lambda ident, namen: None,
                  lieder=lambda spiel, liste: None, bestwerte=lambda werte: None,
-                 gaeste=lambda spiel, werte: None):
+                 gaeste=lambda spiel, werte: None, verband=None):
         """hole() liefert (code, spiel_id, meldung oder None, bild_frisch).
 
         nachtrag: Endstaende beendeter Spiele [zeit, spiel_id, meldung], die noch in die App muessen;
@@ -103,7 +103,8 @@ class Uebertragung(threading.Thread):
         training() liefert {"id", "bahnen"} des laufenden Trainings oder None, trainingsnamen(id, namen) die Namen dazu.
         lieder(spiel, [{"n", "p", "t"}]) bekommt die in der App gewaehlten Lieder fuer die Probewuerfe.
         bestwerte(werte) bekommt die Bestwerte aus Ligaspielen, so oft wie die Liste der Heimspiele geholt wird.
-        gaeste(spiel, {"stand", "spieler"}) bekommt die Bestleistungen der Gaeste aus den Schnittlisten des Verbands."""
+        gaeste(spiel, {"stand", "spieler"}) bekommt die Bestleistungen der Gaeste aus den Schnittlisten des Verbands.
+        verband: haelt Passnummern, Altersklassen und Spielplan, siehe verband.py."""
         super().__init__(daemon=True)
         self.hole, self.neu = hole, threading.Event()
         self.nachtrag, self.merke, self._sperre = list(nachtrag), merke, threading.Lock()
@@ -115,11 +116,28 @@ class Uebertragung(threading.Thread):
         self.training, self.trainingsnamen, self.bestwerte = training, trainingsnamen, bestwerte
         self.lieder, self._lieder_ab, self._lieder_fuer = lieder, 0.0, None
         self.gaeste, self._gaeste_ab, self._gaeste_fuer = gaeste, 0.0, None
+        self.verband = verband
         self._tr_gesendet, self._tr_wann, self._tr_ab = None, 0.0, 0.0
+        self._einzeln = threading.Lock()
         self._abgelehnt = {}   # Durchgaenge, die die App nicht angenommen hat, mit der Zeit fuer den naechsten Versuch
         self._gesendet, self._wann, self._versuch, self._liste_wann = None, 0.0, 0.0, 0.0
 
+    def aufstellung(self, code, spiel):
+        """Die in der App eingetragene Aufstellung: sechs Namen und der Ersatz."""
+        try:
+            r = self._rpc("liveticker_aufstellung", {"code": code, "spiel": spiel}) or {}
+        except RuntimeError:
+            raise
+        except Exception:
+            raise ValueError("Gerade keine Verbindung ins Internet.") from None
+        n = [str(r.get(str(i)) or "").strip()[:40] for i in range(1, 8)]
+        return {"spieler": n[:6], "ersatz": n[6]}
+
     def _rpc(self, name, werte):
+        with self._einzeln:   # die Bedienseite fragt neben der laufenden Uebertragung
+            return self._rufe(name, werte)
+
+    def _rufe(self, name, werte):
         if not self._zugang:
             with urllib.request.urlopen(f"{APP}/js/config.js", timeout=10) as r:
                 t = r.read(100_000).decode("utf-8")
@@ -210,6 +228,17 @@ class Uebertragung(threading.Thread):
         if isinstance(werte, dict):
             self.bestwerte(werte)
 
+    def _hole_verband(self, code):
+        """Passnummern, Altersklassen und Spielplan, nur wenn es etwas Neues gibt. Klappt es nicht, gilt, was da ist."""
+        if not self.verband:
+            return
+        try:
+            daten = self._rpc("liveticker_verband", {"code": code, "bekannt": self.verband.bekannt()})
+            if isinstance(daten, dict):
+                self.verband.uebernimm(daten)
+        except Exception:
+            return
+
     def _hole_gaeste(self, code, spiel):
         """Klappt es nicht, gelten die zuletzt geholten."""
         jetzt = time.time()
@@ -275,6 +304,7 @@ class Uebertragung(threading.Thread):
             self._liste_fuer, self._liste_wann = code, jetzt
             self.text, self.gut = "Verbunden.", True
             self._hole_bestwerte(code)
+            self._hole_verband(code)
         self._melde_durchgang(code)
         self._melde_training(code)
         if not spiel:

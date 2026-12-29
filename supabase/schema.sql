@@ -2606,6 +2606,46 @@ revoke all on function public.liveticker_lieder(text, bigint) from public, anon,
 -- anon: das Programm hat kein App-Konto, es weist sich mit dem Code aus
 grant execute on function public.liveticker_lieder(text, bigint) to anon;
 
+-- Aufstellung aus der App für den Streaming-PC (Migration 20261231_z_liveticker_aufstellung.sql): {"1": "Nachname, Vorname", ..., "7": Ersatz}
+create function public.liveticker_aufstellung(code text, spiel bigint) returns jsonb
+language plpgsql security definer set search_path to '' as $$
+begin
+  perform public.liveticker_code_pruefen(code);
+  -- dieselben Spiele, die der PC auch zur Auswahl bekommt (liveticker_spiele)
+  if not exists (select 1 from public.spiele s where s.id = spiel and s.heim
+                   and s.anpfiff between now() - interval '12 hours' and now() + interval '21 days') then return null; end if;
+  return (select coalesce(jsonb_object_agg(a.position::text, left(p.nachname || ', ' || p.vorname, 40)), '{}'::jsonb)
+            from public.aufstellung a join public.profiles p on p.id = a.profile_id where a.spiel_id = spiel);
+end $$;
+
+revoke all on function public.liveticker_aufstellung(text, bigint) from public, anon, authenticated, service_role;
+-- anon: das Programm hat kein App-Konto, es weist sich mit dem Code aus
+grant execute on function public.liveticker_aufstellung(text, bigint) to anon;
+
+-- Verbandsdaten für den Streaming-PC (Migration 20261231_z_liveticker_verband.sql), Inhalt nie im Repository
+create schema intern;
+revoke all on schema intern from public, anon, authenticated, service_role;
+
+create table intern.verband (
+  art    text primary key check (art in ('spieler', 'spielplan')),
+  inhalt text not null,          -- eine Zeile je Spieler oder Spiel
+  am     timestamptz not null default now()
+);
+alter table intern.verband enable row level security;   -- ohne Regel: niemand liest direkt
+revoke all on intern.verband from public, anon, authenticated, service_role;
+
+-- bekannt: {"spieler": Pruefsumme, "spielplan": Pruefsumme} vom PC. Zurueck kommt nur, was sich geaendert hat: {"spieler": {"stand", "inhalt"}}
+create function public.liveticker_verband(code text, bekannt jsonb) returns jsonb
+language plpgsql security definer set search_path to '' as $$
+begin
+  perform public.liveticker_code_pruefen(code);
+  return (select coalesce(jsonb_object_agg(v.art, jsonb_build_object('stand', md5(v.inhalt), 'inhalt', v.inhalt)), '{}'::jsonb)
+            from intern.verband v where md5(v.inhalt) is distinct from bekannt->>v.art);
+end $$;
+revoke all on function public.liveticker_verband(text, jsonb) from public, anon, authenticated, service_role;
+-- anon: das Programm hat kein App-Konto, es weist sich mit dem Code aus
+grant execute on function public.liveticker_verband(text, jsonb) to anon;
+
 -- Trainings-Duelle (Migration 20261231_trainings_duell.sql, dort auch der Zeitplan für die Nachrichten)
 create table public.duelle (
   id bigint generated always as identity primary key,
