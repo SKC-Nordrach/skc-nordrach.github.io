@@ -11,7 +11,8 @@ import zipfile
 from datetime import date
 from html import escape, unescape
 
-from spiel import TEAMS
+from excelrechner import NichtRechenbar, Rechner
+from spiel import TEAMS, WECHSEL
 from verband import glatt as _glatt
 
 ERSTE_ZEILE = {"heim": 7, "gast": 21}                          # Mannschaftsdaten, B Name, C Vorname
@@ -23,11 +24,11 @@ KOPF = [("spielort", "Spielort", "B5", "text"), ("liga", "Liga", "B6", "text"), 
         ("ende", "Spielende", "B12", "zeit"), ("bahn_von", "Bahn von", "F5", "zahl"), ("bahn_bis", "Bahn bis", "F6", "zahl"),
         ("mf_heim", "Mannschaftsführer Heim", "F14", "text"), ("mf_gast", "Mannschaftsführer Gast", "F15", "text"),
         ("schiedsrichter", "Schiedsrichter (falls da)", "B17", "text")]
-CHECKLISTE = {"B20": "Ja", "B21": "Ja", "B22": "Nein", "B23": "Nein", "B24": "Nein", "B25": "Nein", "B26": "Nein"}
-# Besonderheiten: Art -> (Zeile der Checkliste, Eintrag dort)
-BESONDERES = {"wechsel": (25, "Ja"), "frueher": (25, "Ja"), "verletzung": (23, "Ja"), "verwarnung": (24, "Ja"),
-              "protest": (22, "Ja"), "bahn": (20, "Nein"), "pass": (21, "Nein"), "anlage": (26, "Ja"),
-              "sonstiges": (25, "Ja")}
+# Checkliste: Zeile im Blatt -> (Frage, uebliche Antwort). Zeile 27 und 28 nur mit Schiedsrichter
+CHECKLISTE = {20: ("Bahn und Kugeln in Ordnung", "Ja"), 21: ("Pässe in Ordnung", "Ja"), 22: ("Protest", "Nein"), 23: ("Verletzung", "Nein"),
+              24: ("Verwarnung", "Nein"), 25: ("Sonstiges", "Nein"), 26: ("Anlagen", "Nein"),
+              27: ("Schiedsrichter in Ordnung, Heim", "Ja"), 28: ("Schiedsrichter in Ordnung, Gast", "Ja")}
+BESONDERES = ("wechsel", "frueher")   # beides steht unter „Sonstiges“, alles andere kommt aus der Checkliste
 KEINE_VORLAGE = "Das ist kein Excel-Spielbericht für ein Ligaspiel. Bitte die Excel von kegel-sport.info auswählen."
 
 
@@ -88,9 +89,19 @@ class Blatt:
         self.xml = self.xml[:von] + neu + self.xml[bis:]
         return None
 
-    def ohne_altwerte(self):
-        """Gespeicherte Formelergebnisse stimmen nicht mehr. Excel rechnet sie beim Oeffnen neu."""
-        return re.sub(r"(<(?:\w+:)?f(?:\s[^>]*)?/>|</(?:\w+:)?f>)<(?:\w+:)?v(?:/>|>[^<]*</(?:\w+:)?v>)", r"\1", self.xml)
+    def gemeinsam(self, neue):
+        """Eigene Texte wie von Excel gespeichert: in der gemeinsamen Textliste statt in der Zelle. Ergaenzt neue."""
+        def zelle(m):
+            text = unescape(m[3])
+            if text not in neue:
+                neue.append(text)
+            return f'<{m[1]}c{m[2]} t="s"><{m[1]}v>{len(self.texte) + neue.index(text)}</{m[1]}v></{m[1]}c>'
+        return re.sub(r'<((?:\w+:)?)c(\s[^>]*?) t="inlineStr"><(?:\w+:)?is><(?:\w+:)?t xml:space="preserve">([^<]*)</(?:\w+:)?t></(?:\w+:)?is></(?:\w+:)?c>', zelle, self.xml)
+
+
+def _ohne_altwerte(xml):
+    """Gespeicherte Formelergebnisse stimmen nicht mehr. Excel rechnet sie beim Oeffnen neu."""
+    return re.sub(r"(<(?:\w+:)?f(?:\s[^>]*)?/>|</(?:\w+:)?f>)<(?:\w+:)?v(?:/>|>[^<]*</(?:\w+:)?v>)", r"\1", xml)
 
 
 def _gleich(a, b):
@@ -182,7 +193,25 @@ class Mappe:
         else:
             nach = list(re.finditer(r"</((?:\w+:)?)(?:sheets|definedNames)>", m))[-1]
             m = m[:nach.end()] + f'<{nach[1]}calcPr fullCalcOnLoad="1"/>' + m[nach.end():]
-        neu = {"xl/workbook.xml": m} | {self.pfad[n]: b.ohne_altwerte() for n, b in self.blatt.items()}
+        neu, liste = {"xl/workbook.xml": m}, "xl/sharedStrings.xml"
+        xml = {n: b.xml for n, b in self.blatt.items()}
+        texte = self._text(liste) if liste in self.ein.namelist() else ""
+        if ende := re.search(r"</((?:\w+:)?)sst>\s*$", texte):
+            p, neue, zahl = ende[1], [], lambda: sum(x.count(' t="s"') for x in xml.values())
+            vorher = zahl()
+            xml = {n: b.gemeinsam(neue) for n, b in self.blatt.items()}
+            texte = texte[:ende.start()] + "".join(f'<{p}si><{p}t xml:space="preserve">{escape(t, quote=False)}</{p}t></{p}si>' for t in neue) + texte[ende.start():]
+            for name, n in (("count", zahl() - vorher), ("uniqueCount", len(neue))):
+                texte = re.sub(rf'(<(?:\w+:)?sst\s[^>]*?\b{name}=")(\d+)"', lambda x, n=n: f'{x[1]}{int(x[2]) + n}"', texte, count=1)
+            neu[liste] = texte
+            alle = next(iter(self.blatt.values())).texte + neue
+        else:
+            alle = next(iter(self.blatt.values())).texte
+        try:   # Ergebnisse gleich mitspeichern, sonst sind Spielbericht und Ergebnistafel in jeder Vorschau leer
+            r = Rechner(xml, alle)
+            neu |= {self.pfad[n]: r.trage_ein(n, x) for n, x in xml.items()}
+        except (NichtRechenbar, KeyError, ValueError, TypeError, IndexError, RecursionError):   # geaenderte Vorlage: Excel rechnet beim Oeffnen
+            neu |= {self.pfad[n]: _ohne_altwerte(x) for n, x in xml.items()}
         puffer = io.BytesIO()
         with zipfile.ZipFile(puffer, "w", zipfile.ZIP_DEFLATED) as aus:
             for info in self.ein.infolist():
@@ -207,8 +236,8 @@ def _wert(text, art, wort):
         raise ValueError(f"{wort}: „{text}“ ist keine gültige Angabe.") from None
 
 
-def _kopf(daten, kopf, in_ordnung, schiedsrichter_ok):
-    """Traegt fehlende Kopfdaten ein. Die Checkliste nur, wenn jemand sie auf der Bedienseite bestaetigt hat."""
+def _kopf(daten, kopf):
+    """Traegt fehlende Kopfdaten ein."""
     offen = []
     for name, wort, feld, art in KOPF:
         if text := str(kopf.get(name) or "").strip():
@@ -218,15 +247,34 @@ def _kopf(daten, kopf, in_ordnung, schiedsrichter_ok):
     beginn, ende = daten.lies("B11"), daten.lies("B12")
     if beginn and ende and float(beginn) >= float(ende):
         raise ValueError("Das Spielende muss nach dem Spielbeginn liegen.")
-    if in_ordnung:
-        for feld, wert in CHECKLISTE.items():
-            daten.schreibe(feld, wert)
-    if schiedsrichter_ok and daten.lies("B17"):
-        daten.schreibe("B27", "Ja")
-        daten.schreibe("B28", "Ja")
-    hinweise = [f"In den Spieldaten fehlt noch: {', '.join(offen)}."] if offen else []
-    if not all(daten.lies(f) for f in (*CHECKLISTE, *(("B27", "B28") if daten.lies("B17") else ()))):
-        hinweise.append("Die Checkliste ist noch nicht ausgefüllt.")
+    return [f"In den Spieldaten fehlt noch: {', '.join(offen)}."] if offen else []
+
+
+def _checkliste(daten, check, texte):
+    """Antworten und Bemerkungen von der Bedienseite. texte: {Zeile: (Antwort, [Saetze])} aus den Besonderheiten."""
+    hinweise, offen, ohne = [], [], []
+    for zeile, (frage, ueblich) in CHECKLISTE.items():
+        eigen = check.get(str(zeile)) or {}
+        wert, text = str(eigen.get("wert") or ""), str(eigen.get("text") or "").strip()[:300]
+        if wert not in ("", "Ja", "Nein"):
+            raise ValueError("Checkliste")
+        if zeile >= 27 and not daten.lies("B17"):   # ohne Schiedsrichter muss beides leer bleiben
+            continue
+        if zeile in texte:
+            wert, text = texte[zeile][0], "; ".join([*texte[zeile][1], *([text] if text else [])])
+        for feld, neu in ((f"B{zeile}", wert), (f"C{zeile}", text)):
+            alt = daten.schreibe(feld, neu) if neu else None
+            if alt is not None and alt != neu:
+                hinweise.append(f"Checkliste {feld}: In der Excel steht „{alt}“, bitte selbst ergänzen: „{neu}“.")
+        wert = daten.lies(f"B{zeile}")
+        if not wert:
+            offen.append(frage)
+        elif wert != ueblich and not daten.lies(f"C{zeile}"):
+            ohne.append(frage)
+    if offen:
+        hinweise.append(f"In der Checkliste fehlt noch: {', '.join(offen)}.")
+    if ohne:
+        hinweise.append(f"In der Checkliste fehlt die Bemerkung bei: {', '.join(ohne)}.")
     return hinweise
 
 
@@ -238,12 +286,11 @@ def _pass(paesse, t, name):
 
 def _wechsle_ein(m, t, i, wurf, name, passnr, paesse):
     """Traegt eine Einwechslung ein und liefert den Namen des Ersatzspielers."""
-    da = _ersatz(m.mannschaften, t)
+    da, passnr = _ersatz(m.mannschaften, t), passnr or _pass(paesse, t, name)
     treffer = [e for e in da if _glatt(e[1]) == _glatt(name)]
     if not treffer:
         frei = [z for z in range(ERSTE_ZEILE[t] + 6, ERSTE_ZEILE[t] + 10) if z not in [e[0] for e in da]]
         nach, komma, vor = (x.strip() for x in name.partition(","))
-        passnr = passnr or _pass(paesse, t, name)
         if not komma or not nach or not vor or not re.fullmatch(r"\d{1,9}", passnr):
             raise ValueError(f"Ersatzspieler „{name}“: Bitte „Name, Vorname“ und die Passnummer eintragen.")
         if not frei:
@@ -251,8 +298,11 @@ def _wechsle_ein(m, t, i, wurf, name, passnr, paesse):
         for spalte, wert in (("B", nach), ("C", vor), ("D", int(passnr))):
             m.mannschaften.schreibe(f"{spalte}{frei[0]}", wert)
         treffer = [e for e in _ersatz(m.mannschaften, t) if e[0] == frei[0]]
-    elif not m.mannschaften.lies(f"D{treffer[0][0]}"):
-        raise ValueError(f"Beim Ersatzspieler „{treffer[0][1]}“ fehlt in der Excel die Passnummer.")
+    elif not m.mannschaften.lies(f"D{treffer[0][0]}"):   # steht schon in der Excel, aber ohne Nummer
+        if not re.fullmatch(r"\d{1,9}", passnr):
+            raise ValueError(f"Ersatzspieler „{treffer[0][1]}“: Bitte die Passnummer eintragen.")
+        m.mannschaften.schreibe(f"D{treffer[0][0]}", int(passnr))
+        treffer = [e for e in _ersatz(m.mannschaften, t) if e[0] == treffer[0][0]]
     b_name, b_wurf = ("B", "D") if t == "heim" else ("N", "P")
     for zeile in (9 + 7 * i, 10 + 7 * i):
         if not m.einzel.lies(f"{b_name}{zeile}"):
@@ -263,12 +313,11 @@ def _wechsle_ein(m, t, i, wurf, name, passnr, paesse):
 
 
 def _besonderheiten(m, d, liste, paesse):
-    """Auswechslungen und Bemerkungen. Alles steht danach mit Text in der Checkliste."""
+    """Auswechslungen und Bemerkungen. Liefert {Zeile der Checkliste: (Antwort, Saetze)}."""
     texte, wechsel = {}, {t: 0 for t in TEAMS}
     for b in sorted(liste, key=lambda b: int(b.get("wurf") or 0)):   # die zweite Einwechslung muss spaeter sein
         if b["art"] not in BESONDERES:
             raise ValueError("Besonderheit")
-        zeile, eintrag = BESONDERES[b["art"]]
         text, wer = str(b.get("text") or "").strip()[:200], ""
         if b.get("team") in TEAMS:
             t, i = b["team"], int(b["spieler"])
@@ -286,31 +335,58 @@ def _besonderheiten(m, d, liste, paesse):
                 raise ValueError("Auswechslung: Bitte Spieler und Wurf angeben.")
             neu = _wechsle_ein(m, t, i, wurf, str(b.get("name") or "").strip(), str(b.get("pass") or "").strip(), paesse)
             wechsel[t] += 1
+            if wechsel[t] > WECHSEL:
+                raise ValueError(f"{'Heim' if t == 'heim' else 'Gast'}: Der Verband erlaubt {WECHSEL} Auswechslungen je Spiel, eingetragen sind mehr.")
             satz = f"{neu} für {wer} ab dem {wurf}. Wurf"
-        elif b["art"] == "frueher":
+        else:
             if not wer:
                 raise ValueError("Früher gegangen: Bitte den Spieler auswählen.")
-            satz = f"{wer} ist {f'nach dem {wurf}. Wurf ' if wurf else ''}vorzeitig gegangen"
-        else:
-            satz = wer
-            if not text:
-                raise ValueError("Bitte bei jeder Besonderheit eine Bemerkung eintragen.")
-        texte.setdefault((zeile, eintrag), []).append(": ".join(x for x in (satz, text) if x))
-    hinweise = []
-    for (zeile, eintrag), saetze in texte.items():
-        for feld, wert in ((f"B{zeile}", eintrag), (f"C{zeile}", "; ".join(saetze))):
-            alt = m.daten.schreibe(feld, wert)
-            if alt is not None and alt != wert:
-                hinweise.append(f"Checkliste {feld}: In der Excel steht „{alt}“, bitte selbst ergänzen: „{wert}“.")
-    hinweise += [f"{'Heim' if t == 'heim' else 'Gast'}: mehr als zwei Ersatzspieler, erlaubt sind zwei." for t in TEAMS if wechsel[t] > 2]
-    return hinweise
+            uhr = str(b.get("uhr") or "").strip()   # Wortlaut wie in den Spielberichten
+            if uhr and not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", uhr):
+                raise ValueError(f"Früher gegangen: „{uhr}“ ist keine Uhrzeit.")
+            wann = " ".join(x for x in (f"nach dem {wurf}. Wurf" if wurf else "", f"um {uhr} Uhr" if uhr else "") if x)
+            satz = f"{wer} verlässt die Bahn {wann or 'vorzeitig'}"
+        texte.setdefault(25, ("Ja", []))[1].append(": ".join(x for x in (satz, text) if x))
+    return texte
 
 
-def fuelle(inhalt, d, kopf, in_ordnung=False, besonderes=(), schiedsrichter_ok=False, paesse=None):
+def _gelesen(e):
+    """(Volle, Fehlwuerfe) eines Satzes, None: hat das Programm nicht gesehen."""
+    # Von Hand eingetragener Satz ohne gelesene Tafel: die 0 Fehlwuerfe hat niemand gesehen
+    return e.get("v"), None if e.get("hand") and e.get("v") is None and not e["f"] else e["f"]
+
+
+def luecken(d):
+    """Saetze, zu denen Volle oder Fehlwuerfe fehlen, zum Nachtragen auf der Bedienseite."""
+    aus = []
+    for t in TEAMS:
+        for i in range(6):
+            for s, e in enumerate(d["erg"][t][i]):
+                if e and None in (g := _gelesen(e)):
+                    aus.append({"team": t, "i": i, "satz": s, "name": d["spieler"][t][i], "kegel": e["k"],
+                                "felder": [f"{f}-{t}-{i}-{s}" for f, w in zip(("volle", "fehl"), g) if w is None]})
+    return aus
+
+
+def _nachgetragen(kopf, feld, hoch, wer):
+    text = str(kopf.get(feld) or "").strip()
+    if not text:
+        return None
+    if not text.isdigit() or int(text) > hoch:
+        raise ValueError(f"{wer}: „{text}“ kann nicht stimmen, höchstens {hoch}.")
+    return int(text)
+
+
+def fuelle(inhalt, d, kopf, check=None, besonderes=(), paesse=None, klassen=None):
     """Liefert (Excel als Bytes, Zahl der Saetze, Hinweise, Kopfdaten in der fertigen Excel).
 
-    paesse: je Mannschaft {Name: Passnummer} aus der Liste des Verbands. Im Kopf stehen von Hand eingetragene als "pass-heim-0"."""
+    check: {"20": {"wert": "Ja", "text": Bemerkung}, ...} je Zeile der Checkliste, True: alles wie ueblich.
+    paesse: je Mannschaft {Name: Passnummer} aus der Liste des Verbands. klassen: {Passnummer: Altersklasse}, darf fehlen.
+    Im Kopf stehen von Hand eingetragene als "pass-heim-0",
+    nachgetragene Zahlen als "volle-heim-0-2" und "fehl-heim-0-2"."""
     paesse = paesse or {}
+    if check is True:
+        check = {str(z): {"wert": u} for z, (_, u) in CHECKLISTE.items()}
     m = Mappe(inhalt, d)
     daten, mannschaften, einzel = m.daten, m.mannschaften, m.einzel
     hinweise, saetze = [], 0
@@ -347,10 +423,11 @@ def fuelle(inhalt, d, kopf, in_ordnung=False, besonderes=(), schiedsrichter_ok=F
                 if not e:
                     hinweise.append(f"{wer}, Satz {s + 1}: kein Ergebnis vorhanden.")
                     continue
-                volle, fehl = e.get("v"), e["f"]
-                # Von Hand eingetragener Satz ohne gelesene Tafel: die 0 Fehlwuerfe hat niemand gesehen
-                if e.get("hand") and volle is None and not fehl:
-                    fehl = None
+                volle, fehl = _gelesen(e)
+                if volle is None:
+                    volle = _nachgetragen(kopf, f"volle-{t}-{i}-{s}", min(135, e["k"]), f"{wer}, Satz {s + 1}, Volle")
+                if fehl is None:
+                    fehl = _nachgetragen(kopf, f"fehl-{t}-{i}-{s}", 30, f"{wer}, Satz {s + 1}, Fehlwürfe")
                 fehlt = [n for n, w in (("Volle", volle), ("Fehlwürfe", fehl)) if w is None]
                 neu = 0
                 for spalte, wort, wert in zip(SPALTEN[t], ("Volle", "Fehlwürfe", "Gesamt"), (volle, fehl, e["k"])):
@@ -366,5 +443,9 @@ def fuelle(inhalt, d, kopf, in_ordnung=False, besonderes=(), schiedsrichter_ok=F
                     hinweise.append(f"{wer}, Satz {s + 1}: {' und '.join(fehlt)} nicht gelesen, bitte nachtragen.")
                 saetze += neu > 0
 
-    hinweise = _besonderheiten(m, d, besonderes, paesse) + _kopf(daten, kopf, in_ordnung, schiedsrichter_ok) + hinweise
+    texte = _besonderheiten(m, d, besonderes, paesse)
+    for z in (ERSTE_ZEILE[t] + i for t in TEAMS for i in range(10)):   # auch die Ersatzspieler
+        if klasse := (klassen or {}).get(mannschaften.lies(f"D{z}")):
+            mannschaften.schreibe(f"E{z}", klasse)
+    hinweise = _kopf(daten, kopf) + _checkliste(daten, check or {}, texte) + hinweise
     return m.packe(), saetze, hinweise, m.kopf()

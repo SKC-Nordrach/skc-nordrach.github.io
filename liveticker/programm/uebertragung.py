@@ -116,10 +116,26 @@ class Uebertragung(threading.Thread):
         self.lieder, self._lieder_ab, self._lieder_fuer = lieder, 0.0, None
         self.gaeste, self._gaeste_ab, self._gaeste_fuer = gaeste, 0.0, None
         self._tr_gesendet, self._tr_wann, self._tr_ab = None, 0.0, 0.0
+        self._einzeln = threading.Lock()
         self._abgelehnt = {}   # Durchgaenge, die die App nicht angenommen hat, mit der Zeit fuer den naechsten Versuch
         self._gesendet, self._wann, self._versuch, self._liste_wann = None, 0.0, 0.0, 0.0
 
+    def aufstellung(self, code, spiel):
+        """Die in der App eingetragene Aufstellung: sechs Namen und der Ersatz."""
+        try:
+            r = self._rpc("liveticker_aufstellung", {"code": code, "spiel": spiel}) or {}
+        except RuntimeError:
+            raise
+        except Exception:
+            raise ValueError("Gerade keine Verbindung ins Internet.") from None
+        n = [str(r.get(str(i)) or "").strip()[:40] for i in range(1, 8)]
+        return {"spieler": n[:6], "ersatz": n[6]}
+
     def _rpc(self, name, werte):
+        with self._einzeln:   # die Bedienseite fragt neben der laufenden Uebertragung
+            return self._rufe(name, werte)
+
+    def _rufe(self, name, werte):
         if not self._zugang:
             with urllib.request.urlopen(f"{APP}/js/config.js", timeout=10) as r:
                 t = r.read(100_000).decode("utf-8")

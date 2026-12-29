@@ -101,6 +101,7 @@ Fast alle personenbezogenen Tabellen verweisen per Fremdschlüssel auf `profiles
 | `aenderung_merken` (Trigger) | SECURITY DEFINER | Änderungsprotokoll |
 | `tipp_sieger`, `bahn_melden`, `aufstellung_notiz`, `push_uebersicht`, `automatik_status`, `nutzung_melden` | SECURITY DEFINER | Einzelfunktionen |
 | `liveticker_code`, `liveticker_spiele`, `liveticker_melden`, `liveticker_code_pruefen` | SECURITY DEFINER | Code erzeugen (Sportleitung); Heimspiele abrufen und Zwischenstand melden (anon, nur mit gültigem Code), Antwort: in der App zugeordnete Namen |
+| `liveticker_aufstellung` | SECURITY DEFINER | Aufstellung eines Heimspiels für den Streaming-PC, nur Platz und Name (anon, nur mit gültigem Code, bis 21 Tage vor Beginn) |
 | `spiel_name_setzen`, `liveticker_name_am_pc` | SECURITY DEFINER, INVOKER (intern) | Platz im laufenden Heimspiel zuordnen (M, ändern nur Betroffene, Zuordnende, Sportleitung); ein Name am PC gilt |
 | `pokal_spiele`, `pokal_melden` | SECURITY DEFINER | Pokalspiele abrufen und Zwischenstand melden (anon, nur mit dem Code des Streaming-PCs) |
 | `spiel_protokoll_melden` | SECURITY DEFINER | Heimspiel nach dem Ende vom Streaming-PC annehmen (anon, nur mit gültigem Code, bis 14 Tage nach dem Spiel) |

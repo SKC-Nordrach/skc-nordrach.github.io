@@ -2,6 +2,7 @@
 
 Alles liegt in daten/verband und kommt nie ueber ein Update, denn Updates sind oeffentlich und Passnummern nicht.
 passnummern.txt: Name, Vorname;Club;Nummer    spielplan.txt: Datum;Beginn;Heim;Gast;Spielnummer;Spieltag;Liga;Ort;Bahn von;Bahn bis
+eigene_paesse.txt: von Hand eingetragene Nummern, aufgebaut wie passnummern.txt    altersklassen.txt: Passnummer;Altersklasse
 """
 import re
 import unicodedata
@@ -51,4 +52,26 @@ class Verband:
                 if aus.get(name, nr) != nr:
                     doppelt.add(name)
                 aus[name] = nr
-        return {n: p for n, p in aus.items() if n not in doppelt}
+        return {n: p for n, p in aus.items() if n not in doppelt} | self._eigene(verein)
+
+    def altersklassen(self):
+        """{Passnummer: Altersklasse}, geschrieben wie im Spielbericht des Verbands, zum Beispiel „Sen.B m“."""
+        return dict(self._zeilen("altersklassen.txt", 2))
+
+    def _eigene(self, verein):
+        return {name: nr for name, club, nr in self._zeilen("eigene_paesse.txt", 3) if gleicher_gegner(verein, club)}
+
+    def merke(self, verein, name, nr):
+        """Von Hand eingetragene Passnummer, damit sie beim naechsten Mal da ist."""
+        name, club = (re.sub(r"[;\s]+", " ", x).strip() for x in (name, re.sub(r"\s+[XM]?\d$", "", verein.strip())))
+        if not re.fullmatch(r"\d{1,9}", nr):
+            raise ValueError(f"{name}: Die Passnummer besteht nur aus Ziffern.")
+        if not name or not club or self.paesse(verein).get(name) == nr:
+            return
+        alt = [z for z in self._zeilen("eigene_paesse.txt", 3) if (glatt(z[0]), glatt(z[1])) != (glatt(name), glatt(club))]
+        self.ordner.mkdir(parents=True, exist_ok=True)
+        (self.ordner / "eigene_paesse.txt").write_text("".join(";".join(z) + "\n" for z in [*alt, [name, club, nr]]), "utf-8")
+
+    def heimspiele(self, von, bis):
+        """Spiele aus dem Spielplan zwischen zwei Tagen (JJJJ-MM-TT)."""
+        return [s for z in self._zeilen("spielplan.txt", len(FELDER)) if von <= (s := dict(zip(FELDER, z)))["datum"] <= bis]

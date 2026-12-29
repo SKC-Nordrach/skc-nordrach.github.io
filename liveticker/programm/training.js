@@ -69,7 +69,7 @@ async function zeichne() {
   jetzt = stempel; daten = neu;
   const saetze = daten.flatMap(d => d.saetze.map(s => ({ d, s }))).filter(x => x.s.length), nur = saetze.map(x => x.s), a = werte(nur), d = daten[0];
   $('tnl').hidden = mehrere || d?.titel !== 'Training'; if (document.activeElement !== $('tname')) $('tname').value = d?.name ?? '';
-  $('terg').innerHTML = `<div class="zahlen"><span><b>${a.kegel}</b> Kegel</span><span><b>${a.volle}</b> Volle</span><span><b>${a.abr}</b> Abräumen</span><span><b>${a.neuner}</b> Neuner</span><span><b>${a.fehl}</b> Fehlwürfe</span><span class="leise">${a.wurf} Wurf</span></div>` +
+  $('terg').innerHTML = `<div class="zahlen"><span><b>${a.kegel}</b> Kegel</span><span><b>${a.volle ?? '–'}</b> Volle</span><span><b>${a.abr ?? '–'}</b> Abräumen</span><span><b>${a.neuner}</b> Neuner</span><span><b>${a.fehl}</b> Fehlwürfe</span><span class="leise">${a.wurf} Wurf</span></div>` +
     (mehrere ? '' : saetze.map(({ s }, i) => { const m = new Map(s.map(w => [w.n, w])); return `<div class="satz"><b>Satz ${i + 1}</b>${Array.from({ length: 30 }, (_, n) => { const w = m.get(n + 1), k = `${i}-${n + 1}`; return w ? `<button type="button" class="w ${w.k === 9 ? 'n' : w.k === 0 ? 'f' : raeumt(w) ? 'r' : ''} ${w.video ? 'v' : ''}" data-w="${k}" aria-pressed="${wahl === k}" aria-label="Satz ${i + 1}, Wurf ${n + 1}: ${w.k ?? 'nicht gesehen'}${raeumt(w) ? ', Bild geräumt' : ''}">${w.k ?? '–'}</button>` : '<span></span>'; }).join('')}<b>${s.at(-1).s}</b></div>`; }).join('') +
       '<small>Dunkel ist eine Neun, rot umrandet ein Fehlwurf, grün unterstrichen ein geräumtes Bild, blaue Ecke heißt mit Video. Erst 15 Volle, dann 15 Abräumen.</small>');
   $('tk3').innerHTML = karten(a);

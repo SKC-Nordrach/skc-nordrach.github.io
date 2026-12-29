@@ -45,6 +45,10 @@ details.karte{padding:0 20px}details.karte>summary{display:flex;align-items:cent
 @media(min-width:1000px){#ewl>.satz{margin-top:4px}#ewl>.satz .w{height:24px}#ewl>.satz b{line-height:24px}details.karte>summary{min-height:46px}}
 #xlk{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px 16px;align-items:start;margin:10px 0}#xlk :is(input,select){width:100%}.uhr{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:6px;margin-top:3px}.uhr input{margin:0;text-align:center;font-size:18px}.uhr button{padding:0}.uhrk{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.uhrk button{min-height:40px;padding:6px 11px;font-size:15px}.xlz{display:grid;grid-template-columns:200px repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;padding:10px 0;border-top:1px solid var(--linie)}.xlz :is(input,select){width:100%}.xlz .breit{grid-column:1/-2}.xlz button{grid-column:-2/-1}#xlz:not(:empty){margin-top:8px}.xlo{flex-wrap:nowrap;align-items:center;margin:14px 0}#xlh{margin:6px 0;padding-left:22px}#xlh:empty{display:none}#xll a{color:var(--knopf);font-weight:700}
 #gross{position:relative;margin-top:10px;user-select:none;touch-action:none}#gross img{width:100%;display:block}#gross i{position:absolute;border:3px solid #ffd54a;pointer-events:none}
+.pl{display:grid;grid-template-columns:34px minmax(0,1fr) 84px 40px 40px;gap:6px;align-items:center;margin-bottom:6px}.teams .pl :is(input,select){margin:0;width:100%}.griff{height:42px;display:grid;place-items:center;background:var(--stumm);border-radius:10px;font-weight:700;color:var(--grau);cursor:grab;user-select:none}.pl.ueber{outline:3px solid var(--knopf);outline-offset:2px;border-radius:10px}.pl button{min-height:42px;padding:0}.pl .st{font-size:15px;font-weight:600}.pl .hand{grid-column:2/-1;display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:6px}.pl .hand input:only-child,.pl .hand input[hidden]+input{grid-column:1/-1}.teams>div{min-width:0}#spwahl{width:100%}
+.ck{display:grid;grid-template-columns:minmax(170px,230px) 104px minmax(0,1fr) 170px;gap:8px 10px;align-items:center;padding:7px 0;border-top:1px solid var(--linie)}.ck :is(input,select){width:100%;margin:0}.ck.ab select:first-of-type{border-color:var(--knopf);font-weight:700}.ck b{font-weight:600}.xlt{margin:18px 0 6px;font-size:18px}.lk{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px 16px}.lk .reihe input{width:92px}
+@media(max-width:900px){.ck{grid-template-columns:minmax(0,1fr) 104px}.ck input,.ck select+input+select{grid-column:1/-1}}
+@media(max-width:760px){.teams{grid-template-columns:minmax(0,1fr)}}
 code{background:var(--stumm);padding:3px 7px;border-radius:5px;user-select:all}
 [hidden]{display:none!important}
 dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid var(--akzent);padding:24px 28px;color:var(--navy)}dialog::backdrop{background:rgba(10,31,68,.6)}dialog .reihe{margin:16px 0 10px}dialog .reihe button{min-height:48px}
@@ -83,10 +87,17 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
   <section id="aufb" hidden><h2 id="auft"></h2>
    <p id="fuert" class="leise">Das jetzige Spiel läuft unverändert weiter.</p>
    <p><button type="button" id="auff">Aufstellung lesen</button> <span id="fensm" role="status">Die Webseite mit der Aufstellung muss dabei in einem Fenster offen sein.</span></p>
+   <label id="spl2">Spiel<select id="spwahl"></select></label>
+   <p class="reihe" style="align-items:center"><button type="button" id="aufapp" hidden>Nordrach aus der App holen</button><span id="ausappm" role="status"></span></p>
    <div class="teams" id="auf"></div>
+   <p id="aufw" class="leise" hidden>Es wurde schon geworfen. Tauschst du Namen, bleiben die Würfe auf ihrem Platz und zählen für den, der jetzt dort steht. Geht jemand raus, bitte „Auswechslung“ benutzen.</p>
    <div class="reihe"><button type="button" id="aufs" class="jetzt">Aufstellung speichern</button><button type="button" id="aufweg">Abbrechen</button></div>
-   <p class="leise">Reihenfolge wie im Spielbericht. Bei 4er-Mannschaften die Zeilen 5 und 6 leer lassen.</p></section>
-  <div class="lauter"><details class="karte" id="sp"><summary>Spielbericht und Wurfliste als PDF</summary>
+   <p class="leise">Tauschen: eine Nummer auf eine andere ziehen, oder mit den Pfeilen verschieben. Reihenfolge wie im Spielbericht. Bei 4er-Mannschaften die Zeilen 5 und 6 leer lassen.</p></section>
+  <div class="lauter"><details class="karte" id="aw"><summary>Auswechslung</summary>
+   <p id="awz"></p><div id="awl"></div>
+   <form class="reihe" id="awf"><label>Wer geht raus<select id="awr"></select></label><label>Wer kommt rein<select id="awn"></select></label><label id="awhl" hidden>Name, Vorname<input id="awh" maxlength="40" autocomplete="off"></label><label id="awpl" hidden>Passnummer<input id="awp" inputmode="numeric" maxlength="9" size="9" autocomplete="off"></label><label>Ab Wurf<input id="aww" inputmode="numeric" maxlength="3" size="5"></label><button class="jetzt">Auswechseln</button></form>
+   <p class="leise" id="awm" role="status">Der neue Name steht danach auch am Fernseher und in der App. In der Excel stehen Auswechslung und Passnummer.</p></details>
+  <details class="karte" id="sp"><summary>Spielbericht und Wurfliste als PDF</summary>
    <p id="spm" class="leise" role="status"></p>
    <div class="reihe" id="spr"><label>Spiel<select id="spw"></select></label><button type="button" id="spb">Spielbericht</button><label>Wurfliste von<select id="spx"></select></label><button type="button" id="spl">Wurfliste</button></div></details>
   <details class="karte" id="xl"><summary>Spielbericht für kegel-sport.info (Excel)</summary>
@@ -94,10 +105,11 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
    <div class="reihe" id="xlr"><label>Spiel<select id="xlw"></select></label><button type="button" class="jetzt" id="xln">Excel selbst erstellen</button><button type="button" id="xlb">Excel vom Verband auswählen</button></div>
    <input type="file" id="xld" accept=".xlsx" hidden>
    <form id="xlf" hidden><div id="xlk"></div>
-    <b>Besonderheiten</b><div id="xlz"></div><p><button type="button" id="xlplus">Besonderheit hinzufügen</button></p>
-    <label class="reihe xlo" id="xlso" hidden><input type="checkbox" id="xlsok"><span>Schiedsrichter war für Heim und Gast in Ordnung.</span></label>
-    <label class="reihe xlo"><input type="checkbox" id="xlok"><span id="xlot"></span></label>
-    <div class="reihe"><button class="jetzt">Excel speichern</button><button type="button" id="xlweg">Abbrechen</button></div></form>
+    <div id="xllk" hidden><h3 class="xlt">Nicht gelesene Zahlen</h3><div class="lk" id="xlu"></div></div>
+    <h3 class="xlt">Auswechslungen und wer früher geht</h3><div id="xlz"></div><p><button type="button" id="xlplus">Hinzufügen</button></p>
+    <h3 class="xlt">Checkliste</h3><p><button type="button" id="xlalles">Alles war in Ordnung</button> <span class="leise">Füllt nur, was noch leer ist.</span></p><div id="xlc"></div>
+    <p id="xloffen" role="status" style="margin-top:14px"></p>
+    <div class="reihe"><button class="jetzt">Excel speichern</button><button type="button" id="xlweg">Schließen</button></div><p class="leise">Deine Eingaben sind gemerkt, auch wenn du schließt oder neu startest.</p></form>
    <p id="xll" hidden><a href="https://kegel-sport.info" target="_blank" rel="noopener">kegel-sport.info zum Hochladen öffnen</a></p></details>
   <details class="karte" id="hb"><summary>Bahnen: Satz oder Spieler ändern</summary><img class="tafeln" alt="Die vier Anzeigetafeln aus dem Kamerabild" hidden><div class="bahnen" id="bahnen"></div></details>
   <details class="karte" id="vg"><summary>Vergleich mit eurer Tabelle</summary><div id="vtext"></div><p><button type="button" id="vjetzt">Jetzt vergleichen</button></p></details>
@@ -175,24 +187,70 @@ function zeige(n){for(const b of['spieltag','training','einrichten'])$(b).hidden
 function bereich(ein){tabHand=true;zeige(ein?'einrichten':'spieltag')}
 alle('[data-tab]').forEach(b=>b.onclick=()=>{tabHand=true;zeige(b.dataset.tab)});zeige('spieltag');
 alle('[data-auf]').forEach(b=>b.onclick=()=>{const k=b.dataset.auf=='kam';bereich(k);const e=$(b.dataset.auf);if(!k)e.open=true;e.scrollIntoView({block:'center'})});
-$('auf').innerHTML=T.map(t=>`<div><input class="tn" id="n-${t}" aria-label="Mannschaft ${t}">${[0,1,2,3,4,5].map(i=>`<input id="p-${t}-${i}" aria-label="${t} Spieler ${i+1}" placeholder="${i+1}. ${t=='heim'?'Heim':'Gast'}">`).join('')}</div>`).join('');
+$('auf').innerHTML=T.map(t=>`<div><input class="tn" id="n-${t}" aria-label="Mannschaft ${t}">${[0,1,2,3,4,5].map(i=>`<div class="pl" data-t="${t}" data-i="${i}"><span class="griff" draggable="true" title="Ziehen zum Tauschen">${i+1}</span><select id="w-${t}-${i}" aria-label="${t} Spieler ${i+1} auswählen"></select><span class="st" id="st-${t}-${i}"></span><button type="button" data-hoch aria-label="Nach oben"${i?'':' disabled'}>▲</button><button type="button" data-runter aria-label="Nach unten"${i<5?'':' disabled'}>▼</button><div class="hand" id="h-${t}-${i}" hidden><input id="p-${t}-${i}" aria-label="${t} Spieler ${i+1}" placeholder="Name, Vorname" maxlength="40" autocomplete="off"><input id="ps-${t}-${i}" aria-label="Passnummer" placeholder="Passnummer" inputmode="numeric" maxlength="9" autocomplete="off"></div></div>`).join('')}</div>`).join('');
 $('erg').innerHTML=(()=>{const z=(t,i)=>{const g=t=='gast'?' g':'',a=[...[0,1,2,3].map(s=>`<td class="${g} g${s+1}"><input inputmode="numeric" maxlength="3" placeholder="–" id="e-${t}-${i}-${s}" aria-label="${t} Spieler ${i+1} Satz ${s+1}"></td>`),`<td class="kegel${g}" id="es-${t}-${i}"></td>`];return(g?a.reverse():a).join('')},n=(t,i)=>`<td><button type="button" id="en-${t}-${i}" data-name="p-${t}-${i}"></button></td>`;
   return`<table><thead><tr><th class="team" id="en-heim"></th><th>1</th><th>2</th><th>3</th><th>4</th><th>Kegel</th><th>Kegel</th><th>4</th><th>3</th><th>2</th><th>1</th><th class="team" id="en-gast"></th></tr></thead><tbody>${[0,1,2,3,4,5].map(i=>`<tr>${n('heim',i)}${z('heim',i)}${z('gast',i)}${n('gast',i)}</tr>`).join('')}</tbody></table>`})();
 $('bahnen').innerHTML=[0,1,2,3].map(b=>`<div class="b"><div>Bahn ${b+1}</div><b id="bk-${b}"></b> Kegel<small id="bi-${b}"></small><select id="bs-${b}" aria-label="Satz auf Bahn ${b+1}">${[1,2,3,4].map(x=>`<option value="${x-1}">Satz ${x}</option>`).join('')}<option value="4">fertig</option></select><select id="bp-${b}" aria-label="Spieler auf Bahn ${b+1}"></select></div>`).join('');
 for(let b=0;b<4;b++){$('bs-'+b).onchange=e=>tu('bahn',{bahn:b,satz:+e.target.value});$('bp-'+b).onchange=e=>{const[t,i]=e.target.value.split('-');tu('bahn',{bahn:b,team:t,starter:+i})}}
 $('erg').addEventListener('change',e=>{const[,t,i,s]=e.target.id.split('-'),v=e.target.value.trim();e.target.blur();tu('ergebnis',{team:t,spieler:+i,satz:+s,kegel:v===''?null:Number(v)})});
 $('erg').addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.tagName=='INPUT')e.target.blur()});
-$('erg').addEventListener('click',e=>{const f=e.target.dataset.name;if(f){aufstellen(false);$(f).focus()}});
+$('erg').addEventListener('click',e=>{const f=e.target.dataset.name;if(f){aufstellen(false);$(f.replace('p','w')).focus()}});
 $('kam').onsubmit=e=>{e.preventDefault();tu('kamera',{adresse:$('ip').value,benutzer:$('ben').value,passwort:$('pw').value});$('pw').value=''};
 // Aufstellung: steht an Stelle der Tabelle, solange jemand sie bearbeitet
-function aufstellen(n,nurWahl){offen=true;fuerNaechstes=n;$('auft').textContent=n?'Aufstellung für das nächste Spiel':'Aufstellung für das jetzige Spiel';$('aufs').textContent=n?'Als nächstes Spiel speichern':'Aufstellung speichern';$('fuert').hidden=!n;if(!nurWahl){namen();const m=$('fensm');m.className='';m.textContent='Die Webseite mit der Aufstellung muss dabei in einem Fenster offen sein.'}zeichne()}
+function aufstellen(n,nurWahl){offen=true;fuerNaechstes=n;$('auft').textContent=n?'Aufstellung für das nächste Spiel':'Aufstellung für das jetzige Spiel';$('aufs').textContent=n?'Als nächstes Spiel speichern':'Aufstellung speichern';$('fuert').hidden=!n;if(!nurWahl){namen();auswahl();const m=$('fensm');m.className='';m.textContent='Die Webseite mit der Aufstellung muss dabei in einem Fenster offen sein.'}zeichne()}
 function schliesse(){offen=false;zeichne()}
 $('aufweg').onclick=schliesse;$('nxauf').onclick=()=>aufstellen(true);
-$('aufs').onclick=async()=>{const d={name:{},spieler:{},naechstes:fuerNaechstes};for(const t of T){d.name[t]=$('n-'+t).value;d.spieler[t]=[0,1,2,3,4,5].map(i=>$(`p-${t}-${i}`).value)}if(await tu('aufstellung',d))schliesse()};
+$('aufs').onclick=async()=>{const d={name:{},spieler:{},paesse:{},naechstes:fuerNaechstes,app_spiel:auw.spiele[$('spwahl').value]?.id};for(const t of T){d.name[t]=$('n-'+t).value;d.spieler[t]=PL.map(i=>$(`p-${t}-${i}`).value.trim());d.paesse[t]=Object.fromEntries(PL.filter(i=>d.spieler[t][i]&&!$(`ps-${t}-${i}`).hidden).map(i=>[i,$(`ps-${t}-${i}`).value]))}if(await tu('aufstellung',d))schliesse()};
+// Auswahl der Spieler: Das Feld p- bleibt der Name, die Liste w- zeigt ihn nur an. "*" ist die Eingabe von Hand
+const PL=[0,1,2,3,4,5],ruf=async(a,d)=>{const r=await fetch('/api/'+a,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}),j=await r.json();if(!r.ok)throw new Error(j.fehler);return j};
+let auw={spiele:[],club:{heim:[],gast:[]},paesse:{heim:{},gast:{}}},appErsatz='',frei=new Set();
+const wahlHtml=(t,wert,mitErsatz)=>{const l=auw.club[t],e=t=='heim'&&mitErsatz&&l.includes(appErsatz)?appErsatz:'';return`<option value="">– frei –</option>${e?`<optgroup label="Ersatz in der App"><option value="${E(e)}"${e==wert?' selected':''}>${E(e)}</option></optgroup>`:''}${l.filter(n=>n!=e).map(n=>`<option value="${E(n)}"${n==wert?' selected':''}>${E(n)}</option>`).join('')}<option value="*">Von Hand eingeben</option>`};
+function zeigePlatz(t,i,neu=true){const k=t+'-'+i,p=$('p-'+k),n=p.value.trim(),da=auw.club[t].includes(n),pass=!!auw.paesse[t][n],w=$('w-'+k);if(da)frei.delete(k);const hand=!da&&(!!n||frei.has(k));
+  if(neu){w.innerHTML=wahlHtml(t,n,true);if(hand)w.value='*'}w.classList.toggle('pruef',p.classList.contains('pruef'));
+  p.hidden=!hand;$('ps-'+k).hidden=!n&&!hand||pass;$('h-'+k).hidden=p.hidden&&$('ps-'+k).hidden;const e=$('ps-'+k).value.trim();$('st-'+k).textContent=!n?'':pass?'✓ Pass':e?'Pass neu':'Pass fehlt';$('st-'+k).className='st '+(pass||e?'gut':'schlecht')}
+const zeigeWahl=()=>T.forEach(t=>PL.forEach(i=>zeigePlatz(t,i)));
+function tausche(t,a,b){if(a==b)return;for(const f of['p-','ps-']){const x=$(f+t+'-'+a),y=$(f+t+'-'+b);[x.value,y.value]=[y.value,x.value];const c=x.classList.contains('pruef');x.classList.toggle('pruef',y.classList.contains('pruef'));y.classList.toggle('pruef',c)}
+  const x=frei.has(t+'-'+a),y=frei.has(t+'-'+b);for(const[i,v]of[[a,y],[b,x]])v?frei.add(t+'-'+i):frei.delete(t+'-'+i);zeigePlatz(t,a);zeigePlatz(t,b)}
+let zieht=null;
+$('auf').addEventListener('dragstart',e=>{const z=e.target.closest('.pl');zieht=[z.dataset.t,+z.dataset.i];e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','');e.dataTransfer.setDragImage(z,17,21)});
+$('auf').addEventListener('dragover',e=>{const z=e.target.closest('.pl');alle('.pl.ueber').forEach(x=>x!=z&&x.classList.remove('ueber'));if(zieht&&z&&z.dataset.t==zieht[0]){e.preventDefault();z.classList.toggle('ueber',+z.dataset.i!=zieht[1])}});
+$('auf').addEventListener('drop',e=>{const z=e.target.closest('.pl');if(zieht&&z&&z.dataset.t==zieht[0]){e.preventDefault();tausche(zieht[0],zieht[1],+z.dataset.i)}});
+$('auf').addEventListener('dragend',()=>{zieht=null;alle('.pl.ueber').forEach(x=>x.classList.remove('ueber'))});
+$('auf').addEventListener('click',e=>{const b=e.target.closest('.pl button');if(b){const z=b.closest('.pl'),i=+z.dataset.i;tausche(z.dataset.t,i,i+('hoch'in b.dataset?-1:1))}});
+$('auf').addEventListener('change',e=>{const[a,t,i]=e.target.id.split('-');if(a=='n')return auswahl(true);const p=$(`p-${t}-${i}`),k=t+'-'+i;
+  if(a=='w'){const n=e.target.value,wo=PL.find(j=>j!=i&&n&&n!='*'&&$(`p-${t}-${j}`).value.trim()==n);if(wo!=null)return tausche(t,+i,wo);   // steht schon auf einem anderen Platz: tauschen
+    n=='*'?frei.add(k):frei.delete(k);p.value=n=='*'?'':n;$('ps-'+k).value=''}
+  p.classList.remove('pruef');zeigePlatz(t,i);if(a=='w'&&e.target.value=='*')p.focus()});
+$('auf').addEventListener('input',e=>{const[a,t,i]=e.target.id.split('-');if(a=='p'||a=='ps'){frei.add(t+'-'+i);const n=$(`p-${t}-${i}`).value.trim();$(`st-${t}-${i}`).textContent=!n?'':!!auw.paesse[t][n]?'✓ Pass':$(`ps-${t}-${i}`).value.trim()?'Pass neu':'Pass fehlt';$(`ps-${t}-${i}`).hidden=!!auw.paesse[t][n]}});
+const wann=s=>new Date(s.datum+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'})+', '+s.beginn+' Uhr: '+s.heim+' gegen '+s.gast;
+async function auswahl(nurListen){
+  try{auw=await ruf('auswahl',{heim:$('n-heim').value,gast:$('n-gast').value})}catch(e){return fehler(e.message)}
+  const w=$('spwahl'),id=fuerNaechstes?S.naechstes?.app_spiel:S.app.spiel;$('spl2').hidden=!auw.spiele.length;
+  let i=auw.spiele.findIndex(s=>s.gast==$('n-gast').value.trim()&&s.heim==$('n-heim').value.trim());if(i<0&&!nurListen)i=auw.spiele.findIndex(s=>s.id&&s.id==id);
+  w.innerHTML='<option value="">Bitte wählen</option>'+auw.spiele.map((s,j)=>`<option value="${j}"${j==i?' selected':''}>${E(wann(s))}</option>`).join('');appKnopf();zeigeWahl();$('aufw').hidden=fuerNaechstes||!S.begonnen}
+const appKnopf=()=>{$('aufapp').hidden=!auw.spiele[$('spwahl').value]?.id};
+$('spwahl').onchange=async()=>{const s=auw.spiele[$('spwahl').value];appKnopf();text('ausappm','');if(!s)return;const anders=$('n-gast').value.trim()!=s.gast;$('n-heim').value=s.heim;$('n-gast').value=s.gast;
+  if(anders&&!S.begonnen||anders&&fuerNaechstes)for(const i of PL){$('p-gast-'+i).value=$('ps-gast-'+i).value='';frei.delete('gast-'+i)}
+  await auswahl();if(s.id&&PL.every(i=>!$('p-heim-'+i).value.trim()))await ausApp()};
+async function ausApp(){const s=auw.spiele[$('spwahl').value],m=$('ausappm');if(!s?.id)return;m.className='';m.textContent='Holt die Aufstellung …';
+  try{const j=await ruf('app_aufstellung',{spiel:s.id}),n=j.spieler.filter(Boolean).length;if(!n){m.textContent='In der App ist für dieses Spiel noch keine Aufstellung eingetragen.';return}
+    appErsatz=j.ersatz;PL.forEach(i=>{$('p-heim-'+i).value=j.spieler[i];$('ps-heim-'+i).value='';$('p-heim-'+i).classList.remove('pruef');frei.delete('heim-'+i)});zeigeWahl();m.className='gut';m.textContent=`${n} Namen aus der App übernommen${j.ersatz?', Ersatz: '+j.ersatz:''}. Bitte prüfen und speichern.`
+  }catch(e){m.className='schlecht';m.textContent=e.message}}
+$('aufapp').onclick=ausApp;
+// Auswechslung im laufenden Spiel
+async function awZeige(){if(!S||!$('aw').open)return;auw=await ruf('auswahl',{heim:S.tabelle.heim.name,gast:S.tabelle.gast.name}).catch(()=>auw);
+  const v=$('awr').value;$('awr').innerHTML='<option value="">Bitte wählen</option>'+T.map(t=>`<optgroup label="${E(S.tabelle[t].name)}${awZahl(t)>1?' (schon 2)" disabled="':''}">${S.tabelle[t].zeilen.map((z,i)=>z.begonnen&&z.name?`<option value="${t}-${i}">${E(z.name)}</option>`:'').join('')}</optgroup>`).join('');$('awr').value=v;if($('awr').selectedIndex<0)$('awr').value='';awWer()}
+const awZahl=t=>S.ersatz.filter(e=>e.team==t).length;
+function awWer(){const[t,i]=$('awr').value.split('-'),auf=t?S.tabelle[t].zeilen.map(z=>z.name):[];$('awn').innerHTML=t?wahlHtml(t,'',true).replace('– frei –','Bitte wählen'):'<option value="">Bitte wählen</option>';[...$('awn').options].forEach(o=>{if(auf.includes(o.value)&&o.value)o.remove()});$('aww').value=t?Math.min(120,S.tabelle[t].zeilen[i].w+1):'';awRein()}
+function awRein(){const n=$('awn').value,t=$('awr').value.split('-')[0];$('awhl').hidden=n!='*';$('awpl').hidden=!n;$('awp').value=auw.paesse[t]?.[n]??''}
+$('aw').ontoggle=awZeige;$('awr').onchange=awWer;$('awn').onchange=awRein;
+$('awf').onsubmit=async e=>{e.preventDefault();const[t,i]=$('awr').value.split('-'),n=$('awn').value=='*'?$('awh').value.trim():$('awn').value;if(!t||!n)return fehler('Bitte auswählen, wer geht und wer kommt.');if(await tu('auswechslung',{team:t,spieler:+i,wurf:+$('aww').value||0,name:n,pass:$('awpl').hidden?'':$('awp').value})){$('awr').value='';$('awh').value='';awZeige()}};
+$('awl').onclick=async e=>{const b=e.target.closest('[data-nr]');if(b&&await tu('auswechslung_weg',{nr:+b.dataset.nr}))awZeige()};
 async function lies(){const b=$('auff'),m=$('fensm');b.disabled=true;m.className='';m.textContent='Liest …';
   try{const r=await fetch('/api/fenster',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}),j=await r.json();if(!r.ok)throw new Error(j.fehler);
     let n=0;for(const t of T){$('n-'+t).value=j.name[t];j.spieler[t].forEach((x,i)=>{const f=$(`p-${t}-${i}`);f.value=x;f.classList.toggle('pruef',j.unsicher.includes(x));n+=!!x})}
-    if(j.naechstes&&!fuerNaechstes)aufstellen(true,true);
+    for(const t of T)for(const i of PL){$(`ps-${t}-${i}`).value='';frei.delete(t+'-'+i)}
+    if(j.naechstes&&!fuerNaechstes)aufstellen(true,true);await auswahl(true);
     m.className='gut';m.textContent=`${j.naechstes?'Anderer Gegner, wird als nächstes Spiel vorbereitet. ':''}${n} Namen gelesen${j.unsicher.length?', gelb markierte sind unsicher':''}.${j.berichtigt.length?' Nach der Spielerliste berichtigt: '+j.berichtigt.map(([a,b])=>`„${b}“ statt „${a}“`).join(', ')+'.':''} Bitte prüfen und dann speichern.`
   }catch(e){m.className='schlecht';m.textContent=e.message}b.disabled=false}
 $('auff').onclick=lies;
@@ -232,7 +290,7 @@ function zeig(){$('gross').querySelectorAll('i').forEach(x=>x.remove());for(cons
 let zug=null;const wo=e=>{const r=$('gross').getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.width,r.height/r.width]};
 $('gross').onpointerdown=e=>{if(rahmen.length>3)rahmen=[];zug=wo(e);$('gross').setPointerCapture(e.pointerId)};
 $('gross').onpointerup=e=>{if(!zug)return;const b=wo(e),r=[Math.min(zug[0],b[0]),Math.min(zug[1],b[1]),Math.abs(zug[0]-b[0]),Math.abs(zug[1]-b[1]),b[2]];zug=null;if(r[2]<.01)return;rahmen.push(r);zeig();if(rahmen.length==4)tu('tafeln',{rechtecke:rahmen.map(q=>q.slice(0,3))})};
-function namen(){const w=S.naechstes,n=fuerNaechstes;for(const t of T){$('n-'+t).value=n?w?w.name[t]:t=='heim'?S.tabelle.heim.name:'':S.tabelle[t].name;for(let i=0;i<6;i++)$(`p-${t}-${i}`).value=n?w?w.spieler[t][i]:'':S.tabelle[t].zeilen[i].name}alle('.pruef').forEach(x=>x.classList.remove('pruef'))}
+function namen(){const w=S.naechstes,n=fuerNaechstes;for(const t of T){$('n-'+t).value=n?w?w.name[t]:t=='heim'?S.tabelle.heim.name:'':S.tabelle[t].name;for(let i=0;i<6;i++)$(`p-${t}-${i}`).value=n?w?w.spieler[t][i]:'':S.tabelle[t].zeilen[i].name}alle('.pruef').forEach(x=>x.classList.remove('pruef'));frei.clear();appErsatz='';text('ausappm','');alle('[id^=ps-]').forEach(x=>x.value='')}
 $('nxjetzt').onclick=e=>{const f=async()=>{await tu('wechseln');schliesse()};S.ende||!S.begonnen?f():sicher(e.target,'Das Spiel ist noch nicht zu Ende. Trotzdem umschalten?',f)};
 $('nxweg').onclick=e=>sicher(e.target,'Nochmal klicken',async()=>{await tu('verwerfen');if(fuerNaechstes)schliesse()});
 $('appsp2').onchange=e=>tu('app',{naechstes:true,spiel:+e.target.value||null});
@@ -255,13 +313,13 @@ $('man').checked=M.an;$('mrek').checked=M.rekord_an;
 // Was jetzt zu tun ist: genau ein Schritt, sonst laeuft alles von selbst
 function jetzt(){
   const n='Durchgang '+(S.durchgang+1),satz=S.bahnen.map(b=>b.satz).filter(x=>x<4),lesen=()=>{aufstellen(S.begonnen);lies()},hand=()=>aufstellen(S.begonnen);
-  if(offen)return['Jetzt zu tun','Aufstellung prüfen','Links Namen lesen oder eintippen, prüfen und speichern.'];
+  if(offen)return['Jetzt zu tun','Aufstellung prüfen','Links Spiel und Namen wählen oder lesen, prüfen und speichern.'];
   if(!S.kamera.adresse)return['Jetzt zu tun','Kamera verbinden','Das ist nur einmal nötig.',['Einrichten öffnen',()=>bereich(true)]];
   if(S.laeuft)return['Läuft von selbst',n+(satz.length?', Satz '+(Math.min(...satz)+1):''),'Du musst nichts tun.'];
   if(S.probe)return['Läuft von selbst',n+', Probewürfe','Der Durchgang beginnt danach von selbst.'];
   if(S.ende)return S.naechstes?['Jetzt zu tun','Nächstes Spiel zeigen','Das Spiel ist beendet, der Endstand bleibt am TV stehen. Nach der Verabschiedung klicken.',['Nächstes Spiel am TV zeigen',()=>$('nxjetzt').click()],alsPdf]:['Das Spiel ist beendet','Endstand','Kommt noch ein Spiel, dann die Webseite mit der nächsten Aufstellung öffnen.',['Aufstellung lesen',lesen],alsPdf];
   if(S.begonnen)return['Läuft von selbst','Pause','Wartet auf die nächsten Probewürfe.'];
-  if(!S.aufstellung)return['Jetzt zu tun','Aufstellung holen','Die Webseite mit der Aufstellung öffnen, dann klicken.',['Aufstellung lesen',lesen],['Von Hand eintippen',hand]];
+  if(!S.aufstellung)return['Jetzt zu tun','Aufstellung holen','Spiel und Spieler auswählen. Oder die Webseite mit der Aufstellung öffnen und lesen lassen.',['Spieler auswählen',hand],['Aufstellung lesen',lesen]];
   if(!S.tv)return['Jetzt zu tun','Fernseher einschalten','Die Tabelle öffnet sich auf dem oberen Bildschirm. Schließen mit Alt und F4.',['TV-Ansicht öffnen',oeffneTv]];
   return['Läuft von selbst','Bereit','Wartet auf die ersten Probewürfe.'];
 }
@@ -281,12 +339,26 @@ $('sp').ontoggle=()=>{if($('sp').open)spieleLesen().catch(pdfFehler)};
 // Excel-Spielbericht von kegel-sport.info: auswaehlen, Fehlendes ergaenzen, fuellen (excelbericht.py)
 let excel=null;
 const xlSage=(t,art='',h=[])=>{$('xlm').className=art;$('xlm').textContent=t;$('xlh').innerHTML=h.map(x=>`<li>${E(x)}</li>`).join('')};
-function xlNeu(){excel=null;$('xlf').hidden=$('xll').hidden=true;$('xlr').hidden=!$('xlw').options.length;xlSage($('xlw').options.length?'Selbst erstellen: Das Programm nimmt die leere Vorlage und trägt Spielnummer, Aufstellung, Passnummern und Ergebnisse ein. Oder die Excel auswählen, die kegel-sport.info beim Spiel erzeugt.':'Sobald ein Spiel gespielt ist, lässt sich hier die Excel erstellen.')}
+function xlNeu(){excel=null;$('xlf').hidden=$('xll').hidden=true;$('xlr').hidden=!$('xlw').options.length;xlSage($('xlw').options.length?'Selbst erstellen: Das Programm nimmt die leere Vorlage und trägt Spielnummer, Aufstellung, Passnummern und Ergebnisse ein. Oder die Excel auswählen, die kegel-sport.info beim Spiel erzeugt.':'Sobald eine Aufstellung gespeichert ist, lässt sich hier alles für die Excel ausfüllen.')}
 async function xlRuf(d){const r=await fetch('/api/excel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({spiel:excel.spiel,datei:excel.datei,...d})}),j=await r.json();if(!r.ok)throw new Error(j.fehler);return j}
-$('xl').ontoggle=async()=>{if(!$('xl').open||excel)return;const l=await(await fetch('/api/spiele')).json();html($('xlw'),l.map(s=>`<option value="${E(s.id)}">${s.id=='jetzt'?'Jetziges Spiel':E(s.tag.split('-').reverse().join('.'))}, ${E(s.gast)}</option>`).join(''));xlNeu()};
+$('xl').ontoggle=async()=>{if(!$('xl').open||excel)return;const l=await(await fetch('/api/spiele')).json();if(S.aufstellung&&!l.some(s=>s.id=='jetzt'))l.unshift({id:'jetzt',gast:S.tabelle.gast.name});html($('xlw'),l.map(s=>`<option value="${E(s.id)}">${s.id=='jetzt'?'Jetziges Spiel':E(s.tag.split('-').reverse().join('.'))}, ${E(s.gast)}</option>`).join(''));xlNeu()};
 // Besonderheiten: je Zeile eine, die Felder haengen von der Art ab
-let xlTeams=null;const XLART={wechsel:'Auswechslung',frueher:'Spieler geht früher',verletzung:'Verletzung',verwarnung:'Verwarnung',sonstiges:'Sonstiges',protest:'Protest',bahn:'Bahn oder Kugeln nicht in Ordnung',pass:'Pass nicht in Ordnung',anlage:'Anlage'};
-const xlSchiri=()=>{const f=$('xlk').querySelector('[name=schiedsrichter]');$('xlso').hidden=!!f&&!f.value.trim();$('xlot').textContent=($('xlz').children.length?'Sonst':'Es')+' war alles in Ordnung: Bahnen, Kugeln, Pässe, kein Protest, keine Verletzung, keine Verwarnung, nichts Sonstiges, keine Anlagen.'};
+let xlTeams=null;const XLART={wechsel:'Auswechslung',frueher:'Spieler geht früher'};
+const xlAlle=()=>T.flatMap(t=>[...xlTeams.spieler[t],...xlTeams.ersatz[t],...xlTeams.besonderes.filter(b=>b.team==t&&b.art=='wechsel').map(b=>b.name)].filter(Boolean).map(n=>`${n} (${t=='heim'?'Heim':'Gast'})`)).filter((n,i,a)=>a.indexOf(n)==i);
+// Checkliste wie im Blatt "Spieldaten". Was schon in der Excel steht, bleibt
+function xlCheck(){$('xlc').innerHTML=xlTeams.check.map(c=>`<div class="ck" data-z="${c.zeile}" data-u="${c.ueblich}"><b>${E(c.frage)}</b><select aria-label="${E(c.frage)}"${c.da?' disabled':''}><option value="">–</option>${['Ja','Nein'].map(x=>`<option${x==c.wert?' selected':''}>${x}</option>`).join('')}</select><input maxlength="300" placeholder="Bemerkung" aria-label="Bemerkung zu ${E(c.frage)}" value="${E(c.text)}" autocomplete="off"${c.da?' disabled':''}>${c.zeile>=21&&c.zeile<=25?`<select data-name aria-label="Name einfügen"><option value="">Name einfügen</option>${xlAlle().map(n=>`<option>${E(n)}</option>`).join('')}</select>`:'<span></span>'}</div>`).join('')}
+const xlFeld=n=>$('xlf').querySelector(`[name="${n}"]`)?.value.trim()??'';
+function xlSchiri(){const f=$('xlk').querySelector('[name=schiedsrichter]'),ohne=!!f&&!f.value.trim(),sonst=$('xlz').children.length>0,offen=[],ohneText=[];
+  alle('.ck').forEach(z=>{const nr=+z.dataset.z,[w]=z.querySelectorAll('select'),t=z.querySelector('input'),fest=nr==25&&sonst;z.hidden=nr>26&&ohne;if(fest)w.value='Ja';w.disabled=fest||!!xlTeams.check.find(c=>c.zeile==nr).da;t.placeholder=fest?'Die Auswechslungen stehen von selbst dabei':w.value&&w.value!=z.dataset.u?'Bemerkung, bitte ausfüllen':'Bemerkung';z.classList.toggle('ab',!!w.value&&w.value!=z.dataset.u);
+    if(z.hidden)return;const n=z.querySelector('b').textContent;if(!w.value)offen.push(n);else if(w.value!=z.dataset.u&&!t.value.trim()&&!fest)ohneText.push(n)});
+  const fehlt=[...xlTeams.felder.filter(x=>x.name!='schiedsrichter'&&!xlFeld(x.name)).map(x=>x.wort),...xlTeams.ohne_pass.filter(x=>!xlFeld(`pass-${x.team}-${x.i}`)).map(x=>'Passnummer '+x.name),...[...$('xlz').querySelectorAll('[data-pass],[data-f=pass]')].filter(x=>!x.value.trim()).map(()=>'Passnummer Ersatzspieler'),...xlTeams.luecken.some(l=>l.felder.some(f=>!xlFeld(f)))?['nicht gelesene Zahlen']:[],...offen];
+  const e=$('xloffen'),ok=!fehlt.length&&!ohneText.length;e.className=ok?'gut':'schlecht';e.textContent=ok?'Alles ausgefüllt.':[fehlt.length?'Noch offen: '+fehlt.join(', ')+'.':'',ohneText.length?'Bemerkung fehlt bei: '+ohneText.join(', ')+'.':''].join(' ').trim();
+  const b=$('xlf').querySelector('button.jetzt'),l=excel?.spiel=='jetzt'&&(S.laeuft||S.probe||!S.begonnen);b.disabled=l;b.textContent=l?'Excel speichern (nach dem Spiel)':'Excel speichern'}
+const xlEingaben=()=>({kopf:Object.fromEntries(new FormData($('xlf'))),check:Object.fromEntries([...alle('.ck')].filter(z=>!z.hidden).map(z=>[z.dataset.z,{wert:z.querySelector('select').value,text:z.querySelector('input').value}])),besonderes:[...$('xlz').children].map(z=>{if(z.fest)return{...z.fest,text:z.querySelector('[data-text]').value,pass:z.querySelector('[data-pass]')?.value.trim()??''};const o={art:z.dataset.art};z.querySelectorAll('[data-f]').forEach(f=>o[f.dataset.f]=f.value);if(/^(heim|gast)-\d$/.test(o.wer))[o.team,o.spieler]=o.wer.split('-');else if(o.wer?.[0]=='n')o.wername=o.wer.slice(1);if(o.name=='*')o.name=o.neu;return o})});
+let xlUhrM;const xlMerke=()=>{xlSchiri();clearTimeout(xlUhrM);const e=excel;xlUhrM=setTimeout(()=>{if(excel&&excel==e)xlRuf({datei:undefined,merken:xlEingaben()}).catch(x=>xlSage(x.message,'schlecht'))},600)};
+$('xlf').addEventListener('input',xlMerke);$('xlf').addEventListener('change',e=>{const n=e.target;if('name'in n.dataset&&n.value){const t=n.closest('.ck').querySelector('input'),w=n.closest('.ck').querySelector('select');t.value=(t.value.trim()?t.value.trim()+' ':'')+n.value+': ';n.value='';if(!w.disabled&&(!w.value||w.value==n.closest('.ck').dataset.u))w.value=n.closest('.ck').dataset.u=='Ja'?'Nein':'Ja';t.focus()}xlMerke()});
+$('xlf').addEventListener('click',e=>{if(e.target.closest('#xlk button,#xlz button,#xlplus'))setTimeout(xlMerke)});
+$('xlalles').onclick=()=>{alle('.ck').forEach(z=>{const w=z.querySelector('select');if(!w.value&&!z.hidden)w.value=z.dataset.u});xlMerke()};
 // Namen zum Auswaehlen: Gruppen [Ueberschrift, Namen], zuletzt die freie Eingabe
 const xlOpt=(gruppen,wert)=>gruppen.filter(g=>g[1].length).map(([g,l])=>`<optgroup label="${E(g)}">${l.map(n=>`<option value="${E(n)}"${n==wert?' selected':''}>${E(n)}</option>`).join('')}</optgroup>`).join('');
 const xlClub=(t,ohne)=>xlTeams.club[t].filter(n=>!ohne.includes(n));
@@ -300,7 +372,9 @@ $('xlk').onchange=e=>{const n=e.target.dataset.n;if(!n)return;const f=$('xlk').q
 $('xlk').oninput=xlSchiri;
 function xlZeile(z,art,alt={}){z.dataset.art=art;const w=art=='wechsel',mit=!['protest','bahn','anlage'].includes(art),wahl=(f,o,n)=>`<label>${n}<select data-f="${f}">${o.map(([v,t])=>`<option value="${E(v)}"${v==alt[f]?' selected':''}>${E(t)}</option>`).join('')}</select></label>`,feld=(f,n,x='')=>`<label${f=='text'?' class="breit"':''}>${n}<input data-f="${f}" value="${E(alt[f])}" autocomplete="off" ${x}></label>`,
   wer=T.flatMap(t=>xlTeams.spieler[t].map((n,i)=>[t+'-'+i,`${t=='heim'?'Heim':'Gast'} ${i+1}: ${n}`]).filter((x,i)=>xlTeams.spieler[t][i])),t=alt.wer?.startsWith('gast-')?'gast':'heim',ers=xlTeams.ersatz[t],club=xlClub(t,[...xlTeams.spieler[t],...ers]),name=ers.includes(alt.name)||club.includes(alt.name)||alt.name=='*'?alt.name:ers[0]||(club.length?'':'*'),neu=w&&name=='*';
-  z.innerHTML=wahl('art',Object.entries(XLART),'Was').replace('data-f="art"','data-a').replace(`value="${art}"`,`value="${art}" selected`)+(mit?wahl('wer',w?wer:[...(art=='frueher'?[]:[['','Niemand bestimmtes']]),...wer,...T.flatMap(t=>xlTeams.ersatz[t].map(n=>['n'+n+(t=='heim'?' (Heim)':' (Gast)'),`${t=='heim'?'Heim':'Gast'} Ersatz: ${n}`])),['*','Von Hand eingeben']],w?'Wer geht raus':'Wer')+(!w&&alt.wer=='*'?feld('wername','Name, Vorname'):''):'')+(w||art=='frueher'?feld('wurf',w?'Ab Wurf':'Nach Wurf (freiwillig)','inputmode="numeric" maxlength="3"'):'')+(w?`<label>Wer kommt rein<select data-f="name">${name?'':'<option value="">Bitte wählen</option>'}${xlOpt([['Ersatz',ers],['Weitere aus dem Club',club]],name)}<option value="*"${neu?' selected':''}>Von Hand eingeben</option></select></label>`:'')+(neu?feld('neu','Name, Vorname'):'')+(w&&name&&!ers.includes(name)?`<label>Passnummer<input data-f="pass" value="${E(xlTeams.paesse[t][name]??(name==alt.name?alt.pass:''))}" autocomplete="off" inputmode="numeric"></label>`:'')+feld('text',w||art=='frueher'?'Bemerkung (freiwillig)':'Bemerkung')+'<button type="button">Entfernen</button>'}
+  z.innerHTML=wahl('art',Object.entries(XLART),'Was').replace('data-f="art"','data-a').replace(`value="${art}"`,`value="${art}" selected`)+(mit?wahl('wer',w?wer:[...(art=='frueher'?[]:[['','Niemand bestimmtes']]),...wer,...T.flatMap(t=>xlTeams.ersatz[t].map(n=>['n'+n+(t=='heim'?' (Heim)':' (Gast)'),`${t=='heim'?'Heim':'Gast'} Ersatz: ${n}`])),['*','Von Hand eingeben']],w?'Wer geht raus':'Wer')+(!w&&alt.wer=='*'?feld('wername','Name, Vorname'):''):'')+(w||art=='frueher'?feld('wurf',w?'Ab Wurf':'Nach Wurf (freiwillig)','inputmode="numeric" maxlength="3"'):'')+(art=='frueher'?feld('uhr','Uhrzeit (freiwillig)','type="time"'):'')+(w?`<label>Wer kommt rein<select data-f="name">${name?'':'<option value="">Bitte wählen</option>'}${xlOpt([['Ersatz',ers],['Weitere aus dem Club',club]],name)}<option value="*"${neu?' selected':''}>Von Hand eingeben</option></select></label>`:'')+(neu?feld('neu','Name, Vorname'):'')+(w&&name&&!ers.includes(name)?`<label>Passnummer<input data-f="pass" value="${E(xlTeams.paesse[t][name]??(name==alt.name?alt.pass:''))}" autocomplete="off" inputmode="numeric"></label>`:'')+feld('text',w||art=='frueher'?'Bemerkung (freiwillig)':'Bemerkung')+'<button type="button">Entfernen</button>'}
+function xlFest(b){const z=document.createElement('div');z.className='xlz';z.fest=b;z.style.gridTemplateColumns='minmax(0,1fr) 140px minmax(0,1fr)';const da=xlTeams.ersatz[b.team].includes(b.name);z.innerHTML=`<span><b>${E(b.name)}</b> für ${E(b.raus)}, ab Wurf ${b.wurf}<br><small class="leise">Im Spiel eingetragen, ändern unter „Auswechslung“.</small></span>${da?'<span class="gut">Steht in der Excel</span>':`<label>Passnummer<input data-pass inputmode="numeric" maxlength="9" value="${E(b.pass||xlTeams.paesse[b.team][b.name]||'')}" autocomplete="off"></label>`}<label>Bemerkung (freiwillig)<input data-text value="${E(b.text)}" autocomplete="off"></label>`;$('xlz').append(z)}
+function xlAlt(b){const z=document.createElement('div');z.className='xlz';$('xlz').append(z);const a={...b};if(b.art=='wechsel'&&!xlTeams.ersatz[b.team]?.includes(b.name)&&!xlTeams.club[b.team]?.includes(b.name)){a.neu=b.name;a.name='*'}xlZeile(z,b.art,a)}
 $('xlplus').onclick=()=>{const z=document.createElement('div');z.className='xlz';$('xlz').append(z);xlZeile(z,'wechsel');xlSchiri()};
 $('xlz').onclick=e=>{if(e.target.tagName=='BUTTON'){e.target.closest('.xlz').remove();xlSchiri()}};
 $('xlz').onchange=e=>{if(e.target.tagName!='SELECT')return;const z=e.target.closest('.xlz'),alt={};z.querySelectorAll('[data-f]').forEach(f=>alt[f.dataset.f]=f.value);if(e.target.dataset.f=='wer')delete alt.name;xlZeile(z,z.querySelector('[data-a]').value,alt)};
@@ -308,7 +382,9 @@ $('xlb').onclick=()=>$('xld').click();$('xlweg').onclick=xlNeu;
 async function xlStart(name,datei){excel={spiel:$('xlw').value,name,datei};const j=await xlRuf({}),typ={zahl:'text" inputmode="numeric',datum:'date',zeit:'time',text:'text'};
     if(!datei&&j.nr)excel.name=`Spielbericht_${j.nr}.xlsx`;
     xlTeams=j;$('xlk').innerHTML=j.felder.map(x=>x.name in j.zeiten?xlUhr(x):/^mf_|^schieds/.test(x.name)?xlName(x):`<label>${E(x.wort)}<input name="${x.name}" type="${typ[x.art]}" value="${E(x.wert)}" autocomplete="off"></label>`).join('')+j.ohne_pass.map(x=>`<label>Passnummer ${E(x.name)} (${x.team=='heim'?'Heim':'Gast'})<input name="pass-${x.team}-${x.i}" inputmode="numeric" autocomplete="off"></label>`).join('');
-    $('xlz').innerHTML='';$('xlok').checked=$('xlsok').checked=false;xlSchiri();$('xlr').hidden=true;$('xlf').hidden=false;
+    j.felder.forEach(x=>{if(j.alt[x.name])x.wert=j.alt[x.name]});j.ohne_pass.forEach(x=>{const f=$('xlk').querySelector(`[name="pass-${x.team}-${x.i}"]`);f.value=j.alt[f.name]??''});
+    $('xllk').hidden=!j.luecken.length;$('xlu').innerHTML=j.luecken.map(l=>`<div><b>${E(l.name||(l.team=='heim'?'Heim ':'Gast ')+(l.i+1))}</b>, Satz ${l.satz+1} (${l.kegel} Kegel)<div class="reihe">${l.felder.map(f=>`<label>${f[0]=='v'?'Volle':'Fehlwürfe'}<input name="${f}" inputmode="numeric" maxlength="3" value="${E(j.alt[f]??'')}" autocomplete="off"></label>`).join('')}</div></div>`).join('');
+    $('xlz').innerHTML='';j.besonderes.forEach(b=>b.fest?xlFest(b):xlAlt(b));xlCheck();xlSchiri();$('xlr').hidden=true;$('xlf').hidden=false;
     xlSage((datei?j.da.length?'Steht schon in der Excel: '+j.da.join(', ')+'. ':'':j.plan?'Spielnummer, Liga und Halle sind aus dem Spielplan eingetragen. ':'Dieses Spiel steht nicht im Spielplan. Spielnummer, Spieltag und Liga bitte selbst eintragen. ')+(j.ohne_pass.length?'Einige Passnummern stehen nicht in der Liste. ':'')+j.warnung+'Bitte prüfen und ergänzen.',j.warnung?'schlecht':'')}
 $('xln').onclick=async()=>{xlNeu();try{await xlStart('Spielbericht.xlsx',null)}catch(e){excel=null;xlSage(e.message,'schlecht')}};
 $('xld').onchange=async()=>{const f=$('xld').files[0];if(!f)return;xlNeu();xlSage('Liest …');
@@ -316,7 +392,7 @@ $('xld').onchange=async()=>{const f=$('xld').files[0];if(!f)return;xlNeu();xlSag
     await xlStart(f.name,u.slice(u.indexOf(',')+1))
   }catch(e){excel=null;xlSage(e.message,'schlecht')}$('xld').value=''};
 $('xlf').onsubmit=async e=>{e.preventDefault();const b=$('xlf').querySelector('.jetzt');b.disabled=true;
-  try{const j=await xlRuf({kopf:Object.fromEntries(new FormData($('xlf'))),in_ordnung:$('xlok').checked,schiri_ok:$('xlsok').checked,besonderes:[...$('xlz').children].map(z=>{const o={art:z.dataset.art};z.querySelectorAll('[data-f]').forEach(f=>o[f.dataset.f]=f.value);if(/^(heim|gast)-\d$/.test(o.wer))[o.team,o.spieler]=o.wer.split('-');else if(o.wer?.[0]=='n')o.wername=o.wer.slice(1);if(o.name=='*')o.name=o.neu;return o})}),a=document.createElement('a');
+  clearTimeout(xlUhrM);try{const e=xlEingaben();await xlRuf({datei:undefined,merken:e});const j=await xlRuf(e),a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(j.datei),c=>c.charCodeAt(0))],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=excel.datei?excel.name.replace(/\.xlsx$/i,'')+' fertig.xlsx':excel.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
     xlNeu();$('xll').hidden=false;xlSage(`${j.saetze} Sätze eingetragen, die Excel liegt im Ordner „Downloads“. `+(j.hinweise.length?'Bitte noch ergänzen:':'In Excel öffnen, prüfen, speichern und drucken. Nach dem Unterschreiben hochladen.'),j.hinweise.length?'schlecht':'gut',j.hinweise)
   }catch(x){xlSage(x.message,'schlecht')}b.disabled=false};
@@ -324,6 +400,7 @@ const alsPdf=['Spiel als PDF',()=>{$('sp').open=true;$('sp').scrollIntoView({blo
 let knoepfe=[];$('tunb').onclick=e=>{const b=e.target.closest('button');if(b)knoepfe[+b.dataset.k][1]()};
 function zeichne(){
   const[k,l,t,...b]=jetzt();knoepfe=b;text('tunk',k);text('lauf',l);text('tunt',t);html($('tunb'),b.map(([n],i)=>`<button type="button" data-k="${i}"${i?'':' class="jetzt"'}>${n}</button>`).join(''));
+  $('aw').hidden=!S.begonnen;text('awz','Erlaubt sind 2 je Mannschaft. '+T.map(t=>`${S.tabelle[t].name}: ${awZahl(t)} von 2`).join(', '));html($('awl'),S.ersatz.map((e,i)=>`<p><b>${E(e.rein)}</b> für ${E(e.raus)}, ab Wurf ${e.wurf}${$('aw').open?auw.paesse[e.team][e.rein]?`, <span class="gut">✓ Pass ${E(auw.paesse[e.team][e.rein])}</span>`:', <span class="schlecht">Pass fehlt</span>':''} <button type="button" data-nr="${i}">Zurücknehmen</button></p>`).join(''));
   held();einzeln();musik();$('tabelle').hidden=offen;$('aufb').hidden=!offen;
   $('nxjetzt').hidden=S.ende&&!offen;
 }
