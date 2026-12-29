@@ -115,3 +115,9 @@ test('Spielverlauf in Worten', () => {
   assert.equal(verlaufText([0, 4, 0, -3, -8]), 'Ab dem 3. Satz im 1. Durchgang in Rückstand.');
   assert.equal(verlaufText([0, 4, 2, 3, 0]), 'Am Ende gleich viel Holz.');
 });
+test('Live-Werte: fehlen Würfe rund um den Wechsel zum Abräumen, steht ein Strich statt einer falschen Zahl', () => {
+  const am = new Date(JETZT).toISOString(), html = b => werteHtml(liesTraining({ stand: { id: 'x', bahnen: [{ i: 0, b: 1, w: 20, k: 99, ...b }] }, aktualisiert: am }, () => null, JETZT).bahnen[0], () => '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  assert.equal(html({ v: null }), 'Volle – Abräumen – Gesamt 99');
+  assert.equal(html({ v: 80 }), 'Volle 80 Abräumen 19 Gesamt 99');
+  assert.equal(html({}), '');   // Programm, das noch keine Werte nennt
+});

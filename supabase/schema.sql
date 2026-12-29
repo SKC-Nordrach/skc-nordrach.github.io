@@ -2233,8 +2233,8 @@ create table public.wurf_durchgaenge (
   name text not null default '' check (length(name) <= 60),         -- am PC eingetragener Name, „Nachname, Vorname“
   wurf smallint not null check (wurf between 1 and 120),
   ges integer not null check (ges between 0 and 1080),
-  volle integer not null check (volle >= 0),
-  abr integer not null check (abr >= 0),
+  volle integer check (volle >= 0),                                  -- volle und abr leer: Würfe rund um den Wechsel zum Abräumen nicht gesehen
+  abr integer check (abr >= 0),
   fw integer not null check (fw between 0 and 120),
   profile_id uuid references public.profiles(id) on update cascade on delete cascade,
   zugeordnet_von uuid references public.profiles(id) on update cascade on delete set null,

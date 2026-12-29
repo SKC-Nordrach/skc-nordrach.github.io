@@ -43,14 +43,15 @@ export function mitNamen(zeile, person) {
 // Bahnen der eigenen Spieler in den vier Sätzen, erster und zweiter Starter (DKBC-Sportordnung Teil B, 2.4 e); b: Bahn laut PC
 const BAHNEN = [[1, 2, 4, 3], [3, 4, 2, 1]];
 // Volle, Restzeit des Satzes in Minuten und geschätztes Ende, so weit der PC sie nennt (ab dem Programm mit gelesener Restzeit)
-const werte = x => ({ volle: zahl(x?.v), rest: zahl(x?.rz, 120), ende: zahl(x?.e, 1e11), kmh: kmh(x?.kmh), letzter: kmh(x?.kmh1) });
+// live: Der PC nennt Werte; volle ist dann null, wenn ihm Würfe rund um den Wechsel zum Abräumen fehlen
+const werte = x => ({ live: ['v', 'rz', 'e'].some(f => f in (x ?? {})), volle: zahl(x?.v), rest: zahl(x?.rz, 120), ende: zahl(x?.e, 1e11), kmh: kmh(x?.kmh), letzter: kmh(x?.kmh1) });
 // Karte „Wer spielt gerade?“: wer noch einen Namen bekommen kann (spielt gerade, oder ist fertig und hat keinen), und alle mit Live-Werten
 export function plaetze(zeile, jetzt = Date.now()) {
   const t = liesTicker(zeile, jetzt);
   return (t?.paare ?? []).map((p, platz) => { const h = zeile.stand.paare[platz].h ?? {}, w = p.wir.wurf;
     return { platz, name: p.wir.name, holz: p.wir.holz ?? 0, profil: h.profil ?? null, von: h.von ?? null, jetzt: p.lage === 'jetzt', lage: p.lage, ...werte(h),
       wo: p.lage === 'fertig' ? `Fertig, ${w} Wurf` : [`Bahn ${zahl(h.b, 4) || BAHNEN[platz % 2][Math.min(3, Math.max(0, Math.ceil(w / 30) - 1))]}`, satzText(w)].filter(Boolean).join(', ') }; })
-    .filter(p => p.lage === 'jetzt' && (!p.name || p.profil || p.volle != null) || p.lage === 'fertig' && !p.name);
+    .filter(p => p.lage === 'jetzt' && (!p.name || p.profil || p.live) || p.lage === 'fertig' && !p.name);
 }
 
 // Zeile der Tabelle training_live: wer beim Training gerade auf den Bahnen steht, mit denselben Feldern wie plaetze(); null, wenn nichts läuft
@@ -66,10 +67,10 @@ export function liesTraining(zeile, person, jetzt = Date.now()) {
 }
 // Volle, Abräumen und Gesamt nebeneinander, darunter Restzeit und Ende; uhr(ms) schreibt die Uhrzeit
 export function werteHtml(p, uhr) {
-  if (p.volle == null) return '';
+  if (p.volle == null && !p.live) return '';
   const feld = (wert, wort) => `<div><small>${wort}</small><b>${wert}</b></div>`;
   const zeit = [p.rest == null ? '' : `Noch ${p.rest < 10 ? 'unter 1' : Math.round(p.rest / 10)} Min. im Satz`, p.ende ? `fertig gegen ${uhr(p.ende * 1000)} Uhr` : ''].filter(Boolean).join(', ');
-  return `<div class="wlive">${feld(p.volle, 'Volle')}${feld(Math.max(0, p.holz - p.volle), 'Abräumen')}${feld(p.holz, 'Gesamt')}</div>${zeit ? `<p class="wzeit">${zeit[0].toUpperCase()}${zeit.slice(1)}</p>` : ''}`;
+  return `<div class="wlive">${feld(p.volle ?? '–', 'Volle')}${feld(p.volle == null ? '–' : Math.max(0, p.holz - p.volle), 'Abräumen')}${feld(p.holz, 'Gesamt')}</div>${zeit ? `<p class="wzeit">${zeit[0].toUpperCase()}${zeit.slice(1)}</p>` : ''}`;
 }
 
 export const holzText = t => `${t.holz[0]} : ${t.holz[1]}`;
