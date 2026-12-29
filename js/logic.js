@@ -1,5 +1,5 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=190';
+import { EINSTELLUNGEN } from './config.js?v=191';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
 export function saisonVon(datum) {
@@ -350,3 +350,39 @@ export function pruefeAufstellung({ spiel, stamm, ersatz = [], einsaetze, spiele
 
 // Name eines Liedes, wie ihn die Datenbank annimmt: eine Zeile, höchstens 100 Zeichen. Eingefügte Links ergeben nichts
 export const liedName = t => String(t ?? '').replace(/https?:\/\/\S+|spotify:\S+/gi, ' ').replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim().slice(0, 100).trim();
+
+// ----- Trainingsergebnisse nach Tag und Uhrzeit -----
+// Beginn, Ende und Startbahn eines Durchgangs vom Streaming-PC. Bis Fassung 8 meldet er keine Zeiten: dann gilt als ungefähres Ende
+// die Meldung selbst, die frühestens 90 Sekunden nach dem letzten Wurf kommt. Kam sie erst an einem anderen Tag, sagt sie nichts
+export function durchgangZeit(d) {
+  if (d.beginn && d.ende) return { von: new Date(d.beginn), bis: new Date(d.ende), etwa: false, bahn: d.bahn ?? null };
+  const am = d.aktualisiert ? new Date(new Date(d.aktualisiert) - 90e3) : null, t = am && berlinTeile(am);
+  const passt = t && d.datum === `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`;
+  return { von: null, bis: passt ? am : null, etwa: true, bahn: d.bahn ?? null };
+}
+const DAUER = 55 * 60e3;   // ungefähr ein Durchgang mit 120 Wurf, nur zum Einordnen, wenn der Beginn fehlt
+const anfang = z => z.von ?? (z.bis && new Date(z.bis - DAUER));
+export const nachBeginn = (a, b) => (anfang(a) ?? Infinity) - (anfang(b) ?? Infinity) || (a.bahn ?? 9) - (b.bahn ?? 9);
+// Ergebnisse je Trainingstag, der neueste zuerst, darin nach Uhrzeit. Reihenfolge der Quellen: gemessene Zeit, sonst die Uhrzeit, für die
+// sich die Person angemeldet hat (je Anmeldung ein Ergebnis, ohne die schon gemessenen), sonst keine (stunde und zeit leer, am Ende)
+export function trainingstage(ergebnisse, durchgaenge, anmeldungen) {
+  const zu = new Map(durchgaenge.filter(d => d.ergebnis_id != null).map(d => [d.ergebnis_id, d])), tage = new Map(), nr = {};
+  const frei = {};
+  for (const a of [...anmeldungen].sort((x, y) => x.uhrzeit - y.uhrzeit)) (frei[a.profile_id + a.datum] ??= []).push(a.uhrzeit);
+  const alle = [...ergebnisse].sort((a, b) => a.id - b.id).map(e => {
+    const k = e.profile_id + e.datum, d = zu.get(e.id), zeit = d ? durchgangZeit(d) : null;
+    return { e, k, nr: nr[k] = (nr[k] ?? 0) + 1, gelesen: !!d, zeit: zeit?.bis ? zeit : null, stunde: null };
+  });
+  for (const x of alle.filter(x => x.zeit)) {
+    // Beginn kurz vor der vollen Stunde gehört schon zu ihr
+    const h = berlinTeile(new Date(+anfang(x.zeit) + 15 * 60e3)).h, l = frei[x.k] ?? [];
+    // auch wer später drankommt als angemeldet, hat diese Anmeldung damit verbraucht
+    const i = l.includes(h) ? l.indexOf(h) : l.findLastIndex(u => u < h);
+    if (i >= 0) l.splice(i, 1);
+  }
+  for (const x of alle) if (!x.zeit) x.stunde = frei[x.k]?.shift() ?? null;
+  for (const x of alle) { if (!tage.has(x.e.datum)) tage.set(x.e.datum, []); tage.get(x.e.datum).push({ ...x, mehrere: nr[x.k] > 1 }); }
+  const minute = x => { if (!x.zeit) return x.stunde == null ? Infinity : x.stunde * 60; const t = berlinTeile(anfang(x.zeit)); return t.h * 60 + t.min; };
+  return [...tage].sort((a, b) => b[0].localeCompare(a[0])).map(([datum, l]) => ({ datum, bester: Math.max(...l.map(x => x.e.ges)),
+    liste: l.sort((a, b) => { const [m, n] = [minute(a), minute(b)]; return (m === n ? 0 : m - n) || (a.zeit?.bahn ?? 9) - (b.zeit?.bahn ?? 9) || a.e.id - b.e.id; }) }));
+}

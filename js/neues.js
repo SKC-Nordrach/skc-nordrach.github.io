@@ -192,6 +192,7 @@ export const NEUES = [
   [187, '2026-12-28', 'Lied für die Probewürfe ohne Link', 'Du trägst nur noch den Namen deines Liedes ein, einen Link aus Spotify brauchst du nicht mehr. Das geht direkt auf der Startseite.'],
   [188, '2026-12-28', 'Genauigkeit der km/h nicht mehr als vorläufig gekennzeichnet'],
   [190, '2026-12-29', 'Volle und Abräumen: Strich statt falscher Zahl', 'Fehlen der Kamera Würfe rund um den Wechsel zum Abräumen, steht bei beiden ein Strich. Gesamt stimmt trotzdem.'],
+  [191, '2026-12-29', 'Trainingsergebnisse nach Tag und Uhrzeit', 'Unter „Wer hat das gespielt?“ steht jetzt, wann ein Durchgang gespielt wurde, geordnet nach Trainingstagen. Sobald der Streaming-PC es meldet, kommt die Bahn dazu, auf der begonnen wurde.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];

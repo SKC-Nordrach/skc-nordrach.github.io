@@ -2803,3 +2803,9 @@ begin
 end $$;
 revoke all on function public.wurf_loeschen(bigint) from public, anon, authenticated, service_role;
 grant execute on function public.wurf_loeschen(bigint) to authenticated;
+
+-- Beginn, Ende und Startbahn je Durchgang (Migration 20261231_z_wurf_zeit.sql, dort auch die aktuelle Fassung von wurf_melden)
+alter table public.wurf_durchgaenge
+  add column beginn timestamptz,                                      -- erster gewerteter Wurf
+  add column ende timestamptz,                                        -- letzter Wurf
+  add column bahn smallint check (bahn between 1 and 4);              -- Bahn des ersten Satzes, nur im Training
