@@ -8,6 +8,8 @@ import json
 import re
 import time
 
+from spiel import PLAN
+
 ALLE = frozenset(range(1, 10))
 VORLAUF = 3.0  # so lange vor der gelesenen Wurfzahl koennen die Lampen schon leuchten (Sekunden)
 KEGEL_SPAETER = 7.0  # so lange nach der Wurfzahl kann die Kegelzahl der Tafel noch fehlen, gemessen gut 4 bis 5 (Sekunden)
@@ -159,6 +161,15 @@ def laufend(d, bahnen, zeiten, jetzt):
     return sorted((z for _, _, z in aus[:4]), key=lambda z: (z["b"], z["i"]))
 
 
+def startbahn(s):
+    """Bahn (1 bis 4), auf der jemand im Training begonnen hat, oder None."""
+    if "ab" in s:
+        return s["ab"] + 1
+    # Bis Fassung 8 steht nur die letzte Bahn da: ueber den ueblichen Bahnwechsel zurueckgerechnet
+    n = sum(map(bool, s["saetze"]))
+    return PLAN[0].index(PLAN[n - 1][s["bahn"]]) + 1 if "bahn" in s and 1 <= n <= 4 else None
+
+
 def fuer_app(d, i):
     """Ein Durchgang mit Summen und Einzelwuerfen fuer die Vereins-App oder None, solange kein Satz voll ist."""
     s = d["spieler"][i]
@@ -170,6 +181,8 @@ def fuer_app(d, i):
             "titel": d["titel"][:80], "name": "" if s.get("app") else s["name"][:60],   # Namen aus der App kennt sie schon
             "wurf": wurf, "ges": ges, "volle": volle, "abr": None if volle is None else ges - volle,
             "fw": sum(w["k"] == 0 for z in saetze for w in z),
+            "von": int(min(z[0]["z"] for z in saetze)), "bis": int(max(z[-1]["z"] for z in saetze)),   # erster und letzter Wurf
+            **({"bahn": bahn} if d["art"] == "training" and (bahn := startbahn(s)) else {}),
             **({"spiel": d["app_spiel"]} if d.get("app_spiel") else {}),   # das Spiel in der App
             "saetze": [[{f: w[f] for f in ("n", "k", "s", "vor", "steht", "g", "kmh") if f in w and (f != "kmh" or w[f])} for w in z] for z in saetze]}
 

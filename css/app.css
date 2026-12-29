@@ -375,3 +375,7 @@ label.check.wfrei { margin: 0 var(--rand); padding: 6px 0; }
 #orteForm h3.abstand { margin-top: 22px; }
 /* Trainings-Duelle */
 .duellk { padding: 12px var(--rand) 14px; } .duellunten { padding: 16px 0 6px; } .duellkopf .paarung { padding-top: 4px; } .duellkopf .ps b { font-size: 20px; }
+/* Trainingstage: Überschrift je Tag, links die Uhrzeit */
+.tagk { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 18px var(--rand) 0; padding-bottom: 7px; border-bottom: 3px solid var(--marke); } .tagk b { font: 400 21px/1.2 var(--titel); } .tagk small { flex: none; font-size: 15px; color: var(--grau); }
+.karte > .tagk { margin: 24px 0 0; } summary + .tagk { margin-top: 6px !important; } .tagk + :is(.rz, .wurfz) { border-top: 0; }
+.zsp { flex: none; width: 60px; align-self: flex-start; } .zsp b { display: block; font-size: 17px; font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; } .zsp small { display: block; margin-top: 1px; font-size: 15px; line-height: 1.35; color: var(--grau); } [data-schrift="sehrgross"] .tralle .rz > .wert { margin-left: auto; } .wk small.wwo { color: var(--text); font-weight: 600; }

@@ -1,21 +1,21 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=190';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=191';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName } from './logic.js?v=190';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=190';
-import { parseLigaTabelle } from './ligatabelle.js?v=190';
-import { parseLigaliste } from './ligaliste.js?v=190';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=190';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage } from './logic.js?v=191';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=191';
+import { parseLigaTabelle } from './ligatabelle.js?v=191';
+import { parseLigaliste } from './ligaliste.js?v=191';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=191';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=190';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=190';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=190';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=190';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=190';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=190';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=190';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=190';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=190';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=191';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=191';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=191';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=191';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=191';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=191';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=191';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=191';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=191';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1489,16 +1489,29 @@ async function ladeTrainings() {
   S.cache.trainingErg = { saison, daten };
   return { saison, daten };
 }
+// Überschrift eines Trainingstags in einer Liste
+const tagKopf = (datum, rechts) => `<div class="tagk"><b>${wochentag(isoTag(datum))}, ${tagMonat(isoTag(datum))}</b><small>${rechts}</small></div>`;
 async function meineTrainingsHtml() {
   const [{ saison, daten }, letztes, wuerfe] = await Promise.all([ladeTrainings(), letztesTraining(), wurfSeite()]);
+  const zeigeAlle = vorstand() && daten.length > 0 && !(S.sub.wer && S.sub.wer !== S.ich.id), ab1 = zeigeAlle && daten.at(-1).datum;
+  // Uhrzeiten für „Alle Trainingsergebnisse“; ohne sie steht die Liste trotzdem da
+  const [gelesen, angemeldet] = zeigeAlle ? await Promise.all([
+    alleZeilen(() => sb.from('wurf_durchgaenge').select('*').eq('art', 'training').gte('datum', ab1).order('id')),
+    alleZeilen(() => sb.from('training').select('id, datum, uhrzeit, profile_id').gte('datum', ab1).order('id'))]) : [[], []];
   if (S.sub.wer && S.sub.wer !== S.ich.id) return wuerfe;   // freigegebene Würfe eines anderen, für den Admin alle
   const meine = daten.filter(e => e.profile_id === S.ich.id), ich = trainingsListe(meine)[0];
   // Nummer des Durchgangs je Spieler und Tag für die Übersicht
   const nr = new Map(); const zaehl = {};
   for (const e of daten.slice().sort((x, y) => x.id - y.id)) { const k = e.profile_id + e.datum; zaehl[k] = (zaehl[k] ?? 0) + 1; nr.set(e.id, zaehl[k]); }
-  const zeile = (e, mitName) => `<div class="rz"><span class="t"><b>${mitName ? esc(name(person(e.profile_id))) : `${wochentag(isoTag(e.datum))}, ${tagMonat(isoTag(e.datum))}`}</b>
-      <small>${[mitName ? tagMonat(isoTag(e.datum)) : '', `${nr.get(e.id)}. Durchgang`, e.volle != null ? `Volle ${e.volle}` : '', e.abr != null ? `Abräumen ${e.abr}` : '', e.fw != null ? `Fehlwürfe ${e.fw}` : ''].filter(Boolean).join(', ')}</small></span>
-    <b class="wert">${e.ges}</b><button type="button" class="weg" data-trdel="${e.id}" aria-label="Ergebnis löschen">${symbol('kreuz')}</button></div>`;
+  const werte = e => [e.volle != null ? `Volle ${e.volle}` : '', e.abr != null ? `Abräumen ${e.abr}` : '', e.fw != null ? `Fehlwürfe&nbsp;${e.fw}` : ''].filter(Boolean).join(', ');
+  const rechts = e => `<b class="wert">${e.ges}</b><button type="button" class="weg" data-trdel="${e.id}" aria-label="Ergebnis löschen">${symbol('kreuz')}</button>`;
+  const zeile = e => rz(`${wochentag(isoTag(e.datum))}, ${tagMonat(isoTag(e.datum))}`, { unter: [`${nr.get(e.id)}. Durchgang`, werte(e)].filter(Boolean).join(', '), rechts: rechts(e) });
+  // Links die Uhrzeit: gemessener Beginn mit Startbahn, ungefähres Ende, Uhrzeit der Anmeldung oder ein Strich
+  const uhr = ({ zeit: z, stunde }) => z?.von ? [fZeit(z.von), z.bahn ? `Bahn ${z.bahn}` : ''] : z ? [fZeit(z.bis), 'fertig'] : stunde != null ? [`${stunde} Uhr`, ''] : ['–', ''];
+  const alleZeile = x => { const [oben, unten] = uhr(x);
+    return rz(esc(name(person(x.e.profile_id))), { links: `<span class="zsp"><b>${oben}</b>${unten ? `<small>${unten}</small>` : ''}</span>`, rechts: rechts(x.e),
+      unter: [x.zeit ? '' : [x.gelesen ? '' : x.stunde != null ? 'Von Hand' : 'Von Hand eingetragen', x.stunde != null ? `angemeldet für ${x.stunde}&nbsp;Uhr` : ''].filter(Boolean).join(', '), x.mehrere && !x.zeit ? `${x.nr}.&nbsp;Durchgang` : '', werte(x.e)].filter(Boolean).join(', ') }); };
+  const alle = zeigeAlle ? trainingstage(daten, gelesen, angemeldet).map(t => `${tagKopf(t.datum, `${t.liste.length} ${t.liste.length === 1 ? 'Durchgang' : 'Durchgänge'}`)}${t.liste.map(alleZeile).join('')}`).join('') : '';
   return `${ich ? `<section class="ab zahlen"><div><b>${n2(ich.ges)}</b><small>dein Schnitt im Training</small></div><div><b>${ich.bestes}</b><small>bester Durchgang</small></div><div><b>${ich.n}</b><small>${ich.n === 1 ? 'Durchgang' : 'Durchgänge'} an ${ich.tage} ${ich.tage === 1 ? 'Tag' : 'Tagen'}</small></div></section>` : ''}
     ${wuerfe}
     ${ab(`Saison ${saison.replace('/20', '/')}`, meine.length ? meine.map(e => zeile(e)).join('') : '<p class="leerz">Noch kein Trainingsergebnis in dieser Saison.</p>')}
@@ -1511,7 +1524,7 @@ async function meineTrainingsHtml() {
         <p class="klein">Ein Durchgang hat 120 Wurf.</p>
         <div class="knopfzeile"><button type="button" class="btn zweit" id="dgPlus">+ Durchgang</button><button class="btn">Speichern</button></div>
       </form>`, { klasse: 'polster' })}
-    ${vorstand() && daten.length ? `<details class="karte"><summary>Alle Trainingsergebnisse (${daten.length})</summary>${daten.map(e => zeile(e, true)).join('')}</details>` : ''}`;
+    ${zeigeAlle ? `<details class="karte tralle"><summary>Alle Trainingsergebnisse (${daten.length})</summary>${alle}</details>` : ''}`;
 }
 // ----- Trainings-Duelle: zwei fordern sich heraus, es zählt der erste Trainingstag, an dem beide 120 Wurf spielen (Sicht duell_stand) -----
 // null, solange nichts geladen werden kann
@@ -1614,9 +1627,13 @@ function zuordnenHtml(data) {
   const offen = data.filter(d => !d.profile_id), fuerAndere = data.filter(d => d.zugeordnet_von === S.ich.id && d.profile_id && d.profile_id !== S.ich.id);
   if (!offen.length && !fuerAndere.length) return '';
   const wahl = waehlbar().filter(m => m.id !== S.ich.id).map(m => `<option value="${m.id}">${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('');
-  return ab('Wer hat das gespielt?', `${offen.length ? '<p class="hinw">Von den Anzeigetafeln gelesen. Du kannst auch für andere zuordnen.</p>' : ''}${offen.map(d => `<div class="wurfz"><div class="wk"><span class="t"><b>${wurfTag(d)}${d.art === 'spiel' ? `, ${esc(d.titel || 'Heimspiel')}` : ''}</b><small>${wurfWerte(d)}${d.wurf < 120 ? `, nur ${d.wurf} Wurf` : ''}${d.name ? `, am PC „${esc(d.name)}“` : ''}</small></span><b class="erg">${d.ges}</b></div>
-      <div class="wknopf"><button type="button" class="btn" data-wzu="${d.id}">Das war ich</button><select data-wwer="${d.id}" aria-label="Anderer Name, ${d.ges} Holz"><option value="">Anderer Name</option>${wahl}</select></div>${
-      S.ich.admin ? `<button type="button" class="link rot wdel" data-wdel="${d.id}" aria-label="Löschen, ${d.ges} Holz">Löschen</button>` : ''}</div>`).join('')}${
+  // Nach Tagen, darin nach Uhrzeit: so findet sich der eigene Durchgang am schnellsten
+  const tage = [...new Set(offen.map(d => d.datum))].sort().reverse().map(t => [t, offen.filter(d => d.datum === t).map(d => ({ d, z: durchgangZeit(d) })).sort((a, b) => nachBeginn(a.z, b.z))]);
+  const eintrag = ({ d, z }) => { const zeit = z.von ? `${fZeit(z.von)} bis ${fZeit(z.bis)} Uhr` : z.bis ? `Fertig gegen ${fZeit(z.bis)} Uhr` : 'Uhrzeit unbekannt', wo = z.bahn ? `Start auf Bahn ${z.bahn}` : '', spiel = d.art === 'spiel' ? esc(d.titel || 'Heimspiel') : '';
+    return `<div class="wurfz"><div class="wk"><span class="t"><b>${zeit}</b>${wo || spiel ? `<small class="wwo">${[spiel, wo].filter(Boolean).join(', ')}</small>` : ''}<small>${wurfWerte(d)}${d.wurf < 120 ? `, nur ${d.wurf}&nbsp;Wurf` : ''}${d.name ? `, am PC „${esc(d.name)}“` : ''}</small></span><b class="erg">${d.ges}</b></div>
+      <div class="wknopf"><button type="button" class="btn" data-wzu="${d.id}">Das war ich</button><select data-wwer="${d.id}" aria-label="Anderer Name, ${zeit}, ${d.ges} Holz"><option value="">Anderer Name</option>${wahl}</select></div>${
+      S.ich.admin ? `<button type="button" class="link rot wdel" data-wdel="${d.id}" aria-label="Löschen, ${d.ges} Holz">Löschen</button>` : ''}</div>`; };
+  return ab('Wer hat das gespielt?', `${offen.length ? '<p class="hinw">Von den Anzeigetafeln gelesen. Du kannst auch für andere zuordnen.</p>' : ''}${tage.map(([t, l]) => tagKopf(t, `${l.length} offen`) + l.map(eintrag).join('')).join('')}${
     fuerAndere.map(d => `<div class="rz"><span class="t"><b>${nameP(d.profile_id)}: ${d.ges}</b><small>${wurfTag(d)}, von dir zugeordnet</small></span><button type="button" class="link" data-wweg="${d.id}">Zurücknehmen</button></div>`).join('')}`, { zahl: offen.length });
 }
 // ----- „Wer spielt gerade?“: Namen schon während des Trainings oder Heimspiels zuordnen, für jeden durch jeden. Der PC übernimmt sie, die Würfe kommen danach zu diesem Namen -----

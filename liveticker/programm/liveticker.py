@@ -716,7 +716,7 @@ class Ticker(threading.Thread):
                 neu = "neu" if z and (L.stand[0] < z[0]["n"] or L.stand[1] < z[0]["s"]) else neu
             if not platz or neu == "neu" or alt and L.stand[0] <= 3 and L.stand[0] < alt[0] - 5:
                 platz = t["bahn"][i] = [len(W.d["spieler"]), 0]
-                W.d["spieler"].append({"name": "", "bahn": i, "saetze": []})
+                W.d["spieler"].append({"name": "", "bahn": i, "ab": i, "saetze": []})
                 self._passt[i], self._luecke[i] = {}, {}
                 sichere("training.json", t)
             self._sieh_wurf(i, zeit, entzerrt[i], tuple(platz), "" if W.d["spieler"][platz[0]].get("app") else W.d["spieler"][platz[0]]["name"])   # Videos nur mit einem am PC eingetragenen Namen
