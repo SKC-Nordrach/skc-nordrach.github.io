@@ -200,10 +200,10 @@ class Ticker(threading.Thread):
         if self.training:
             self.wuerfe.beginne("training", "Training", [], self.training["id"])
         self._gesichert = json.dumps(self.spiel.d)
+        self.verband = Verband(DATEN / "verband")
         self.app = Uebertragung(self._fuer_app, lade("nachtrag.json", []), lambda n: sichere("nachtrag.json", n),
                                 self._naechster_durchgang, self._durchgang_gemeldet, self._namen_aus_app,
-                                self._training_fuer_app, self._trainingsnamen, self._lieder_aus_app, self._bestwerte_da, self._gaeste_da)
-        self.verband = Verband(DATEN / "verband")
+                                self._training_fuer_app, self._trainingsnamen, self._lieder_aus_app, self._bestwerte_da, self._gaeste_da, self.verband)
         self.vergleich = Vergleich(self._fuer_vergleich)
         self.update = Update(self._update_gesperrt, self._beende_fuer_update, self._update_rest)
         self.autostart = autostart.setze(self.einst.get("autostart", True), STARTER)
