@@ -15,9 +15,10 @@ import webbrowser
 import zlib
 from collections import deque
 from datetime import date, datetime, timedelta
+from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
 os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")
@@ -42,7 +43,9 @@ from tempo import Tempo, erste_reihe  # noqa: E402
 from tagesplan import merke, modus  # noqa: E402
 from update import NEUSTART, Update  # noqa: E402
 from protokoll import protokoll  # noqa: E402
+from stream import Stream  # noqa: E402
 from verband import Verband  # noqa: E402
+from youtube import YoutubeFehler  # noqa: E402
 from wuerfe import KEGEL_SPAETER, Bahn, Vorab, Wuerfe, fertig_um, fuer_app, geraeumt, laufend, mit_vorab, ohne_offene_null, stand as wurfstand, tempo  # noqa: E402
 
 HIER = Path(__file__).resolve().parent
@@ -209,6 +212,8 @@ class Ticker(threading.Thread):
                                 self._naechster_durchgang, self._durchgang_gemeldet, self._namen_aus_app,
                                 self._training_fuer_app, self._trainingsnamen, self._lieder_aus_app, self._bestwerte_da, self._gaeste_da, self.verband, self.haenger)
         self.vergleich = Vergleich(self._fuer_vergleich)
+        self._probezahl, self._probe_zuletzt = [(None, 0.0, 0, None)] * 4, 0.0   # je Bahn: Zahl, seit wann, so viele Bilder lang, zuletzt gueltige
+        self.stream = Stream(DATEN / "stream.json", self._frage_stream, self._stream_lage, f"http://127.0.0.1:{PORT}/youtube")
         self.update = Update(self._update_gesperrt, self._beende_fuer_update, self._update_rest)
         self.autostart = autostart.setze(self.einst.get("autostart", True), STARTER)
         # nach einem Neustart dort weitermachen, wo es aufgehoert hat
@@ -224,6 +229,7 @@ class Ticker(threading.Thread):
         self.app.start()
         self.vergleich.start()
         self.update.start()
+        self.stream.start()
         self.mitschnitt.start()
         self.tempo.start()
         letzte = geraeumt = 0
@@ -294,6 +300,7 @@ class Ticker(threading.Thread):
             if self.training:
                 self._trainiere(ansichten, entzerrt, zeit)
                 self._zeige_tafeln(ansichten, entzerrt)
+                self._merke_probe(zeit)
                 return
             self._ablauf(ansichten)
             for i, a in enumerate(ansichten):
@@ -1208,7 +1215,7 @@ class Ticker(threading.Thread):
                             "spiele": self.app.spiele, "text": self.app.text, "gut": self.app.gut},
                     "tv": time.time() - self.tv_zeit < 5,
                     "ersatz": d.get("ersatz", []), "naechstes": self.naechstes, "spielnr": self.spielnr, "begonnen": any(e for t in TEAMS for z in d["erg"][t] for e in z),
-                    "update": self.update.stand(), "training": self._trainingsstand(), "haenger": self.haenger.heute(), "autostart": self.autostart,
+                    "update": self.update.stand(), "training": self._trainingsstand(), "haenger": self.haenger.heute(), "autostart": self.autostart, "stream": self.stream.stand(),
                     "vergleich": self.vergleich.stand(d, self.spiel.fertige()),
                     "wuerfe": d.get("wuerfe"), "lieder": self._lieder(), "tabelle": self._auswertung(vorab=True), "moment": self.momente.jetzt(time.time()),
                     "momente": {"an": self.einst.get("momente", True), "rekord_an": bool(self.einst.get("rekord_an")), "rekorde": self._rekorde,
@@ -1237,6 +1244,33 @@ class Ticker(threading.Thread):
         return {"kmh": tempo(s["saetze"]), "wuerfe": [k.get(n) for n in range(1, max(k, default=0) + 1)], "raus": geraeumt(satz),
                 "ges": satz[-1]["s"] if satz else 0, "saetze": [z[-1]["s"] if z else None for z in s["saetze"]],
                 "volle": wurfstand(s)[2], "fehl": sum(w["k"] == 0 for z in s["saetze"] for w in ohne_offene_null(z))}
+
+    # --- Livestream vom Training, siehe stream.py ---
+    def _frage_stream(self, neu):
+        if not (code := self.einst.get("app_code")):
+            raise RuntimeError("Die Vereins-App ist nicht verbunden.")
+        return self.app._rpc("training_stream", {"code": code, "neu": neu})
+
+    def _merke_probe(self, zeit):
+        """Wann im Training zuletzt ein Probewurf fiel. Eine Zahl gilt ab dem dritten gleichen Bild. Was beim Einschalten
+        schon auf der Tafel stand, ist kein Wurf, ausser Probewurf 1."""
+        for i, a in enumerate(self.anzeigen):
+            w = a.werte["wurf"] if self._probe[i] and a.werte and a.werte["probe"] else None
+            alt, seit, n, gilt = self._probezahl[i]
+            seit, n = (seit, n + 1) if w == alt else (zeit, 1)
+            if n == 3 and w is not None:
+                if w == 1 != gilt or gilt is not None and w > gilt:
+                    self._probe_zuletzt = seit
+                gilt = w
+            elif n == 3 and not self._probe[i]:
+                gilt = None   # die naechsten Probewuerfe fangen neu an
+            self._probezahl[i] = w, seit, n, gilt
+
+    def _stream_lage(self):
+        """(Spiel oder Training, Zeit des letzten Wurfs im Training, Probewuerfe zaehlen mit)"""
+        with self.sperre:
+            d = self.wuerfe.d if self.training else None
+            return self.modus, max([self._probe_zuletzt] + [z[-1]["z"] for s in (d["spieler"] if d else ()) for z in s["saetze"] if z])
 
     def wurfliste(self):
         with self.sperre:
@@ -1318,6 +1352,8 @@ class Ticker(threading.Thread):
         if name == "update_spaeter":
             self.update.melden = False
             return {}
+        if name == "stream":
+            return self.stream.aktion(p)
         if name == "vergleich":
             self.vergleich.lies()
             return {}
@@ -1555,6 +1591,14 @@ class Seite(BaseHTTPRequestHandler):
         if blatt and (HIER / "anleitung" / blatt[1]).is_file():
             typ = "text/html; charset=utf-8" if blatt[2] == "html" else "image/webp"
             return self._antwort(200, typ, (HIER / "anleitung" / blatt[1]).read_bytes())
+        if pfad == "/youtube":   # Rueckkehr von der Anmeldung bei Google
+            w = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
+            try:
+                self.ticker.stream.angemeldet(w.get("state"), w.get("code"))
+                t = "Verbunden mit dem YouTube-Kanal „" + self.ticker.stream.stand()["kanal"] + "“. Diese Seite kann geschlossen werden."
+            except Exception as e:
+                t = str(e) if isinstance(e, YoutubeFehler) else "Das Verbinden mit YouTube hat nicht geklappt. Bitte noch einmal versuchen."
+            return self._antwort(200, "text/html; charset=utf-8", f"<!doctype html><meta charset=utf-8><title>YouTube</title><p style='font:20px sans-serif;margin:40px'>{escape(t)}</p>".encode())
         if pfad == "/api/stand":
             if urlsplit(self.headers.get("Referer", "")).path == "/tv":
                 self.ticker.tv_zeit = time.time()
