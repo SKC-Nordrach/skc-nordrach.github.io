@@ -10,7 +10,8 @@ RUHE_WURF = 2.0
 LUECKE = .8     # Pause zwischen zwei Einblendungen
 VERFALL = 90    # wartet eine laenger, passt sie nicht mehr zum Spiel
 DAUER = {"rekord": 8, "mannschaft": 8}
-RANG = ("rekord", "mannschaft", "best", "sechshundert", "neuner", "satz")
+RANG = ("rekord", "mannschaft", "best", "sechshundert", "neuner", "satz", "stark", "abraeumen", "volle")
+VOLLE, ABRAEUMEN, STARK = 110, 60, 160   # ab so vielen Kegeln in einem Satz (Vorgabe vom 31.12.2026)
 SPIELE = 5      # so viele Ligaspiele braucht es, bevor "Neue Bestleistung" etwas heisst (wie in der App)
 SAETZE = 8      # dasselbe fuer den besten Satz: zwei Spiele
 EIGENE = {"1": 1, "X1": 2, "X2": 3}
@@ -107,16 +108,28 @@ class Momente:
         for s, x in enumerate(z["saetze"]):
             if w is not None and s <= w:
                 continue   # Auswechslung: diese Saetze gehoeren nicht oder nicht ganz dem Eingewechselten
-            if x["hand"] or not self._fertig(x) or not self._steht(f"{wer}-{s}", x["k"], zeit, RUHE):
+            if x["hand"]:
+                continue
+            v = x.get("v")   # None: der 15. Wurf wurde nicht gesehen
+            if v is not None and v >= VOLLE and x["w"] >= 15 and self._steht(f"{wer}-v{s}", v, zeit, RUHE):
+                self._neu(zeit, f"{wer}-v{s}", gezeigt, "volle", str(v), "Kegel in die Vollen", name)
+            if not self._fertig(x) or not self._steht(f"{wer}-{s}", x["k"], zeit, RUHE):
                 continue
             marke = f"{wer}-s{s}"
             if marke in gezeigt:
                 continue
-            self._rekord(zeit, f"{wer}-rs{s}", gezeigt, werte, "satz", x["k"], "Bahnrekord 30 Wurf", name)
+            gross = self._rekord(zeit, f"{wer}-rs{s}", gezeigt, werte, "satz", x["k"], "Bahnrekord 30 Wurf", name)
             alt, anzahl = werte["saetze"].get(schluessel(z["name"]), (0, 0)) if team == "heim" else (0, 0)
             vorher = max([alt] + [y["k"] for y in z["saetze"][0 if w is None else w + 1:s] if y["k"] is not None])
+            # Am Ende des Satzes nur eine Einblendung, auch wenn er mehrere Marken schafft
+            abr = x["k"] - v if v is not None else 0
+            dazu = f", {abr} im Abräumen" if abr >= ABRAEUMEN else ""
             if anzahl >= SAETZE and x["k"] > vorher:
-                self._neu(zeit, marke, gezeigt, "satz", str(x["k"]), "Bester Satz der Saison", f"{name}, bisher {vorher} Kegel")
+                self._neu(zeit, marke, gezeigt, "satz", str(x["k"]), "Bester Satz der Saison", f"{name}, bisher {vorher} Kegel{dazu}")
+            elif x["k"] >= STARK and not gross:
+                self._neu(zeit, marke, gezeigt, "stark", str(x["k"]), "Kegel in einem Satz", name + dazu)
+            elif dazu and not gross:
+                self._neu(zeit, marke, gezeigt, "abraeumen", str(abr), "Kegel im Abräumen", name)
             else:
                 gezeigt.append(marke)   # entschieden: spaetere Berichtigungen loesen nichts mehr aus
 
@@ -173,6 +186,8 @@ class Momente:
     def probe(self, zeit, art):
         """Zum Ausprobieren beim Einrichten, mit erfundenen Werten."""
         b = {"neuner": ("3", "Neuner in Folge", "Max Muster"), "satz": ("152", "Bester Satz der Saison", "Max Muster, bisher 149 Kegel"),
+             "volle": ("112", "Kegel in die Vollen", "Max Muster"), "abraeumen": ("63", "Kegel im Abräumen", "Max Muster"),
+             "stark": ("165", "Kegel in einem Satz", "Max Muster, 62 im Abräumen"),
              "best": ("602", "Neue Bestleistung", "Max Muster, bisher 588 Kegel"), "sechshundert": ("612", "600 Kegel geschafft", "Max Muster"),
              "mannschaft": ("3.412", "Mannschaftsbestleistung", "Mannschaft 1", "bisher 3.335 Kegel"),
              "rekord": ("634", "Bahnrekord", "Max Muster", "bisher 632, Karl Beispiel, 2019")}[art]
