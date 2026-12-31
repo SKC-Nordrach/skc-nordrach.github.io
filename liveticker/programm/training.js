@@ -14,12 +14,26 @@ $('tlive').innerHTML = [0, 1, 2, 3].map(b => `<div><b>Bahn ${b + 1}</b> <span cl
 for (let b = 0; b < 4; b++) $('tn-' + b).onchange = async e => { const p = S.training.bahnen[b]; e.target.blur(); if (p) { await tu('training_name', { id: S.training.id, spieler: p.spieler, name: e.target.value }); laden(); } };
 $('tmodus').onclick = () => tu('modus', { art: S.training.modus === 'training' ? 'spiel' : 'training' });
 $('astart').onchange = e => tu('autostart', { an: e.target.checked });
+// Training auf YouTube, siehe stream.py
+$('stan').onchange = e => tu('stream', { an: e.target.checked });
+$('strb').onclick = () => tu('stream', { heute: S.stream.heute_aus });
+$('stf').onsubmit = async e => { e.preventDefault(); if (await tu('stream', { kennung: $('sti').value, geheim: $('sts').value })) { e.target.reset(); $('std').open = false; } };
+$('stv').onclick = async () => { const f = window.open('', '_blank'), r = await tu('stream', { verbinden: true }); if (r?.adresse) f.location = r.adresse; else f?.close(); };
+$('stw').onclick = e => sicher(e.target, 'Vorhandene Videos löscht das Programm dann nicht mehr. Trotzdem?', () => tu('stream', { trennen: true }));
 
 function laufend() {
   if (!S) return;
   const t = S.training;
   if (!tabHand && t.modus) { const n = t.modus === 'training' ? 'training' : 'spieltag'; if ($(n).hidden) zeige(n); }
   $('astart').checked = S.autostart;
+  const y = S.stream;
+  $('stan').checked = y.an; $('stan').disabled = !y.kanal; $('stv').hidden = !y.kennung; $('stw').hidden = !y.kanal;
+  $('stv').textContent = y.kanal ? 'Neu verbinden' : 'Mit YouTube verbinden';
+  $('stk').textContent = y.kanal ? `Verbunden mit dem Kanal „${y.kanal}“.` : y.kennung ? 'Zugang gespeichert, jetzt verbinden.' : 'Zuerst unten den Zugang zum Google-Projekt eintragen.';
+  $('stk').className = y.kanal ? 'gut' : '';
+  $('strz').hidden = !y.an || S.training.modus !== 'training';
+  $('strt').textContent = 'YouTube: ' + y.text; $('strt').className = y.gut ? 'gut' : 'schlecht';
+  $('strb').textContent = y.laeuft ? 'Stream beenden' : y.heute_aus ? 'Heute doch streamen' : 'Heute nicht streamen'; $('strb').className = y.laeuft ? 'jetzt' : '';
   $('tgrund').innerHTML = t.modus === 'training' ? `<b>Training läuft von selbst mit.</b> <span class="leise">${E(t.grund)}</span>` : `<b>Heute wird der Liveticker geführt.</b> <span class="leise">${E(t.grund)}</span>`;
   $('tmodus').textContent = t.modus === 'training' ? 'Heute doch ein Spiel' : 'Heute doch Training';
   $('tlive').hidden = !t.an;

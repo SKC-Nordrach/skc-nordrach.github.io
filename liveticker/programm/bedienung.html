@@ -136,6 +136,7 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
 <div id="training" class="tr" hidden>
  <div class="stapel">
   <section><div class="reihe" style="justify-content:space-between;align-items:center"><span id="tgrund"></span><button type="button" id="tmodus"></button></div>
+   <div class="reihe" id="strz" style="justify-content:space-between;align-items:center;margin-top:10px" hidden><span id="strt" role="status"></span><button type="button" id="strb"></button></div>
    <div class="live" id="tlive"></div><datalist id="eigene"></datalist></section>
   <section><div class="reihe"><label>Wer<select id="twer"></select></label><label>Durchgang<select id="twann"></select></label><label id="tnl">Name<input id="tname" list="eigene" autocomplete="off" size="22"></label></div>
    <div id="terg"></div></section>
@@ -172,6 +173,11 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
    <p><button type="button" id="mok">Werte speichern</button> <span id="mokm" role="status"></span></p></section>
   <section><h2>Update</h2><p id="uei"></p><p id="uen" class="gut"></p><p id="ueh" class="leise"></p><p id="uet" class="schlecht" role="status"></p><p class="uhr" data-uhr hidden></p><p data-warten hidden></p>
    <div class="reihe"><button type="button" class="jetzt" id="uej" data-update>Jetzt aktualisieren</button><button type="button" id="uez">Vorige Fassung zurückholen</button></div></section>
+  <section><h2>Training auf YouTube</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="stan"><span>Training von selbst streamen</span></label>
+   <p>Nicht gelistet und ohne Ton. Beginnt mit dem ersten Probewurf, wenn jemand in der App zum Training angemeldet ist, und endet 15 Minuten nach dem letzten Wurf. Nach 14 Tagen löscht das Programm die Videos.</p>
+   <p id="stk" role="status"></p><div class="reihe"><button type="button" id="stv">Mit YouTube verbinden</button><button type="button" id="stw">Trennen</button></div>
+   <details style="margin-top:12px" id="std"><summary>Zugang zum Google-Projekt</summary><form id="stf" class="reihe"><label>Client-ID<input id="sti" autocomplete="off" size="34" required></label><label>Clientschlüssel<input id="sts" type="password" autocomplete="new-password" size="24" required></label><button>Speichern</button></form><p class="leise">Bleibt auf diesem PC.</p></details>
+   <p class="leise">In OBS einmal nötig: das Profil und die Szenensammlung kopieren, beide Kopien „Training“ nennen und unter „Werkzeuge“ den WebSocket-Server einschalten.</p></section>
   <section><h2>Start</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="astart"><span>Zusammen mit dem PC starten</span></label></section>
   <section><h2>OBS</h2><p>Zwei Quellen vom Typ „Browser“ hinzufügen, jeweils Breite 960 und Höhe 720:<br>Heim <code id="obs1"></code><br>Gast <code id="obs2"></code></p><p>Bahnanzeigen über den echten Tafeln: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, über dem ganzen Kamerabild:<br>Bahnen <code id="obs3"></code></p><p>Training: noch eine Quelle „Browser“, Breite 960 und Höhe 210. Sie zeigt nur im Training etwas, Heim und Gast nur im Spiel:<br>Training <code id="obs5"></code></p><p>Besondere Momente: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, ganz oben über allen anderen:<br>Momente <code id="obs4"></code></p>
    <p>Danach an der Ecke auf die gewünschte Größe ziehen und in die Bildecke schieben.</p></section>

@@ -184,7 +184,9 @@ def fuer_app(d, i):
             "von": int(min(z[0]["z"] for z in saetze)), "bis": int(max(z[-1]["z"] for z in saetze)),   # erster und letzter Wurf
             **({"bahn": bahn} if d["art"] == "training" and (bahn := startbahn(s)) else {}),
             **({"spiel": d["app_spiel"]} if d.get("app_spiel") else {}),   # das Spiel in der App
-            "saetze": [[{f: w[f] for f in ("n", "k", "s", "vor", "steht", "g", "kmh") if f in w and (f != "kmh" or w[f])} for w in z] for z in saetze]}
+            # z: Uhrzeit des ersten Wurfs im Satz, damit die App im Trainingsvideo dorthin springen kann
+            "saetze": [[{**{f: w[f] for f in ("n", "k", "s", "vor", "steht", "g", "kmh") if f in w and (f != "kmh" or w[f])}, **({} if j else {"z": int(w["z"])})}
+                        for j, w in enumerate(z)] for z in saetze]}
 
 
 class Vorab:
