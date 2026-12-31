@@ -1,5 +1,5 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=192';
+import { EINSTELLUNGEN } from './config.js?v=193';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
 export function saisonVon(datum) {
@@ -385,4 +385,11 @@ export function trainingstage(ergebnisse, durchgaenge, anmeldungen) {
   const minute = x => { if (!x.zeit) return x.stunde == null ? Infinity : x.stunde * 60; const t = berlinTeile(anfang(x.zeit)); return t.h * 60 + t.min; };
   return [...tage].sort((a, b) => b[0].localeCompare(a[0])).map(([datum, l]) => ({ datum, bester: Math.max(...l.map(x => x.e.ges)),
     liste: l.sort((a, b) => { const [m, n] = [minute(a), minute(b)]; return (m === n ? 0 : m - n) || (a.zeit?.bahn ?? 9) - (b.zeit?.bahn ?? 9) || a.e.id - b.e.id; }) }));
+}
+
+// Von Hand gelöste Kegel ab einem Tag: je Bahn Anzahl und Würfe, dazu alle einzeln, das Neueste zuerst.
+// tage: [{ datum, wuerfe: [4 Zahlen], haenger: [{ b, z (Unixzeit), d (Sekunden), n (Wurf), hand }] }]
+export function haengerStand(tage, ab) {
+  const l = tage.filter(t => t.datum >= ab), liste = l.flatMap(t => t.haenger).sort((a, b) => b.z - a.z).map(h => ({ ...h, am: h.z * 1000 }));
+  return { liste, bahnen: [1, 2, 3, 4].map(b => ({ b, anzahl: liste.filter(h => h.b === b).length, wuerfe: l.reduce((s, t) => s + (t.wuerfe[b - 1] ?? 0), 0) })) };
 }

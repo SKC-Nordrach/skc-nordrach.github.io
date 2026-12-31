@@ -1,21 +1,21 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=192';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=193';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage } from './logic.js?v=192';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=192';
-import { parseLigaTabelle } from './ligatabelle.js?v=192';
-import { parseLigaliste } from './ligaliste.js?v=192';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=192';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand } from './logic.js?v=193';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=193';
+import { parseLigaTabelle } from './ligatabelle.js?v=193';
+import { parseLigaliste } from './ligaliste.js?v=193';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=193';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=192';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=192';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=192';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=192';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=192';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=192';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=192';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=192';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=192';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=193';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=193';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=193';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=193';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=193';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=193';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=193';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=193';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=193';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -4726,7 +4726,9 @@ async function verein() {
 async function vorstandSeite() {
   if (S.sub.vorstand === 'nachricht') return nachrichtSeite();
   if (S.sub.vorstand === 'abstimmung') return abstimmungSeite();
-  const [{ spiele, auf }, aufg] = await Promise.all([ladeSpiele(), vorstandAufgaben(), ladeMitglieder()]);
+  if (S.sub.vorstand === 'haenger') return haengerSeite();
+  const [{ spiele, auf }, aufg, , haenger] = await Promise.all([ladeSpiele(), vorstandAufgaben(), ladeMitglieder(), ladeHaenger()]);
+  const monat = haenger && haengerStand(haenger, tagVor(30)).liste.length;
   const tun = zuErledigen(spiele, auf, aufg.filter(x => !x.titel.startsWith('🔧')), await ohneBericht(spiele)), bahn = aufg.filter(x => x.titel.startsWith('🔧')).length;
   const fehlend = tun.filter(x => x.art === 'auf').map(x => x.s);
   const verf = fehlend.length ? await pruef(sb.from('verfuegbarkeit').select('*').eq('saison', saisonVon(fehlend[0].anpfiff)).in('spieltag', [...new Set(fehlend.map(s => s.spieltag))])) : [];
@@ -4743,10 +4745,31 @@ async function vorstandSeite() {
       ${kachel('kalender', 'Termin', zu('einsatz', { termine: 'termine', terminNeu: true, terminEdit: null }))}${kachel('werkzeug', 'Arbeitseinsatz', zu('einsatz', { termine: 'einsaetze', einsatzNeu: true, einsatzForm: null }))}</div>`)}
     ${ab('Verwalten', `${rz('Kasse', { sym: 'euro', unter: 'Fehlwurf-Geld und Fahrgeld', ziel: zu('kasse', { kasse: 'fwgeld' }) })}${rz('Mitglieder und Ämter', { sym: 'leute', ziel: zu('mitglieder', { mitglied: null }) })}
       ${sportleitung() ? rz('Pokal', { sym: 'pokal', unter: S.ich.admin ? 'Pokalspiel eintragen, Probe-Pokal starten' : 'Pokalspiel eintragen', ziel: zu('spiele', { aufst: 'pokal', pokal: null }) }) : ''}
-      ${rz('Aufgaben und Bahnmeldungen', { sym: 'haken', unter: bahn ? `${bahn} ${bahn === 1 ? 'Meldung' : 'Meldungen'} zur Bahn offen` : '', ziel: zu('profil', { profil: 'aufgaben' }) })}${rz('Spielberichte prüfen und speichern', { sym: 'blatt', unter: S.entwurf?.length ? `${S.entwurf.length} noch nicht gespeichert` : '', ziel: zu('schnitt', { schnitt: 'berichte' }) })}
+      ${rz('Aufgaben und Bahnmeldungen', { sym: 'haken', unter: bahn ? `${bahn} ${bahn === 1 ? 'Meldung' : 'Meldungen'} zur Bahn offen` : '', ziel: zu('profil', { profil: 'aufgaben' }) })}${haenger ? rz('Hänger je Bahn', { sym: 'werkzeug', unter: haenger.length ? `${monat || 'Kein'} Hänger in den letzten 30 Tagen` : 'Noch nichts gezählt', ziel: zu('vorstand', { vorstand: 'haenger', haengerZeit: 'monat' }) }) : ''}${rz('Spielberichte prüfen und speichern', { sym: 'blatt', unter: S.entwurf?.length ? `${S.entwurf.length} noch nicht gespeichert` : '', ziel: zu('schnitt', { schnitt: 'berichte' }) })}
       ${rz('Spielplan, Orte, Saisonwechsel', { sym: 'regler', ziel: zu('profil', { profil: 'verwaltung' }) })}${S.ich.admin ? rz('Admin', { sym: 'schild', unter: 'Rechte, Push, Sicherung', ziel: zu('admin', { admin: null }) }) : ''}`)}`);
   bindePdfFeld('pdfStart');
   document.querySelectorAll('[data-pdfwahl]').forEach(b => b.onclick = () => $('#pdfStart').click());
+}
+// Von Hand gelöste Kegel je Bahn, gezählt vom Streaming-PC (Tabelle bahn_haenger, eine Zeile je Tag). null: nicht abrufbar
+const tagVor = n => berlinIso(Date.now() - n * 864e5);
+async function ladeHaenger() {
+  const saison = `${saisonVon(new Date()).slice(0, 4)}-07-01`, ab = saison < tagVor(30) ? saison : tagVor(30);
+  const { data, error } = await sb.from('bahn_haenger').select('datum,wuerfe,haenger').gte('datum', ab).order('datum');
+  return error ? null : data;
+}
+async function haengerSeite() {
+  const tage = await ladeHaenger(), saison = S.sub.haengerZeit === 'saison';
+  const { bahnen, liste } = haengerStand(tage ?? [], saison ? `${saisonVon(new Date()).slice(0, 4)}-07-01` : tagVor(30));
+  const viel = Math.max(1, ...bahnen.map(b => b.anzahl)), zahl = n => n.toLocaleString('de-DE');
+  const bahn = b => `<div class="haengerz"><b>Bahn ${b.b}</b><span class="hb" aria-hidden="true"><i style="width:${100 * b.anzahl / viel}%"></i></span><strong>${b.anzahl}</strong>
+    <small>${zahl(b.wuerfe)} ${b.wuerfe === 1 ? 'Wurf' : 'Würfe'}${!b.anzahl ? ', kein Hänger' : b.anzahl > 1 && b.wuerfe > b.anzahl ? `, im Schnitt alle ${zahl(Math.round(b.wuerfe / b.anzahl))} einer` : ''}</small></div>`;
+  const eintrag = h => rz(`Bahn ${h.b}`, { unter: [`${kurzTag(h.am)}, ${fZeit(h.am)} Uhr`, h.n ? `${h.n}. Wurf` : '', h.hand ? 'von Hand eingetragen' : h.d ? `Tür ${h.d < 90 ? `${h.d} s` : `${Math.round(h.d / 60)} min`} offen` : ''].filter(Boolean).join(', ') });
+  zeigeFuer('vorstand')(`${seitenkopf('Hänger je Bahn', 'Vorstand', 'vorstand', { vorstand: null })}
+    <div class="chips"><button data-hzeit="monat" class="${saison ? '' : 'an'}">30 Tage</button><button data-hzeit="saison" class="${saison ? 'an' : ''}">Saison</button></div>
+    ${!tage ? ab('', '<p class="leerz">Die Zahlen sind gerade nicht abrufbar.</p>') : `${ab(saison ? 'Diese Saison' : 'Letzte 30 Tage', bahnen.map(bahn).join(''), { zahl: liste.length })}
+    ${ab('Zuletzt', liste.map(eintrag).join('') || '<p class="leerz">In dieser Zeit wurde kein Hänger gezählt.</p>')}`}
+    <p class="ab fussz">Gezählt wird, wenn während des Spielens jemand die Tür der Anzeigetafel öffnet, um Kegel von Hand zu lösen. Entwirrt sich die Bahn selbst, zählt das nicht. Berichtigen geht am Streaming-PC, am selben Tag.</p>`);
+  document.querySelectorAll('[data-hzeit]').forEach(b => b.onclick = () => { S.sub.haengerZeit = b.dataset.hzeit; haengerSeite(); });
 }
 // Neue Nachricht, geplante oder veröffentlichte bearbeiten (S.sub.newsEdit = Zeile aus „news“).
 // geplant: Zeitpunkt der Veröffentlichung, bis dahin nur für Amtsträger sichtbar; die Push-Funktion (Typ „news_geplant“) veröffentlicht
