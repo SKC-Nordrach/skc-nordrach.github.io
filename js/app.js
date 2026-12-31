@@ -1,21 +1,21 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=194';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=195';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=194';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=194';
-import { parseLigaTabelle } from './ligatabelle.js?v=194';
-import { parseLigaliste } from './ligaliste.js?v=194';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=194';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=195';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=195';
+import { parseLigaTabelle } from './ligatabelle.js?v=195';
+import { parseLigaliste } from './ligaliste.js?v=195';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=195';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=194';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=194';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=194';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=194';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=194';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=194';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=194';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=194';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=194';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=195';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=195';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=195';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=195';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=195';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=195';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=195';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=195';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=195';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -173,7 +173,7 @@ const fTag = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('de-DE', { w
 const n2 = x => x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const euro = x => `${n2(x)} €`;
 const zahl1 = x => x == null ? '–' : Number(x).toLocaleString('de-DE', { maximumFractionDigits: 1 });
-const lokalInput = d => { if (!d) return ''; const x = new Date(d); return new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
+const lokalInput = berlinInput;   // Felder mit Datum und Uhrzeit zeigen und lesen deutsche Zeit, auch auf einem Gerät im Ausland
 
 // art: true = Fehler (rot), 'ok' = große grüne Bestätigung nach dem Speichern, sonst kleiner Hinweis unten
 function toast(text, art = false) {
@@ -200,7 +200,7 @@ async function alleZeilen(bau, seite = 1000) {
 }
 // kat: Kategorie, die jeder unter Verein → Einstellungen → Push-Nachrichten abschalten kann (ohne kat geht die Nachricht immer raus)
 const PUSH_KATEGORIEN = [['training', 'Trainingsumfrage am Sonntag'], ['training_ergebnis', 'Erinnerung, das Trainingsergebnis einzutragen'], ['wuerfe', 'Deine Würfe nach dem Durchgang'], ['duell', 'Trainings-Duelle: Anfragen und Ergebnisse'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Erinnerung zum Zu-/Absagen (Montag)'],
-  ['news', 'Nachrichten und Abstimmungen'], ['ergebnisse', 'Ergebnisse und Bestleistungen'], ['termine', 'Vereinstermine'], ['geburtstag', 'Geburtstage und Jubiläen']];
+  ['news', 'Nachrichten und Abstimmungen'], ['ergebnisse', 'Ergebnisse und Bestleistungen'], ['termine', 'Vereinstermine'], ['geburtstag', 'Geburtstage und Jubiläen'], ['stau', 'Stau-Hinweis vor Auswärtsfahrten'], ['aufgaben', 'Erinnerung an fällige Aufgaben (nur Vorstandschaft)']];
 // Push-Arten, die der Admin im Admin-Tab vereinsweit abschalten kann (einstellungen.push_aus)
 const PUSH_ARTEN = [
   ['Automatisch', [['training', 'Trainingsumfrage (Sonntag 12 Uhr)'], ['training_ergebnis', 'Trainingsergebnis eintragen (1 Stunde nach Trainingsbeginn)'], ['wuerfe', 'Würfe nach dem Durchgang (Training und Heimspiel)'], ['duell', 'Trainings-Duelle (Anfrage, Zusage, Ergebnis)'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Montags-Erinnerung zum Zu-/Absagen'],
@@ -1122,7 +1122,7 @@ const erinnerungText = d => `${kurzTag(d)}, ${fZeit(d)} Uhr`;
 function erinnerungWahl(x, std) {
   if (x?.erin) return [x.erin, x.erin_zeit ?? ''];
   if (!x?.id) return ['standard', ''];
-  if (!x.erinnerung_am) return [std && new Date(std) <= new Date() ? 'standard' : 'keine', ''];
+  if (!x.erinnerung_am) return [std && berlinZeit(std) <= new Date() ? 'standard' : 'keine', ''];
   return lokal(x.erinnerung_am) === std ? ['standard', ''] : ['eigen', lokal(x.erinnerung_am)];
 }
 function erinnerungHtml(x, std) {
@@ -1136,13 +1136,13 @@ function bindeErinnerung(form, std, an, regel) {
   if (!form) return;
   const zeige = () => {
     const w = form.erin.value, s = std(), feld = form.erin_zeit;
-    if (w === 'eigen' && !feld.value && s && new Date(s) > new Date()) feld.value = s;   // mit dem Vorschlag beginnen
+    if (w === 'eigen' && !feld.value && s && berlinZeit(s) > new Date()) feld.value = s;   // mit dem Vorschlag beginnen
     feld.closest('label').hidden = w !== 'eigen'; feld.required = w === 'eigen';
     form.querySelector('.erinhinweis').textContent = w === 'keine' ? 'Es wird keine Erinnerung verschickt.'
       : w === 'eigen' ? `Geht an ${an}. Auf etwa 15 Minuten genau.`
       : !s ? `${regel} Geht an ${an}.`
-      : new Date(s) <= new Date() ? 'Der Standard-Zeitpunkt ist schon vorbei, es wird keine Erinnerung verschickt. Bei Bedarf „Eigener Zeitpunkt“ wählen.'
-      : `${erinnerungText(new Date(s))} an ${an}.`;
+      : berlinZeit(s) <= new Date() ? 'Der Standard-Zeitpunkt ist schon vorbei, es wird keine Erinnerung verschickt. Bei Bedarf „Eigener Zeitpunkt“ wählen.'
+      : `${erinnerungText(berlinZeit(s))} an ${an}.`;
   };
   form.addEventListener('input', zeige); form.addEventListener('change', zeige); zeige();
 }
@@ -1150,7 +1150,7 @@ function bindeErinnerung(form, std, an, regel) {
 function erinnerungAus(form, std, beginn, alt) {
   const w = form.erin.value;
   if (w === 'keine') return null;
-  const d = new Date(w === 'eigen' ? form.erin_zeit.value : std), bleibt = alt?.erinnerung_am && +new Date(alt.erinnerung_am) === +d;
+  const d = w === 'eigen' ? berlinZeit(form.erin_zeit.value) : berlinZeit(std), bleibt = alt?.erinnerung_am && +new Date(alt.erinnerung_am) === +d;
   if (w === 'standard') return d > new Date() || bleibt ? d.toISOString() : null;
   if (!bleibt && d <= new Date()) { toast('Der Zeitpunkt für die Erinnerung liegt in der Vergangenheit.', true); return undefined; }
   if (d >= beginn) { toast('Die Erinnerung muss vor dem Beginn liegen.', true); return undefined; }
@@ -1224,8 +1224,8 @@ function bindeTermine(termine, antworten, neu = termineTab) {
   bindeErinnerung(tf, tStd, 'alle, die noch nicht geantwortet haben', '2 Tage vor „Zusagen bis“ um 18 Uhr, ohne Frist 3 Tage vor dem Termin.');
   tf?.addEventListener('submit', async e => {
     e.preventDefault(); const f = formDaten(e.target);
-    const beginn = new Date(`${f.datum}T${f.zeit}`);
-    const ende = f.ende_datum ? new Date(`${f.ende_datum}T${f.ende_zeit || '23:59'}`) : f.ende_zeit ? new Date(`${f.datum}T${f.ende_zeit}`) : null;
+    const beginn = berlinZeit(`${f.datum}T${f.zeit}`);
+    const ende = f.ende_datum ? berlinZeit(`${f.ende_datum}T${f.ende_zeit || '23:59'}`) : f.ende_zeit ? berlinZeit(`${f.datum}T${f.ende_zeit}`) : null;
     if (ende && ende < beginn) return toast('Das Ende liegt vor dem Beginn.', true);
     const t = { beginn: beginn.toISOString(), ende: ende?.toISOString() ?? null };
     const alt = S.sub.terminEdit, erinnerung_am = erinnerungAus(tf, tStd(), beginn, alt);
@@ -2225,7 +2225,7 @@ async function pokalSeite() {
   [0, 1, 2].forEach(i => $(`#pokalForm [name=g${i}]`)?.addEventListener('change', e => { const l = ligaVon(e.target.value.trim(), S.pokalTeams); if (l) $(`#pokalForm [name=l${i}]`).value = l; }));
   $('#pokalForm')?.addEventListener('submit', async e => {
     e.preventDefault(); const f = formDaten(e.target);
-    const row = { anpfiff: new Date(f.anpfiff).toISOString(), runde: f.runde.trim(), ort: f.ort.trim(), mannschaften: f.team.split(',').map(Number),
+    const row = { anpfiff: berlinZeit(f.anpfiff).toISOString(), runde: f.runde.trim(), ort: f.ort.trim(), mannschaften: f.team.split(',').map(Number),
       gegner: [0, 1, 2].map(i => ({ n: f[`g${i}`].trim(), l: f[`l${i}`].trim() })).filter(g => g.n) };
     if (p) await pruef(sb.from('pokalspiele').update(row).eq('id', p.id), 'Gespeichert');
     else await pruef(sb.from('pokalspiele').insert({ ...row, test: f.test === 'on' }), 'Pokalspiel angelegt');
@@ -2560,21 +2560,27 @@ async function spiele() {
       if (id) zeilen.push({ spiel_id: sid, position: p, profile_id: id, notiz: String(fd.get('n' + p) ?? '').trim().slice(0, 60) });
     }
     if (new Set(zeilen.map(z => z.profile_id)).size !== zeilen.length) return toast('Ein Spieler ist doppelt eingetragen.', true);
+    // Nachricht nur an die, für die sich etwas geändert hat: neu dabei, oder Wechsel zwischen Stamm und Ersatz
+    const vorher = new Map(leuteVon(spListe.find(x => x.id === sid)).map(a => [a.profile_id, a.position === 7]));
+    const geaendert = zeilen.filter(z => vorher.get(z.profile_id) !== (z.position === 7)).map(z => z.profile_id);
     if (!await inEinemSchritt('aufstellung_speichern', { spiel: sid, zeilen }, 'aufstellung', 'Aufstellung')) return;
     toast('Aufstellung gespeichert');
-    if (fd.get('push') === 'on' && zeilen.length) {
+    if (fd.get('push') === 'on' && geaendert.length) {
       const s = spListe.find(x => x.id === sid), o = ort(s.spielort_id);
       const ab = !s.heim && o ? ` Abfahrt ${fZeit(abfahrt(s.anpfiff, o.minuten_einfach))} Uhr, ${ORTE.auswaerts}.` : s.heim ? ` Treffpunkt ${fZeit(ankunft(s.anpfiff))} Uhr, ${ORTE.heim}.` : '';
-      await sendePush(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, `Du bist eingeteilt: ${s.heim ? 'Heimspiel' : 'Auswärts'} gegen ${s.gegner}, ${fDatum(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr.${ab}`, '?tab=spiele', zeilen.map(z => z.profile_id), null, 'aufstellung');
+      await sendePush(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, `Du bist eingeteilt: ${s.heim ? 'Heimspiel' : 'Auswärts'} gegen ${s.gegner}, ${fDatum(s.anpfiff)} ${fZeit(s.anpfiff)} Uhr.${ab}`, '?tab=spiele', geaendert, null, 'aufstellung');
     }
     S.sub.bearbeite = null; spiele();
   });
   $('#spielForm')?.addEventListener('submit', async e => {
     e.preventDefault(); const f = formDaten(e.target);
     const row = { spieltag: +f.spieltag, mannschaft: +f.mannschaft, heim: f.heim === '1', gegner: f.gegner.trim(),
-      anpfiff: f.anpfiff ? new Date(f.anpfiff).toISOString() : null, hinweis: f.hinweis ?? '',
+      anpfiff: f.anpfiff ? berlinZeit(f.anpfiff).toISOString() : null, hinweis: f.hinweis ?? '',
       spielort_id: f.heim === '1' ? orte.find(o => o.heim)?.id ?? null : (+f.spielort || null) };
     const alt = f.id && spListe.find(x => x.id === +f.id);
+    // Je Saison, Mannschaft und Spieltag gibt es nur ein Spiel (die Datenbank lehnt ein zweites auch ab)
+    if (row.anpfiff && spListe.some(x => x.id !== +f.id && x.anpfiff && x.mannschaft === row.mannschaft && x.spieltag === row.spieltag && saisonVon(x.anpfiff) === saisonVon(row.anpfiff)))
+      return toast(`${MANNSCHAFTEN[row.mannschaft]} hat in dieser Saison schon ein Spiel am Spieltag ${row.spieltag}. Bitte das vorhandene Spiel ändern.`, true);
     if (f.id) await pruef(sb.from('spiele').update(row).eq('id', +f.id), 'Gespeichert');
     else await pruef(sb.from('spiele').insert(row), 'Spiel angelegt');
     S.sub.spieltag = row.spieltag; S.spielPush = alt ? verlegtPush(alt, { ...alt, ...row }, orte, auf) : null; spiele();
@@ -2833,7 +2839,7 @@ function aufstellungEditor(s, leute, rueck) {
     <div id="regelHinweis" aria-live="polite"></div>
     <button type="button" class="btn zweit voll" id="aufVorschlag">Vorschlag nach Zusagen</button>
     ${formTabelle(rueck)}
-    <label class="check"><input type="checkbox" name="push" checked> Eingeteilte per Push benachrichtigen</label>
+    <label class="check"><input type="checkbox" name="push" checked> Neu Eingeteilte per Push benachrichtigen</label>
     <div class="knopfzeile"><button type="button" class="btn zweit" id="abbrechen">Abbrechen</button><button class="btn">Speichern</button></div>
   </form>`;
 }
@@ -3035,7 +3041,9 @@ async function taktik() {
 async function schnitt() {
   // Der Reiter „Kasse“ nutzt dieselbe Ansicht mit den Geld-Reitern
   const kasse = S.tab === 'kasse';
-  const sub = kasse ? (kassenSicht() ? S.sub.kasse ?? 'konto' : 'konto') : (S.sub.schnitt ?? 'liste');
+  // Die Geld-Ansichten aller gibt es nur im Reiter „Kasse“ und nur mit Kassensicht. Ein unbekannter Unterreiter aus der Adresse führt zur Schnittliste
+  const BEKANNT = ['liste', 'mehr', 'konto', 'berichte', 'historie', 'fleiss', 'einsaetze', 'ergebnisse', 'rekorde', 'tabelle', 'tipp', 'jahr', 'vergleich'];
+  const sub = kasse ? (kassenSicht() ? S.sub.kasse ?? 'konto' : 'konto') : BEKANNT.includes(S.sub.schnitt) ? S.sub.schnitt : 'liste';
   const MEHR = [['fleiss', 'pokal', 'Die Fleißigsten', 'Meiste Würfe, Trainings und Spiele'], ['einsaetze', 'haken', 'Einsätze und Festspielen', 'Wer darf noch wo spielen?'], ['vergleich', 'leute', 'Vergleich', 'Zwei Spieler nebeneinander'], ['jahr', 'stern', 'Dein Jahr', 'Dein Rückblick auf die Saison'], ['historie', 'kurve', 'Historie', 'Alle Saisons seit 2018/2019, Bestenliste']];
   const inMehr = MEHR.find(([id]) => id === sub);
   const kopf = kasse ? sub === 'konto' ? seitenkopf('Mein Konto', 'Verein', 'verein') : seitenkopf('Kasse', vorstand() ? 'Vorstand' : 'Verein', vorstand() ? 'vorstand' : 'verein', { vorstand: null }) + reiterHtml('kasse', 'kopfteil')
@@ -3947,8 +3955,8 @@ async function berichte() {
         <p class="klein">Gewertet wird mit allen Mannschaftspunkten (8:0 bzw. 6:0 bei Mixed 2) und 2:0 Tabellenpunkten. Holz und Schnittliste bleiben unberührt.</p>
         <button class="btn">Eintragen</button></form></details>` : ''}
     ${e ? e.map((b, i) => `<div class="karte entwurf">
-      <h3>${MANNSCHAFTEN[b.mannschaft] ?? b.unser_team}, Spieltag ${b.spieltag}, ${b.datum}</h3>
-      <p class="klein">${b.seite === 'heim' ? 'Heimspiel gegen' : 'Auswärts bei'} ${esc(b.gegner)} (${esc(b.liga)}), Spiel-ID ${b.spiel_id}
+      <h3>${esc(MANNSCHAFTEN[b.mannschaft] ?? b.unser_team)}, Spieltag ${esc(b.spieltag)}, ${esc(b.datum)}</h3>
+      <p class="klein">${b.seite === 'heim' ? 'Heimspiel gegen' : 'Auswärts bei'} ${esc(b.gegner)} (${esc(b.liga)}), Spiel-ID ${esc(b.spiel_id)}
         ${b.schonDa ? '<br><strong class="rot">Dieser Bericht ist schon gespeichert und wird ersetzt.</strong>' : ''}</p>
       ${b.mannschaftsergebnis?.holz_wir ? `<p><strong>${b.mannschaftsergebnis.holz_wir} : ${b.mannschaftsergebnis.holz_gegner} Holz</strong>, ${zahl1(b.mannschaftsergebnis.mp_wir)} : ${zahl1(b.mannschaftsergebnis.mp_gegner)} MP, ${zahl1(b.mannschaftsergebnis.sp_wir)} : ${zahl1(b.mannschaftsergebnis.sp_gegner)} SP</p>` : ''}
       ${b.warnungen.map(w => `<p class="warnung">⚠️ ${esc(w)}</p>`).join('')}
@@ -4301,7 +4309,7 @@ async function einsatz() {
       helfer.push({ profile_id: p.profile_id, name_frei: p.name_frei, aufgabe: p.aufgabe });
     }
     if (d.von && d.bis && d.bis <= d.von && !confirm(`Der Einsatz endet um ${d.bis.slice(0, 5)} Uhr, also am nächsten Tag?`)) return;
-    const erinnerung_am = erinnerungAus(form, eStd(), new Date(`${d.datum}T${d.von || '23:59'}`), liste.find(x => x.id === d.id));
+    const erinnerung_am = erinnerungAus(form, eStd(), berlinZeit(`${d.datum}T${d.von || '23:59'}`), liste.find(x => x.id === d.id));
     if (erinnerung_am === undefined) return;
     const row = { titel: d.titel, datum: d.datum, von: d.von, bis: d.bis, ort: d.ort, beschreibung: d.beschreibung, erinnerung_am };
     const vorher = pers.filter(p => p.einsatz_id === d.id).map(p => p.profile_id), vn = d.vorlage ? d.vorlageName.trim() || d.titel : '';
@@ -4601,6 +4609,8 @@ async function mitglieder() {
     const id = b.dataset.loesch;
     const zaehl = async t => (await sb.from(t).select('profile_id', { count: 'exact', head: true }).eq('profile_id', id)).count ?? 0;
     const verlauf = (await zaehl('aufstellung')) + (await zaehl('fahrten')) + (await zaehl('einsatz_personen'));
+    // Das Anmeldekonto der abgelehnten Person entfernen, sonst könnte sie sich weiter anmelden (sähe aber nichts)
+    await funktion('admin-konto', { body: { aktion: 'ablehnen', profile_id: id } }).catch(() => {});
     if (verlauf) await pruef(sb.from('profiles').update({ konto: false, freigegeben: false }).eq('id', id), 'Abgelehnt, Spieler bleibt ohne Konto erhalten');
     else await pruef(sb.from('profiles').delete().eq('id', id), 'Abgelehnt');
     mitglieder();
@@ -4673,7 +4683,7 @@ async function mitgliedDetail(id) {
           <label>Geburtstag<input type="date" data-geb="${m.id}" value="${m.geb?.datum ?? ''}"><span class="klein grau">${m.geb ? `${alterVon(m.geb.datum)} Jahre · ${m.geb.sichtbar ? 'für alle sichtbar' : m.geb.gefragt ? 'nur Vorstand (so gewünscht)' : 'nur Vorstand, bis das Mitglied zustimmt'}` : 'nicht eingetragen'}</span></label>
           <label>Mitglied seit<input type="date" data-eintritt="${m.id}" value="${m.eintritt ?? ''}"><span class="klein grau">${m.eintritt ? `${jahreImVerein(m.eintritt)} Jahre im Verein` : 'nicht eingetragen'}</span></label></div>
           <form id="nameForm"><div class="zwei"><label>Nachname<input name="nachname" value="${esc(m.nachname)}" required></label><label>Vorname<input name="vorname" value="${esc(m.vorname)}" required></label></div>
-          <p class="klein">Wichtig für die Schnittliste: Vor- und Nachname müssen genau so geschrieben sein wie im Spielbericht.</p>
+          <p class="klein">Wichtig für die Schnittliste: Vor- und Nachname müssen genau so geschrieben sein wie im Spielbericht. Bisherige Ergebnisse und Bezahlt-Haken unter dem alten Namen gehen auf den neuen Namen über.</p>
           <button class="btn zweit klein">Name speichern</button></form></div>
         ${m.id === S.ich.id ? '' : `<div class="gruppe-titel">Aktionen</div><div class="karte">
           ${m.konto ? (m.freigegeben ? `<button type="button" class="btn zweit" id="mSperren">Sperren</button><p class="klein">Gesperrte Mitglieder sehen nichts mehr, bis sie wieder freigegeben werden.</p>`
@@ -4835,7 +4845,7 @@ async function nachrichtSeite() {
   f.onsubmit = async e => {
     e.preventDefault(); const d = formDaten(f), inhaltNeu = { titel: d.titel.trim(), text: d.text };
     if (!offen) { await pruef(sb.from('news').update(inhaltNeu).eq('id', n.id), 'Gespeichert'); return fertig(); }
-    const spaeter = d.wann === 'spaeter', am = spaeter && d.zeit ? new Date(d.zeit) : null;
+    const spaeter = d.wann === 'spaeter', am = spaeter && d.zeit ? berlinZeit(d.zeit) : null;
     if (spaeter && !(am > new Date())) return toast('Bitte einen Zeitpunkt in der Zukunft wählen.', true);
     const row = { ...inhaltNeu, geplant: am?.toISOString() ?? null, geplant_push: !!am && !!d.push };
     if (n) {
@@ -4862,7 +4872,7 @@ function abstimmungSeite() {
     const optionen = f.optionen.split('\n').map(x => x.trim()).filter(Boolean);
     if (optionen.length < 2) return toast('Bitte mindestens zwei Antworten eintragen.', true);
     await pruef(sb.from('umfragen').insert({ frage: f.frage.trim(), optionen, mehrfach: !!f.mehrfach,
-      ende: f.ende ? new Date(f.ende).toISOString() : null, erstellt_von: S.ich.id }), 'Abstimmung gestartet');
+      ende: f.ende ? berlinZeit(f.ende).toISOString() : null, erstellt_von: S.ich.id }), 'Abstimmung gestartet');
     if (f.push) await sendePush('Neue Abstimmung', f.frage.trim().slice(0, 150), '?tab=news', null, 'news', 'news');
     geheZu('news', { vorstand: null });
   };
@@ -5085,7 +5095,7 @@ async function profilSeite(seite) {
       : ps === 'an' ? `<p>Push ist auf diesem Gerät eingeschaltet.</p><div class="knopfzeile"><button type="button" class="btn zweit" id="pushAus">Ausschalten</button>${vorstand() ? '<button type="button" class="btn zweit" id="pushTest">Test senden</button>' : ''}</div>`
       : '<p>Du bekommst dann Nachrichten zu Aufstellung, Terminen, Neuigkeiten und am Sonntag zur Trainingsumfrage.</p><button type="button" class="btn voll" id="pushAn">Push einschalten</button>'}</div>
       <div class="karte"><h3>Welche Nachrichten möchtest du?</h3>
-      ${PUSH_KATEGORIEN.map(([k, t]) => `<label class="check schalterzeile"><input type="checkbox" data-pushkat="${k}" ${(S.ich.push_aus ?? []).includes(k) ? '' : 'checked'}> ${t}</label>`).join('')}
+      ${PUSH_KATEGORIEN.filter(([k]) => k !== 'aufgaben' || S.ich.amt || S.ich.admin || S.ich.rolle === 'vorstand').map(([k, t]) => `<label class="check schalterzeile"><input type="checkbox" data-pushkat="${k}" ${(S.ich.push_aus ?? []).includes(k) ? '' : 'checked'}> ${t}</label>`).join('')}
       <p class="klein grau">Gilt für alle deine Geräte. Immer kommen: deine Aufstellung, Einteilung zum Arbeitseinsatz, persönliche Erinnerungen${vorstand() ? ' und Hinweise für den Vorstand (Absagen, Registrierungen, Spielberichte)' : ''}.</p></div>`);
     document.querySelectorAll('[data-pushkat]').forEach(c => c.onchange = async () => {
       const aus = [...document.querySelectorAll('[data-pushkat]')].filter(x => !x.checked).map(x => x.dataset.pushkat);
@@ -5475,7 +5485,7 @@ async function aAenderungen() {
     if (g.tabelle === 'kasse_status') return [`${z.art === 'fehlwurf' ? 'Fehlwurf-Geld' : `Fahrgeld ${RUNDEN[z.art.replace('fahrgeld_', '')] ?? ''}`} ${z.saison}: ${z.name}`, [weg ? 'Haken entfernt' : 'Als erledigt abgehakt']];
     if (g.tabelle === 'fahrten') return [`Fahrer ${weg ? 'entfernt' : 'eingetragen'}: ${nm(z.profile_id)}`, [spielText(z.spiel_id)]];
     if (g.tabelle === 'profiles') return [`${weg ? 'Mitglied gelöscht' : da ? 'Mitglied angelegt' : 'Mitglied geändert'}: ${z.vorname} ${z.nachname}`, weg || da ? [] : diff(a, KF)];
-    if (g.tabelle === 'konto') return [`Passwort zurückgesetzt: ${nm(z.profile_id)}`, []];
+    if (g.tabelle === 'konto') return [`${g.aktion === 'abgelehnt' ? 'Registrierung abgelehnt, Anmeldekonto entfernt' : 'Passwort zurückgesetzt'}: ${nm(z.profile_id)}`, []];
     if (g.tabelle === 'sicherung') return [`Sicherung zurückgespielt: ${BEREICHE[z.bereich] ?? z.bereich}`, [`${z.neu} wiederhergestellt, ${z.geaendert} zurückgesetzt${z.uebersprungen ? `, ${z.uebersprungen} übersprungen` : ''}`]];
     return [{ push_aus: 'Push-Arten geändert', regeln: 'Beträge und Regeln geändert', orte: 'Treffpunkte und Links geändert', banner: a.neu?.wert?.text ? `Hinweisbanner: ${a.neu.wert.text}` : 'Hinweisbanner entfernt' }[z.schluessel] ?? `Einstellung ${z.schluessel}`, []];
   };
@@ -5583,7 +5593,7 @@ async function aBanner() {
     await ladeEinstellungen(); zeigeHinweis(); aBanner();
   };
   $('#bannerForm').onsubmit = async e => {
-    e.preventDefault(); const d = formDaten(e.target), bis = d.bis ? new Date(d.bis) : null;
+    e.preventDefault(); const d = formDaten(e.target), bis = d.bis ? berlinZeit(d.bis) : null;
     if (bis && bis < new Date()) return toast('Das Ablaufdatum liegt in der Vergangenheit', true);
     await speichere({ text: d.text.trim(), art: d.art, bis: bis?.toISOString() ?? null }, 'Banner ist aktiv');
     if (d.push) await sendePush(VEREIN, d.text.trim(), '?tab=news', null, 'news', 'news');

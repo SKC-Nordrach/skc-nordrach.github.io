@@ -66,8 +66,10 @@ Deno.serve(async (req) => {
   if (req.headers.get("x-cron-secret") && r.status !== 403 && !body.test && !body.spiel && body.typ) {
     try {
       const d = await r.clone().json(), jetzt = new Date().toISOString(), ok = r.status < 400 && !d.fehler;
-      await admin.from("automatik_lauf").upsert({ typ: String(body.typ), aufruf: jetzt, ok,
-        ...(ok ? (d.uebersprungen ? {} : { zuletzt: jetzt, ergebnis: JSON.stringify(d).slice(0, 400) }) : { fehler_am: jetzt, fehler_text: String(d.fehler ?? r.status).slice(0, 300) }) });
+      // Ein übersprungener Lauf (falsche Stunde bei Sommer- oder Winterzeit) merkt nur den Aufruf: „ok“ bleibt, sonst würde er einen Fehler des echten Laufs überdecken
+      if (ok && d.uebersprungen) await admin.from("automatik_lauf").update({ aufruf: jetzt }).eq("typ", String(body.typ));
+      else await admin.from("automatik_lauf").upsert({ typ: String(body.typ), aufruf: jetzt, ok,
+        ...(ok ? { zuletzt: jetzt, ergebnis: JSON.stringify(d).slice(0, 400) } : { fehler_am: jetzt, fehler_text: String(d.fehler ?? r.status).slice(0, 300) }) });
     } catch { /* Protokoll darf den Versand nie stören */ }
   }
   return r;
@@ -93,7 +95,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
 
   // Verschickt eine Nachricht an alle (an = null) oder an bestimmte Profile
   // kat: Kategorie, die Mitglieder unter Profil → Push abschalten können (profiles.push_aus)
-  const KATEGORIEN = ["training", "erinnerung", "rueckmeldung", "news", "ergebnisse", "termine", "geburtstag"];
+  const KATEGORIEN = ["training", "erinnerung", "rueckmeldung", "news", "ergebnisse", "termine", "geburtstag", "stau", "aufgaben"];
   async function sende(titel: string, text: string, url: string, an: string[] | null, kat: string | null = null, geantwortet = new Set<string>()) {
     // Der Admin bekommt jede Push, die an mehrere geht (auch als Passiver); Einzelnachrichten an eine Person nicht
     // geantwortet: wer schon zu- oder abgesagt hat, auch der Admin wird dann nicht ergänzt
@@ -242,7 +244,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           const text = `${x.titel} – ${heute ? "heute fällig" : "fällig in 2 Tagen"}.`;
           if (body.test) { ergebnis.push({ an: vorstandschaft.length, text }); continue; }
           if (!vorstandschaft.length) continue;
-          ergebnis.push(await sende(heute ? "📋 Aufgabe heute fällig" : "📋 Aufgabe bald fällig", text, "./?tab=profil&seite=aufgaben", vorstandschaft));
+          ergebnis.push(await sende(heute ? "📋 Aufgabe heute fällig" : "📋 Aufgabe bald fällig", text, "./?tab=profil&seite=aufgaben", vorstandschaft, "aufgaben"));
         }
         return antwort({ ergebnis });
       }
@@ -428,14 +430,14 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           const an = (s.aufstellung ?? []).map((a: { profile_id: string }) => a.profile_id);
           if (body.test || body.spiel || !melden || !an.length) { ergebnis.push({ spiel: s.id, stufe, min, mehr, melden, an: an.length, text }); continue; }
           await admin.from("meldungen").insert({ schluessel: `stau-${s.id}-push-${mehr}` });
-          ergebnis.push({ spiel: s.id, stufe, mehr, ...(await sende(`🚗 Stau: ${MANNSCHAFTEN[s.mannschaft]} bei ${s.gegner}`, text, "./?tab=spiele", an)) });
+          ergebnis.push({ spiel: s.id, stufe, mehr, ...(await sende(`🚗 Stau: ${MANNSCHAFTEN[s.mannschaft]} bei ${s.gegner}`, text, "./?tab=spiele", an, "stau")) });
         }
         return antwort({ ergebnis });
       }
       if (body.typ === "geburtstag") {
         // 8 Uhr deutscher Zeit: Geburtstage und runde Vereinsjubiläen (Cron 6 und 7 Uhr UTC)
         if (b.h !== 8 && !body.test && !manuell) return antwort({ uebersprungen: true, berlin: b });
-        const { data: personen, error } = await admin.from("profiles").select("id, vorname, nachname, eintritt, freigegeben");
+        const { data: personen, error } = await admin.from("profiles").select("id, vorname, nachname, eintritt, freigegeben, konto");
         if (error) throw error;
         // Geburtstage nur mit Einwilligung des Mitglieds (Tabelle geburtstage, sichtbar = true)
         const { data: geb, error: gebFehler } = await admin.from("geburtstage").select("profile_id, datum").eq("sichtbar", true);
@@ -459,7 +461,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
             }
           }
           const jahre = l.eintritt ? jahr - Number(l.eintritt.slice(0, 4)) : 0;
-          if (heute(l.eintritt) && JUBILAEEN.includes(jahre)) {
+          if (heute(l.eintritt) && JUBILAEEN.includes(jahre) && (l.freigegeben || !l.konto)) {   // gesperrte Konten nicht nennen
             if (body.test) ergebnis.push({ jubilaeum: nm, jahre });
             else ergebnis.push({ jubilaeum: nm, jahre, ...(await sende("🎉 Vereinsjubiläum", `${nm} ist heute seit ${jahre} Jahren im SKC Nordrach. Herzlichen Glückwunsch!`, "./?tab=news", alle, "geburtstag")) });
           }
@@ -507,6 +509,14 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
       }
       return antwort({ fehler: "Unbekannter Typ" }, 400);
     }
+
+    // Sperre gegen Wiederholung: dieselbe Meldung aus der App geht innerhalb der Frist nur einmal raus (Tabelle meldungen)
+    const schonGemeldet = async (schluessel: string, minuten: number) => {
+      const { data } = await admin.from("meldungen").select("am").eq("schluessel", schluessel).maybeSingle();
+      if (data && Date.now() - new Date(data.am).getTime() < minuten * 60000) return true;
+      await admin.from("meldungen").upsert({ schluessel, am: new Date().toISOString() });
+      return false;
+    };
 
     // Aufruf aus der App
     const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
@@ -570,6 +580,7 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
       }).join("; ");
       const vorstand = (leute ?? []).filter((l) => istAmt(l, AMT_S) && l.id !== u.user.id).map((l) => l.id);
       if (!vorstand.length) return antwort({ kein_alarm: "kein Vorstand" });
+      if (await schonGemeldet(`absage-${saison}-${spieltag}-${profile_id}-${alarmTag ?? "alle"}`, 15)) return antwort({ kein_alarm: "gerade gemeldet" });
       const wann = alarmTag ? `am ${new Date(alarmTag + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" })}` : `an Spieltag ${spieltag}`;
       const text = `${nm(profile_id)} kann ${wann} nicht (${wo})${grund ? `. Grund: ${grund}` : ""}. ` +
         (frei.length ? `Eingeplant und noch frei: ${frei.join(", ")}.` : "Niemand ist mehr frei.");
@@ -602,6 +613,8 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
       const an = [...new Set([...(leute ?? []).filter((l) => istAmt(l, AMT_S)).map((l) => l.id), ...(team ?? []).map((t) => t.profile_id)])]
         .filter((id) => id !== u.user.id);
       if (!an.length) return antwort({ kein_alarm: "niemand" });
+      const pruefsumme = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(a.notiz)))].slice(0, 6).map((x) => x.toString(16).padStart(2, "0")).join("");
+      if (await schonGemeldet(`notiz-${body.spiel}-${u.user.id}-${pruefsumme}`, 60)) return antwort({ kein_alarm: "gerade gemeldet" });
       const wann = sp?.anpfiff ? `${berlin(new Date(sp.anpfiff)).tag}.${berlin(new Date(sp.anpfiff)).monat}.` : "";
       return antwort(await sende(`📝 ${p.vorname ?? ""} ${p.nachname ?? ""}`.trim(),
         `${a.notiz} – ${sp ? `${MANNSCHAFTEN[sp.mannschaft]} gegen ${sp.gegner} ${wann}` : "Aufstellung"}${a.position === 7 ? " (Ersatz)" : ` (Pos. ${a.position})`}`.slice(0, 200), "./?tab=spiele", an));
