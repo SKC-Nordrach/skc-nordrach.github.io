@@ -93,7 +93,7 @@ class Uebertragung(threading.Thread):
     def __init__(self, hole, nachtrag=(), merke=lambda liste: None, durchgang=lambda ausser: None, gemeldet=lambda paket: None,
                  namen=lambda spiel, namen: None, training=lambda: None, trainingsnamen=lambda ident, namen: None,
                  lieder=lambda spiel, liste: None, bestwerte=lambda werte: None,
-                 gaeste=lambda spiel, werte: None, verband=None):
+                 gaeste=lambda spiel, werte: None, verband=None, haenger=None):
         """hole() liefert (code, spiel_id, meldung oder None, bild_frisch).
 
         nachtrag: Endstaende beendeter Spiele [zeit, spiel_id, meldung], die noch in die App muessen;
@@ -104,7 +104,8 @@ class Uebertragung(threading.Thread):
         lieder(spiel, [{"n", "p", "t"}]) bekommt die in der App gewaehlten Lieder fuer die Probewuerfe.
         bestwerte(werte) bekommt die Bestwerte aus Ligaspielen, so oft wie die Liste der Heimspiele geholt wird.
         gaeste(spiel, {"stand", "spieler"}) bekommt die Bestleistungen der Gaeste aus den Schnittlisten des Verbands.
-        verband: haelt Passnummern, Altersklassen und Spielplan, siehe verband.py."""
+        verband: haelt Passnummern, Altersklassen und Spielplan, siehe verband.py.
+        haenger: paket() und gemeldet(paket) der von Hand geloesten Kegel je Tag, siehe haenger.py."""
         super().__init__(daemon=True)
         self.hole, self.neu = hole, threading.Event()
         self.nachtrag, self.merke, self._sperre = list(nachtrag), merke, threading.Lock()
@@ -116,7 +117,7 @@ class Uebertragung(threading.Thread):
         self.training, self.trainingsnamen, self.bestwerte = training, trainingsnamen, bestwerte
         self.lieder, self._lieder_ab, self._lieder_fuer = lieder, 0.0, None
         self.gaeste, self._gaeste_ab, self._gaeste_fuer = gaeste, 0.0, None
-        self.verband = verband
+        self.verband, self.haenger, self._haenger_ab = verband, haenger, 0.0
         self._tr_gesendet, self._tr_wann, self._tr_ab = None, 0.0, 0.0
         self._einzeln = threading.Lock()
         self._abgelehnt = {}   # Durchgaenge, die die App nicht angenommen hat, mit der Zeit fuer den naechsten Versuch
@@ -219,6 +220,19 @@ class Uebertragung(threading.Thread):
             return
         self.gemeldet(paket)
 
+    def _melde_haenger(self, code):
+        """Klappt es nicht, stoert das nichts anderes, der Tag bleibt vorgemerkt."""
+        jetzt = time.time()
+        if not self.haenger or jetzt < self._haenger_ab or not (paket := self.haenger.paket()):
+            return
+        self._haenger_ab = jetzt + 1800   # kein Netz, oder die App kennt die Haenger noch nicht
+        try:
+            self._rpc("haenger_melden", {"code": code, "neu": paket})
+        except Exception:
+            return
+        self._haenger_ab = jetzt + 10
+        self.haenger.gemeldet(paket)
+
     def _hole_bestwerte(self, code):
         """Klappt es nicht, gelten die zuletzt geholten."""
         try:
@@ -307,6 +321,7 @@ class Uebertragung(threading.Thread):
             self._hole_verband(code)
         self._melde_durchgang(code)
         self._melde_training(code)
+        self._melde_haenger(code)
         if not spiel:
             self.text = "Verbunden. Bitte noch das Spiel auswählen, vorher wird nichts übertragen."
             return

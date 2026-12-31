@@ -29,6 +29,7 @@ import autostart  # noqa: E402
 import excelbericht  # noqa: E402
 from bahntafel import Bahntafel  # noqa: E402
 import fernseher  # noqa: E402
+from haenger import Haenger  # noqa: E402
 import lieder  # noqa: E402
 from momente import EIGENE, Momente, aus_spielen, schluessel  # noqa: E402
 from leser import Ansicht, Bahnleser, entzerre, finde_tafeln, gefallene  # noqa: E402
@@ -202,9 +203,10 @@ class Ticker(threading.Thread):
             self.wuerfe.beginne("training", "Training", [], self.training["id"])
         self._gesichert = json.dumps(self.spiel.d)
         self.verband = Verband(DATEN / "verband")
+        self.haenger = Haenger(lade("haenger.json", None), lambda d: sichere("haenger.json", d))
         self.app = Uebertragung(self._fuer_app, lade("nachtrag.json", []), lambda n: sichere("nachtrag.json", n),
                                 self._naechster_durchgang, self._durchgang_gemeldet, self._namen_aus_app,
-                                self._training_fuer_app, self._trainingsnamen, self._lieder_aus_app, self._bestwerte_da, self._gaeste_da, self.verband)
+                                self._training_fuer_app, self._trainingsnamen, self._lieder_aus_app, self._bestwerte_da, self._gaeste_da, self.verband, self.haenger)
         self.vergleich = Vergleich(self._fuer_vergleich)
         self.update = Update(self._update_gesperrt, self._beende_fuer_update, self._update_rest)
         self.autostart = autostart.setze(self.einst.get("autostart", True), STARTER)
@@ -285,6 +287,9 @@ class Ticker(threading.Thread):
         with self.sperre:
             self._sieh_kegel(bild)
             self._waehle_modus()
+            if self.mitschnitt.an or self.spiel.d["probe"]:   # sonst wird nicht gespielt, dann ist eine offene Tafel kein Haenger
+                for i, e in enumerate(entzerrt):
+                    self.haenger.sieh(i, zeit, e, self.leser[i].stand[0] if self.leser[i].stand else None)
             if self.training:
                 self._trainiere(ansichten, entzerrt, zeit)
                 self._zeige_tafeln(ansichten, entzerrt)
@@ -932,6 +937,7 @@ class Ticker(threading.Thread):
                 return grund
             self._sichern()
             self.wuerfe.sichere()
+            self.haenger.sichere()
             os._exit(NEUSTART)
 
     def _wechsle(self):
@@ -1201,7 +1207,7 @@ class Ticker(threading.Thread):
                             "spiele": self.app.spiele, "text": self.app.text, "gut": self.app.gut},
                     "tv": time.time() - self.tv_zeit < 5,
                     "ersatz": d.get("ersatz", []), "naechstes": self.naechstes, "spielnr": self.spielnr, "begonnen": any(e for t in TEAMS for z in d["erg"][t] for e in z),
-                    "update": self.update.stand(), "training": self._trainingsstand(), "autostart": self.autostart,
+                    "update": self.update.stand(), "training": self._trainingsstand(), "haenger": self.haenger.heute(), "autostart": self.autostart,
                     "vergleich": self.vergleich.stand(d, self.spiel.fertige()),
                     "wuerfe": d.get("wuerfe"), "lieder": self._lieder(), "tabelle": self._auswertung(vorab=True), "moment": self.momente.jetzt(time.time()),
                     "momente": {"an": self.einst.get("momente", True), "rekord_an": bool(self.einst.get("rekord_an")), "rekorde": self._rekorde,
@@ -1427,6 +1433,8 @@ class Ticker(threading.Thread):
                 sichere("einstellungen.json", self.einst)
             elif name == "momente":
                 self._setze_momente(p)
+            elif name == "haenger":
+                self.haenger.berichtige(int(p["bahn"]), bool(p["dazu"]))
             elif name == "autostart":
                 self.einst["autostart"] = bool(p["an"])
                 sichere("einstellungen.json", self.einst)
