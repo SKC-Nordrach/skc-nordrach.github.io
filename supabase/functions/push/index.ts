@@ -1,7 +1,7 @@
 // Supabase Edge Function "push": verschickt Web-Push-Nachrichten an die App.
 // Aufruf 1: aus der App durch den Vorstand  -> { titel, text, url, an?: [profile_id] }
 // Der Admin bekommt zusätzlich jede Push, die an mehrere Personen geht (auch als passives Mitglied), nicht aber Einzelnachrichten
-// und Termin-Erinnerungen nur, wenn seine eigene Antwort fehlt
+// und Termin-Erinnerungen nur, wenn seine eigene Antwort fehlt, die Montags-Erinnerung (rueckmeldung) nur ohne eigene Absage
 // Aufruf 2: per Cron                        -> { typ: "training" | "erinnerung" } mit Header x-cron-secret
 //   training:   Sonntag 12 Uhr, an alle außer Passiven
 //   erinnerung: täglich 18 Uhr, an die Aufgestellten der Spiele von morgen
@@ -94,12 +94,12 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
   // Verschickt eine Nachricht an alle (an = null) oder an bestimmte Profile
   // kat: Kategorie, die Mitglieder unter Profil → Push abschalten können (profiles.push_aus)
   const KATEGORIEN = ["training", "erinnerung", "rueckmeldung", "news", "ergebnisse", "termine", "geburtstag"];
-  async function sende(titel: string, text: string, url: string, an: string[] | null, kat: string | null = null, adminDazu = true) {
+  async function sende(titel: string, text: string, url: string, an: string[] | null, kat: string | null = null, geantwortet = new Set<string>()) {
     // Der Admin bekommt jede Push, die an mehrere geht (auch als Passiver); Einzelnachrichten an eine Person nicht
-    // adminDazu = false: nur die genannten Empfänger
-    if (adminDazu && an && an.length > 1) {
+    // geantwortet: wer schon zu- oder abgesagt hat, auch der Admin wird dann nicht ergänzt
+    if (an && an.length > 1) {
       const { data: adm } = await admin.from("profiles").select("id").eq("admin", true).eq("freigegeben", true);
-      an = [...new Set([...an, ...(adm ?? []).map((x: { id: string }) => x.id)])];
+      an = [...new Set([...an, ...(adm ?? []).map((x: { id: string }) => x.id).filter((id: string) => !geantwortet.has(id))])];
     }
     let q = admin.from("push_abos").select("endpoint, profile_id, p256dh, auth, profiles!inner(freigegeben, push_aus)").eq("profiles.freigegeben", true);
     if (an) q = q.in("profile_id", an);
@@ -219,12 +219,12 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           admin.from("verfuegbarkeit").select("profile_id, nur_tag").eq("saison", saison).eq("spieltag", spieltag).eq("status", "nein"),
         ]);
         // Absage nur für einen von mehreren Tagen: am anderen Tag ist man weiter eingeplant
-        const nein = new Set((abgesagt ?? []).filter((a: { nur_tag: string | null }) => !a.nur_tag || [...tage].every((t) => t === a.nur_tag)).map((a: { profile_id: string }) => a.profile_id));
+        const nein = new Set<string>((abgesagt ?? []).filter((a: { nur_tag: string | null }) => !a.nur_tag || [...tage].every((t) => t === a.nur_tag)).map((a: { profile_id: string }) => a.profile_id));
         const an = (leute ?? []).map((p) => p.id).filter((id) => !nein.has(id));
         if (body.test) return antwort({ saison, spieltag, eingeplant: an.length });
         if (!an.length) return antwort({ saison, spieltag, eingeplant: 0 });
         return antwort({ saison, spieltag, ...(await sende(`Spieltag ${spieltag}: Du bist eingeplant`,
-          "Du bist für das kommende Wochenende automatisch zugesagt. Kannst du nicht, tippe hier und sag in der App mit Grund ab.", "./?tab=spiele", an, "rueckmeldung")) });
+          "Du bist für das kommende Wochenende automatisch zugesagt. Kannst du nicht, tippe hier und sag in der App mit Grund ab.", "./?tab=spiele", an, "rueckmeldung", nein)) });
       }
       if (body.typ === "aufgaben") {
         // 8 Uhr deutscher Zeit (Cron 6 und 7 Uhr UTC): Erinnerung an offene Aufgaben, 2 Tage vorher und am Fälligkeitstag
@@ -338,13 +338,13 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           if (t.zusage_bis && t.zusage_bis < b.iso) continue;   // Antworten sind nicht mehr möglich
           const { data: leute, error } = await admin.from("profiles").select("id").eq("konto", true).eq("freigegeben", true);
           if (error) throw error;
-          const da = new Set((t.termin_antworten ?? []).map((a: { profile_id: string }) => a.profile_id));
+          const da = new Set<string>((t.termin_antworten ?? []).map((a: { profile_id: string }) => a.profile_id));
           const an = (leute ?? []).map((p: { id: string }) => p.id).filter((id: string) => !da.has(id));
           const d = berlin(new Date(t.beginn)), frist = t.zusage_bis ? ` bis ${t.zusage_bis.slice(8, 10)}.${t.zusage_bis.slice(5, 7)}.` : "";
           const text = `${tagText(d.iso)}, ${d.zeit} Uhr${t.ort ? `, ${t.ort}` : ""}. Deine Antwort fehlt noch. Bitte${frist} in der App zu- oder absagen.`;
           if (body.test) { ergebnis.push({ termin: t.id, an: an.length, text }); continue; }
           if (!(await reserviert("termine", t)) || !an.length) continue;
-          ergebnis.push({ termin: t.id, ...(await sende(`📅 Kommst du? ${t.titel}`, text, "./?tab=einsatz&sub=termine", an, "termine", false)) });
+          ergebnis.push({ termin: t.id, ...(await sende(`📅 Kommst du? ${t.titel}`, text, "./?tab=einsatz&sub=termine", an, "termine", da)) });
         }
         for (const e of (ei.data ?? []).filter(offen)) {
           const leute = (e.einsatz_personen ?? []).filter((p: { profile_id: string | null }) => p.profile_id);
