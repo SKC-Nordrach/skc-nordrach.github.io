@@ -1,21 +1,21 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=191';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=192';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage } from './logic.js?v=191';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=191';
-import { parseLigaTabelle } from './ligatabelle.js?v=191';
-import { parseLigaliste } from './ligaliste.js?v=191';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=191';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage } from './logic.js?v=192';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=192';
+import { parseLigaTabelle } from './ligatabelle.js?v=192';
+import { parseLigaliste } from './ligaliste.js?v=192';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=192';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=191';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=191';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=191';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=191';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=191';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=191';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=191';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=191';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=191';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=192';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=192';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=192';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=192';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=192';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=192';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=192';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=192';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=192';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1741,6 +1741,18 @@ const abraeumZeilen = a => werkl('Bild ganz abgeräumt', { wert: a && `${a.gerae
 // Solange von einem Mitglied keine Würfe da sind: dieselben Erklärungen ohne Zahlen, damit alle sie finden
 const wurfErklaerung = () => `<details class="karte werklalle"><summary>Gasse und Abräumen erklärt</summary><p class="klein">Deine eigenen Zahlen stehen hier, sobald die Kamera Würfe von dir aufgezeichnet hat.</p>
     <h3>Gasse</h3>${Object.keys(GASSEN).map(g => gasseZeile(g)).join('')}<h3>Abräumen</h3>${abraeumZeilen()}</details>`;
+// Ein Satz: Gesamt neben der Satznummer, darunter Volle und Abräumen mit eigener Summe, jede direkt über ihren Würfen.
+// Ein Strich als Summe heißt: Der 15. Wurf wurde nicht gesehen, Volle und Abräumen sind nicht zu trennen
+function wurfSatz(satz, nr, mitTempo) {
+  const w = werte([satz]), nachNr = new Map(satz.map(x => [x.n, x])), letzter = satz.at(-1).n;
+  const wurf = n => {
+    const x = nachNr.get(n), k = x?.k, feld = `<span class="${k === 9 ? 'neun' : k === 0 ? 'null' : x && raeumt(x) ? 'raus' : ''}">${k ?? '–'}</span>`;
+    return mitTempo ? `<div>${feld}<small>${x?.kmh ? Math.round(x.kmh) : '–'}</small></div>` : feld;
+  };
+  const teil = (titel, summe, von, bis) => letzter < von ? '' : `<div class="wteil"><span>${titel}</span><b>${summe ?? '–'}</b></div>
+    <div class="wreihe ${mitTempo ? 'mitkmh' : ''}">${Array.from({ length: Math.min(letzter, bis) - von + 1 }, (_, i) => wurf(von + i)).join('')}</div>`;
+  return `<div class="wkopf"><b>Satz ${nr}</b><b>Gesamt ${w.kegel}</b></div>${teil('Volle', w.volle, 1, 15)}${teil('Abräumen', w.abr, 16, 30)}`;
+}
 // Teil von „Ergebnisse“: oben Person und Durchgang wählen, dann gleich die einzelnen Würfe, darunter Gasse und Abräumen.
 // Zur Wahl stehen man selbst und wer freigegeben hat; der Admin sieht alle, um Erkennungsfehler zu prüfen (die Datenbank gibt anderen nichts heraus)
 async function wurfSeite() {
@@ -1768,7 +1780,7 @@ async function wurfSeite() {
   const a = werte(saetze), g = a.gasse, v = tempo(saetze);
   return `${wahl}
     ${d ? ab('Jeder Wurf', `${v ? `<div class="wtempo"><b>Geschwindigkeit in km/h</b><div class="wlive"><div><small>Durchschnitt</small><b>${komma(v.schnitt)}</b></div><div><small>Höchste</small><b>${Math.round(v.max)}</b></div><div><small>Niedrigste</small><b>${Math.round(v.min)}</b></div></div>
-      <p>Per Kamera gemessen. Ein Wurf kann um etwa ${TOLERANZ.wurf} km/h abweichen, der Durchschnitt um etwa ${TOLERANZ.schnitt}.${v.n < a.wurf ? ' Ein Strich heißt: nicht gemessen.' : ''}</p></div>` : ''}<div class="wsaetze">${saetze.map((s, i) => { const m = new Map(s.map(w => [w.n, w])); return `<div class="wkopf"><b>Satz ${i + 1}</b><b>${s.at(-1).s}</b></div><div class="wreihe ${v ? 'mitkmh' : ''}">${Array.from({ length: s.at(-1).n }, (_, n) => { const w = m.get(n + 1), k = w?.k; return `${v ? '<div>' : ''}<span class="${k === 9 ? 'neun' : k === 0 ? 'null' : w && raeumt(w) ? 'raus' : ''}">${k ?? '–'}</span>${v ? `<small>${w?.kmh ? Math.round(w.kmh) : '–'}</small></div>` : ''}`; }).join('')}</div>`; }).join('')}</div><p class="fussz">Dunkel ist eine Neun, rot umrandet ein Fehlwurf, grün unterstrichen ein geräumtes Bild.${v ? ' Darunter steht die Geschwindigkeit.' : ''} Obere Zeile Volle, untere Zeile Abräumen.</p>`) : ''}
+      <p>Per Kamera gemessen. Ein Wurf kann um etwa ${TOLERANZ.wurf} km/h abweichen, der Durchschnitt um etwa ${TOLERANZ.schnitt}.${v.n < a.wurf ? ' Ein Strich heißt: nicht gemessen.' : ''}</p></div>` : ''}<div class="wsaetze"><p><b>Volle:</b> Wurf 1 bis 15, immer auf alle neun Kegel.<br><b>Abräumen:</b> Wurf 16 bis 30, auf die Kegel, die noch stehen. Sind alle weg, kommen neue neun.</p>${saetze.map((s, i) => wurfSatz(s, i + 1, !!v)).join('')}</div><p class="fussz">Dunkel ist eine Neun, rot umrandet ein Fehlwurf, grün unterstrichen ein geräumtes Bild.${v ? ' Darunter steht die Geschwindigkeit.' : ''}${saetze.some(s => werte([s]).volle == null) ? ' Steht bei Volle und Abräumen ein Strich statt der Summe, wurde Wurf 15 nicht erkannt.' : ''}</p>`) : ''}
     <section class="ab zahlen"><div><b>${a.neuner}</b><small>Neuner</small></div><div><b>${d ? a.kegel : Math.round(a.kegel / l.length)}</b><small>${d ? 'Holz' : 'Holz im Schnitt'}</small></div><div><b>${d ? a.fehl : komma(a.fehl / l.length)}</b><small>${d ? 'Fehlwürfe' : 'Fehlwürfe im Schnitt'}</small></div></section>
     ${ab('Gasse', g ? `<div class="wbalken" aria-hidden="true">${Object.keys(GASSEN).map(k => g[k].n ? `<i class="g${k}" style="flex:${g[k].n}">${g[k].anteil >= 8 ? g[k].anteil : ''}</i>` : '').join('')}</div>${Object.keys(GASSEN).map(k => gasseZeile(k, g[k])).join('')}` : '<p class="leerz">In diesen Würfen war die Kugel nicht klar genug zu sehen.</p>')}
     ${ab('Abräumen', abraeumZeilen(a))}
