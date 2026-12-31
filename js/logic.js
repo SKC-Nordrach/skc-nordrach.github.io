@@ -1,5 +1,5 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=192';
+import { EINSTELLUNGEN } from './config.js?v=193';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
 export function saisonVon(datum) {
@@ -386,3 +386,12 @@ export function trainingstage(ergebnisse, durchgaenge, anmeldungen) {
   return [...tage].sort((a, b) => b[0].localeCompare(a[0])).map(([datum, l]) => ({ datum, bester: Math.max(...l.map(x => x.e.ges)),
     liste: l.sort((a, b) => { const [m, n] = [minute(a), minute(b)]; return (m === n ? 0 : m - n) || (a.zeit?.bahn ?? 9) - (b.zeit?.bahn ?? 9) || a.e.id - b.e.id; }) }));
 }
+
+// Von Hand gelöste Kegel ab einem Tag: je Bahn Anzahl und Würfe, dazu alle einzeln, das Neueste zuerst.
+// tage: [{ datum, wuerfe: [4 Zahlen], haenger: [{ b, z (Unixzeit), d (Sekunden), n (Wurf), hand, a: 't' Training oder 'w' Wettkampf, s: Spiel }] }]
+export function haengerStand(tage, ab) {
+  const l = tage.filter(t => t.datum >= ab), liste = l.flatMap(t => t.haenger).sort((a, b) => b.z - a.z).map(h => ({ ...h, am: h.z * 1000 }));
+  return { liste, bahnen: [1, 2, 3, 4].map(b => ({ b, anzahl: liste.filter(h => h.b === b).length, wuerfe: l.reduce((s, t) => s + (t.wuerfe[b - 1] ?? 0), 0) })) };
+}
+// Hänger eines Heimspiels in der Reihenfolge des Spiels. Hat der PC kein Spiel vermerkt, zählen sie, wenn es an dem Tag das einzige Heimspiel war
+export const haengerImSpiel = (tag, spielId, heimspiele) => tag.haenger.filter(h => h.a === 'w' && (h.s === spielId || h.s == null && heimspiele === 1)).sort((a, b) => a.z - b.z);

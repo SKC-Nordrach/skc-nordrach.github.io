@@ -38,6 +38,7 @@ details.karte{padding:0 20px}details.karte>summary{display:flex;align-items:cent
 .lauter{display:grid;background:#fff}.lauter>details+details{border-top:1px solid var(--linie)}
 .rechts section{padding-top:10px;padding-bottom:10px}.lage{font:400 34px/1.15 var(--titel);margin:2px 0 4px}
 .stat{list-style:none;margin:0;padding:0}.stat li{padding:5px 0;border-top:1px solid var(--linie);font-weight:600}.stat li:first-child{border:0}
+.hg{display:grid;grid-template-columns:1fr auto 44px 34px 44px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--linie)}.hg:first-child{border:0}.hg b{font-weight:600}.hg small{color:var(--grau);font-size:15px}.hg strong{font:400 26px/1 var(--titel);text-align:center}.hg button{padding:0;font-size:20px}
 .tafeln{width:100%;display:block;background:#111}
 .bahnen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:10px}.b b{font:400 30px/1.15 var(--titel)}.b small{display:block;min-height:22px;font-size:15px;color:var(--grau)}.b select{width:100%;margin-top:6px;font-size:15px}
 .ewk{display:flex;justify-content:space-between;align-items:center;gap:12px}.ewk h2{margin:0}.ewz{display:grid;grid-template-columns:170px minmax(0,1fr);gap:10px;align-items:center;margin-top:6px}.ewz>b{overflow-wrap:anywhere;line-height:1.2}.ewz .satz{margin:0}.ewz .satz b:first-child{font-size:15px;font-weight:600;color:var(--grau)}
@@ -129,6 +130,7 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
     <div class="reihe"><button type="button" id="nxjetzt">Nächstes Spiel am TV zeigen</button></div></div>
    <p id="neut" class="leise">Noch nicht vorbereitet</p>
    <div class="reihe" id="neur" style="margin-top:10px"><button type="button" id="nxauf">Vorbereiten</button><button type="button" id="nxweg">Verwerfen</button><button type="button" id="neues">Alles leeren</button></div></section>
+  <section data-hg><h2>Hänger heute</h2><div></div><p class="leise">Zählt von selbst, wenn während des Spielens jemand die Tür der Anzeigetafel öffnet. Mit − und + berichtigen.</p></section>
  </div>
 </div>
 <div id="training" class="tr" hidden>
@@ -140,7 +142,8 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
   <div class="k3" id="tk3"></div>
  </div>
  <div class="stapel"><section id="wv"></section>
-  <section id="tpers"><label class="reihe" style="align-items:center"><input type="checkbox" id="tvideo"><span>Videos von <b id="tvn"></b> speichern</span></label><p class="leise">Nur mit Einverständnis, bei Jugendlichen auch der Eltern. Videos bleiben auf diesem PC und werden nach 14 Tagen gelöscht.</p><button type="button" id="tweg">Durchgang löschen</button></section></div>
+  <section id="tpers"><label class="reihe" style="align-items:center"><input type="checkbox" id="tvideo"><span>Videos von <b id="tvn"></b> speichern</span></label><p class="leise">Nur mit Einverständnis, bei Jugendlichen auch der Eltern. Videos bleiben auf diesem PC und werden nach 14 Tagen gelöscht.</p><button type="button" id="tweg">Durchgang löschen</button></section>
+  <section data-hg><h2>Hänger heute</h2><div></div><p class="leise">Zählt von selbst, wenn während des Spielens jemand die Tür der Anzeigetafel öffnet. Mit − und + berichtigen.</p></section></div>
 </div>
 <div id="einrichten" class="halb" hidden>
  <section><h2>Kamera</h2>
@@ -473,6 +476,10 @@ function updates(){
   text('uei','Installiert: '+f(U.hier));text('uen',n?'Verfügbar: '+f(n):'');text('ueh',!warten&&(n||U.zurueck)&&U.gesperrt||'');text('uet',U.text);
   $('uej').hidden=!n;$('uej').disabled=!!U.gesperrt&&!warten;$('uez').disabled=!!U.gesperrt;$('uez').hidden=!U.zurueck;$('uez').title=U.zurueck?f(U.zurueck):'';
 }
+// Von Hand geloeste Kegel, in beiden Reitern dieselbe Liste
+alle('[data-hg]>div').forEach(d=>{d.innerHTML=[1,2,3,4].map(b=>`<div class="hg"><b>Bahn ${b}</b><small></small><button type="button" data-hd="0" aria-label="Bahn ${b}: einen Hänger weniger">−</button><strong></strong><button type="button" data-hd="1" aria-label="Bahn ${b}: einen Hänger mehr">+</button></div>`).join('');
+  d.onclick=e=>{const k=e.target.closest('[data-hd]');if(k)tu('haenger',{bahn:[...d.children].indexOf(k.parentElement),dazu:k.dataset.hd=='1'})}});
+function haenger(){alle('.hg').forEach((z,i)=>{const h=S.haenger[i%4];text(z.querySelector('small'),h.zuletzt?h.zuletzt+' Uhr':'');text(z.querySelector('strong'),h.n);z.querySelector('button').disabled=!h.n})}
 async function hole(){
   try{S=await(await fetch('/api/stand')).json()}catch(e){if(wirdNeu&&Date.now()-wirdNeu<180000)return;if($('ud').open)$('ud').close();$('wkam').hidden=false;text($('wkam').firstChild,'Das Programm läuft nicht mehr. Bitte neu starten.');return}
   updates();
@@ -480,6 +487,7 @@ async function hole(){
   const K=S.kamera,gut=K.bild&&K.tafeln,ein=!$('einrichten').hidden,km=K.meldung+(K.bild?(K.tafeln?' Alle vier Tafeln gefunden.':' Die vier Tafeln sind im Bild nicht zu erkennen.'):'');
   text('meld',km);$('meld').className=gut?'gut':'schlecht';
   $('wkam').hidden=gut||ein||!K.adresse;text($('wkam').firstChild,km);
+  haenger();
   stat('s-kam',gut?'gut':K.adresse?'schlecht':'leise',gut?'Kamera und Tafeln':K.adresse?'Kamera prüfen':'Kamera noch nicht eingerichtet');
   alle('.tafeln').forEach(i=>{i.hidden=!gut;if(gut&&i.parentNode.offsetParent&&(ein||$('hb').open))i.src='/tafeln.jpg?'+Date.now()});
   text('werte',gut?'Gelesen: '+S.bahnen.map((b,i)=>`Bahn ${i+1}: `+(b.kegel==null?'–':`${b.kegel} Kegel, ${b.wurf} Wurf`)).join(' · '):'');
