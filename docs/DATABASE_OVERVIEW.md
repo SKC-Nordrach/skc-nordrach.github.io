@@ -58,6 +58,7 @@ Alle 47 Tabellen haben RLS aktiviert [L]. Spalte „Lesen/Schreiben“ beschreib
 | `wurf_geloescht` | neu | PK `quelle` | niemand / nur über `wurf_loeschen()` und `wurf_melden()` | Kennung, Wurfzahl und Tag vom Admin gelöschter Durchgänge, damit der Streaming-PC sie nicht wieder anlegt, nach 14 Tagen gelöscht |
 | `wurf_details` | neu | PK `durchgang_id` | zugeordnete Person, Admin, nach Freigabe M / nur über `wurf_melden()` | einzelne Würfe mit Kegeln, Gasse und Geschwindigkeit, nach einem Jahr gelöscht, nicht in den Sicherungen |
 | `wurf_freigaben` | neu | PK `profile_id` | M / nur die Person selbst | wer seine einzelnen Würfe für alle freigegeben hat |
+| `bahn_haenger` | neu | PK `datum` | M / nur über `haenger_melden()` | von Hand gelöste Kegel je Bahn und Tag mit Zahl der Würfe, ohne Namen, gemeldet vom Streaming-PC |
 | `tipps` | 41 | PK (`spiel_id`,`profile_id`) | eigene immer, fremde ab Anpfiff / selbst bis Anpfiff | Tippspiel |
 
 ### Ergebnisse und Statistik
