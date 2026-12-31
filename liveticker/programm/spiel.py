@@ -219,9 +219,16 @@ class Spiel:
 
     # --- Ablauf ohne Knopfdruck ---
     def letzter_durchgang(self):
-        """2, oder 1 bei 4er-Mannschaften (Aufstellung eingetragen, Zeilen 5 und 6 leer)."""
-        n = [self.von_hand(t, i) for t in TEAMS for i in range(6)]
-        return 1 if any(n) and not any(n[4:6] + n[10:12]) else 2
+        """2, oder 1 bei 4er-Mannschaften.
+
+        Steht in Zeile 5 oder 6 ein Name, sind es sechs. Sonst gilt die Groesse aus dem gewaehlten Spiel ("groesse": 4 oder 6,
+        Mannschaft 3 spielt zu viert). Ist die nicht bekannt: Aufstellung am PC eingetragen und Zeilen 5 und 6 leer."""
+        d = self.d
+        if any(d["spieler"][t][i].strip() for t in TEAMS for i in (4, 5)):
+            return 2
+        if d.get("groesse") in (4, 6):
+            return 1 if d["groesse"] == 4 else 2
+        return 1 if any(self.von_hand(t, i) for t in TEAMS for i in range(6)) else 2
 
     def durchgang_gespielt(self):
         """Mindestens zwei Bahnen waren im vierten Satz."""

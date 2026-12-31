@@ -22,7 +22,7 @@ NACHFRAGEN = 1800  # so lange nach dem Ende noch nach Namen aus der App fragen, 
 LEBENSZEICHEN = 60  # auch ohne Aenderung, damit die App weiss, dass der Stand noch aktuell ist
 
 
-def meldung(auswertung, durchgang, laeuft, ende=False):
+def meldung(auswertung, durchgang, laeuft, ende=False, groesse=None):
     """Zwischenstand fuer die App oder None, solange noch nichts gespielt ist.
 
     ende: Das Spiel ist zu Ende, auch wenn ein Satz nicht zu lesen war."""
@@ -47,9 +47,13 @@ def meldung(auswertung, durchgang, laeuft, ende=False):
         return None
     # 4er-Mannschaften: Zeilen ohne Namen und ohne Ergebnis gehoeren nicht zum Spiel
     benannt = [i for i, p in enumerate(paare) if p["h"]["n"] or p["g"]["n"]]
-    if benannt:
+    if groesse == 6:   # sechs Spieler, auch wenn erst vier Namen dastehen: sonst gaelte das Spiel nach zwei Durchgaengen als beendet
+        pass
+    elif benannt:
         letzte = max(benannt + [i for i, p in enumerate(paare) if p["z"] != "offen"])
         paare = paare[:letzte + 1]
+    elif groesse == 4:   # ohne Namen am PC: die Groesse kommt aus dem gewaehlten Spiel
+        paare = paare[:max([4] + [i + 1 for i, p in enumerate(paare) if p["z"] != "offen"])]
     voll = [z["fertig"] == 4 for z in heim["zeilen"][:len(paare)]]
     punkte = None if heim["punkte"] is None else [heim["punkte"], gast["punkte"]]
     return {"v": 1, "holz": [heim["k"], gast["k"]], "punkte": punkte, "ende": not laeuft and (ende or all(voll)), "paare": paare}
@@ -110,6 +114,7 @@ class Uebertragung(threading.Thread):
         self.hole, self.neu = hole, threading.Event()
         self.nachtrag, self.merke, self._sperre = list(nachtrag), merke, threading.Lock()
         self.spiele, self.text, self.gut = [], "", False
+        self.geholt = False   # True: self.spiele ist die Liste aus der App, auch wenn sie leer ist
         self.frisch = False   # True: die Liste der Heimspiele beim naechsten Schritt neu holen
         self._zugang = self._liste_fuer = self._leitung = None
         self.durchgang, self.gemeldet, self._durchgang_ab = durchgang, gemeldet, 0.0
@@ -306,6 +311,7 @@ class Uebertragung(threading.Thread):
         jetzt = time.time()
         if not code:
             self.spiele, self.text, self.gut, self._liste_fuer = [], "Nicht verbunden.", False, None
+            self.geholt = False
             return
         if self.nachtrag:
             self._nachreichen(code)
@@ -314,7 +320,9 @@ class Uebertragung(threading.Thread):
         if code != self._liste_fuer or self.frisch or jetzt - self._liste_wann > (1800 if nah else 21600):
             self.frisch = False
             self._liste_wann = jetzt - (1770 if nah else 21570)   # nach einem Fehler in 30 Sekunden noch einmal
-            self.spiele = self._rpc("liveticker_spiele", {"code": code})
+            liste = self._rpc("liveticker_spiele", {"code": code})
+            self.spiele = [s for s in liste if isinstance(s, dict) and s.get("anpfiff")] if isinstance(liste, list) else []
+            self.geholt = True
             self._liste_fuer, self._liste_wann = code, jetzt
             self.text, self.gut = "Verbunden.", True
             self._hole_bestwerte(code)

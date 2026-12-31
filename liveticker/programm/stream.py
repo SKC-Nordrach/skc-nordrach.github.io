@@ -223,11 +223,19 @@ class Stream(threading.Thread):
                 da = o.sendet() and o.stellung()[0] == NAME
                 if da:
                     o.stumm()
+            war_weg, self._stumm = getattr(self, "_stumm", 0) > 0, 0
         except (obs.ObsFehler, OSError):
-            da = False
-        if not da or not v["von"]:   # OBS zu, abgestuerzt oder von Hand beendet
+            # Antwortet OBS einmal nicht, ist der Stream deshalb nicht zu Ende: erst nach drei Versuchen (anderthalb Minuten)
+            self._stumm = getattr(self, "_stumm", 0) + 1
+            if self._stumm < 3 and v["von"]:
+                self.text, self.gut = "OBS antwortet gerade nicht, neuer Versuch läuft.", False
+                return
+            self._stumm = 0
+            self._beende("OBS antwortet nicht mehr, der Stream ist beendet.")   # zu oder abgestuerzt: heute darf er wieder starten
+            return
+        if not da or not v["von"]:   # OBS hat geantwortet: dort hat jemand den Stream von Hand beendet
             self._beende("Der Stream wurde in OBS beendet.")
-            if v["von"] and self._obs_da():
+            if v["von"] and not war_weg:   # war OBS gerade weg, ist es neu gestartet worden: dann darf der Stream wieder beginnen
                 self.d["aus_am"] = self._heute()
                 self.sichere()
             return
