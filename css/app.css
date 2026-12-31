@@ -168,7 +168,6 @@ form > .btn, form > .knopfzeile { margin-top: 16px; } form > p, .btn + p.klein {
 .eintrag { position: relative; margin: 0 var(--rand); padding: 12px 0 16px; border-top: 1px solid var(--linie); } .abkopf + .eintrag { padding-top: 0; border-top: 0; }
 .eintrag h3, .feed h3 { padding-right: 40px; } .eintrag .meta { margin-top: 4px; } .eintrag .text, .feed .text { margin-top: 4px; line-height: 1.45; overflow-wrap: break-word; }
 .eintrag.best { margin: 0; padding-left: var(--rand); padding-right: var(--rand); box-shadow: inset 5px 0 0 var(--akzent); }
-.text.kurz { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .reaktionen { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .reak { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 13px; border: 0; border-radius: 20px; background: var(--bg); font-size: 16px; } .reak i { font-size: 15px; font-style: normal; font-weight: 700; color: var(--grau); } .reak i:empty { display: none; }
 .reakwer { margin-top: 6px; font-size: 15px; line-height: 1.4; color: var(--grau); overflow-wrap: break-word; hyphens: none; } .reakwer + .reakwer { margin-top: 2px; } .reakwer .link { margin: -10px 0; padding: 10px 0; font-size: 15px; }

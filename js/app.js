@@ -839,8 +839,6 @@ async function heuteUnterwegs(id) {
   const [v, m] = await Promise.all([sb.from('verkehr').select('*').in('spiel_id', heute), sb.from('mitfahrer').select('spiel_id, fahrer_id').eq('profile_id', id).in('spiel_id', heute)]);
   return { verkehr: v.data ?? [], mit: m.data ?? [] };
 }
-// Lange Nachrichten zeigen drei Zeilen, bis man „Weiterlesen“ antippt (bleibt bis zum Schließen der App offen)
-const langeNews = n => (n.text.length > 130 || n.text.split('\n').length > 3) && !S.newsAuf?.has(n.id);
 let newsLauf = 0;
 async function news({ leise = false } = {}) {
   const tab = S.tab, lauf = ++newsLauf, laden = S.vorab ?? ladeStart(S.ich.id);
@@ -856,18 +854,13 @@ async function news({ leise = false } = {}) {
   const mehr = inhalt => vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue">${inhalt}</div></details>` : '';
   const artikel = n => { const best = bestNeu.includes(n); return `<article class="eintrag ${best ? 'best' : ''}">
       ${mehr(`<button class="link" data-nedit="${n.id}">Nachricht bearbeiten</button><button class="link rot" data-del="${n.id}">Nachricht löschen</button>`)}
-      <h3>${esc(n.titel)}</h3><p class="text ${langeNews(n) ? 'kurz' : ''}">${esc(best ? n.text.replace(/\n\nHerzlichen Glückwunsch!$/, '') : n.text).replace(/\n/g, '<br>')}</p>${langeNews(n) ? `<button class="link weiter" data-weiter="${n.id}">Weiterlesen</button>` : ''}
+      <h3>${esc(n.titel)}</h3><p class="text">${esc(best ? n.text.replace(/\n\nHerzlichen Glückwunsch!$/, '') : n.text).replace(/\n/g, '<br>')}</p>
       <div class="meta">${best ? '' : `${nameP(n.erstellt_von)}, `}${vorTagen(n.created_at)}</div>${reaktionHtml(n.id, reak)}</article>`; };
   inhalt(`${start.html}
     ${ab('Neues aus dem Verein', `${umfragenHtml(umfragen, stimmen)}${neues.map(artikel).join('') || '<p class="leer">Noch keine Neuigkeiten.</p>'}`, { klasse: 'neues' })}`);
   start.binde();
   bindePushHinweis();
   bindeUmfragen(umfragen, stimmen);
-  document.querySelectorAll('[data-weiter]').forEach(b => {
-    const text = b.previousElementSibling, ganz = () => { text.classList.remove('kurz'); b.remove(); };
-    if (text.scrollHeight <= text.clientHeight + 1) ganz();   // auf breiten Handys passt der Text auch so ganz hin
-    b.onclick = () => { (S.newsAuf ??= new Set()).add(+b.dataset.weiter); ganz(); };
-  });
   document.querySelectorAll('[data-reakbox]').forEach(b => bindeReaktionen(b, reak));
   document.querySelectorAll('[data-nedit]').forEach(b => b.onclick = () => geheZu('vorstand', { vorstand: 'nachricht', newsEdit: liste.find(n => n.id === +b.dataset.nedit) }));
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
