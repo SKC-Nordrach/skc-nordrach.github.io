@@ -1,5 +1,5 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=191';
+import { EINSTELLUNGEN } from './config.js?v=193';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
 export function saisonVon(datum) {
@@ -386,3 +386,16 @@ export function trainingstage(ergebnisse, durchgaenge, anmeldungen) {
   return [...tage].sort((a, b) => b[0].localeCompare(a[0])).map(([datum, l]) => ({ datum, bester: Math.max(...l.map(x => x.e.ges)),
     liste: l.sort((a, b) => { const [m, n] = [minute(a), minute(b)]; return (m === n ? 0 : m - n) || (a.zeit?.bahn ?? 9) - (b.zeit?.bahn ?? 9) || a.e.id - b.e.id; }) }));
 }
+
+// ----- Training im Video -----
+const VIDEO = /^[A-Za-z0-9_-]{11}$/;
+// So viele Sekunden früher anfangen: Die Wurfzahl springt erst um, wenn die Kegel gefallen sind
+const VIDEO_DAVOR = 20;
+// Adresse bei YouTube; mit sek (Uhrzeit in Sekunden) im passenden Video an der Stelle, null, wenn es da kein Video gab
+export function videoLink(videos, sek = null) {
+  const s = v => new Date(v) / 1000, v = sek == null ? videos[0] : videos.filter(v => s(v.beginn) <= sek && (!v.ende || sek < s(v.ende))).sort((a, b) => s(b.beginn) - s(a.beginn))[0];
+  if (!v || !VIDEO.test(v.id)) return null;
+  return `https://www.youtube.com/watch?v=${v.id}${sek == null ? '' : `&t=${Math.max(0, Math.floor(sek - s(v.beginn) - VIDEO_DAVOR))}s`}`;
+}
+// Das laufende Video von heute; elf Stunden sind die Grenze des Streaming-PCs
+export const videoLive = (videos, heute, jetzt = Date.now()) => videos.findLast(v => !v.ende && v.datum === heute && jetzt - new Date(v.beginn) < 11 * 3600e3) ?? null;

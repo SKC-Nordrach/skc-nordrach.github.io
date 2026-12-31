@@ -1,21 +1,21 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=191';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=193';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage } from './logic.js?v=191';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=191';
-import { parseLigaTabelle } from './ligatabelle.js?v=191';
-import { parseLigaliste } from './ligaliste.js?v=191';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=191';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, videoLink, videoLive } from './logic.js?v=193';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=193';
+import { parseLigaTabelle } from './ligatabelle.js?v=193';
+import { parseLigaliste } from './ligaliste.js?v=193';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=193';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=191';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=191';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=191';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=191';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=191';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=191';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=191';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=191';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=191';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=193';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=193';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=193';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=193';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=193';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=193';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=193';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=193';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=193';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -1322,13 +1322,13 @@ async function training() {
     return;
   }
   if (sub === 'liste') { zeigeFuer('training')(await trainingsListeHtml()); bindeTrainingErgebnisse(); return; }
-  if (sub === 'live') { const zuordnen = await wurfKarte(); zeigeFuer('training')(werSpieltKarte(['training']) + zuordnen); bindeWuerfe(); return; }
+  if (sub === 'live') { const [zuordnen, videos] = await Promise.all([wurfKarte(), videoListe()]); zeigeFuer('training')(videos + werSpieltKarte(['training']) + zuordnen); bindeWuerfe(); return; }
   const regel = trainingstag(), von = isoPlus(regel, -1), bis = isoPlus(regel, 4), y1 = +saisonVon().slice(0, 4);   // verlegt wird auf Mo–Sa
-  const [planAlle, woche, ergMein, bahnHtml, fleissHtml, wurfListe] = await Promise.all([
+  const [planAlle, woche, ergMein, bahnHtml, fleissHtml, wurfListe, zustimmung] = await Promise.all([
     pruef(sb.from('training_tage').select('*').gte('regeltag', regel).order('regeltag')),
     pruef(sb.from('training').select('*').gte('datum', von).lte('datum', bis).order('created_at')),
     pruef(sb.from('training_ergebnisse').select('id, datum, ges').eq('profile_id', S.ich.id).gte('datum', `${y1}-07-01`).order('id')),
-    bahnmeldungenHtml(), fleissKarte(), wurfOffene(),
+    bahnmeldungenHtml(), fleissKarte(), wurfOffene(), zustimmungKarte(),
   ]);
   const ohneNamen = wurfListe.filter(d => !d.profile_id).length;
   // Ist der Trainingstag vorbei, steht schon das nächste Training da; eintragen geht erst ab Sonntag 12 Uhr
@@ -1362,6 +1362,7 @@ async function training() {
       ${tr.ausfall ? `<p class="hinw">Das Training am ${fTag(tr.regel)} fällt aus. Die nächste Umfrage startet am ${startAm(isoPlus(tr.regel, 5))}, 12 Uhr.</p>${hinweise}`
         : warten ? `${hinweise}<p class="hinw stark">Eintragen kannst du dich ab ${startAm(isoPlus(tr.regel, -2))}, 12 Uhr.</p><p class="hinw">Zeiten: ${UHRZEITEN.join(', ').replace(/, (\d+)$/, ' und $1')} Uhr, je ${MAX_PRO_UHRZEIT} Plätze.</p>`
         : `${hinweise}<p class="hinw">${offen ? `Eintragen geht bis ${wt}, ${Math.max(...UHRZEITEN)} Uhr.` : 'Die Umfrage ist geschlossen. Die nächste startet am Sonntag um 12 Uhr.'}</p>${uhren.map(uhr).join('')}`}</section>
+    ${zustimmung}
     ${fleissHtml}
     ${ab('Nach dem Training', `${ergebnisKarte && !ohneNamen ? '' : rz('Ergebnis eintragen', { sym: 'stift', unter: schnittTr ? `Dein Schnitt im Training liegt bei ${schnittTr}` : 'Gesamt je Durchgang, der Rest ist freiwillig', ziel: zu('training', { training: 'schnitt', wurf: null, wer: null, trForm: true }) })}
       <details class="klappz bahnmeld"><summary>${symbol('werkzeug', 'l')}Problem an der Bahn melden</summary>
@@ -1371,7 +1372,7 @@ async function training() {
     ${bahnHtml}
     ${vorstand() ? ab('Für den Vorstand', `${offen && andereDa.length ? `<details class="klappz"><summary>${symbol('leute', 'l')}Andere austragen</summary>${andereDa.sort((x, y) => x.uhrzeit - y.uhrzeit).map(e => `<div class="verfzeile"><span><b>${nameP(e.profile_id)}</b><small>${e.uhrzeit} Uhr</small></span><button type="button" class="btn klein zweit" data-raus="${e.id}">Austragen</button></div>`).join('')}</details>` : ''}
       ${trainingsplanHtml(tr, plan)}`) : ''}`);
-  bindeTrainingsplan(); bindeWuerfe();
+  bindeTrainingsplan(); bindeWuerfe(); bindeZustimmung();
   bindeTrainingErgebnisse(durchgangKurz);
   $('#bahnForm')?.addEventListener('submit', async e => {
     e.preventDefault(); const k = e.target.querySelector('button'); k.disabled = true;
@@ -1765,14 +1766,50 @@ async function wurfSeite() {
       <p class="fussz">${offen.has(wer) ? 'Alle Mitglieder können hier deine einzelnen Würfe ansehen.' : 'Deine einzelnen Würfe sehen nur du und der Admin, falls etwas falsch erkannt wurde.'}</p>`) : ''}
     ${d?.profile_id && (ich || S.ich.admin) ? `<p class="ab leerz"><button type="button" class="link" data-wweg="${d.id}">${ich ? 'Das war nicht ich' : 'Zuordnung zurücknehmen'}</button></p>` : ''}`;
   if (!saetze.length) return `${wahl}<p class="ab leerz">Zu diesem Durchgang gibt es keine einzelnen Würfe mehr.</p>${unten}`;
-  const a = werte(saetze), g = a.gasse, v = tempo(saetze);
-  return `${wahl}
+  const a = werte(saetze), g = a.gasse, v = tempo(saetze), video = await videoKarte(d, saetze);
+  return `${wahl}${video}
     ${d ? ab('Jeder Wurf', `${v ? `<div class="wtempo"><b>Geschwindigkeit in km/h</b><div class="wlive"><div><small>Durchschnitt</small><b>${komma(v.schnitt)}</b></div><div><small>Höchste</small><b>${Math.round(v.max)}</b></div><div><small>Niedrigste</small><b>${Math.round(v.min)}</b></div></div>
       <p>Per Kamera gemessen. Ein Wurf kann um etwa ${TOLERANZ.wurf} km/h abweichen, der Durchschnitt um etwa ${TOLERANZ.schnitt}.${v.n < a.wurf ? ' Ein Strich heißt: nicht gemessen.' : ''}</p></div>` : ''}<div class="wsaetze">${saetze.map((s, i) => { const m = new Map(s.map(w => [w.n, w])); return `<div class="wkopf"><b>Satz ${i + 1}</b><b>${s.at(-1).s}</b></div><div class="wreihe ${v ? 'mitkmh' : ''}">${Array.from({ length: s.at(-1).n }, (_, n) => { const w = m.get(n + 1), k = w?.k; return `${v ? '<div>' : ''}<span class="${k === 9 ? 'neun' : k === 0 ? 'null' : w && raeumt(w) ? 'raus' : ''}">${k ?? '–'}</span>${v ? `<small>${w?.kmh ? Math.round(w.kmh) : '–'}</small></div>` : ''}`; }).join('')}</div>`; }).join('')}</div><p class="fussz">Dunkel ist eine Neun, rot umrandet ein Fehlwurf, grün unterstrichen ein geräumtes Bild.${v ? ' Darunter steht die Geschwindigkeit.' : ''} Obere Zeile Volle, untere Zeile Abräumen.</p>`) : ''}
     <section class="ab zahlen"><div><b>${a.neuner}</b><small>Neuner</small></div><div><b>${d ? a.kegel : Math.round(a.kegel / l.length)}</b><small>${d ? 'Holz' : 'Holz im Schnitt'}</small></div><div><b>${d ? a.fehl : komma(a.fehl / l.length)}</b><small>${d ? 'Fehlwürfe' : 'Fehlwürfe im Schnitt'}</small></div></section>
     ${ab('Gasse', g ? `<div class="wbalken" aria-hidden="true">${Object.keys(GASSEN).map(k => g[k].n ? `<i class="g${k}" style="flex:${g[k].n}">${g[k].anteil >= 8 ? g[k].anteil : ''}</i>` : '').join('')}</div>${Object.keys(GASSEN).map(k => gasseZeile(k, g[k])).join('')}` : '<p class="leerz">In diesen Würfen war die Kugel nicht klar genug zu sehen.</p>')}
     ${ab('Abräumen', abraeumZeilen(a))}
     ${unten}`;
+}
+// ----- Training im Video: nicht gelistete YouTube-Videos der letzten 14 Tage (Tabelle training_videos), gemeldet vom Streaming-PC -----
+// Die Datenbank zeigt nur Tage, an denen alle zugestimmt haben. Ohne Tabelle oder ohne Netz fehlt nur dieser Teil
+const ladeVideos = async () => (await sb.from('training_videos').select('*').order('beginn')).data ?? [];
+const neuesFenster = 'target="_blank" rel="noopener"';
+// Zu einem Durchgang: ab dem ersten Wurf oder ab einem der vier Sätze
+async function videoKarte(d, saetze) {
+  if (d?.art !== 'training' || !d.beginn) return '';
+  const videos = (await ladeVideos()).filter(v => v.datum === d.datum), anfang = videoLink(videos, new Date(d.beginn) / 1000);
+  const je = saetze.map(s => s[0]?.z && videoLink(videos, s[0].z));
+  if (!anfang && !je.some(Boolean)) return '';
+  return ab('Video vom Durchgang', `${anfang ? rz('Ab dem ersten Wurf ansehen', { sym: 'film', unter: `${fZeit(d.beginn)} Uhr${d.bahn ? `, Start auf Bahn ${d.bahn}` : ''}, bei YouTube`, href: anfang, ziel: neuesFenster }) : ''}${
+    je.some(Boolean) ? `<div class="vsatz">${je.map((l, i) => l ? `<a class="btn zweit" href="${l}" ${neuesFenster}>Satz ${i + 1}</a>` : '').join('')}</div>` : ''}`);
+}
+// Unter „Live“: der laufende Stream und die letzten Videos
+async function videoListe() {
+  const videos = await ladeVideos(), live = videoLive(videos, heuteIso()), rest = videos.filter(v => v !== live).reverse();
+  return `${live ? ab('Livestream', rz('Training live ansehen', { sym: 'film', unter: `Seit ${fZeit(live.beginn)} Uhr, ohne Ton`, href: videoLink([live]), ziel: neuesFenster })) : ''}${
+    rest.length ? ab('Videos vom Training', rest.map(v => rz(`${wochentag(isoTag(v.datum))}, ${tagMonat(isoTag(v.datum))}`, { sym: 'film', unter: `Ab ${fZeit(v.beginn)} Uhr`, href: videoLink([v]), ziel: neuesFenster })).join('')
+      + '<p class="fussz">Nur für Mitglieder, bitte die Links nicht weitergeben. Nach 14 Tagen werden die Videos gelöscht.</p>') : ''}`;
+}
+// Zustimmung, jederzeit änderbar; niemand sonst sieht sie
+async function zustimmungKarte() {
+  const { data, error } = await sb.from('stream_zustimmung').select('profile_id').eq('profile_id', S.ich.id).maybeSingle();
+  if (error) return '';
+  return ab('Training im Video', `<p class="hinw">Die Kamera an der Bahn kann das Training auf YouTube übertragen, ohne Ton. Das Video steht nicht in der Suche, ansehen kann es aber jeder, der den Link hat. Nach 14 Tagen wird es gelöscht. <a href="datenschutz.html" target="_blank" rel="noopener">Mehr dazu</a></p>
+      <label class="check wfrei"><input type="checkbox" id="zuStream" ${data ? 'checked' : ''}> Ich bin einverstanden, dass ich zu sehen bin. Bin ich unter 18, sind es meine Eltern auch.</label>
+      <p class="fussz">Freiwillig. Stimmt jemand nicht zu, der angemeldet ist, wird an dem Tag nicht übertragen. Wer das war, zeigt die App niemandem. Du kannst es jederzeit ändern. Videos, auf denen du bist, zeigt die App dann sofort nicht mehr. Bei YouTube verschwinden sie, sobald der PC an der Bahn wieder läuft.</p>`);
+}
+function bindeZustimmung() {
+  $('#zuStream')?.addEventListener('change', async e => {
+    const an = e.target.checked, t = sb.from('stream_zustimmung'); e.target.disabled = true;
+    const { error } = await (an ? t.insert({ profile_id: S.ich.id }) : t.delete().eq('profile_id', S.ich.id));
+    e.target.disabled = false; if (error) e.target.checked = !an;
+    toast(error ? error.message : an ? 'Danke, gespeichert' : 'Zustimmung zurückgenommen', !!error);
+  });
 }
 function bindeWuerfe() {
   bindeSpielPdf(); bindeWerSpielt();
