@@ -310,7 +310,7 @@ class Spiel:
                         art = "sieg" if a > b else "nieder" if a < b else "gleich"
                         sp += 1 if a > b else .5 if a == b else 0
                         geg += 1 if b > a else .5 if a == b else 0
-                    saetze.append({"k": e["k"] if e else None, "w": e["w"] if e else 0, "art": art, "hand": bool(e and e.get("hand"))})
+                    saetze.append({"k": e["k"] if e else None, "v": e.get("v") if e else None, "w": e["w"] if e else 0, "art": art, "hand": bool(e and e.get("hand"))})
                 es = [e for e in d["erg"][t][i] if e]
                 zeilen.append({"name": d["spieler"][t][i], "app": t == "heim" and self.aus_app(i), "wechsel": d.get("wechsel", {}).get(f"{t}-{i}"), "saetze": saetze, "sp": sp, "sp_gegner": geg,
                                "fertig": fertig, "w": sum(e["w"] for e in es), "k": sum(e["k"] for e in es),
