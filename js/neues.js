@@ -195,6 +195,7 @@ export const NEUES = [
   [191, '2026-12-29', 'Trainingsergebnisse nach Tag und Uhrzeit', 'Unter „Wer hat das gespielt?“ steht jetzt, wann ein Durchgang gespielt wurde, geordnet nach Trainingstagen. Sobald der Streaming-PC es meldet, kommt die Bahn dazu, auf der begonnen wurde.'],
   [192, '2026-12-31', 'Volle und Abräumen bei jedem Satz', 'Bei „Jeder Wurf“ unter Training → „Ergebnisse“ steht jede Reihe mit Namen und eigener Summe: Volle, Abräumen und daneben Gesamt je Satz. Darüber ist kurz erklärt, was Volle und Abräumen sind.'],
   [193, '2026-12-31', 'Hänger je Bahn', 'Unter Verein → „Hänger je Bahn“ sieht jeder, wie oft auf jeder Bahn Kegel von Hand gelöst werden mussten. Die Kamera zählt mit, sobald jemand die Tür der Anzeigetafel öffnet. Beim Heimspiel und unter Training → „Ergebnisse“ stehen die Hänger gleich dabei.'],
+  [194, '2026-12-31', 'Training im Video', 'Unter Training → „Ergebnisse“ siehst du das Video zu deinem Durchgang und springst direkt zum gewünschten Satz. Läuft das Training gerade, steht der Livestream unter „Live“.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];
