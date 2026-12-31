@@ -1,21 +1,21 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=196';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=197';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=196';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=196';
-import { parseLigaTabelle } from './ligatabelle.js?v=196';
-import { parseLigaliste } from './ligaliste.js?v=196';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=196';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=197';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=197';
+import { parseLigaTabelle } from './ligatabelle.js?v=197';
+import { parseLigaliste } from './ligaliste.js?v=197';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=197';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=196';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=196';
-import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=196';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=196';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=196';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=196';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=196';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=196';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=196';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=197';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=197';
+import { imFenster, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=197';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=197';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=197';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=197';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=197';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=197';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=197';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -839,8 +839,6 @@ async function heuteUnterwegs(id) {
   const [v, m] = await Promise.all([sb.from('verkehr').select('*').in('spiel_id', heute), sb.from('mitfahrer').select('spiel_id, fahrer_id').eq('profile_id', id).in('spiel_id', heute)]);
   return { verkehr: v.data ?? [], mit: m.data ?? [] };
 }
-// Lange Nachrichten zeigen drei Zeilen, bis man „Weiterlesen“ antippt (bleibt bis zum Schließen der App offen)
-const langeNews = n => (n.text.length > 130 || n.text.split('\n').length > 3) && !S.newsAuf?.has(n.id);
 let newsLauf = 0;
 async function news({ leise = false } = {}) {
   const tab = S.tab, lauf = ++newsLauf, laden = S.vorab ?? ladeStart(S.ich.id);
@@ -856,18 +854,13 @@ async function news({ leise = false } = {}) {
   const mehr = inhalt => vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue">${inhalt}</div></details>` : '';
   const artikel = n => { const best = bestNeu.includes(n); return `<article class="eintrag ${best ? 'best' : ''}">
       ${mehr(`<button class="link" data-nedit="${n.id}">Nachricht bearbeiten</button><button class="link rot" data-del="${n.id}">Nachricht löschen</button>`)}
-      <h3>${esc(n.titel)}</h3><p class="text ${langeNews(n) ? 'kurz' : ''}">${esc(best ? n.text.replace(/\n\nHerzlichen Glückwunsch!$/, '') : n.text).replace(/\n/g, '<br>')}</p>${langeNews(n) ? `<button class="link weiter" data-weiter="${n.id}">Weiterlesen</button>` : ''}
+      <h3>${esc(n.titel)}</h3><p class="text">${esc(best ? n.text.replace(/\n\nHerzlichen Glückwunsch!$/, '') : n.text).replace(/\n/g, '<br>')}</p>
       <div class="meta">${best ? '' : `${nameP(n.erstellt_von)}, `}${vorTagen(n.created_at)}</div>${reaktionHtml(n.id, reak)}</article>`; };
   inhalt(`${start.html}
     ${ab('Neues aus dem Verein', `${umfragenHtml(umfragen, stimmen)}${neues.map(artikel).join('') || '<p class="leer">Noch keine Neuigkeiten.</p>'}`, { klasse: 'neues' })}`);
   start.binde();
   bindePushHinweis();
   bindeUmfragen(umfragen, stimmen);
-  document.querySelectorAll('[data-weiter]').forEach(b => {
-    const text = b.previousElementSibling, ganz = () => { text.classList.remove('kurz'); b.remove(); };
-    if (text.scrollHeight <= text.clientHeight + 1) ganz();   // auf breiten Handys passt der Text auch so ganz hin
-    b.onclick = () => { (S.newsAuf ??= new Set()).add(+b.dataset.weiter); ganz(); };
-  });
   document.querySelectorAll('[data-reakbox]').forEach(b => bindeReaktionen(b, reak));
   document.querySelectorAll('[data-nedit]').forEach(b => b.onclick = () => geheZu('vorstand', { vorstand: 'nachricht', newsEdit: liste.find(n => n.id === +b.dataset.nedit) }));
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {

@@ -198,6 +198,7 @@ export const NEUES = [
   [194, '2026-12-31', 'Training im Video', 'Unter Training → „Ergebnisse“ siehst du das Video zu deinem Durchgang und springst direkt zum gewünschten Satz. Läuft das Training gerade, steht der Livestream unter „Live“.'],
   [195, '2026-12-31', 'Korrekturen nach einer Prüfung der ganzen App', 'Nach dem Ändern einer Aufstellung bekommen nur noch die neu Eingeteilten eine Nachricht. Den Stau-Hinweis kannst du unter Verein → Einstellungen → Push-Nachrichten abschalten. Uhrzeiten stimmen auch, wenn das Handy im Ausland auf eine andere Zeitzone gestellt ist. Im Handy-Kalender steht bei einem Spieltag, für den du abgesagt hast, jetzt „abgesagt“.'],
   [196, '2026-12-31', 'PDFs in neuem Aussehen', 'Alle PDFs haben einen dunklen Kopf mit Logo und Titel, ohne orangen Balken, wie schon der Spielbericht. Der Saisonbericht zeigt oben die wichtigsten Zahlen der Saison.'],
+  [197, '2026-12-31', 'Die App in neuem Aussehen', 'Die App sieht jetzt aus wie unsere Beiträge auf Instagram: Jeder Abschnitt ist eine Karte mit dunkler Überschrift, Uhrzeiten stehen in dunklen Feldern, Schnittliste und Tabelle sind Kacheln. Alles steht am gewohnten Platz. Nachrichten auf der Startseite stehen ganz da, „Weiterlesen“ gibt es nicht mehr.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];
