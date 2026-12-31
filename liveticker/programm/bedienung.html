@@ -80,6 +80,7 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
  <div class="warnung" id="wkam" hidden><span></span><span><button type="button" data-auf="kam">Zur Kamera</button></span></div>
  <div class="warnung" id="wbahn" hidden><span></span><span><button type="button" data-auf="hb">Bahnen ansehen</button></span></div>
  <div class="warnung" id="wapp" hidden><span></span></div>
+ <div class="warnung" id="wohne" hidden><span><b>Es wird geworfen, aber nichts mitgeschrieben.</b> Das Programm hat keine Probewürfe gesehen. Läuft schon ein Durchgang: „Von Hand eingreifen“ öffnen und den Durchgang starten.</span><span><button type="button" data-auf="nh">Von Hand eingreifen</button></span></div>
  <div id="vt" class="stapel" hidden></div>
 </div>
 <div id="spieltag" class="spalten">
@@ -332,6 +333,7 @@ function jetzt(){
   const n='Durchgang '+(S.durchgang+1),satz=S.bahnen.map(b=>b.satz).filter(x=>x<4),lesen=()=>{aufstellen(S.begonnen);lies()},hand=()=>aufstellen(S.begonnen);
   if(offen)return['Jetzt zu tun','Aufstellung prüfen','Links Spiel und Namen wählen oder lesen, prüfen und speichern.'];
   if(!S.kamera.adresse)return['Jetzt zu tun','Kamera verbinden','Das ist nur einmal nötig.',['Einrichten öffnen',()=>bereich(true)]];
+  if((S.laeuft||S.probe)&&!S.aufstellung)return['Jetzt zu tun','Namen nachtragen','Das Spiel wird schon mitgeschrieben, es fehlen aber noch Namen. Die Zahlen bleiben erhalten.',['Spieler auswählen',()=>aufstellen(false)],['Aufstellung lesen',()=>{aufstellen(false);lies()}]];
   if(S.laeuft)return['Läuft von selbst',n+(satz.length?', Satz '+(Math.min(...satz)+1):''),'Du musst nichts tun.'];
   if(S.probe)return['Läuft von selbst',n+', Probewürfe','Der Durchgang beginnt danach von selbst.'];
   if(S.ende)return S.naechstes?['Jetzt zu tun','Nächstes Spiel zeigen','Das Spiel ist beendet, der Endstand bleibt am TV stehen. Nach der Verabschiedung klicken.',['Nächstes Spiel am TV zeigen',()=>$('nxjetzt').click()],alsPdf]:['Das Spiel ist beendet','Endstand','Kommt noch ein Spiel, dann die Webseite mit der nächsten Aufstellung öffnen.',['Aufstellung lesen',lesen],alsPdf];
@@ -506,6 +508,7 @@ async function hole(){
   });
   // kurz verdeckte Tafeln sind normal, erst nach zehn Sekunden melden
   const nl=S.bahnen.flatMap((b,i)=>b.lesbar||b.probe?[]:[i+1]),su=S.bahnen.flatMap((b,i)=>b.summe===false?[i+1]:[]);unlesbar=gut&&S.laeuft&&nl.length?unlesbar||Date.now():0;
+  $('wohne').hidden=!S.ohne;
   const lang=unlesbar&&Date.now()-unlesbar>10000;$('wbahn').hidden=!(gut&&(lang||su.length));
   text($('wbahn').firstElementChild,(su.length?`Bahn ${su.join(', ')}: Die Gesamtzahl passt nicht. Bitte Spieler und frühere Sätze prüfen. `:'')+(lang?`Bahn ${nl.join(', ')} ist gerade nicht lesbar.`:''));
   for(const t of T){text('en-'+t,S.tabelle[t].name);S.tabelle[t].zeilen.forEach((z,i)=>{text(`en-${t}-${i}`,z.name||`${i+1}. ${t=='heim'?'Heim':'Gast'}`);text(`es-${t}-${i}`,z.begonnen?String(z.k):'');$(`es-${t}-${i}`).classList.toggle('hinten',z.k<S.tabelle[t=='heim'?'gast':'heim'].zeilen[i].k);$(`e-${t}-${i}-0`).closest('tr').classList.toggle('dran',!!z.dran&&S.laeuft);z.saetze.forEach((s,j)=>{const e=$(`e-${t}-${i}-${j}`);setz(e.id,s.k??'');e.parentNode.classList.toggle('lauft',s.art=='live');e.parentNode.classList.toggle('hand',s.art!='live'&&s.hand)})})}
@@ -513,7 +516,7 @@ async function hole(){
   const A=S.app,ao='<option value="">Bitte wählen</option>'+A.spiele.map(s=>`<option value="${+s.id}">${E(new Date(s.anpfiff).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))}, ${E(['','Männer 1','Mixed 1','Mixed 2'][s.mannschaft]??'')} gegen ${E(s.gegner)}</option>`).join('');
   if($('appsp').dataset.o!==ao){$('appsp').innerHTML=ao;$('appsp').dataset.o=ao}setz('appsp',A.spiel??'');$('appl').hidden=!A.verbunden;
   const w=S.naechstes;$('nx').hidden=!w;$('neut').hidden=!!w;text('nxauf',w?'Aufstellung ändern':'Vorbereiten');$('neues').hidden=!!w;$('nxweg').hidden=!w;if(w){if($('appsp2').dataset.o!==ao){$('appsp2').innerHTML=ao;$('appsp2').dataset.o=ao}setz('appsp2',w.app_spiel??'');$('appsp2').parentNode.hidden=!A.verbunden;text('nxn',w.name.heim+' gegen '+w.name.gast);
-    text('nxt',(A.verbunden&&!w.app_spiel?'In der App ist kein eindeutiges Spiel für heute gefunden, bitte auswählen. ':'')+(S.ende?'':'Schaltet sonst bei den nächsten Probewürfen von selbst um.'))}
+    text('nxt',(w.auto?'Aus dem Spielplan vorgemerkt. Unsere Namen kommen aus der App, die Gäste über „Aufstellung ändern“. ':'')+(A.verbunden&&!w.app_spiel?'In der App ist kein eindeutiges Spiel für heute gefunden, bitte auswählen. ':'')+(S.ende?'':'Schaltet sonst bei den nächsten Probewürfen von selbst um.'))}
   if(nr!==undefined&&S.spielnr!==nr&&offen&&fuerNaechstes)offen=false;nr=S.spielnr;
   $('appweg').hidden=!A.verbunden;const am=A.text+(A.offen?' Der Endstand des vorigen Spiels wird noch übertragen.':'')+(A.spiel&&!A.hand?' Spiel am Gegner erkannt.':'');
   text('appm',am);$('appm').className=A.gut?'gut':A.verbunden?'schlecht':'';

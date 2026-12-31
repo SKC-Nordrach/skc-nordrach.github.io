@@ -202,6 +202,7 @@ class Bahnleser:
         self.fest = False       # von Hand korrigiert: Lesefehler schwerer uebernehmen
         self._kandidat, self._zahl = None, 0
         self._fkand, self._fzahl = None, 0
+        self._fbei = None       # Wurfzahl, bei der die Fehlwurfzahl zuletzt bestaetigt wurde
         self.lesbar = False
         self.summe_passt = True
         self._summe_schlecht = 0
@@ -215,6 +216,7 @@ class Bahnleser:
         self.davor = None
         if fehl is not None:
             self.fehl = fehl
+        self._fbei = None
         self._kandidat, self._zahl = None, 0
 
     def _gesamt(self, a, w, k, vorher):
@@ -354,7 +356,11 @@ class Bahnleser:
                 self.neu()
                 self.stand, self.passend, self.lesbar = stand, passend, True
         if self._fzahl >= 3 and a.aehnlich("fehl", f) > .6 and ergebnis is None:
-            self.fehl = f
+            # Je Wurf kommt hoechstens ein Fehlwurf dazu. Ein groesserer Sprung ist ein Lesefehler (auf Bahn 1 sieht die 1
+            # der 3 aehnlich) und gilt erst, wenn er ueber weitere Wuerfe stehen bleibt.
+            w = self.stand[0] if self.stand else None
+            if f <= self.fehl or w is None or self._fbei is None or f - self.fehl <= max(1, w - self._fbei):
+                self.fehl, self._fbei = f, w
         return ergebnis
 
     def _pruefe_summe(self, a, best, vorher):

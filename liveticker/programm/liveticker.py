@@ -40,7 +40,7 @@ from vergleich import Vergleich  # noqa: E402
 from kugel import erwartet, gasse, vorderer  # noqa: E402
 from video import Mitschnitt  # noqa: E402
 from tempo import Tempo, erste_reihe  # noqa: E402
-from tagesplan import merke, modus  # noqa: E402
+from tagesplan import _beginn, merke, modus  # noqa: E402
 from update import NEUSTART, Update  # noqa: E402
 from protokoll import protokoll  # noqa: E402
 from stream import Stream  # noqa: E402
@@ -112,8 +112,10 @@ class Kamera(threading.Thread):
 
     def run(self):
         while True:
-            if not self.adresse:
-                self._neu.wait()
+            if not self.adresse:   # noch keine Kamera eingetragen: nichts versuchen
+                self._neu.wait(3)
+                self._neu.clear()
+                continue
             self._neu.clear()
             for q in self._quellen():
                 if self._neu.is_set():
@@ -181,6 +183,7 @@ class Ticker(threading.Thread):
         self._basis, self._abweichung, self._erste = None, 0, []   # Ausgangslage der Tafeln im Bild
         self._verstellt = set()   # Bahnen, deren Tafel gerade verdeckt oder aufgeklappt ist
         self._probe, self._start = [0] * 4, [0] * 4  # so viele Bilder nacheinander gesehen, je Bahn
+        self._geworfen, self._ohne = [(None, 0.0)] * 4, 0.0   # je Bahn: Wurfzahl und wann sie zuletzt stieg; seit wann niemand mitschreibt
         self._neue_zeiten()
         self.vorschau = None
         self.training = lade("training.json", None)  # laufendes Training: id und je Bahn [Spieler, Satz]
@@ -237,7 +240,10 @@ class Ticker(threading.Thread):
             t = time.time()
             if t - geraeumt > 3600:   # der PC kann wochenlang durchlaufen
                 geraeumt = t
-                self.mitschnitt.raeume_auf()
+                try:
+                    self.mitschnitt.raeume_auf()
+                except Exception as e:  # ein gesperrtes Video darf das Mitschreiben nicht beenden
+                    print("Videos nicht aufgeräumt:", e, file=sys.stderr)
             if self.kamera.bild is not None and self.kamera.zeit != letzte:
                 letzte = self.kamera.zeit
                 try:
@@ -333,6 +339,7 @@ class Ticker(threading.Thread):
                     L.versatz, L._reihe = 0, []
                 self._merke_wurf(i, zeit, entzerrt[i])
                 self._sieh_vorab(i, zeit, a, entzerrt[i], (self._gast[i] or self.wuerfe.bahn[i]) if laeuft else None)
+            self._sieh_stille(zeit)
             self._zeige_tafeln(ansichten, entzerrt)
             self._merke_zeiten(zeit)
             self._sichere_wuerfe()
@@ -474,7 +481,7 @@ class Ticker(threading.Thread):
 
     def _mannschaft_nr(self):
         """1, 2 oder 3: aus dem gewaehlten Spiel der App, sonst aus dem Namen der Heimmannschaft."""
-        for s in self.app.spiele:
+        for s in [*self.app.spiele, *self.plan]:
             if s["id"] == self.einst.get("app_spiel"):
                 return s["mannschaft"]
         return EIGENE.get((self.spiel.d["name"]["heim"].split() or [""])[-1].upper())
@@ -689,7 +696,9 @@ class Ticker(threading.Thread):
     def _waehle_modus(self):
         """Heimspiel oder Training? Gilt fuer den ganzen Tag, siehe tagesplan.py."""
         s, jetzt = self.spiel, datetime.now()
-        if self.app.spiele and (plan := merke(self.plan, self.app.spiele, jetzt)) != self.plan:
+        # auch eine leere Liste zaehlt, wenn sie wirklich aus der App kommt: sonst bliebe ein verlegtes oder abgesagtes
+        # Spiel hier stehen, wenn es das einzige Heimspiel der naechsten Wochen war
+        if self.app.geholt and (plan := merke(self.plan, self.app.spiele, jetzt)) != self.plan:
             self.plan = plan
             sichere("spielplan.json", self.plan)
         self.modus, self.grund = modus(self.plan, s.d.get("tag"), s.d["laeuft"] or s.d["probe"], self.einst.get("modus"), jetzt)
@@ -828,8 +837,77 @@ class Ticker(threading.Thread):
         for L in self.leser:
             L.neu()
 
+    def _spiele_heute(self):
+        """Die Heimspiele von heute in der Reihenfolge des Beginns, auch ohne Internet."""
+        heute = datetime.now().date()
+        return sorted((s for s in self.plan if _beginn(s).date() == heute), key=_beginn)
+
+    def _merke_groesse(self):
+        """Vier oder sechs Spieler: aus dem gewaehlten Spiel, nicht aus der Zahl der eingetragenen Namen."""
+        g = {1: 6, 2: 6, 3: 4}.get(self._mannschaft_nr())
+        if g:
+            self.spiel.d["groesse"] = g
+        else:
+            self.spiel.d.pop("groesse", None)
+
+    def _folgespiel(self):
+        """Das Heimspiel, das heute nach dem jetzigen kommt, oder None."""
+        heute, jetzt = self._spiele_heute(), self.einst.get("app_spiel")
+        if len(heute) < 2:
+            return None
+        tag = time.strftime("spiel-%Y-%m-%d-")
+        fertig = [d for n, d in self._spiele() if n.startswith(tag) and d.get("beendet")]
+        nr = next((i for i, s in enumerate(heute) if s["id"] == jetzt), None)
+        if nr is None:   # das jetzige Spiel ist in der App nicht gewaehlt: dann zaehlen die schon gespielten von heute
+            if jetzt or self.einst.get("app_hand"):
+                return None
+            nr = len(fertig)
+        folgt = heute[nr + 1] if nr + 1 < len(heute) else None
+        if not folgt or folgt["id"] in [d.get("app_spiel") for d in fertig]:
+            return None
+        return folgt
+
+    def _merke_vor(self):
+        """Kommt heute noch ein Heimspiel, ist es von selbst das naechste Spiel, sobald das jetzige begonnen hat.
+
+        So gehoeren die Probewuerfe nach dem Spielende auch dann zum naechsten Spiel, wenn niemand etwas vorbereitet hat.
+        Die eigenen Namen kommen aus der App, die der Gaeste traegt man ein, wann es passt."""
+        d = self.spiel.d
+        if (self.naechstes or {}).get("auto") and (self._folgespiel() or {}).get("id") != self.naechstes.get("app_spiel"):
+            self.naechstes = None   # das vorgemerkte Spiel wurde verlegt oder abgesagt
+            sichere("naechstes.json", None)
+        if self.naechstes or self.modus != "spiel" or not any(e for t in TEAMS for z in d["erg"][t] for e in z):
+            return
+        folgt = self._folgespiel()
+        if not folgt or self.einst.get("nicht_vormerken") == folgt["id"]:
+            return
+        nummer = {m: n for n, m in EIGENE.items()}
+        self.naechstes = {"name": {"heim": f"SKC Nordrach {nummer.get(folgt['mannschaft'], '')}".strip(), "gast": str(folgt["gegner"])[:40]},
+                          "spieler": {t: [""] * 6 for t in TEAMS}, "app_spiel": folgt["id"], "app_hand": False, "auto": True}
+        sichere("naechstes.json", self.naechstes)
+
+    def _sieh_stille(self, zeit):
+        """Merkt, wenn auf den Bahnen geworfen wird und das Programm nicht mitschreibt (kein Durchgang, keine Probewuerfe)."""
+        d = self.spiel.d
+        if d["laeuft"] or d["probe"] or any(self._probe) or self.modus != "spiel":
+            self._geworfen, self._ohne = [(None, 0.0)] * 4, 0.0
+            return
+        for i, L in enumerate(self.leser):
+            w, (alt, seit) = L.stand[0] if L.lesbar and L.stand else None, self._geworfen[i]
+            if w is not None:
+                self._geworfen[i] = (w, zeit if alt is not None and 0 < w - alt <= 3 else seit)
+        # erst wenn das Spiel begonnen hat oder die Zeit eines Heimspiels von heute da ist: vorher wird sich nur eingeworfen
+        faellig = (any(e for t in TEAMS for z in d["erg"][t] for e in z)
+                   or any(_beginn(s) <= datetime.fromtimestamp(zeit) for s in self._spiele_heute()))
+        if faellig and sum(zeit - seit < 90 for _, seit in self._geworfen) >= 3:
+            self._ohne = self._ohne or zeit
+        else:
+            self._ohne = 0.0
+
     def _ablauf(self, ansichten):
         """Erkennt Probewuerfe und den Beginn eines Durchgangs, damit niemand etwas anklicken muss."""
+        self._merke_groesse()
+        self._merke_vor()
         s = self.spiel
         self._probe = [n + 1 if a.probe() else 0 for n, a in zip(self._probe, ansichten)]
         if sum(n >= 6 for n in self._probe) >= 3:
@@ -954,7 +1032,7 @@ class Ticker(threading.Thread):
         ende = s.ende()
         s.d["laeuft"] = s.d["probe"] = False
         if self.einst.get("app_code"):  # der Endstand muss noch in die App
-            self.app.reiche_nach(self.einst.get("app_spiel"), meldung(s.auswertung(), s.d["durchgang"], False, ende))
+            self.app.reiche_nach(self.einst.get("app_spiel"), meldung(self._auswertung(), s.d["durchgang"], False, ende, s.d.get("groesse")))
         if any(e for t in TEAMS for z in s.d["erg"][t] for e in z):
             s.d.update(app_spiel=self.einst.get("app_spiel"), beendet=ende)
             sichere(time.strftime("spiel-%Y-%m-%d-%H%M%S.json"), s.d)
@@ -970,7 +1048,9 @@ class Ticker(threading.Thread):
         for L in self.leser:
             L.neu()
         self._start = [0] * 4
+        self._geworfen, self._ohne = [(None, 0.0)] * 4, 0.0
         self._neue_zeiten()
+        self._merke_groesse()
         sichere("einstellungen.json", self.einst)
         sichere("naechstes.json", None)
         self._sichern()
@@ -992,8 +1072,9 @@ class Ticker(threading.Thread):
     def _fuer_app(self):
         with self.sperre:
             self._waehle_app_spiel()
+            self._merke_groesse()   # auch ohne Kamerabild
             return (self.einst.get("app_code"), self.einst.get("app_spiel"),
-                    meldung(self._auswertung(), self.spiel.d["durchgang"], self.spiel.d["laeuft"], self.spiel.ende()), time.time() - self.kamera.zeit < 60)
+                    meldung(self._auswertung(), self.spiel.d["durchgang"], self.spiel.d["laeuft"], self.spiel.ende(), self.spiel.d.get("groesse")), time.time() - self.kamera.zeit < 60)
 
     def _naechster_durchgang(self, ausser=()):
         """Durchgang fuer die App, der sich seit 90 Sekunden nicht mehr geaendert hat und dort noch nicht so steht."""
@@ -1214,7 +1295,8 @@ class Ticker(threading.Thread):
                             "hand": bool(self.einst.get("app_hand")), "offen": len(self.app.nachtrag),
                             "spiele": self.app.spiele, "text": self.app.text, "gut": self.app.gut},
                     "tv": time.time() - self.tv_zeit < 5,
-                    "ersatz": d.get("ersatz", []), "naechstes": self.naechstes, "spielnr": self.spielnr, "begonnen": any(e for t in TEAMS for z in d["erg"][t] for e in z),
+                    "ersatz": d.get("ersatz", []), "naechstes": self.naechstes, "spielnr": self.spielnr, "groesse": d.get("groesse"),
+                    "ohne": bool(self._ohne and time.time() - self._ohne > 45), "begonnen": any(e for t in TEAMS for z in d["erg"][t] for e in z),
                     "update": self.update.stand(), "training": self._trainingsstand(), "haenger": self.haenger.heute(), "autostart": self.autostart, "stream": self.stream.stand(),
                     "vergleich": self.vergleich.stand(d, self.spiel.fertige()),
                     "wuerfe": d.get("wuerfe"), "lieder": self._lieder(), "tabelle": self._auswertung(vorab=True), "moment": self.momente.jetzt(time.time()),
@@ -1405,8 +1487,9 @@ class Ticker(threading.Thread):
                 if p.get("naechstes"):
                     alt = self.naechstes or {}
                     self.naechstes = {"name": name, "spieler": spieler, "app_spiel": None, "app_hand": False}
-                    if alt.get("app_hand"):
-                        self.naechstes.update(app_spiel=alt["app_spiel"], app_hand=True)
+                    # von Hand gewaehlt, oder aus dem Spielplan vorgemerkt und derselbe Gegner: das Spiel in der App bleibt
+                    if alt.get("app_hand") or alt.get("auto") and gleicher_gegner(name["gast"], alt["name"]["gast"]):
+                        self.naechstes.update(app_spiel=alt["app_spiel"], app_hand=bool(alt.get("app_hand")))
                     if app_spiel:
                         self.naechstes["app_spiel"] = app_spiel
                     sichere("naechstes.json", self.naechstes)
@@ -1440,6 +1523,9 @@ class Ticker(threading.Thread):
                 self._pruefe_wechsel()
                 self.app.neu.set()
             elif name == "verwerfen":
+                if (self.naechstes or {}).get("auto"):   # sonst waere es gleich wieder da
+                    self.einst["nicht_vormerken"] = self.naechstes.get("app_spiel")
+                    sichere("einstellungen.json", self.einst)
                 self.naechstes = None
                 sichere("naechstes.json", None)
             elif name == "wechseln":
@@ -1645,8 +1731,13 @@ class Seite(BaseHTTPRequestHandler):
             if self.path == "/api/excel":
                 return self._json(self.ticker.excel(p))
             self._json(self.ticker.aktion(self.path.removeprefix("/api/"), p))
-        except (ValueError, KeyError, TypeError, IndexError) as e:
-            self._json({"fehler": str(e)}, 400)
+        except Exception as e:
+            # eigene Meldungen sind deutsche Saetze; was Python selbst meldet, versteht am PC niemand
+            eigen = type(e) is ValueError and not re.search(r"invalid literal|could not convert|values to unpack|cannot convert|out of range|must be|is not|math domain", str(e))
+            if not isinstance(e, (ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError)):
+                print("Eingabe nicht verarbeitet:", repr(e), file=sys.stderr)
+            text = str(e) if eigen else "Die Eingabe ist unvollständig oder hat ein falsches Format."
+            self._json({"fehler": text if " " in text else f"Diese Angabe passt nicht: {text}."}, 400)
 
 
 class Dienst(ThreadingHTTPServer):
@@ -1659,6 +1750,23 @@ def _merke_start():
     time.sleep(10)
     if Seite.ticker.is_alive():
         (HIER / "laeuft").write_text("ok")
+    while Seite.ticker.is_alive():   # steht das Mitschreiben, liefe die Seite sonst mit altem Stand weiter
+        time.sleep(5)
+    _starte_neu("Das Mitschreiben ist stehen geblieben.")
+
+
+def _starte_neu(grund):
+    """Nach einem Absturz von vorn anfangen: "Liveticker starten.bat" startet bei diesem Ende neu, der Spielstand ist gesichert.
+
+    Hoechstens dreimal in zehn Minuten, damit ein Fehler, der sofort wiederkommt, nicht endlos neu startet."""
+    jetzt = time.time()
+    zeiten = [z for z in lade("abstuerze.json", []) if isinstance(z, (int, float)) and jetzt - z < 600] + [jetzt]
+    sichere("abstuerze.json", zeiten)
+    if len(zeiten) > 3:
+        print(grund, "Das ist mehrmals hintereinander passiert. Bitte das Programm von Hand neu starten und im Verein Bescheid geben.", file=sys.stderr)
+        os._exit(1)
+    print(grund, "Das Programm startet neu.", file=sys.stderr)
+    os._exit(NEUSTART)
 
 
 def main():
@@ -1681,6 +1789,9 @@ def main():
         dienst.serve_forever()
     except KeyboardInterrupt:
         pass
+    except Exception as e:
+        print("Fehler:", repr(e), file=sys.stderr)
+        _starte_neu("Die Bedienseite ist stehen geblieben.")
 
 
 if __name__ == "__main__":
