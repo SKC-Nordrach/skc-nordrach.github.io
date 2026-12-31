@@ -1,4 +1,4 @@
-/* Vereins-App SKC Nordrach, Gestaltung „Klartext“ (v145)
+/* Vereins-App SKC Nordrach, Gestaltung „Klartext“ (v145), Aussehen „Beitrag“ (v197, ganz unten)
    Orange betrifft dich, Blau lässt sich antippen, Rot steht nur auf dem letzten Knopf einer Absage oder beim Löschen.
    Aufbau: Farben · Grundlagen · Kopf · Abschnitte und Zeilen · Knöpfe und Felder · Start · Spiele · Training · Listen und Tabellen ·
    Kasse und Vorstand · Karten und Sonderseiten · Meldungen und Anmeldung · untere Leiste · Schriftgröße und schmale Handys */
@@ -385,3 +385,36 @@ label.check.wfrei { margin: 0 var(--rand); padding: 6px 0; }
 .haengerz { display: grid; grid-template-columns: 4.4em minmax(0, 1fr) 1.6em; gap: 3px 12px; align-items: center; margin: 0 var(--rand); padding: 11px 0; border-top: 1px solid var(--linie); } .haengerz:first-of-type { border-top: 0; }
 .haengerz small { grid-column: 2 / 4; color: var(--grau); } .haengerz strong { font: 400 26px/1 var(--titel); text-align: right; }
 .haengerz .hb { height: 14px; border-radius: 4px; background: var(--tint); overflow: hidden; } .haengerz .hb i { display: block; height: 100%; background: var(--marke); }
+
+/* ---------- Aussehen „Beitrag“ (v197): wie die Instagram-Grafiken ----------
+   Jeder Abschnitt ist eine Karte, die Überschrift ein dunkles Band in Anton, Uhrzeiten stehen in dunklen Feldern,
+   Ranglisten und Tabellen sind Kacheln. Die Bedeutung der Farben bleibt (Orange betrifft dich, Blau lässt sich antippen). */
+:root { --bg: #eaedf2; --band: #0a1f44; --aufband: #cfd8e8; --kachel: #f2f4f7; --schatten: 0 5px 16px rgba(10, 31, 68, .10); }
+[data-thema="dunkel"] { --bg: #071631; --band: #050f24; --kachel: #0b1d3d; --schatten: none; }
+#inhalt { --rand: 14px; padding-left: 8px; padding-right: 8px; }
+#inhalt :is(.ab, .karte, .stwahl, .umschalter, .chips, .knopfleiste):not(:is(.ab, .karte) *), #inhalt > .meinstand { margin-top: 14px !important; border-radius: 18px; overflow: hidden; box-shadow: var(--schatten); }
+#inhalt > .meinstand:not(.abgesagt) { box-shadow: inset 5px 0 0 var(--akzent), var(--schatten); }
+#inhalt > p.ab.fussz { box-shadow: none; }
+.abkopf { min-height: 46px; padding: 6px var(--rand); background: var(--band); color: #fff; }
+.abkopf h2 { font: 400 22px/1.15 var(--titel); text-transform: uppercase; letter-spacing: .5px; }
+.abkopf .rechts, .abkopf .rechts * { color: var(--aufband) !important; }
+.abkopf + * { margin-top: 6px; } .abkopf + :is(.rl, .lt, .spielz, .rlk, .ltk) { margin-top: 0; }
+.tagesspiele { background: var(--karte) !important; } .tagesspiele .abkopf { padding: 6px var(--rand); } .tagesspiele h2 { font-size: 22px; }
+.spielz { padding-left: 12px; padding-right: 10px; }
+.spielz .zeit { width: 72px; margin-right: 4px; } .spielz .zeit > b { padding: 7px 0 8px; border-radius: 10px; background: var(--band); color: #fff; text-align: center; font-size: 25px; } .spielz .zeit small { display: block; margin-top: 4px; text-align: center; }
+.lz { width: 70px; } .lz b { padding: 5px 0 6px; border-radius: 9px; background: var(--band); color: #fff; text-align: center; } .lz small { margin-top: 3px; text-align: center; } .lz.schmal { width: 54px; }
+.zahlen { gap: 8px; padding: 12px; } .zahlen > * { padding: 10px 10px 11px; border-radius: 12px; background: var(--kachel); align-self: stretch; }
+.stwahl b { font-size: 30px; }
+.rlz, .ltz { width: calc(100% - 12px); margin: 5px 6px 0; padding-left: 8px; padding-right: 8px; border: 0 !important; border-radius: 12px; background: var(--kachel); } .rlz:last-child, .ltz:last-child { margin-bottom: 8px; }
+.ltz { margin-top: 4px; } .rlk, .ltk { padding: 8px 14px 2px; background: none; }
+.rlz.ich, .ltz.wir { background: var(--ich); }
+.zeiten button, .btn { border-radius: 12px; }
+#kopf .held h1 { letter-spacing: .5px; }
+nav button.an span { border-radius: 10px; }
+#inhalt .gruppe-titel { display: flex; align-items: center; min-height: 46px; margin: 14px 0 0; padding: 6px var(--rand); border-radius: 18px 18px 0 0; background: var(--band); color: #fff; font: 400 22px/1.15 var(--titel); text-transform: uppercase; letter-spacing: .5px; }
+#inhalt .gruppe-titel + :is(.ab, .karte) { margin-top: 0 !important; border-radius: 0 0 18px 18px; }
+#inhalt .gruppe-titel h2 { font: inherit; letter-spacing: inherit; } #inhalt .gruppe-titel small { color: var(--aufband); text-align: right; }
+#inhalt .gruppe-titel + .kacheln { margin-top: 0; border-radius: 0 0 18px 18px; box-shadow: var(--schatten); }
+.zahlen > * { min-width: 0; } .zahlen small, .rz .t small { overflow-wrap: anywhere; } .zahlen small { hyphens: auto; }
+@media (max-width: 345px) { .zahlen { gap: 6px; padding: 10px 8px; } .zahlen > * { padding: 8px 6px 9px; } .zahlen b { font-size: 24px; } }
+#inhalt .gruppe-titel small { font: 500 15px/1.3 Inter, system-ui, sans-serif; text-transform: none; letter-spacing: 0; }
