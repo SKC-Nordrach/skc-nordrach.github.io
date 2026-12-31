@@ -19,7 +19,7 @@ select public.cron_senden('push', '{"typ":"news_geplant"}') where exists (select
 $cron$);
 
 select cron.schedule('protokolle-aufraeumen', '37 2 * * 0', $cron$
-delete from public.push_log where zeit < now() - interval '90 days'; delete from public.aenderungen where zeit < now() - interval '12 months'; delete from cron.job_run_details where start_time < now() - interval '30 days';
+delete from public.push_log where zeit < now() - interval '90 days'; delete from public.aenderungen where zeit < now() - interval '12 months'; delete from cron.job_run_details where start_time < now() - interval '30 days'; delete from public.meldungen where am < now() - interval '1 year';
 $cron$);
 
 select cron.schedule('rueckmelde-erinnerung', '0 16,17 * * 1', $cron$
