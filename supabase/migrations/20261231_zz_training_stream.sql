@@ -1,4 +1,4 @@
--- Migration „training_stream“ (vorbereitet am 31.12.2026)
+-- Migration „training_stream“ (ausgeführt am 31.12.2026)
 -- Training als nicht gelisteter Livestream: Kennungen der Videos aus den letzten 14 Tagen, gemeldet vom Streaming-PC.
 -- Ändert keine vorhandenen Daten, Tabellen oder Funktionen.
 
