@@ -57,6 +57,14 @@ Deno.serve(async (req) => {
     // Treffpunkte: Vorgaben wie in js/config.js, der Admin kann sie in der App ändern
     const heimOrt = String(einst?.wert?.heim ?? "").trim() || "Kegelstüble", abfahrtOrt = String(einst?.wert?.auswaerts ?? "").trim() || "Hansjakob-Halle";
 
+    // Eigene Absagen (ganzer Spieltag oder nur ein Tag), damit dort nicht „noch nicht aufgestellt“ steht
+    const { data: rueck } = await db.from("verfuegbarkeit").select("saison, spieltag, nur_tag").eq("profile_id", pid).eq("status", "nein");
+    const tagBerlin = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(d);
+    const abgesagt = (spieltag: number, d: Date) => {
+      const tag = tagBerlin(d), j = Number(tag.slice(0, 4)), saison = Number(tag.slice(5, 7)) >= 7 ? `${j}/${j + 1}` : `${j - 1}/${j}`;
+      return (rueck ?? []).some((r: { saison: string; spieltag: number; nur_tag: string | null }) => r.saison === saison && r.spieltag === spieltag && (!r.nur_tag || r.nur_tag === tag));
+    };
+
     const stamp = utc(new Date());
     const ev: string[] = [];
     const event = (uid: string, felder: string[]) => ev.push("BEGIN:VEVENT", `UID:${uid}@skc-nordrach`, `DTSTAMP:${stamp}`, ...felder, "END:VEVENT");
@@ -69,7 +77,7 @@ Deno.serve(async (req) => {
       const beginn = new Date(s.anpfiff);
       const start = !s.heim && ort ? abfahrt(s.anpfiff, ort.minuten_einfach) : new Date(beginn.getTime() - 60 * 60000);
       const ende = new Date(beginn.getTime() + 3 * 3600000 + (!s.heim && ort ? ort.minuten_einfach * 60000 : 0));
-      const rolle = auf ? (auf.position === 7 ? "Du bist Ersatz." : `Du bist aufgestellt (Pos. ${auf.position}).`) : "Du bist (noch) nicht aufgestellt.";
+      const rolle = auf ? (auf.position === 7 ? "Du bist Ersatz." : `Du bist aufgestellt (Pos. ${auf.position}).`) : abgesagt(s.spieltag, beginn) ? "Du hast für diesen Spieltag abgesagt." : "Du bist (noch) nicht aufgestellt.";
       const text = [
         `Spieltag ${s.spieltag}, Spielbeginn ${zeitBerlin(beginn)} Uhr.`,
         !s.heim && ort ? `Abfahrt ${zeitBerlin(start)} Uhr, ${abfahrtOrt}, Fahrtzeit ca. ${ort.minuten_einfach} Min.` : `Treffpunkt 1 Stunde vor Spielbeginn, ${heimOrt}.`,

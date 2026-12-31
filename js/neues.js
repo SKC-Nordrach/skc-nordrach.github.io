@@ -196,6 +196,7 @@ export const NEUES = [
   [192, '2026-12-31', 'Volle und Abräumen bei jedem Satz', 'Bei „Jeder Wurf“ unter Training → „Ergebnisse“ steht jede Reihe mit Namen und eigener Summe: Volle, Abräumen und daneben Gesamt je Satz. Darüber ist kurz erklärt, was Volle und Abräumen sind.'],
   [193, '2026-12-31', 'Hänger je Bahn', 'Unter Verein → „Hänger je Bahn“ sieht jeder, wie oft auf jeder Bahn Kegel von Hand gelöst werden mussten. Die Kamera zählt mit, sobald jemand die Tür der Anzeigetafel öffnet. Beim Heimspiel und unter Training → „Ergebnisse“ stehen die Hänger gleich dabei.'],
   [194, '2026-12-31', 'Training im Video', 'Unter Training → „Ergebnisse“ siehst du das Video zu deinem Durchgang und springst direkt zum gewünschten Satz. Läuft das Training gerade, steht der Livestream unter „Live“.'],
+  [195, '2026-12-31', 'Korrekturen nach einer Prüfung der ganzen App', 'Nach dem Ändern einer Aufstellung bekommen nur noch die neu Eingeteilten eine Nachricht. Den Stau-Hinweis kannst du unter Verein → Einstellungen → Push-Nachrichten abschalten. Uhrzeiten stimmen auch, wenn das Handy im Ausland auf eine andere Zeitzone gestellt ist. Im Handy-Kalender steht bei einem Spieltag, für den du abgesagt hast, jetzt „abgesagt“.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];

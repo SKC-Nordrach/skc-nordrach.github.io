@@ -1,11 +1,14 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=194';
+import { EINSTELLUNGEN } from './config.js?v=195';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
+// Gerechnet wird in deutscher Zeit, damit die Saison auch auf einem Gerät im Ausland stimmt
+const SAISON_TEILE = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit' });
 export function saisonVon(datum) {
   const d = datum ? new Date(datum) : new Date();
-  const y = d.getFullYear();
-  return d.getMonth() >= 6 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
+  if (Number.isNaN(+d)) return 'NaN/NaN';   // wie bisher bei einem unlesbaren Datum
+  const [y, m] = SAISON_TEILE.format(d).split('-').map(Number);
+  return m >= 7 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
 }
 
 export const MANNSCHAFTEN = { 1: 'Männer 1', 2: 'Mixed 1', 3: 'Mixed 2' };
@@ -181,7 +184,7 @@ export function parseSpielplanCsv(text, spielorte) {
     const mannschaft = /^\d$/.test(mann) ? +mann : +Object.entries(MANNSCHAFTEN).find(([, n]) => n.toLowerCase() === mann.toLowerCase())?.[0];
     const heim = /^h/i.test(ha);
     let anpfiff = null;
-    if (dm) anpfiff = new Date(+dm[3], +dm[2] - 1, +dm[1], zm ? +zm[1] : 0, zm ? +zm[2] : 0).toISOString();
+    if (dm) anpfiff = berlinZeit(`${dm[3]}-${dm[2].padStart(2, '0')}-${dm[1].padStart(2, '0')}T${zm ? zm[1] : 0}:${zm ? zm[2] : '00'}`).toISOString();
     const spielort_id = heim ? spielorte.find(o => o.heim)?.id : ortNachName.get(ortName.toLowerCase());
     if (!(+st > 0)) fehler.push(`Zeile ${i + 1}: Spieltag "${st}" ist keine Zahl`);
     if (!dm) fehler.push(`Zeile ${i + 1}: Datum "${datum}" bitte als TT.MM.JJJJ`);
@@ -408,3 +411,21 @@ export function videoLink(videos, sek = null) {
 }
 // Das laufende Video von heute; elf Stunden sind die Grenze des Streaming-PCs
 export const videoLive = (videos, heute, jetzt = Date.now()) => videos.findLast(v => !v.ende && v.datum === heute && jetzt - new Date(v.beginn) < 11 * 3600e3) ?? null;
+
+// ----- Eingaben in deutscher Zeit, auch wenn das Gerät auf eine andere Zeitzone gestellt ist -----
+const BERLIN_TEILE = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+const berlinFeld = t => Object.fromEntries(BERLIN_TEILE.formatToParts(new Date(t)).map(x => [x.type, x.value]));
+// „2027-01-09T14:00“ (Feld für Datum und Uhrzeit) als deutsche Zeit lesen; ohne Uhrzeit 0 Uhr
+export function berlinZeit(text) {
+  const m = String(text ?? '').match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{1,2}):(\d{2}))?/);
+  if (!m) return new Date(NaN);
+  const wand = Date.UTC(+m[1], m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0));
+  const versatz = t => { const p = berlinFeld(t); return Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute) - t; };
+  return new Date(wand - versatz(wand - versatz(wand)));   // zweimal, damit es auch am Tag der Zeitumstellung stimmt
+}
+// Zeitpunkt -> Wert für ein Feld mit Datum und Uhrzeit, in deutscher Zeit
+export function berlinInput(d) {
+  if (!d) return '';
+  const p = berlinFeld(d);
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}

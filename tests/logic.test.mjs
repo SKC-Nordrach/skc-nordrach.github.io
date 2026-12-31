@@ -227,3 +227,17 @@ test('Kasse: nach dem Abhaken dazugekommene Beträge sind wieder offen', () => {
   assert.deepEqual(kasseStand(20, { betrag: 24.3 }), { erledigt: 20, offen: 0 });            // Bericht nach dem Abhaken nach unten korrigiert
   assert.deepEqual(kasseStand(20, { betrag: null }), { erledigt: 20, offen: 0 });            // ältere Haken ohne Betrag
 });
+
+test('Eingaben gelten als deutsche Zeit, egal wie das Gerät eingestellt ist', async () => {
+  const { berlinZeit, berlinInput, parseSpielplanCsv } = await import('../js/logic.js');
+  assert.equal(berlinZeit('2027-01-09T14:00').toISOString(), '2027-01-09T13:00:00.000Z');   // Winterzeit
+  assert.equal(berlinZeit('2027-07-09T14:00').toISOString(), '2027-07-09T12:00:00.000Z');   // Sommerzeit
+  assert.equal(berlinZeit('2027-03-28T03:00').toISOString(), '2027-03-28T01:00:00.000Z');   // Tag der Umstellung
+  assert.equal(berlinZeit('2027-10-31T03:00').toISOString(), '2027-10-31T02:00:00.000Z');
+  assert.equal(berlinZeit('2027-01-09').toISOString(), '2027-01-08T23:00:00.000Z');
+  assert.ok(Number.isNaN(+berlinZeit('')));
+  for (const t of ['2027-01-09T14:00', '2027-07-09T09:05', '2026-12-31T23:59']) assert.equal(berlinInput(berlinZeit(t)), t);
+  assert.equal(berlinInput(null), '');
+  const { zeilen } = parseSpielplanCsv('1;9.1.2027;14:00;1;H;KSC Test;', [{ id: 1, heim: true, name: 'Nordrach' }]);
+  assert.equal(zeilen[0].anpfiff, '2027-01-09T13:00:00.000Z');
+});
