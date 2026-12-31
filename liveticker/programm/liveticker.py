@@ -177,6 +177,7 @@ class Ticker(threading.Thread):
         self._basis, self._abweichung, self._erste = None, 0, []   # Ausgangslage der Tafeln im Bild
         self._verstellt = set()   # Bahnen, deren Tafel gerade verdeckt oder aufgeklappt ist
         self._probe, self._start = [0] * 4, [0] * 4  # so viele Bilder nacheinander gesehen, je Bahn
+        self._neue_zeiten()
         self.vorschau = None
         self.training = lade("training.json", None)  # laufendes Training: id und je Bahn [Spieler, Satz]
         self.plan = lade("spielplan.json", [])  # Heimspiele aus der App, fuer Tage ohne Internet
@@ -320,6 +321,7 @@ class Ticker(threading.Thread):
                 self._merke_wurf(i, zeit, entzerrt[i])
                 self._sieh_vorab(i, zeit, a, entzerrt[i], (self._gast[i] or self.wuerfe.bahn[i]) if laeuft else None)
             self._zeige_tafeln(ansichten, entzerrt)
+            self._merke_zeiten(zeit)
             self._sichere_wuerfe()
             self._letzter_satz_fertig()
             self._sieh_momente()
@@ -836,6 +838,41 @@ class Ticker(threading.Thread):
             s.starte(s.d["durchgang"] + (0 if s.d["probe"] else 1))
             self._start = [0] * 4
 
+    def _neue_zeiten(self):
+        self._probewurf = [(None, 0.0, 0)] * 4   # je Bahn: Wurfzahl der Tafel, seit wann, so viele Bilder lang
+        self._wurfzahl, self._gezaehlt = [(None, 0.0, 0)] * 4, [None] * 4
+
+    def _merke_zeiten(self, zeit):
+        """Erster Probewurf, erster und letzter gewerteter Wurf des Spiels, beide Mannschaften, fuer den Excel-Spielbericht.
+
+        Eine Wurfzahl gilt ab dem dritten gleichen Bild, gemerkt wird, wann sie zuerst zu sehen war."""
+        d = self.spiel.d
+        z = d.setdefault("zeiten", {})
+
+        def neu(liste, i, w):
+            alt, seit, n = liste[i]
+            liste[i] = (w, seit, n + 1) if w == alt else (w, zeit, 1)
+            return liste[i][1] if w and liste[i][2] == 3 else None
+        for i, L in enumerate(self.leser):
+            if d["probe"]:
+                if d["durchgang"] == 0:
+                    z.pop("erster", None), z.pop("letzter", None)   # was vorher lief, war Einwerfen
+                    t = self.anzeigen[i].werte
+                    w = t["wurf"] if t and t["probe"] else None
+                    if ab := neu(self._probewurf, i, w):
+                        # nach langer Pause war das davor nur jemand, der die Bahn ausprobiert hat
+                        if "probe" not in z or ab - z["probe_zuletzt"] > 1200:
+                            z["probe"], z["probe_nr"] = round(ab, 1), w
+                        z["probe_zuletzt"] = round(ab, 1)
+            elif d["laeuft"] and self.spiel.belegung(i) and L.lesbar and L.stand and not L.fraglich:
+                w, vorher = L.stand[0], self._gezaehlt[i]
+                if ab := neu(self._wurfzahl, i, w):
+                    if w > vorher or w < vorher - 5 if vorher is not None else w <= 2:   # nicht nach einem Neustart mitten im Satz
+                        z["erster"] = min(z.get("erster", ab), round(ab, 1))
+                        z["letzter"] = max(z.get("letzter", ab), round(ab, 1))
+                    if vorher is None or w > vorher or w < vorher - 5:
+                        self._gezaehlt[i] = w
+
     def _letzter_satz_fertig(self):
         """Durchgang beenden, wenn im vierten Satz nichts mehr kommt: nach 30 Wurf auf allen Bahnen
         nach 30 Sekunden, sonst (Zeit abgelaufen) nach 5 Minuten."""
@@ -919,6 +956,7 @@ class Ticker(threading.Thread):
         for L in self.leser:
             L.neu()
         self._start = [0] * 4
+        self._neue_zeiten()
         sichere("einstellungen.json", self.einst)
         sichere("naechstes.json", None)
         self._sichern()
@@ -1027,7 +1065,7 @@ class Ticker(threading.Thread):
             paesse = {t: self.verband.paesse(d["name"][t]) for t in TEAMS}
             if "kopf" not in p:
                 m = excelbericht.Mappe(roh, d)
-                da, (vor, zeiten) = m.kopf(), self._kopfvorschlag(d, gemerkt, plan)
+                da, (vor, zeiten, auto) = m.kopf(), self._kopfvorschlag(d, gemerkt, plan)
                 if plan and da.get("spiel_id", plan["spiel_id"]) != plan["spiel_id"]:
                     raise ValueError(f"Die Excel ist für ein anderes Spiel. Dort steht die Spielnummer {da['spiel_id']}, "
                                      f"{plan['heim']} gegen {plan['gast']} hat {plan['spiel_id']}.")
@@ -1043,10 +1081,14 @@ class Ticker(threading.Thread):
                         "check": [{"zeile": z, "frage": f, "ueblich": u, "da": m.daten.lies(f"B{z}"), "wert": m.daten.lies(f"B{z}") or (alt["check"].get(str(z)) or {}).get("wert", ""),
                                    "text": m.daten.lies(f"C{z}") or (alt["check"].get(str(z)) or {}).get("text", "")} for z, (f, u) in excelbericht.CHECKLISTE.items()],
                         "ersatz": m.ersatz(), "spieler": m.spieler(d), "schiedsrichter": gemerkt.get("schiedsrichter", []),
-                        "club": {t: sorted({n for n, c in liste if gleicher_gegner(d["name"][t], c)} | set(paesse[t])) for t in TEAMS}, "zeiten": zeiten,
+                        "club": {t: sorted({n for n, c in liste if gleicher_gegner(d["name"][t], c)} | set(paesse[t])) for t in TEAMS}, "zeiten": zeiten, "auto": auto,
                         "paesse": paesse, "ohne_pass": m.ohne_pass(d, paesse), "plan": bool(plan), "warnung": warnung, "nr": da.get("spiel_id") or vor.get("spiel_id", ""),
                         "felder": [{"name": n, "wort": w, "art": a, "wert": vor.get(n, "")} for n, w, _, a in excelbericht.KOPF if n not in da],
                         "da": [w for n, w, _, _ in excelbericht.KOPF if n in da]}
+            fertig, (vor, _, _) = excelbericht.Mappe(roh, d).kopf(), self._kopfvorschlag(d, gemerkt, plan)
+            for n in ("beginn", "ende"):   # nicht von Hand geaendert: der Stand von jetzt, nicht der beim Oeffnen der Seite
+                if n not in p["kopf"] and n not in fertig:
+                    p["kopf"][n] = vor.get(n, "")
             datei, saetze, hinweise, kopf = excelbericht.fuelle(roh, d, p["kopf"], p.get("check"), p.get("besonderes", []), paesse, self.verband.altersklassen())
             for t in TEAMS:   # von Hand ergaenzte Nummern fuer das naechste Mal
                 for i in range(6):
@@ -1082,7 +1124,8 @@ class Ticker(threading.Thread):
                     "club": {t: sorted({n for n, c in liste if p.get(t) and gleicher_gegner(str(p[t]), c)} | set(paesse[t])) for t in TEAMS}}
 
     def _kopfvorschlag(self, d, gemerkt, plan):
-        """Datum und Uhrzeiten aus Spielplan und Wuerfen, der Rest wie beim letzten Mal. Dazu die Uhrzeiten zum Anklicken."""
+        """Datum und Uhrzeiten aus Spielplan und Wuerfen, der Rest wie beim letzten Mal. Dazu die Uhrzeiten zum Anklicken und
+        woher Beginn und Ende kommen: Beginn ist der erste Probewurf, Ende der letzte Wurf (Daniel, 30.12.2026)."""
         ident = d.get("wuerfe") or ""
         zeiten = [w["z"] for s in ((self.wurfdatei(ident) if ident else None) or {}).get("spieler", [])
                   for satz in s["saetze"] for w in satz if w.get("z")]
@@ -1090,19 +1133,34 @@ class Ticker(threading.Thread):
              **gemerkt.get("teams", {}).get(d["name"]["heim"], {})}
         if plan:   # am Datum aendert der Plan nichts: gespielt wurde an dem Tag, an dem der Liveticker lief
             v |= {k: plan[k] for k in ("spielort", "liga", "spieltag", "spiel_id", "bahn_von", "bahn_bis")}
-        knoepfe = {"beginn": [], "ende": []}
-        if zeiten:
-            v["beginn"], v["ende"] = (time.strftime("%H:%M", time.localtime(z)) for z in (min(zeiten), max(zeiten)))
-            knoepfe = {"beginn": [["Erster Wurf", v["beginn"]]], "ende": [["Letzter Wurf", v["ende"]]]}
-        if plan and plan["datum"] == v["datum"]:
-            v["beginn"] = plan["anpfiff"]
-            knoepfe["beginn"].insert(0, ["Spielplan", plan["anpfiff"]])
+        def uhr(z):
+            return time.strftime("%H:%M", time.localtime(z))
+        gemessen, laeuft = d.get("zeiten") or {}, d["laeuft"] or d["probe"]
+        # Spiele vor Fassung 11: nur die Wuerfe der eigenen Spieler haben eine Uhrzeit
+        erster, letzter = gemessen.get("erster") or min(zeiten, default=None), max([*zeiten, gemessen.get("letzter") or 0]) or None
+        anpfiff = plan["anpfiff"] if plan and plan["datum"] == v["datum"] else None
         for s in self.plan:
             beginn = datetime.fromisoformat(s["anpfiff"]).astimezone()
             if s["id"] == d.get("app_spiel") and f"{beginn:%Y-%m-%d}" == v["datum"]:
-                v["beginn"] = f"{beginn:%H:%M}"
-                knoepfe["beginn"] = [["Spielplan", v["beginn"]]] + [k for k in knoepfe["beginn"] if k[0] != "Spielplan"]
-        return v, knoepfe
+                anpfiff = f"{beginn:%H:%M}"
+        knoepfe, auto = {"beginn": [], "ende": []}, {"beginn": "", "ende": ""}
+        if gemessen.get("probe"):
+            v["beginn"], auto["beginn"] = uhr(gemessen["probe"]), "Automatisch: erster Probewurf."
+            if gemessen["probe_nr"] > 3:   # Programm oder Kamera kam erst mitten in den Probewuerfen dazu
+                auto["beginn"] = f"Bitte prüfen: Das Programm sah erst Probewurf {gemessen['probe_nr']}."
+        elif erster:
+            v["beginn"], auto["beginn"] = uhr(erster), "Bitte prüfen: Probewürfe nicht gesehen, das ist der erste gewertete Wurf."
+        elif anpfiff:
+            v["beginn"], auto["beginn"] = anpfiff, "Aus dem Spielplan, bis der erste Probewurf fällt."
+        if erster and gemessen.get("probe"):
+            knoepfe["beginn"].append(["Erster gewerteter Wurf", uhr(erster)])
+        if anpfiff:
+            knoepfe["beginn"].append(["Spielplan", anpfiff])
+        if letzter and not laeuft:
+            v["ende"], auto["ende"] = uhr(letzter), "Automatisch: letzter Wurf."
+        else:
+            auto["ende"] = "Kommt von selbst nach dem letzten Wurf."
+        return v, knoepfe, {n: {"wert": v.get(n, ""), "text": t} for n, t in auto.items()}
 
     def _durchgang_gemeldet(self, paket):
         with self.sperre:
