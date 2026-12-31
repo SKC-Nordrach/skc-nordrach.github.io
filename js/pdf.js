@@ -1,10 +1,10 @@
 // PDF-Export mit jsPDF 2.5.2 und jsPDF-AutoTable 3.8.4 (js/vendor/README.md), beide werden erst beim ersten Export geladen.
-// Gestaltung wie die App und die Beitragsgrafiken: dunkler Kopf mit orangem Titelbalken, darunter ruhige Listen mit waagrechten Linien.
+// Gestaltung wie die App und der Spielbericht: dunkler Kopf mit Logo und Titel, ohne orangen Balken, darunter ruhige Listen mit waagrechten Linien.
 const hier = pfad => new URL(pfad, import.meta.url).href;
 const SKRIPTE = [hier('./vendor/jspdf.umd.min.js'), hier('./vendor/jspdf.plugin.autotable.min.js')];
 const SCHRIFTEN = [['Anton', 'normal', hier('../css/fonts/anton.ttf')], ['Inter', 'normal', hier('../css/fonts/inter-400.ttf')], ['Inter', 'bold', hier('../css/fonts/inter-700.ttf')]];
-const NAVY = [10, 31, 68], BLAU = [21, 70, 216], ORANGE = [255, 106, 19], GRAU = [91, 100, 114], HELL = [242, 244, 247], LINIE = [200, 206, 217], AUFNAVY = [207, 216, 232], WEISS = [255, 255, 255], NAVYLINIE = [29, 58, 107], ROT = [198, 40, 40], GRUEN = [31, 107, 37];
-const RAND = 10, OBEN = 41, OBEN2 = 20, UNTEN = 16;   // mm: Seitenrand, Beginn auf Seite 1 und auf Folgeseiten, Platz für die Fußzeile
+const NAVY = [10, 31, 68], BLAU = [21, 70, 216], GRAU = [91, 100, 114], HELL = [242, 244, 247], LINIE = [200, 206, 217], AUFNAVY = [207, 216, 232], WEISS = [255, 255, 255], NAVYLINIE = [29, 58, 107], ROT = [198, 40, 40], GRUEN = [31, 107, 37];
+const RAND = 10, KOPF = 31, LEISTE = 22, OBEN2 = 20, UNTEN = 16;   // mm: Seitenrand, Höhe des Kopfs und der Leiste mit Kennzahlen, Beginn auf Folgeseiten, Platz für die Fußzeile
 export const KASTEN = '☐';   // Tabellenzelle mit einem Kästchen zum Abhaken auf Papier
 let geladen = null;
 
@@ -37,7 +37,7 @@ const komma = x => String(x).replace('.', ',');
 const breite = doc => doc.internal.pageSize.getWidth(), hoehe = doc => doc.internal.pageSize.getHeight();
 const abstand = doc => 4.4 + 2.1 * doc.__luft;   // Luft zwischen zwei Blöcken, wird mit den Zeilen enger
 const flaeche = (doc, farbe, x, y, b, h, rund = 0) => { doc.setFillColor(...farbe); doc.roundedRect(x, y, b, h, rund, rund, 'F'); };
-const linie = (doc, x1, x2, y, farbe = LINIE, dicke = 0.2) => { doc.setDrawColor(...farbe); doc.setLineWidth(dicke); doc.line(x1, y, x2, y); };
+const linie = (doc, x1, x2, y, farbe = LINIE, dicke = 0.2, y2 = y) => { doc.setDrawColor(...farbe); doc.setLineWidth(dicke); doc.line(x1, y, x2, y2); };
 const setzeBild = (doc, b, x, y, g) => doc.addImage(b.daten, 'PNG', x, y, g, g, b.name, 'FAST');
 // Zeichen ohne Bild in der Schrift (z. B. Emojis) weglassen, sonst stehen leere Kästchen im PDF
 const rein = (doc, t) => {
@@ -59,18 +59,29 @@ function titel(doc, t, x, y, o = {}) {
 }
 const umbruch = (doc, t, b, o) => { schrift(doc, o); return doc.splitTextToSize(rein(doc, t), b); };
 
-function blatt({ titel: ueber, rechts = '', unter = '', quer = false, paarung = null }, { logo, schriften }) {
+// rechts: ein Text oder [fett, darunter klein]; leiste: bis zu vier Kennzahlen unter dem Kopf, [['32', 'Siege', 'in 52 Spielen'], …]
+function blatt({ titel: ueber, rechts = '', unter = '', quer = false, paarung = null, leiste = [] }, { logo, schriften }) {
   const doc = new window.jspdf.jsPDF({ orientation: quer ? 'landscape' : 'portrait', unit: 'mm', format: 'a4', compress: true }), w = breite(doc);
   schriften.forEach(([name, stil, daten]) => { doc.addFileToVFS(`${name}-${stil}.ttf`, daten); doc.addFont(`${name}-${stil}.ttf`, name, stil); });
   doc.setProperties({ title: [ueber, unter].filter(Boolean).join(', '), author: 'SKC Nordrach', creator: 'Vereins-App SKC Nordrach' }); doc.setLanguage('de');
-  doc.__titel = ueber; doc.__unter = unter; doc.__y = OBEN;
+  doc.__titel = ueber; doc.__unter = unter; doc.__y = KOPF + 8;
   if (paarung) { doc.__spiel = true; spielkopf(doc, ueber, rechts, paarung); return doc; }
-  flaeche(doc, NAVY, 0, 0, w, 22); flaeche(doc, ORANGE, 0, 22, w, 11);
-  doc.setFillColor(...WEISS); doc.circle(17.2, 11.4, 7.2, 'F'); setzeBild(doc, logo, 10, 4.2, 14.4);
-  titel(doc, 'SKC Nordrach', 28.5, unter ? 12 : 14.4, { size: 19, farbe: WEISS });
-  if (unter) text(doc, unter, 28.5, 17.4, { size: 10, fett: true, farbe: AUFNAVY, max: w - 40 });
-  const r = rechts ? text(doc, rechts, w - RAND, 29, { size: 11.5, fett: true, align: 'right', max: w / 2 }) + 8 : 0;
-  titel(doc, ueber, RAND, 30.7, { size: 20, farbe: WEISS, max: w - 2 * RAND - r });
+  flaeche(doc, NAVY, 0, 0, w, KOPF);
+  doc.setFillColor(...WEISS); doc.circle(RAND + 9.5, KOPF / 2, 9.5, 'F'); setzeBild(doc, logo, RAND, KOPF / 2 - 9.5, 19);
+  const [r1, r2] = [rechts].flat(), lx = RAND + 24.5;
+  const r = Math.max(r1 ? text(doc, r1, w - RAND, r2 ? 14.2 : 16.4, { size: 11.5, fett: true, farbe: WEISS, align: 'right', max: w / 3 }) : 0, r2 ? text(doc, r2, w - RAND, 19.2, { size: 9.5, farbe: AUFNAVY, align: 'right', max: w / 3 }) : 0);
+  titel(doc, ueber, lx, 16.2, { size: 27, farbe: WEISS, max: w - lx - RAND - (r ? r + 8 : 0) });
+  text(doc, ['SKC Nordrach', unter].filter(Boolean).join(', '), lx, 22.6, { size: 10, fett: true, farbe: AUFNAVY, max: w - lx - RAND - (r ? r + 8 : 0) });
+  if (leiste.length) {
+    const b = (w - 2 * RAND) / leiste.length;
+    flaeche(doc, HELL, 0, KOPF, w, LEISTE);
+    leiste.forEach(([zahl, was, wozu = ''], i) => {
+      const x = RAND + i * b + (i ? 4 : 0), max = b - (i ? 8 : 4);
+      if (i) linie(doc, x - 4, x - 4, KOPF + 4.5, LINIE, 0.3, KOPF + LEISTE - 4);
+      titel(doc, zahl, x, KOPF + 11.6, { size: 23, max }); text(doc, was, x, KOPF + 15.6, { size: 8.5, fett: true, max }); text(doc, wozu, x, KOPF + 19.2, { size: 8.5, farbe: GRAU, max });
+    });
+    doc.__y += LEISTE;
+  }
   return doc;
 }
 // Kopf für Spielbericht und Wurfliste wie auf der Spielseite der App: Wappen, Mannschaftspunkte und Kegel auf dunklem Grund.
@@ -99,7 +110,7 @@ function abschluss(doc) {
   for (let i = 1; i <= n; i++) {
     doc.setPage(i);
     if (i > 1) {
-      flaeche(doc, NAVY, 0, 0, w, 12); if (!doc.__spiel) flaeche(doc, ORANGE, 0, 12, w, 1.4);
+      flaeche(doc, NAVY, 0, 0, w, 12);
       const r = doc.__unter ? text(doc, doc.__unter, w - RAND, 8.6, { size: 9, fett: true, farbe: AUFNAVY, align: 'right' }) + 8 : 0;
       titel(doc, doc.__titel, RAND, 9, { size: 12, farbe: WEISS, max: w - 2 * RAND - r });
     }
@@ -126,8 +137,8 @@ export async function pdf({ datei, ...kopf }, inhalt) {
 // ----- Bausteine; jeder beginnt bei doc.__y und setzt es ans eigene Ende -----
 export function ueberschrift(doc, t, rechts = '') {
   platz(doc, 25);
-  const r = rechts ? text(doc, rechts, breite(doc) - RAND, doc.__y + 4, { size: 9.5, farbe: GRAU, align: 'right' }) + 6 : 0;
-  text(doc, t, RAND, doc.__y + 4, { size: 13.5, fett: true, max: breite(doc) - 2 * RAND - r }); doc.__y += 7;
+  const r = rechts ? text(doc, rechts, breite(doc) - RAND, doc.__y + 4.4, { size: 9, farbe: GRAU, align: 'right' }) + 6 : 0;
+  titel(doc, t, RAND, doc.__y + 4.6, { size: 13.5, max: breite(doc) - 2 * RAND - r }); doc.__y += 7;
 }
 export function absatz(doc, t) {
   const z = umbruch(doc, t, breite(doc) - 2 * RAND, { size: 10 }); platz(doc, z.length * 4.8);
@@ -167,7 +178,7 @@ export function tabelle(doc, { titel: t = '', rechts = '', spalten, zeilen, koep
     theme: 'plain', margin: { left: RAND, right: RAND, top: OBEN2, bottom: UNTEN }, tableWidth: breit, rowPageBreak: 'avoid', showFoot: 'lastPage',
     head: kopf.map(sauber), body: zeilen.map(sauber), foot: fuss ? [sauber(fuss)] : [],
     styles: { font: 'Inter', fontSize: groesse, textColor: NAVY, cellPadding: { top: luft + 0.3, bottom: luft - 0.3, left: seitlich, right: seitlich }, lineColor: LINIE, lineWidth: { bottom: 0.2 }, valign: 'middle', minCellHeight: hoch },
-    headStyles: { fillColor: HELL, textColor: GRAU, fontStyle: 'bold', fontSize: groesse - 1, lineWidth: 0, minCellHeight: 0 },
+    headStyles: { textColor: GRAU, fontStyle: 'bold', fontSize: groesse - 1, lineWidth: 0, minCellHeight: 0, valign: 'bottom', cellPadding: { top: 0.6, bottom: 1.3, left: seitlich, right: seitlich } },
     footStyles: { fontStyle: 'bold', lineColor: NAVY, lineWidth: { top: 0.5 }, minCellHeight: 0 },
     columnStyles: Object.fromEntries(spalten.map((s, i) => [i, { halign: lage(s), cellWidth: s.breite ?? 'auto', fontStyle: s.fett ? 'bold' : 'normal', ...(s.grau ? { textColor: GRAU } : {}), ...(s.klein ? { fontSize: groesse - 1.5 } : {}), ...(s.leer ? { lineWidth: 0 } : {}) }])),
     didParseCell(d) {
@@ -178,6 +189,7 @@ export function tabelle(doc, { titel: t = '', rechts = '', spalten, zeilen, koep
       const c = d.cell;
       if (c.raw === KASTEN) { doc.setDrawColor(...GRAU); doc.setLineWidth(0.3); doc.roundedRect(c.styles.halign === 'right' ? c.x + c.width - seitlich - 4 : c.styles.halign === 'center' ? c.x + c.width / 2 - 2 : c.x + seitlich, c.y + c.height / 2 - 2, 4, 4, 0.6, 0.6, 'S'); }
       if (d.section === 'head' && c.colSpan > 1) linie(doc, c.x + 1.2, c.x + c.width - 1.2, c.y + c.height, GRAU, 0.35);
+      else if (d.section === 'head' && d.row.index === kopf.length - 1 && !spalten[d.column.index].leer) linie(doc, c.x, c.x + c.width, c.y + c.height, NAVY, 0.5);
     },
   });
   // Höhe vorher ausmessen: Fehlt nur wenig, werden die Zeilen enger, erst dann beginnt die Tabelle auf der nächsten Seite
