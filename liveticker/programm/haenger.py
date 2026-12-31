@@ -37,11 +37,14 @@ def sieh_tuer(tafelbild):
 
 
 class Haenger:
-    """tage: {"2027-01-05": {"w": [Wuerfe je Bahn], "h": [{"b": Bahn 1 bis 4, "z": Zeit, "d": Sekunden, "n": Wurf}]}}"""
+    """tage: {"2027-01-05": {"w": [Wuerfe je Bahn], "h": [{"b": Bahn 1 bis 4, "z": Zeit, "d": Sekunden, "n": Wurf,
+    "a": "t" im Training oder "w" im Wettkampf, "s": Nummer des Spiels in der App oder None}]}}
+    wo() liefert (a, s) fuer den Augenblick."""
 
-    def __init__(self, daten=None, merke=lambda daten: None):
+    def __init__(self, daten=None, merke=lambda daten: None, wo=lambda: ("t", None)):
         daten = daten or {}
         self.tage, self._gemeldet, self._merke = daten.get("tage", {}), daten.get("gemeldet", {}), merke
+        self._wo = wo
         self._sperre = threading.RLock()
         self._wurf = [None] * 4
         self._gesehen = [[] for _ in range(4)]   # Zeiten der Bilder mit offener Tuer: (Zeit, Lampe)
@@ -52,6 +55,10 @@ class Haenger:
     @staticmethod
     def _tag(zeit):
         return time.strftime("%Y-%m-%d", time.localtime(zeit))
+
+    def _bei(self):
+        a, s = self._wo()
+        return {"a": a, "s": s if a == "w" else None}
 
     def _heute(self, zeit):
         return self.tage.setdefault(self._tag(zeit), {"w": [0] * 4, "h": []})
@@ -110,7 +117,7 @@ class Haenger:
         if o and zeit - o["zuletzt"] < NOCHMAL and wurf == o["h"]["n"]:
             o["zu"], o["zuletzt"] = False, zeit
             return False
-        h = {"b": bahn + 1, "z": round(g[0][0]), "d": None, "n": wurf}
+        h = {"b": bahn + 1, "z": round(g[0][0]), "d": None, "n": wurf, **self._bei()}
         self._heute(zeit)["h"].append(h)
         self._offen[bahn] = {"h": h, "ab": g[0][0], "zuletzt": zeit, "zu": False}
         return True
@@ -129,7 +136,7 @@ class Haenger:
         with self._sperre:
             h = self._heute(time.time())["h"]
             if dazu:
-                h.append({"b": bahn + 1, "z": round(time.time()), "d": None, "n": self._wurf[bahn], "hand": True})
+                h.append({"b": bahn + 1, "z": round(time.time()), "d": None, "n": self._wurf[bahn], "hand": True, **self._bei()})
             elif letzte := [x for x in h if x["b"] == bahn + 1]:
                 h[:] = [x for x in h if x is not letzte[-1]]
             self.sichere()

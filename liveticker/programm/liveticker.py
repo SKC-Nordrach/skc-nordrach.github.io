@@ -203,7 +203,8 @@ class Ticker(threading.Thread):
             self.wuerfe.beginne("training", "Training", [], self.training["id"])
         self._gesichert = json.dumps(self.spiel.d)
         self.verband = Verband(DATEN / "verband")
-        self.haenger = Haenger(lade("haenger.json", None), lambda d: sichere("haenger.json", d))
+        self.haenger = Haenger(lade("haenger.json", None), lambda d: sichere("haenger.json", d),
+                               lambda: ("t", None) if self.modus == "training" else ("w", self.einst.get("app_spiel")))
         self.app = Uebertragung(self._fuer_app, lade("nachtrag.json", []), lambda n: sichere("nachtrag.json", n),
                                 self._naechster_durchgang, self._durchgang_gemeldet, self._namen_aus_app,
                                 self._training_fuer_app, self._trainingsnamen, self._lieder_aus_app, self._bestwerte_da, self._gaeste_da, self.verband, self.haenger)

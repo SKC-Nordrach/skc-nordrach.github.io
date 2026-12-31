@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { haengerStand } from '../js/logic.js';
+import { haengerStand, haengerImSpiel } from '../js/logic.js';
 
 const tage = [
   { datum: '2026-11-20', wuerfe: [100, 100, 100, 100], haenger: [{ b: 1, z: 1000 }] },
@@ -17,4 +17,11 @@ test('Hänger je Bahn mit Würfen, Neuestes zuerst', () => {
 
 test('Ohne Daten bleiben alle vier Bahnen bei null', () => {
   assert.deepEqual(haengerStand([], '2026-12-01'), { liste: [], bahnen: [1, 2, 3, 4].map(b => ({ b, anzahl: 0, wuerfe: 0 })) });
+});
+
+test('Hänger eines Heimspiels: nach vermerktem Spiel, ohne Vermerk nur beim einzigen Heimspiel des Tages', () => {
+  const tag = { haenger: [{ b: 4, z: 30, a: 'w', s: null }, { b: 1, z: 20, a: 'w', s: 7 }, { b: 2, z: 10, a: 'w', s: 8 }, { b: 3, z: 5, a: 't', s: null }] };
+  assert.deepEqual(haengerImSpiel(tag, 7, 1).map(h => h.b), [1, 4]);
+  assert.deepEqual(haengerImSpiel(tag, 7, 2).map(h => h.b), [1]);
+  assert.deepEqual(haengerImSpiel(tag, 9, 2), []);
 });

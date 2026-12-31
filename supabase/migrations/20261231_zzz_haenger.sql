@@ -6,7 +6,7 @@
 create table public.bahn_haenger (
   datum date primary key,
   wuerfe integer[] not null check (cardinality(wuerfe) = 4 and 0 <= all (wuerfe)),   -- gespielte Würfe auf Bahn 1 bis 4
-  haenger jsonb not null check (jsonb_typeof(haenger) = 'array'),                    -- [{"b": Bahn, "z": Unixzeit, "d": Sekunden, "n": Wurf, "hand": true}]
+  haenger jsonb not null check (jsonb_typeof(haenger) = 'array'),                    -- [{"b": Bahn, "z": Unixzeit, "d": Sekunden, "n": Wurf, "hand": true, "a": "t" Training oder "w" Wettkampf, "s": Spiel}]
   aktualisiert timestamptz not null default now()
 );
 alter table public.bahn_haenger enable row level security;
@@ -28,7 +28,8 @@ begin
   if tag is null or tag not between heute - 14 and heute then raise exception 'Der Tag ist zu alt.'; end if;
   -- nur die bekannten Felder, alles als Zahl
   select coalesce(jsonb_agg(jsonb_build_object('b', (h ->> 'b')::smallint, 'z', (h ->> 'z')::bigint, 'd', (h ->> 'd')::integer,
-      'n', (h ->> 'n')::smallint, 'hand', coalesce((h ->> 'hand')::boolean, false)) order by (h ->> 'z')::bigint), '[]'::jsonb)
+      'n', (h ->> 'n')::smallint, 'hand', coalesce((h ->> 'hand')::boolean, false),
+      'a', case when h ->> 'a' in ('t', 'w') then h ->> 'a' end, 's', (h ->> 's')::bigint) order by (h ->> 'z')::bigint), '[]'::jsonb)
     into liste from jsonb_array_elements(neu -> 'haenger') h;
   if exists (select 1 from jsonb_array_elements(liste) h where (h ->> 'b')::smallint not between 1 and 4 or h ->> 'b' is null or h ->> 'z' is null) then
     raise exception 'Die Hänger haben ein falsches Format.'; end if;

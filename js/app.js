@@ -1,7 +1,7 @@
 import { createClient } from './supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=193';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand } from './logic.js?v=193';
+         schnittliste, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel } from './logic.js?v=193';
 import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=193';
 import { parseLigaTabelle } from './ligatabelle.js?v=193';
 import { parseLigaliste } from './ligaliste.js?v=193';
@@ -1492,7 +1492,7 @@ async function ladeTrainings() {
 // Überschrift eines Trainingstags in einer Liste
 const tagKopf = (datum, rechts) => `<div class="tagk"><b>${wochentag(isoTag(datum))}, ${tagMonat(isoTag(datum))}</b><small>${rechts}</small></div>`;
 async function meineTrainingsHtml() {
-  const [{ saison, daten }, letztes, wuerfe] = await Promise.all([ladeTrainings(), letztesTraining(), wurfSeite()]);
+  const [{ saison, daten }, letztes, wuerfe, haenger] = await Promise.all([ladeTrainings(), letztesTraining(), wurfSeite(), ladeHaenger()]);
   const zeigeAlle = vorstand() && daten.length > 0 && !(S.sub.wer && S.sub.wer !== S.ich.id), ab1 = zeigeAlle && daten.at(-1).datum;
   // Uhrzeiten für „Alle Trainingsergebnisse“; ohne sie steht die Liste trotzdem da
   const [gelesen, angemeldet] = zeigeAlle ? await Promise.all([
@@ -1511,10 +1511,12 @@ async function meineTrainingsHtml() {
   const alleZeile = x => { const [oben, unten] = uhr(x);
     return rz(esc(name(person(x.e.profile_id))), { links: `<span class="zsp"><b>${oben}</b>${unten ? `<small>${unten}</small>` : ''}</span>`, rechts: rechts(x.e),
       unter: [x.zeit ? '' : [x.gelesen ? '' : x.stunde != null ? 'Von Hand' : 'Von Hand eingetragen', x.stunde != null ? `angemeldet für ${x.stunde}&nbsp;Uhr` : ''].filter(Boolean).join(', '), x.mehrere && !x.zeit ? `${x.nr}.&nbsp;Durchgang` : '', werte(x.e)].filter(Boolean).join(', ') }); };
-  const alle = zeigeAlle ? trainingstage(daten, gelesen, angemeldet).map(t => `${tagKopf(t.datum, `${t.liste.length} ${t.liste.length === 1 ? 'Durchgang' : 'Durchgänge'}`)}${t.liste.map(alleZeile).join('')}`).join('') : '';
+  const hTag = datum => { const n = haenger?.find(t => t.datum === datum)?.haenger.filter(h => h.a !== 'w').length; return n ? `, ${n} Hänger` : ''; };
+  const alle = zeigeAlle ? trainingstage(daten, gelesen, angemeldet).map(t => `${tagKopf(t.datum, `${t.liste.length} ${t.liste.length === 1 ? 'Durchgang' : 'Durchgänge'}${hTag(t.datum)}`)}${t.liste.map(alleZeile).join('')}`).join('') : '';
   return `${ich ? `<section class="ab zahlen"><div><b>${n2(ich.ges)}</b><small>dein Schnitt im Training</small></div><div><b>${ich.bestes}</b><small>bester Durchgang</small></div><div><b>${ich.n}</b><small>${ich.n === 1 ? 'Durchgang' : 'Durchgänge'} an ${ich.tage} ${ich.tage === 1 ? 'Tag' : 'Tagen'}</small></div></section>` : ''}
     ${wuerfe}
     ${ab(`Saison ${saison.replace('/20', '/')}`, meine.length ? meine.map(e => zeile(e)).join('') : '<p class="leerz">Noch kein Trainingsergebnis in dieser Saison.</p>')}
+    ${trainingHaenger(haenger)}
     ${ab('Ergebnis eintragen', `<form id="trErgForm">
         ${vorstand() ? `<label>Spieler<select name="profile_id">${waehlbar().map(m => `<option value="${m.id}" ${m.id === S.ich.id ? 'selected' : ''}>${esc(m.nachname)} ${esc(m.vorname)}</option>`).join('')}</select></label>` : ''}
         <label>Trainingstag<input type="date" name="datum" value="${letztes.tag}" max="${heuteIso()}" required></label>
@@ -2366,7 +2368,7 @@ async function spiele() {
       ${bearbeiten ? ab(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, aufstellungEditor(s, leute, rueckMitStandard(rueckListe, s.anpfiff ? berlinIso(s.anpfiff) : null)), { klasse: 'polster' })
         : ticker(s) ? ab('Duelle', tick('duelle', s), { rechts: 'Holz', klasse: 'duelle' }) + liederListe(leute, lieder, ticker(s)) + werSpieltKarte([s]) : ab('Aufstellung', leute.length ? `<ol class="aufst">${leute.map(mann).join('')}</ol>` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: leute.length ? 'letzte 3 Ergebnisse' : '' })}
       ${s.heim ? '' : ab('Mitfahren', mitfahrBlock(s, angS, mitS))}
-      ${s.heim && vorbei ? await spielPdfKarte(s) + await spielWuerfe(s.id, !!ticker(s)) : ''}
+      ${s.heim && vorbei ? await spielHaenger(s) + await spielPdfKarte(s) + await spielWuerfe(s.id, !!ticker(s)) : ''}
       ${ab('', links)}
       ${statistik(s, leute)}
       ${s.heim ? '' : fahrerS.length && !sportleitung() ? ab('', rz(`Gefahren ${fahrerS.length === 1 ? 'ist' : 'sind'} ${esc(fahrerS.map(id => person(id)?.vorname ?? '?').join(', '))}`, { sym: 'auto' })) : ''}
@@ -3179,7 +3181,7 @@ async function berichtSeite(id) {
   const [b, erg] = await Promise.all([pruef(sb.from('spielberichte').select('*').eq('id', id).maybeSingle()), pruef(sb.from('ergebnisse').select('*').eq('bericht_id', id))]);
   const vomSpieltag = S.sub.berichtVon === 'spiele', zur = vomSpieltag ? ['Spiele', 'spiele', { aufst: 'spieltag', spiel: null }] : ['Ergebnisse', 'schnitt', { schnitt: 'ergebnisse', bericht: null }];
   if (!b) return zeigeFuer('schnitt', 'kasse')(`${seitenkopf('', ...zur)}<p class="ab leer">Diesen Spielbericht gibt es nicht mehr.</p>`);
-  const spiel = b.heim ? (await ladeSpiele()).spiele.find(s => s.heim && s.mannschaft === b.mannschaft && s.spieltag === b.spieltag && s.anpfiff && inSaison(s.anpfiff, saisonVon(b.datum))) : null, wuerfe = await spielPdfKarte(spiel) + await spielWuerfe(spiel?.id);
+  const spiel = b.heim ? (await ladeSpiele()).spiele.find(s => s.heim && s.mannschaft === b.mannschaft && s.spieltag === b.spieltag && s.anpfiff && inSaison(s.anpfiff, saisonVon(b.datum))) : null, wuerfe = await spielHaenger(spiel) + await spielPdfKarte(spiel) + await spielWuerfe(spiel?.id);
   const ich = `${S.ich.nachname} ${S.ich.vorname}`.trim(), l = erg.slice().sort((x, y) => y.gewertet - x.gewertet || y.ges - x.ges), w = spielAusgang(b), heute = saisonVon(b.datum) === saisonVon();
   const wir = `<span class="ps"><img class="rund" src="icons/icon-192.png" alt="" width="60" height="60"><b>Nordrach<br>${MANNSCHAFTEN[b.mannschaft] ?? ''}</b></span>`, sie = `<span class="ps">${gegnerBild(b.gegner, 60) || '<i class="ohnebild"></i>'}<b>${wieder(b.gegner)}</b></span>`;
   const diff = b.holz_wir && b.holz_gegner ? b.holz_wir - b.holz_gegner : null, besteId = l.find(e => e.gewertet)?.id;
@@ -4757,13 +4759,29 @@ async function ladeHaenger() {
   const { data, error } = await sb.from('bahn_haenger').select('datum,wuerfe,haenger').gte('datum', ab).order('datum');
   return error ? null : data;
 }
+// Uhrzeit, Wurf und Dauer eines Hängers
+const haengerText = h => [`${fZeit(h.z * 1000)} Uhr`, h.n ? `${h.n}. Wurf` : '', h.hand ? 'von Hand eingetragen' : h.d ? `Tür ${h.d < 90 ? `${h.d} s` : `${Math.round(h.d / 60)} min`} offen` : ''].filter(Boolean).join(', ');
+// Auf der Seite eines Heimspiels. Leer, solange der PC für den Tag nichts gemeldet hat
+async function spielHaenger(s) {
+  if (!s?.heim || !s.anpfiff) return '';
+  const datum = berlinIso(s.anpfiff), { data } = await sb.from('bahn_haenger').select('haenger').eq('datum', datum).maybeSingle();
+  if (!data) return '';
+  const l = haengerImSpiel(data, s.id, (await ladeSpiele()).spiele.filter(x => x.heim && x.anpfiff && berlinIso(x.anpfiff) === datum).length);
+  return ab('Hänger im Spiel', l.map(h => rz(`Bahn ${h.b}`, { unter: haengerText(h) })).join('') || '<p class="leerz">Kein Kegel musste von Hand gelöst werden.</p>', { zahl: l.length });
+}
+// Unter Training → Ergebnisse: die letzten Trainingstage mit Hängern
+const trainingHaenger = tage => {
+  const l = (tage ?? []).map(t => ({ datum: t.datum, l: t.haenger.filter(h => h.a !== 'w').sort((a, b) => a.z - b.z) })).filter(t => t.l.length).reverse().slice(0, 5);
+  return l.length ? ab('Hänger im Training', `${l.map(t => rz(`${wochentag(isoTag(t.datum))}, ${tagMonat(isoTag(t.datum))}`, { unter: t.l.map(h => `Bahn ${h.b} um ${fZeit(h.z * 1000)}`).join(', '), rechts: `<b class="wert">${t.l.length}</b>` })).join('')}${rz('Alle Hänger je Bahn', { ziel: zu('profil', { profil: 'haenger', haengerZeit: 'monat' }) })}`) : '';
+};
 async function haengerSeite() {
-  const tage = await ladeHaenger(), saison = S.sub.haengerZeit === 'saison';
+  const [tage, { spiele: alleSpiele }] = await Promise.all([ladeHaenger(), ladeSpiele()]), saison = S.sub.haengerZeit === 'saison';
   const { bahnen, liste } = haengerStand(tage ?? [], saison ? `${saisonVon(new Date()).slice(0, 4)}-07-01` : tagVor(30));
   const viel = Math.max(1, ...bahnen.map(b => b.anzahl)), zahl = n => n.toLocaleString('de-DE');
   const bahn = b => `<div class="haengerz"><b>Bahn ${b.b}</b><span class="hb" aria-hidden="true"><i style="width:${100 * b.anzahl / viel}%"></i></span><strong>${b.anzahl}</strong>
     <small>${zahl(b.wuerfe)} ${b.wuerfe === 1 ? 'Wurf' : 'Würfe'}${!b.anzahl ? ', kein Hänger' : b.anzahl > 1 && b.wuerfe > b.anzahl ? `, im Schnitt alle ${zahl(Math.round(b.wuerfe / b.anzahl))} einer` : ''}</small></div>`;
-  const eintrag = h => rz(`Bahn ${h.b}`, { unter: [`${kurzTag(h.am)}, ${fZeit(h.am)} Uhr`, h.n ? `${h.n}. Wurf` : '', h.hand ? 'von Hand eingetragen' : h.d ? `Tür ${h.d < 90 ? `${h.d} s` : `${Math.round(h.d / 60)} min`} offen` : ''].filter(Boolean).join(', ') });
+  const wobei = h => { if (h.a !== 'w') return 'Training'; const s = alleSpiele.find(x => x.id === h.s); return s ? `Wettkampf gegen ${esc(s.gegner)}` : 'Wettkampf'; };
+  const eintrag = h => rz(`Bahn ${h.b}, ${wobei(h)}`, { unter: `${kurzTag(h.am)}, ${haengerText(h)}` });
   zeigeFuer('profil')(`${pKopf('haenger')}
     <div class="chips"><button data-hzeit="monat" class="${saison ? '' : 'an'}">30 Tage</button><button data-hzeit="saison" class="${saison ? 'an' : ''}">Saison</button></div>
     ${!tage ? ab('', '<p class="leerz">Die Zahlen sind gerade nicht abrufbar.</p>') : `${ab(saison ? 'Diese Saison' : 'Letzte 30 Tage', bahnen.map(bahn).join(''), { zahl: liste.length })}
