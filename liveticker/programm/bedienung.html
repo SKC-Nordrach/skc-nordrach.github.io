@@ -124,7 +124,8 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
   <section id="tun" role="status"><div class="leise" id="tunk"></div><p class="lage" id="lauf"></p><p id="tunt"></p><div class="reihe" id="tunb"></div></section>
   <section id="mu" hidden><h2 id="mut"></h2><div id="mul"></div></section>
   <section id="up" hidden><h2>Update verfügbar</h2><p id="upf"></p><p id="upn" class="leise"></p><p id="upt" class="schlecht" role="status"></p><p class="uhr" data-uhr hidden></p><p data-warten hidden></p><div class="reihe" style="margin-top:10px"><button type="button" class="jetzt" data-update>Jetzt aktualisieren</button></div><p class="leise" id="uph"></p></section>
-  <section><h2>Status</h2><ul class="stat"><li id="s-kam"></li><li id="s-app"></li><li id="s-tv"></li><li id="s-vgl"></li></ul>
+  <section><h2>Status</h2><ul class="stat"><li id="s-kam"></li><li id="s-app"></li><li id="s-tv"></li><li id="s-yt"></li><li id="s-vgl"></li></ul>
+   <div id="ytz" style="margin-top:10px" hidden><p id="ytt" class="leise"></p><button type="button" id="ytb"></button></div>
    <label style="margin-top:10px" id="appl">Spiel in der App<select id="appsp"></select></label></section>
   <section><h2>Nächstes Spiel</h2>
    <div id="nx" hidden><b id="nxn"></b><label style="margin-top:8px">Spiel in der App<select id="appsp2"></select></label><p id="nxt"></p>
@@ -174,11 +175,13 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
    <p><button type="button" id="mok">Werte speichern</button> <span id="mokm" role="status"></span></p></section>
   <section><h2>Update</h2><p id="uei"></p><p id="uen" class="gut"></p><p id="ueh" class="leise"></p><p id="uet" class="schlecht" role="status"></p><p class="uhr" data-uhr hidden></p><p data-warten hidden></p>
    <div class="reihe"><button type="button" class="jetzt" id="uej" data-update>Jetzt aktualisieren</button><button type="button" id="uez">Vorige Fassung zurückholen</button></div></section>
-  <section><h2>Training auf YouTube</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="stan"><span>Training von selbst streamen</span></label>
+  <section><h2>Livestream auf YouTube</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="stansp"><span>Heimspiele von selbst streamen</span></label>
+   <p>Öffentlich und mit Ton, ein Video für den ganzen Tag. Beginnt mit den ersten Probewürfen und endet 15 Minuten nach dem letzten Spiel. Der Titel kommt aus dem Spielplan.</p>
+   <label class="reihe" style="align-items:center"><input type="checkbox" id="stan"><span>Training von selbst streamen</span></label>
    <p>Nicht gelistet und ohne Ton. Beginnt mit dem ersten Probewurf, wenn jemand in der App zum Training angemeldet ist, und endet 15 Minuten nach dem letzten Wurf. Nach 14 Tagen löscht das Programm die Videos.</p>
    <p id="stk" role="status"></p><div class="reihe"><button type="button" id="stv">Mit YouTube verbinden</button><button type="button" id="stw">Trennen</button></div>
    <details style="margin-top:12px" id="std"><summary>Zugang zum Google-Projekt</summary><form id="stf" class="reihe"><label>Client-ID<input id="sti" autocomplete="off" size="34" required></label><label>Clientschlüssel<input id="sts" type="password" autocomplete="new-password" size="24" required></label><button>Speichern</button></form><p class="leise">Bleibt auf diesem PC.</p></details>
-   <p class="leise">In OBS einmal nötig: das Profil und die Szenensammlung kopieren, beide Kopien „Training“ nennen und unter „Werkzeuge“ den WebSocket-Server einschalten.</p></section>
+   <p class="leise">In OBS einmal nötig: unter „Werkzeuge“ den WebSocket-Server einschalten. Für Heimspiele das Profil kopieren und die Kopie „Spieltag“ nennen. Fürs Training Profil und Szenensammlung kopieren und beide Kopien „Training“ nennen.</p></section>
   <section><h2>Start</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="astart"><span>Zusammen mit dem PC starten</span></label></section>
   <section><h2>OBS</h2><p>Zwei Quellen vom Typ „Browser“ hinzufügen, jeweils Breite 960 und Höhe 720:<br>Heim <code id="obs1"></code><br>Gast <code id="obs2"></code></p><p>Bahnanzeigen über den echten Tafeln: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, über dem ganzen Kamerabild:<br>Bahnen <code id="obs3"></code></p><p>Training: noch eine Quelle „Browser“, Breite 960 und Höhe 210. Sie zeigt nur im Training etwas, Heim und Gast nur im Spiel:<br>Training <code id="obs5"></code></p><p>Besondere Momente: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, ganz oben über allen anderen:<br>Momente <code id="obs4"></code></p>
    <p>Danach an der Ecke auf die gewünschte Größe ziehen und in die Bildecke schieben.</p></section>
@@ -523,6 +526,8 @@ async function hole(){
   const da=S.begonnen||S.aufstellung,wahl=A.verbunden&&A.gut&&!A.spiel&&!A.hand&&da,ab=A.verbunden&&!A.gut&&da;$('wapp').hidden=!(ab||wahl&&S.begonnen)||ein;
   text($('wapp').firstChild,wahl?'Vereins-App: Es wird nichts übertragen. Bitte rechts das Spiel in der App auswählen.':'Vereins-App: '+am);
   if(!A.verbunden)stat('s-app','leise','Vereins-App nicht verbunden');else if(ab)stat('s-app','schlecht','Vereins-App: siehe oben');else if(wahl)stat('s-app','schlecht','Vereins-App: Spiel auswählen');else if(!A.spiel)stat('s-app','leise','Vereins-App: kein Spiel gewählt');else stat('s-app',A.gut?'gut':'leise','Vereins-App');
+  const Y=S.stream,yt=Y.an_spiel&&S.training.modus==='spiel';$('s-yt').hidden=!yt;$('ytz').hidden=!yt;
+  if(yt){stat('s-yt',!Y.gut?'schlecht':Y.laeuft||Y.text.endsWith('bereit.')?'gut':'leise','YouTube: '+Y.text);text('ytt',Y.titel?'Titel: '+Y.titel:'');if(!$('ytb').dataset.frage)text('ytb',Y.laeuft?'Stream beenden':Y.heute_aus?'Heute doch streamen':'Heute nicht streamen')}
   stat('s-tv',S.tv?'gut':'leise',S.tv?'Fernseher':'Fernseher noch zu');
   text('pause',S.laeuft?'Mitschreiben anhalten':'Mitschreiben fortsetzen');zeichne();
 }

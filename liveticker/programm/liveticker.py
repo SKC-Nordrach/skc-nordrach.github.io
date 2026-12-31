@@ -43,7 +43,7 @@ from tempo import Tempo, erste_reihe  # noqa: E402
 from tagesplan import _beginn, merke, modus  # noqa: E402
 from update import NEUSTART, Update  # noqa: E402
 from protokoll import protokoll  # noqa: E402
-from stream import Stream  # noqa: E402
+from stream import VORHER, Stream, titel  # noqa: E402
 from verband import Verband  # noqa: E402
 from youtube import YoutubeFehler  # noqa: E402
 from wuerfe import KEGEL_SPAETER, Bahn, Vorab, Wuerfe, fertig_um, fuer_app, geraeumt, laufend, mit_vorab, ohne_offene_null, stand as wurfstand, tempo  # noqa: E402
@@ -341,6 +341,7 @@ class Ticker(threading.Thread):
                 self._sieh_vorab(i, zeit, a, entzerrt[i], (self._gast[i] or self.wuerfe.bahn[i]) if laeuft else None)
             self._sieh_stille(zeit)
             self._zeige_tafeln(ansichten, entzerrt)
+            self._merke_probe(zeit)
             self._merke_zeiten(zeit)
             self._sichere_wuerfe()
             self._letzter_satz_fertig()
@@ -1327,14 +1328,14 @@ class Ticker(threading.Thread):
                 "ges": satz[-1]["s"] if satz else 0, "saetze": [z[-1]["s"] if z else None for z in s["saetze"]],
                 "volle": wurfstand(s)[2], "fehl": sum(w["k"] == 0 for z in s["saetze"] for w in ohne_offene_null(z))}
 
-    # --- Livestream vom Training, siehe stream.py ---
+    # --- Livestream von Training und Heimspielen, siehe stream.py ---
     def _frage_stream(self, neu):
         if not (code := self.einst.get("app_code")):
             raise RuntimeError("Die Vereins-App ist nicht verbunden.")
         return self.app._rpc("training_stream", {"code": code, "neu": neu})
 
     def _merke_probe(self, zeit):
-        """Wann im Training zuletzt ein Probewurf fiel. Eine Zahl gilt ab dem dritten gleichen Bild. Was beim Einschalten
+        """Wann zuletzt ein Probewurf fiel. Eine Zahl gilt ab dem dritten gleichen Bild. Was beim Einschalten
         schon auf der Tafel stand, ist kein Wurf, ausser Probewurf 1."""
         for i, a in enumerate(self.anzeigen):
             w = a.werte["wurf"] if self._probe[i] and a.werte and a.werte["probe"] else None
@@ -1349,10 +1350,23 @@ class Ticker(threading.Thread):
             self._probezahl[i] = w, seit, n, gilt
 
     def _stream_lage(self):
-        """(Spiel oder Training, Zeit des letzten Wurfs im Training, Probewuerfe zaehlen mit)"""
+        """(Spiel oder Training, Zeit des letzten Wurfs, Probewuerfe zaehlen mit, Heimspieltag oder None)"""
         with self.sperre:
-            d = self.wuerfe.d if self.training else None
-            return self.modus, max([self._probe_zuletzt] + [z[-1]["z"] for s in (d["spieler"] if d else ()) for z in s["saetze"] if z])
+            d = self.wuerfe.d if self.training or self.modus == "spiel" else None
+            heim = self._heimspieltag() if self.modus == "spiel" else None
+            return self.modus, max([self._probe_zuletzt] + [z[-1]["z"] for s in (d["spieler"] if d else ()) for z in s["saetze"] if z]), heim
+
+    def _heimspieltag(self):
+        """Was der Stream ueber die Heimspiele von heute wissen muss."""
+        heute, d, jetzt = self._spiele_heute(), self.spiel.d, datetime.now()
+        if not heute:
+            return None
+        nummer, tag = {m: n for n, m in EIGENE.items()}, jetzt.strftime("%Y-%m-%d")
+        paare = [(f"SKC Nordrach {nummer.get(s['mannschaft'], '')}".strip(), " ".join(str(s["gegner"]).split())) for s in heute]
+        # Es folgt noch eins, solange dessen Beginn nicht laenger als anderthalb Stunden vorbei ist
+        folgt = any(s["id"] != self.einst.get("app_spiel") and jetzt - _beginn(s) < timedelta(minutes=90) for s in heute)
+        return {"aktiv": d["laeuft"] or d["probe"], "folgt": folgt, "ende": self.spiel.ende(), "ab": _beginn(heute[0]).timestamp() - VORHER,
+                "titel": titel(paare, [(self.verband.spiel(h, g, tag) or {}).get("spieltag") for h, g in paare])}
 
     def wurfliste(self):
         with self.sperre:
