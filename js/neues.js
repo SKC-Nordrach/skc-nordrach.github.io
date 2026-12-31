@@ -194,7 +194,7 @@ export const NEUES = [
   [190, '2026-12-29', 'Volle und Abräumen: Strich statt falscher Zahl', 'Fehlen der Kamera Würfe rund um den Wechsel zum Abräumen, steht bei beiden ein Strich. Gesamt stimmt trotzdem.'],
   [191, '2026-12-29', 'Trainingsergebnisse nach Tag und Uhrzeit', 'Unter „Wer hat das gespielt?“ steht jetzt, wann ein Durchgang gespielt wurde, geordnet nach Trainingstagen. Sobald der Streaming-PC es meldet, kommt die Bahn dazu, auf der begonnen wurde.'],
   [192, '2026-12-31', 'Volle und Abräumen bei jedem Satz', 'Bei „Jeder Wurf“ unter Training → „Ergebnisse“ steht jede Reihe mit Namen und eigener Summe: Volle, Abräumen und daneben Gesamt je Satz. Darüber ist kurz erklärt, was Volle und Abräumen sind.'],
-  [193, '2026-12-31', 'Hänger je Bahn', 'Für die Vorstandschaft und die Sportwarte: Unter Verein → Vorstand steht je Bahn, wie oft Kegel von Hand gelöst werden mussten. Die Kamera zählt mit, sobald jemand die Tür der Anzeigetafel öffnet.'],
+  [193, '2026-12-31', 'Hänger je Bahn', 'Unter Verein → „Hänger je Bahn“ sieht jeder, wie oft auf jeder Bahn Kegel von Hand gelöst werden mussten. Die Kamera zählt mit, sobald jemand die Tür der Anzeigetafel öffnet.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];

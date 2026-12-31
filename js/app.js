@@ -4693,13 +4693,14 @@ const datumLinks = d => `<span class="dat"><b>${d.toLocaleDateString('de-DE', { 
 const vorstandAufgaben = () => sb.from('aufgaben').select('id, titel, faellig').eq('erledigt', false).order('faellig').then(r => r.data ?? []);
 async function verein() {
   const heute = heuteIso();
-  const [termine, antworten, einsaetze, meineE, konto, { spiele, auf }, aufg] = await Promise.all([
+  const [termine, antworten, einsaetze, meineE, konto, { spiele, auf }, aufg, haenger] = await Promise.all([
     pruef(sb.from('termine').select('*').gte('beginn', heute).order('beginn').limit(10)),
     pruef(sb.from('termin_antworten').select('termin_id, status').eq('profile_id', S.ich.id)),
     pruef(sb.from('einsaetze').select('*').gte('datum', heute).order('datum').limit(20)),
     pruef(sb.from('einsatz_personen').select('einsatz_id').eq('profile_id', S.ich.id)),
-    meinKonto().catch(() => []), ladeSpiele(), vorstand() ? vorstandAufgaben() : [],
+    meinKonto().catch(() => []), ladeSpiele(), vorstand() ? vorstandAufgaben() : [], ladeHaenger(),
   ]);
+  const hMonat = haenger && haengerStand(haenger, tagVor(30)).liste.length;
   const jetzt = Date.now(), offen = konto.reduce((x, z) => x + z.fwOffen, 0), kriegst = konto.flatMap(z => z.fgR).reduce((x, r) => x + r.offen, 0);
   const naechste = [...termine.filter(t => terminEnde(t) > jetzt).map(t => {
       const m = antworten.find(x => x.termin_id === t.id), frist = !t.zusage_bis || new Date(t.zusage_bis + 'T23:59:59') > jetzt;
@@ -4716,6 +4717,7 @@ async function verein() {
       ${rz('Einstellungen', { sym: 'regler', unter: 'Push, Schriftgröße, Kalender, meine Daten', ziel: zu('profil', { profil: 'einstellungen' }) })}`)}
     ${ab('Im Verein', `${rz('Mitglieder', { sym: 'leute', rechts: `<span class="wert still">${waehlbar().length}</span>`, ziel: zu('mitglieder', { mitglied: null }) })}
       ${rz('Material', { sym: 'kiste', ziel: zu('profil', { profil: 'material' }) })}
+      ${haenger ? rz('Hänger je Bahn', { sym: 'werkzeug', unter: haenger.length ? `${hMonat || 'Kein'} Hänger in den letzten 30 Tagen` : 'Noch nichts gezählt', ziel: zu('profil', { profil: 'haenger', haengerZeit: 'monat' }) }) : ''}
       ${rz('Vereinsshop', { sym: 'tasche', href: esc(ORTE.shop), ziel: 'target="_blank" rel="noopener"' })}
       ${rz('Regeln kurz erklärt', { sym: 'blatt', unter: 'Das Wichtigste vom Verband', ziel: zu('profil', { profil: 'regeln' }) })}
       ${rz('Was ist neu?', { sym: 'stern', unter: 'Alle Änderungen an der App', ziel: zu('profil', { profil: 'neues' }) })}
@@ -4726,9 +4728,7 @@ async function verein() {
 async function vorstandSeite() {
   if (S.sub.vorstand === 'nachricht') return nachrichtSeite();
   if (S.sub.vorstand === 'abstimmung') return abstimmungSeite();
-  if (S.sub.vorstand === 'haenger') return haengerSeite();
-  const [{ spiele, auf }, aufg, , haenger] = await Promise.all([ladeSpiele(), vorstandAufgaben(), ladeMitglieder(), ladeHaenger()]);
-  const monat = haenger && haengerStand(haenger, tagVor(30)).liste.length;
+  const [{ spiele, auf }, aufg] = await Promise.all([ladeSpiele(), vorstandAufgaben(), ladeMitglieder()]);
   const tun = zuErledigen(spiele, auf, aufg.filter(x => !x.titel.startsWith('🔧')), await ohneBericht(spiele)), bahn = aufg.filter(x => x.titel.startsWith('🔧')).length;
   const fehlend = tun.filter(x => x.art === 'auf').map(x => x.s);
   const verf = fehlend.length ? await pruef(sb.from('verfuegbarkeit').select('*').eq('saison', saisonVon(fehlend[0].anpfiff)).in('spieltag', [...new Set(fehlend.map(s => s.spieltag))])) : [];
@@ -4745,7 +4745,7 @@ async function vorstandSeite() {
       ${kachel('kalender', 'Termin', zu('einsatz', { termine: 'termine', terminNeu: true, terminEdit: null }))}${kachel('werkzeug', 'Arbeitseinsatz', zu('einsatz', { termine: 'einsaetze', einsatzNeu: true, einsatzForm: null }))}</div>`)}
     ${ab('Verwalten', `${rz('Kasse', { sym: 'euro', unter: 'Fehlwurf-Geld und Fahrgeld', ziel: zu('kasse', { kasse: 'fwgeld' }) })}${rz('Mitglieder und Ämter', { sym: 'leute', ziel: zu('mitglieder', { mitglied: null }) })}
       ${sportleitung() ? rz('Pokal', { sym: 'pokal', unter: S.ich.admin ? 'Pokalspiel eintragen, Probe-Pokal starten' : 'Pokalspiel eintragen', ziel: zu('spiele', { aufst: 'pokal', pokal: null }) }) : ''}
-      ${rz('Aufgaben und Bahnmeldungen', { sym: 'haken', unter: bahn ? `${bahn} ${bahn === 1 ? 'Meldung' : 'Meldungen'} zur Bahn offen` : '', ziel: zu('profil', { profil: 'aufgaben' }) })}${haenger ? rz('Hänger je Bahn', { sym: 'werkzeug', unter: haenger.length ? `${monat || 'Kein'} Hänger in den letzten 30 Tagen` : 'Noch nichts gezählt', ziel: zu('vorstand', { vorstand: 'haenger', haengerZeit: 'monat' }) }) : ''}${rz('Spielberichte prüfen und speichern', { sym: 'blatt', unter: S.entwurf?.length ? `${S.entwurf.length} noch nicht gespeichert` : '', ziel: zu('schnitt', { schnitt: 'berichte' }) })}
+      ${rz('Aufgaben und Bahnmeldungen', { sym: 'haken', unter: bahn ? `${bahn} ${bahn === 1 ? 'Meldung' : 'Meldungen'} zur Bahn offen` : '', ziel: zu('profil', { profil: 'aufgaben' }) })}${rz('Spielberichte prüfen und speichern', { sym: 'blatt', unter: S.entwurf?.length ? `${S.entwurf.length} noch nicht gespeichert` : '', ziel: zu('schnitt', { schnitt: 'berichte' }) })}
       ${rz('Spielplan, Orte, Saisonwechsel', { sym: 'regler', ziel: zu('profil', { profil: 'verwaltung' }) })}${S.ich.admin ? rz('Admin', { sym: 'schild', unter: 'Rechte, Push, Sicherung', ziel: zu('admin', { admin: null }) }) : ''}`)}`);
   bindePdfFeld('pdfStart');
   document.querySelectorAll('[data-pdfwahl]').forEach(b => b.onclick = () => $('#pdfStart').click());
@@ -4764,7 +4764,7 @@ async function haengerSeite() {
   const bahn = b => `<div class="haengerz"><b>Bahn ${b.b}</b><span class="hb" aria-hidden="true"><i style="width:${100 * b.anzahl / viel}%"></i></span><strong>${b.anzahl}</strong>
     <small>${zahl(b.wuerfe)} ${b.wuerfe === 1 ? 'Wurf' : 'Würfe'}${!b.anzahl ? ', kein Hänger' : b.anzahl > 1 && b.wuerfe > b.anzahl ? `, im Schnitt alle ${zahl(Math.round(b.wuerfe / b.anzahl))} einer` : ''}</small></div>`;
   const eintrag = h => rz(`Bahn ${h.b}`, { unter: [`${kurzTag(h.am)}, ${fZeit(h.am)} Uhr`, h.n ? `${h.n}. Wurf` : '', h.hand ? 'von Hand eingetragen' : h.d ? `Tür ${h.d < 90 ? `${h.d} s` : `${Math.round(h.d / 60)} min`} offen` : ''].filter(Boolean).join(', ') });
-  zeigeFuer('vorstand')(`${seitenkopf('Hänger je Bahn', 'Vorstand', 'vorstand', { vorstand: null })}
+  zeigeFuer('profil')(`${pKopf('haenger')}
     <div class="chips"><button data-hzeit="monat" class="${saison ? '' : 'an'}">30 Tage</button><button data-hzeit="saison" class="${saison ? 'an' : ''}">Saison</button></div>
     ${!tage ? ab('', '<p class="leerz">Die Zahlen sind gerade nicht abrufbar.</p>') : `${ab(saison ? 'Diese Saison' : 'Letzte 30 Tage', bahnen.map(bahn).join(''), { zahl: liste.length })}
     ${ab('Zuletzt', liste.map(eintrag).join('') || '<p class="leerz">In dieser Zeit wurde kein Hänger gezählt.</p>')}`}
@@ -4833,7 +4833,7 @@ function abstimmungSeite() {
 // ---------- Einstellungen und weitere Unterseiten (S.tab „profil“) ----------
 // Je Seite: Überschrift, übergeordnete Seite
 const PSEITEN = { einstellungen: ['Einstellungen', 'verein'], daten: ['Meine Daten', 'einstellungen'], push: ['Push-Nachrichten', 'einstellungen'], darstellung: ['Schrift und Farben', 'einstellungen'], kalender: ['Handy-Kalender', 'einstellungen'],
-  abwesenheit: ['Urlaub und Abwesenheit', 'verein'], hilfe: ['Anleitung und Datenschutz', 'verein'], regeln: ['Regeln kurz erklärt', 'verein'], neues: ['Was ist neu?', 'verein'], teilen: ['App teilen', 'hilfe'], material: ['Material', 'verein'], aufgaben: ['Aufgaben', 'vorstand'], verwaltung: ['Spielplan, Orte, Saison', 'vorstand'] };
+  abwesenheit: ['Urlaub und Abwesenheit', 'verein'], hilfe: ['Anleitung und Datenschutz', 'verein'], regeln: ['Regeln kurz erklärt', 'verein'], neues: ['Was ist neu?', 'verein'], teilen: ['App teilen', 'hilfe'], material: ['Material', 'verein'], haenger: ['Hänger je Bahn', 'verein'], aufgaben: ['Aufgaben', 'vorstand'], verwaltung: ['Spielplan, Orte, Saison', 'vorstand'] };
 function pKopf(seite) {
   const [titel, von] = PSEITEN[seite];
   return von === 'verein' ? seitenkopf(titel, 'Verein', 'verein') : von === 'vorstand' ? seitenkopf(titel, 'Vorstand', 'vorstand', { vorstand: null }) : seitenkopf(titel, PSEITEN[von][0], 'profil', { profil: von });
@@ -4851,6 +4851,7 @@ async function profil() {
     ${!installiert() && !istIOS() ? '<p class="ab fussz">Tipp: Über das Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ liegt die App wie eine normale App auf dem Handy.</p>' : ''}`);
   if (seite === 'regeln') return regelSeite();
   if (seite === 'neues') return neuesSeite();
+  if (seite === 'haenger') return haengerSeite();
   return profilSeite(seite);
 }
 // Changelog: neueste Version oben, nach Monaten; Neues mit Beschreibung, Kleines als eine Zeile

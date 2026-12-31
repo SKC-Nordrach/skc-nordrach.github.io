@@ -2821,7 +2821,7 @@ alter table public.bahn_haenger enable row level security;
 revoke all on table public.bahn_haenger from public, anon, authenticated, service_role;
 grant select on table public.bahn_haenger to authenticated;
 grant select, insert, update, delete on table public.bahn_haenger to service_role;
-create policy "vorstand liest" on public.bahn_haenger for select to authenticated using ((select public.ist_vorstand()));
+create policy "mitglieder lesen" on public.bahn_haenger for select to authenticated using ((select public.ist_mitglied()));
 -- Kein Recht zum Schreiben: das geht nur über haenger_melden
 
 -- 2. Einen Tag vom Streaming-PC annehmen. Er meldet immer den ganzen Tag, so kommen auch Berichtigungen an

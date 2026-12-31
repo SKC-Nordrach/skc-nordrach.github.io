@@ -1,6 +1,6 @@
 -- Migration „haenger“ (vorbereitet am 31.12.2026)
 -- Wie oft je Bahn Kegel von Hand gelöst werden mussten, gezählt vom Streaming-PC (ab der Fassung mit „Hänger heute“).
--- Eine Zeile je Tag, ohne Namen. Lesen dürfen alle Ämter außer Kassenprüfer und der Admin. Ändert keine vorhandenen Daten.
+-- Eine Zeile je Tag, ohne Namen. Lesen dürfen alle freigeschalteten Mitglieder. Ändert keine vorhandenen Daten.
 
 -- 1. Tabelle
 create table public.bahn_haenger (
@@ -13,7 +13,7 @@ alter table public.bahn_haenger enable row level security;
 revoke all on table public.bahn_haenger from public, anon, authenticated, service_role;
 grant select on table public.bahn_haenger to authenticated;
 grant select, insert, update, delete on table public.bahn_haenger to service_role;
-create policy "vorstand liest" on public.bahn_haenger for select to authenticated using ((select public.ist_vorstand()));
+create policy "mitglieder lesen" on public.bahn_haenger for select to authenticated using ((select public.ist_mitglied()));
 -- Kein Recht zum Schreiben: das geht nur über haenger_melden
 
 -- 2. Einen Tag vom Streaming-PC annehmen. Er meldet immer den ganzen Tag, so kommen auch Berichtigungen an
