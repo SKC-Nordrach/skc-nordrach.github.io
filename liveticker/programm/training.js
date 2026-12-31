@@ -14,7 +14,9 @@ $('tlive').innerHTML = [0, 1, 2, 3].map(b => `<div><b>Bahn ${b + 1}</b> <span cl
 for (let b = 0; b < 4; b++) $('tn-' + b).onchange = async e => { const p = S.training.bahnen[b]; e.target.blur(); if (p) { await tu('training_name', { id: S.training.id, spieler: p.spieler, name: e.target.value }); laden(); } };
 $('tmodus').onclick = () => tu('modus', { art: S.training.modus === 'training' ? 'spiel' : 'training' });
 $('astart').onchange = e => tu('autostart', { an: e.target.checked });
-// Training auf YouTube, siehe stream.py
+// Livestream auf YouTube, siehe stream.py
+$('stansp').onchange = e => tu('stream', { an_spiel: e.target.checked });
+$('ytb').onclick = e => S.stream.laeuft ? sicher(e.target, 'Stream wirklich beenden?', () => tu('stream', { heute: false })) : tu('stream', { heute: S.stream.heute_aus });
 $('stan').onchange = e => tu('stream', { an: e.target.checked });
 $('strb').onclick = () => tu('stream', { heute: S.stream.heute_aus });
 $('stf').onsubmit = async e => { e.preventDefault(); if (await tu('stream', { kennung: $('sti').value, geheim: $('sts').value })) { e.target.reset(); $('std').open = false; } };
@@ -27,6 +29,7 @@ function laufend() {
   if (!tabHand && t.modus) { const n = t.modus === 'training' ? 'training' : 'spieltag'; if ($(n).hidden) zeige(n); }
   $('astart').checked = S.autostart;
   const y = S.stream;
+  $('stansp').checked = y.an_spiel; $('stansp').disabled = !y.kanal;
   $('stan').checked = y.an; $('stan').disabled = !y.kanal; $('stv').hidden = !y.kennung; $('stw').hidden = !y.kanal;
   $('stv').textContent = y.kanal ? 'Neu verbinden' : 'Mit YouTube verbinden';
   $('stk').textContent = y.kanal ? `Verbunden mit dem Kanal „${y.kanal}“.` : y.kennung ? 'Zugang gespeichert, jetzt verbinden.' : 'Zuerst unten den Zugang zum Google-Projekt eintragen.';

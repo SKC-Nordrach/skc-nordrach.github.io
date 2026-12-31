@@ -1,4 +1,4 @@
-"""Nicht gelistete Livestreams im YouTube-Kanal des Vereins anlegen, beenden, verbergen und loeschen (YouTube Data API v3).
+"""Livestreams im YouTube-Kanal des Vereins anlegen, beenden, verbergen und loeschen (YouTube Data API v3).
 
 Der Zugang gehoert zum Google-Projekt des Vereins und bleibt auf diesem PC."""
 import base64
@@ -110,16 +110,16 @@ class Youtube:
             e = self.z["eingang"] = {"id": d["id"], "adresse": i.get("rtmpsIngestionAddress") or i["ingestionAddress"], "schluessel": i["streamName"]}
         return e["adresse"], e["schluessel"]
 
-    def lege_an(self, titel, merke):
-        """Nicht gelistetes Video. merke(id) wird sofort gerufen, damit es auch nach einem Absturz aufgeraeumt wird."""
+    def lege_an(self, titel, merke, sicht="unlisted", von_selbst_aus=True):
+        """Neues Video, nicht gelistet oder oeffentlich. merke(id) wird sofort gerufen, damit es auch nach einem Absturz aufgeraeumt wird."""
         d = self.ruf("POST", "liveBroadcasts", {
             "snippet": {"title": titel, "scheduledStartTime": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
-            "status": {"privacyStatus": "unlisted", "selfDeclaredMadeForKids": False},
-            "contentDetails": {"enableAutoStart": True, "enableAutoStop": True, "enableDvr": True, "recordFromStart": True, "enableEmbed": False,
+            "status": {"privacyStatus": sicht, "selfDeclaredMadeForKids": False},
+            "contentDetails": {"enableAutoStart": True, "enableAutoStop": von_selbst_aus, "enableDvr": True, "recordFromStart": True, "enableEmbed": False,
                                "monitorStream": {"enableMonitorStream": False}}}, part="snippet,status,contentDetails")
         merke(d["id"])
-        if not ID.fullmatch(d["id"]) or d["status"]["privacyStatus"] != "unlisted":
-            raise YoutubeFehler("YouTube hat das Video nicht als „nicht gelistet“ angelegt. Es wurde nichts gesendet.")
+        if not ID.fullmatch(d["id"]) or d["status"]["privacyStatus"] != sicht:
+            raise YoutubeFehler(f"YouTube hat das Video nicht als „{'nicht gelistet' if sicht == 'unlisted' else 'öffentlich'}“ angelegt. Es wurde nichts gesendet.")
         self.ruf("POST", "liveBroadcasts/bind", id=d["id"], part="id", streamId=self.z["eingang"]["id"])
         return d["id"]
 
@@ -128,11 +128,12 @@ class Youtube:
         d = self.ruf("GET", "liveBroadcasts", part="snippet,status", id=ident).get("items")
         return d and (d[0]["status"]["lifeCycleStatus"], zeit(d[0]["snippet"].get("actualStartTime")), zeit(d[0]["snippet"].get("actualEndTime")), d[0]["status"]["privacyStatus"]) or None
 
-    def beende(self, ident):
+    def beende(self, ident, sicher=False):
+        """sicher: YouTube beendet dieses Video nicht von selbst, also meldet ein Fehler sich hier und es wird noch einmal versucht."""
         try:
             self.ruf("POST", "liveBroadcasts/transition", id=ident, part="id", broadcastStatus="complete")
         except YoutubeFehler as e:
-            if e.abgemeldet:
+            if e.abgemeldet or sicher and (l := self.lage(ident)) and l[0] not in ("complete", "revoked"):
                 raise
             # sonst beendet YouTube es selbst eine Minute nach dem letzten Bild
 

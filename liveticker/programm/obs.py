@@ -137,6 +137,14 @@ class Obs:
     def sendet(self):
         return bool(self.ruf("GetStreamStatus")["outputActive"])
 
+    def sucht(self):
+        """OBS hat die Verbindung zu YouTube verloren und versucht es weiter."""
+        return bool(self.ruf("GetStreamStatus").get("outputReconnecting"))
+
+    def pruefe(self, profil):
+        if profil not in self._geduldig("GetProfileList")["profiles"]:
+            raise ObsFehler(f"In OBS fehlt das Profil „{profil}“.")
+
     def wechsle(self, profil, sammlung):
         """Stellt Profil und Szenensammlung ein. Geht nur, solange OBS weder streamt noch aufnimmt."""
         for liste, feld, alle, wert, setze, name in (

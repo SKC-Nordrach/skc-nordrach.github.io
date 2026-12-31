@@ -1,9 +1,14 @@
-"""Streamt das Training von selbst: nicht gelistet und ohne Ton, vom ersten Probewurf bis 15 Minuten nach dem letzten Wurf.
+"""Streamt von selbst auf YouTube.
 
-Ob heute jemand angemeldet ist, sagt die Vereins-App (training_stream). In OBS gibt es dafuer ein eigenes Profil und eine eigene
-Szenensammlung, beide mit dem Namen "Training". Die Einstellungen fuer die Heimspiele werden nie veraendert."""
+Training: nicht gelistet und ohne Ton, vom ersten Probewurf bis 15 Minuten nach dem letzten Wurf. Ob heute jemand angemeldet ist, sagt
+die Vereins-App (training_stream). In OBS gibt es dafuer ein eigenes Profil und eine eigene Szenensammlung, beide "Training".
+Heimspiele: oeffentlich und mit Ton, ein Video fuer den ganzen Tag, von den ersten Probewuerfen bis 15 Minuten nach dem Ende des letzten
+Spiels (Daniel, 31.12.2026). Der Titel kommt aus dem Spielplan. Eigenes Profil "Spieltag", die Szenensammlung bleibt, wie sie steht.
+Das Profil, mit dem von Hand gestreamt wird, wird nie veraendert. Diese Videos kommen nicht in die Liste fuers Training und werden
+nie geloescht, wenn sie einmal liefen."""
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -12,22 +17,36 @@ import obs
 from youtube import Youtube, YoutubeFehler
 
 NAME = "Training"        # Profil und Szenensammlung in OBS
+PROFIL = {"training": NAME, "spiel": "Spieltag"}
+SCHALTER = {"training": "an", "spiel": "an_spiel"}
+VORHER = 3600            # so lange vor dem ersten Spiel duerfen Probewuerfe den Stream starten
+VERWAIST = 3600          # ohne erkanntes Spielende: so lange nach dem letzten Wurf, wenn kein Spiel mehr folgt
 STILL = 15 * 60          # so lange nach dem letzten Wurf endet der Stream, danach beginnt er mit dem naechsten Wurf neu
 HOECHSTENS = 11 * 3600   # ueber 12 Stunden speichert YouTube nichts
 FRAGEN = 60              # Sekunden zwischen zwei Nachfragen bei der App
-NOCHMAL = 5 * 60         # nach einem Fehler
+NOCHMAL = {"training": 5 * 60, "spiel": 60}   # nach einem Fehler
+
+
+def titel(spiele, spieltage):
+    """Titel fuer den ganzen Tag, hoechstens 100 Zeichen. spiele: [(Heim, Gast)], spieltage: Nummern dazu oder None."""
+    tag = f" | {spieltage[0]}. Spieltag" if spieltage and spieltage[0] and len(set(spieltage)) == 1 else ""
+    paare = [f"{h} - {g}" for h, g in spiele]
+    kurz = [paare[0], *(p.removeprefix("SKC Nordrach ") for p in paare[1:])]
+    t = next((t for t in (" // ".join(paare) + tag, " // ".join(kurz) + tag, " // ".join(kurz)) if len(t) <= 100), " // ".join(kurz)[:99] + "…")
+    return re.sub(r"[<>]", "", t)   # die nimmt YouTube nicht an
 
 
 class Stream(threading.Thread):
     def __init__(self, datei, frage, lage, rueck, takt=10):
-        """datei: Ablage mit Zugang und Zustand; frage(neu) fragt die App; lage() liefert (Modus, Zeit des letzten Wurfs)."""
+        """datei: Ablage mit Zugang und Zustand; frage(neu) fragt die App; lage() liefert (Modus, Zeit des letzten Wurfs,
+        am Heimspieltag dazu aktiv, folgt, ende, titel, ab; sonst None)."""
         super().__init__(daemon=True)
         self.datei, self.frage, self.lage, self.takt = datei, frage, lage, takt
         try:
             self.d = json.loads(datei.read_text("utf-8"))
         except (OSError, ValueError):
             self.d = {}
-        for k, v in (("an", False), ("zugang", {}), ("videos", []), ("geloescht", []), ("verworfen", []), ("laeuft", None), ("zurueck", None), ("aus_am", "")):
+        for k, v in (("an", False), ("an_spiel", False), ("zugang", {}), ("videos", []), ("geloescht", []), ("verworfen", []), ("laeuft", None), ("zurueck", None), ("aus_am", "")):
             self.d.setdefault(k, v)
         self.yt = Youtube(self.d["zugang"], rueck)
         self.text, self.gut = "", False
@@ -35,6 +54,7 @@ class Stream(threading.Thread):
         self._sperre = threading.RLock()   # nur fuer die Datei
         self._antwort, self._gefragt, self._erst_ab, self._ton_ab = None, 0.0, 0.0, 0.0
         self._app_fehler, self._raeum_ab, self._yt_ab = "", 0.0, 0.0
+        self._vorab_ab, self._vorab, self._gesucht = 0.0, ("", True), False
 
     def sichere(self):
         with self._sperre:
@@ -46,7 +66,8 @@ class Stream(threading.Thread):
     def stand(self):
         """Fuer die Bedienseite, ohne Zugangsdaten."""
         z = self.d["zugang"]
-        return {"an": self.d["an"], "kennung": bool(z.get("kennung")), "kanal": z.get("kanal", "") if self.yt.bereit() else "",
+        spiel = self.lage()[2]
+        return {"an": self.d["an"], "an_spiel": self.d["an_spiel"], "art": self._art(), "titel": spiel["titel"] if spiel else "", "kennung": bool(z.get("kennung")), "kanal": z.get("kanal", "") if self.yt.bereit() else "",
                 "laeuft": bool(self.d["laeuft"]), "heute_aus": self.d["aus_am"] == self._heute(), "text": self.text, "gut": self.gut}
 
     # --- Knoepfe auf der Bedienseite ---
@@ -57,8 +78,10 @@ class Stream(threading.Thread):
                 raise ValueError("Bitte Client-ID und Clientschlüssel aus dem Google-Projekt eintragen.")
             self.d["zugang"].clear()
             self.d["zugang"].update(kennung=k, geheim=g)
-        if "an" in p:
-            self.d["an"] = bool(p["an"])
+        for k in SCHALTER.values():
+            if k in p:
+                self.d[k] = bool(p[k])
+                self._erst_ab = self._vorab_ab = 0.0
         if "heute" in p:
             self.d["aus_am"] = "" if p["heute"] else self._heute()
             self._erst_ab = 0.0
@@ -81,13 +104,19 @@ class Stream(threading.Thread):
         self.neu.set()
 
     # --- Ablauf ---
+    def _art(self):
+        """Was gerade gestreamt wird, sonst was heute zu streamen waere."""
+        return self.d["laeuft"].get("art", "training") if self.d["laeuft"] else "spiel" if self.lage()[0] == "spiel" else "training"
+
+    def _ist_an(self):
+        return self.d[SCHALTER[self._art()]]
+
     @staticmethod
     def _heute():
         return time.strftime("%Y-%m-%d")
 
     def _frage_app(self, jetzt):
-        modus, _ = self.lage()
-        if jetzt - self._gefragt < (FRAGEN if modus == "training" or self.d["laeuft"] else 1800):
+        if jetzt - self._gefragt < (FRAGEN if self._art() == "training" else 1800):
             return
         self._gefragt, tag = jetzt, self._heute()
         geloescht = list(self.d["geloescht"])
@@ -100,7 +129,9 @@ class Stream(threading.Thread):
 
     def _soll(self, jetzt):
         """(streamen?, Begruendung)"""
-        modus, wurf = self.lage()
+        modus, wurf, spiel = self.lage()
+        if self._art() == "spiel":
+            return self._soll_spiel(jetzt, modus, wurf, spiel)
         if modus != "training":
             return False, "Heute ist Heimspiel, das Training wird nicht gestreamt."
         if self.d["aus_am"] == self._heute():
@@ -116,11 +147,58 @@ class Stream(threading.Thread):
             return False, "Nach elf Stunden beendet."
         return True, ""
 
+    def _soll_spiel(self, jetzt, modus, wurf, s):
+        v = self.d["laeuft"]
+        if modus != "spiel":
+            return False, "Heute ist Training."
+        if self.d["aus_am"] == self._heute():
+            return False, "Für heute ausgeschaltet."
+        if v:
+            if jetzt - v["seit"] > HOECHSTENS:
+                return False, "Nach elf Stunden beendet."
+            if not s:   # der Plan kann sich aendern, waehrend gestreamt wird
+                s = {"aktiv": False, "folgt": False, "ende": False}
+            ende = s["ende"] or v.get("ende", False) and not s["aktiv"]   # auch wenn nach dem Spiel schon alles geleert wurde
+            # Neue Probewuerfe zaehlen sofort: Nach einer langen Pause ist der erste Wurf noch nicht gelesen, wenn das Spiel schon beginnt
+            letzter = max(wurf, v.get("wurf", 0), v["seit"], jetzt if s["aktiv"] and not v.get("aktiv", True) else 0)
+            if (ende, letzter, s["aktiv"]) != (v.get("ende", False), v.get("wurf", 0), v.get("aktiv")):
+                v["ende"], v["wurf"], v["aktiv"] = ende, letzter, s["aktiv"]
+                self.sichere()
+            if not s["folgt"] and not s["aktiv"] and jetzt - letzter > (STILL if ende else VERWAIST):
+                return False, "Der Stream ist beendet, für heute sind alle Spiele vorbei."
+            if not s["folgt"] and jetzt - letzter > VERWAIST:   # ein Durchgang steht noch offen, aber niemand spielt mehr
+                return False, "Beendet, seit einer Stunde kein Wurf."
+            return True, ""
+        if not s:
+            return False, "Heute steht kein Heimspiel im Spielplan der App."
+        if s["aktiv"] and jetzt >= s["ab"] and jetzt - wurf <= STILL:
+            return True, ""
+        if s["ende"] and not s["folgt"]:
+            return False, "Für heute sind alle Spiele vorbei."
+        return False, "Startet von selbst mit den Probewürfen."
+
+    def _sieh_vorab(self, jetzt, s):
+        """Vor dem ersten Spiel: Ist in OBS alles da? Dann ist noch Zeit, es zu richten."""
+        if not s or s["ende"] or jetzt < s["ab"] - 3600 or self.d["aus_am"] == self._heute():
+            return "", True
+        if jetzt >= self._vorab_ab:
+            self._vorab_ab = jetzt + 60
+            try:
+                with obs.verbinde() as o:
+                    o.pruefe(PROFIL["spiel"])
+                    if o.stellung()[1] == NAME and not self.d["zurueck"]:
+                        raise obs.ObsFehler("OBS steht auf der Szenensammlung „Training“. Bitte auf eure Szenen für die Heimspiele stellen.")
+                self._vorab = "OBS ist bereit.", True
+            except (obs.ObsFehler, OSError) as e:
+                self._vorab = ("OBS ist noch zu, bitte öffnen.", True) if "läuft nicht" in str(e) else (str(e) if isinstance(e, obs.ObsFehler) else "OBS antwortet nicht.", False)
+        return self._vorab
+
     def schritt(self):
         jetzt = time.time()
         if self.d["laeuft"] is None and self.d["zurueck"]:
             self._stelle_zurueck()
-        if not self.yt.bereit() or not self.d["an"]:
+        an = self._ist_an()
+        if not self.yt.bereit() or not an:
             if self.d["laeuft"]:
                 self._beende("Ausgeschaltet.")
             self.text, self.gut = "" if self.yt.bereit() else "Noch nicht mit YouTube verbunden.", False
@@ -131,7 +209,7 @@ class Stream(threading.Thread):
             self._app_fehler = ""
         except Exception as e:
             self._app_fehler = str(e) if isinstance(e, RuntimeError) else "Die App ist nicht zu erreichen."
-        soll, grund = self._soll(jetzt) if self.d["an"] else (False, "")
+        soll, grund = self._soll(jetzt) if an else (False, "")
         if self.d["laeuft"] and not soll:   # das Beenden geht allem anderen vor
             self._beende(grund)
         if jetzt >= self._raeum_ab:
@@ -142,39 +220,57 @@ class Stream(threading.Thread):
                     raise
                 self._raeum_ab = jetzt + 600
                 print("Videos nicht aufgeräumt:", e, file=sys.stderr)
-        if not self.d["an"]:
+        if not an:
             return
         if self.d["laeuft"]:
             self._sieh_nach(jetzt)
         elif soll:
             if jetzt >= self._erst_ab:
                 self._starte(jetzt)
+        elif self._art() == "spiel":
+            mehr, gut = self._sieh_vorab(jetzt, self.lage()[2])
+            self.text, self.gut = f"{grund} {mehr}".strip(), gut
         else:
             self.text, self.gut = grund, bool(self._antwort) and not self._app_fehler
 
     def _starte(self, jetzt):
         self.text, self.gut = "Der Stream wird gestartet ...", False
-        self._erst_ab = jetzt + NOCHMAL
+        art, spiel = self._art(), self.lage()[2]
+        profil = PROFIL[art]
+        self._erst_ab = jetzt + NOCHMAL[art]
         with obs.verbinde(True) as o:
+            if art == "spiel" and o.sendet():   # jemand hat wie frueher von Hand gestartet
+                self.d["aus_am"] = self._heute()
+                self.sichere()
+                self.text, self.gut = "In OBS läuft schon ein Stream, daran wird nichts geändert.", True
+                return
             if o.sendet() or o.ruf("GetRecordStatus")["outputActive"]:
                 raise obs.ObsFehler("OBS streamt oder nimmt schon auf, daran wird nichts geändert.")
             stellung = o.stellung()
-            if stellung != (NAME, NAME):
+            ziel = (profil, NAME if art == "training" else stellung[1])
+            if art == "spiel" and stellung[1] == NAME:
+                raise obs.ObsFehler("OBS steht auf der Szenensammlung „Training“. Bitte auf eure Szenen für die Heimspiele stellen.")
+            if stellung != ziel:
                 self.d["zurueck"] = self.d["zurueck"] or list(stellung)
                 self.sichere()
-                o.wechsle(NAME, NAME)
-            o.stumm()
+                o.wechsle(*ziel)
+            if art == "training":
+                o.stumm()
             adresse, schluessel = self.yt.eingang()
 
             def merke(ident):
-                self.d["laeuft"] = {"id": ident, "seit": int(time.time()), "von": None}
+                self.d["laeuft"] = {"id": ident, "seit": int(time.time()), "von": None, "art": art}
                 self.sichere()
             try:
-                ident = self.yt.lege_an(f"Training {time.strftime('%d.%m.%Y')}", merke)
-                if o.stellung() != (NAME, NAME):   # nie den Schluessel im Profil der Heimspiele aendern
-                    raise obs.ObsFehler("OBS steht nicht mehr auf dem Profil „Training“.")
+                if art == "training":
+                    ident = self.yt.lege_an(f"Training {time.strftime('%d.%m.%Y')}", merke)
+                else:   # endet nicht von selbst, damit ein kurzer Ausfall des Internets das Video nicht teilt
+                    ident = self.yt.lege_an(spiel["titel"], merke, "public", False)
+                if o.stellung() != ziel:   # nie den Schluessel in einem anderen Profil aendern
+                    raise obs.ObsFehler(f"OBS steht nicht mehr auf dem Profil „{profil}“.")
                 o.ruf("SetStreamServiceSettings", streamServiceType="rtmp_custom", streamServiceSettings={"server": adresse, "key": schluessel, "use_auth": False})
-                o.stumm()
+                if art == "training":
+                    o.stumm()
                 o.ruf("StartStream")
                 for _ in range(90):
                     time.sleep(1)
@@ -186,15 +282,24 @@ class Stream(threading.Thread):
                 self._brich_ab(o)
                 raise
         self.d["laeuft"]["von"] = l[1]
-        self.d["videos"].append({"id": ident, "von": l[1]})
+        if art == "training":   # die Liste geht an die App und wird nach 14 Tagen geloescht
+            self.d["videos"].append({"id": ident, "von": l[1]})
         self.sichere()
         self._gefragt = 0.0   # den Link gleich melden
         self._ton_ab = time.time() + 60
-        self.text, self.gut = f"Der Stream läuft seit {time.strftime('%H:%M', time.localtime(l[1]))} Uhr, ohne Ton.", True
+        self._gesucht = False
+        self._melde_lauf()
+
+    def _melde_lauf(self):
+        v = self.d["laeuft"]
+        self.text, self.gut = f"Der Stream läuft seit {time.strftime('%H:%M', time.localtime(v['von']))} Uhr, {'mit' if v.get('art') == 'spiel' else 'ohne'} Ton.", True
+
+    def _profil(self):
+        return PROFIL[self._art()]
 
     def _halte_an(self, o):
         """Nur den eigenen Stream: ein Stream aus einem anderen Profil gehoert jemand anderem."""
-        if o.sendet() and o.stellung()[0] == NAME:
+        if o.sendet() and o.stellung()[0] == self._profil():
             o.ruf("StopStream")
             for _ in range(30):
                 if not o.sendet():
@@ -220,9 +325,11 @@ class Stream(threading.Thread):
         v = self.d["laeuft"]
         try:
             with obs.verbinde() as o:
-                da = o.sendet() and o.stellung()[0] == NAME
-                if da:
+                da = o.sendet() and o.stellung()[0] == self._profil()
+                if da and self._art() == "training":
                     o.stumm()
+                # Brach OBS nach laengerem Suchen ab, hat niemand den Stream von Hand beendet
+                gesucht, self._gesucht = self._gesucht, da and o.sucht()
             war_weg, self._stumm = getattr(self, "_stumm", 0) > 0, 0
         except (obs.ObsFehler, OSError):
             # Antwortet OBS einmal nicht, ist der Stream deshalb nicht zu Ende: erst nach drei Versuchen (anderthalb Minuten)
@@ -235,7 +342,7 @@ class Stream(threading.Thread):
             return
         if not da or not v["von"]:   # OBS hat geantwortet: dort hat jemand den Stream von Hand beendet
             self._beende("Der Stream wurde in OBS beendet.")
-            if v["von"] and not war_weg:   # war OBS gerade weg, ist es neu gestartet worden: dann darf der Stream wieder beginnen
+            if v["von"] and not war_weg and not gesucht:   # war OBS gerade weg, ist es neu gestartet worden: dann darf der Stream wieder beginnen
                 self.d["aus_am"] = self._heute()
                 self.sichere()
             return
@@ -245,7 +352,10 @@ class Stream(threading.Thread):
             if not l or l[0] in ("complete", "revoked"):
                 self._beende("YouTube hat den Stream beendet, gleich beginnt ein neuer.")
                 return
-        self.text, self.gut = f"Der Stream läuft seit {time.strftime('%H:%M', time.localtime(v['von']))} Uhr, ohne Ton.", True
+        if self._gesucht:
+            self.text, self.gut = "OBS hat gerade keine Verbindung zu YouTube und versucht es weiter.", False
+        else:
+            self._melde_lauf()
 
     @staticmethod
     def _obs_da():
@@ -261,7 +371,7 @@ class Stream(threading.Thread):
         try:
             with obs.verbinde() as o:
                 self._halte_an(o)
-                if o.sendet() and o.stellung()[0] == NAME:
+                if o.sendet() and o.stellung()[0] == self._profil():
                     raise obs.ObsFehler("OBS beendet den Stream nicht. Bitte in OBS auf „Stream beenden“ klicken.")
         except (ConnectionError, TimeoutError):
             pass
@@ -269,7 +379,7 @@ class Stream(threading.Thread):
             if "läuft nicht" not in str(e):
                 self.yt.beende(v["id"])   # dann wenigstens bei YouTube
                 raise
-        self.yt.beende(v["id"])
+        self.yt.beende(v["id"], v.get("art") == "spiel" and bool(v["von"]))
         for x in self.d["videos"]:
             if x["id"] == v["id"]:
                 x["bis"] = int(time.time())
@@ -282,14 +392,14 @@ class Stream(threading.Thread):
         self._stelle_zurueck()
 
     def _stelle_zurueck(self):
-        """Profil und Szenensammlung wieder wie vor dem Training. Klappt es nicht, wird es immer wieder versucht."""
+        """Profil und Szenensammlung wieder wie vorher. Klappt es nicht, wird es immer wieder versucht."""
         if not self.d["zurueck"]:
             return
         try:
             with obs.verbinde() as o:
                 if o.sendet() or o.ruf("GetRecordStatus")["outputActive"]:
                     return
-                if o.stellung()[0] == NAME or o.stellung()[1] == NAME:   # sonst hat schon jemand umgestellt
+                if o.stellung()[0] in PROFIL.values() or o.stellung()[1] == NAME:   # sonst hat schon jemand umgestellt
                     o.wechsle(*self.d["zurueck"])
         except (obs.ObsFehler, OSError):
             return
