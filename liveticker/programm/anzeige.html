@@ -65,7 +65,7 @@
 .stat p{display:flex;justify-content:space-between;align-items:center;height:43px;border-top:1px solid var(--hell);font-size:31px;font-weight:800}.stat p small{font-size:25px}
 </style>
 <div id="b"></div><div id="mo"></div>
-<script src="/logos.js"></script>
+<script src="/logos.js"></script><script src="/werbung.js"></script>
 <script>
 // Gesamt (erg): sobald fertig, zaehlt der Mannschaftspunkt (Spieler) bzw. die Punkte (Mannschaft), vorher der Stand der Kegel
 const TV=location.pathname=='/tv',GAST=location.pathname=='/obs-gast',BAHNEN=location.pathname=='/obs-bahnen',TRAIN=location.pathname=='/obs-training',MOM=location.pathname=='/obs-momente',MO=document.getElementById('mo'),B=document.getElementById('b'),E=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),
@@ -230,10 +230,12 @@ function statistik(m){
   MO.innerHTML=`<div class="stat"><div class="or"></div><h1>${E(m.titel)}</h1><main>${P.map(p=>`<section><h2>${E(p.name)}</h2><small class="ve">${E(p.verein)}</small><div class="ke">${p.kegel}</div>${zeilen.map(([n,w])=>`<p><small>${n}</small>${oder(w(p))}</p>`).join('')}</section>`).join('')}</main></div>`;
   MO.querySelectorAll('h2,.ve').forEach(e=>{let f=parseFloat(getComputedStyle(e).fontSize);const min=f*.4;while(e.scrollWidth>e.clientWidth&&f>min)e.style.fontSize=(f-=1)+'px'})}
 function moment(m){
+  if(!m&&mom?.art=='pause')mom.dauer=Math.min(mom.dauer,(performance.now()-mom.start)/1000+.7);   // es geht weiter
   if(!m||mom&&mom.id==m.id)return;   // laeuft schon, das Ende kennt die Seite selbst
-  if(m.art=='statistik'&&!MOM)return;
+  if((m.art=='statistik'||WERBUNG[m.art])&&!MOM)return;   // nur im Stream
   mom={...m,start:performance.now()-m.alter*1000};
   if(m.art=='statistik'){statistik(m);return bewege()}
+  if(WERBUNG[m.art]){WERBUNG[m.art].baue(MO,m.alter);return bewege()}
   if(SPIEL[m.art]){MO.innerHTML='';return bewege()}
   MO.innerHTML=`<div class="${m.gross?'rek':'bn'}${MOM?' str':''}"><div class="or"></div>${m.gross?'<div class="gl"></div>':''}<div class="za">${E(m.zahl)}</div><div class="tx"><b>${E(MOM?m.titel:m.titel.replace('sbest','s-\nbest'))}</b><span>${E(m.text)}</span><em>${E(m.unten)}</em></div>${m.eigen?'<img src="/bilder/nordrach.png" alt="">':''}</div>`;
   const pass=(e,w)=>{let f=parseFloat(getComputedStyle(e).fontSize);const min=f*.35;while(e.scrollWidth>w&&f>min)e.style.fontSize=(f-=2)+'px'};
@@ -243,6 +245,7 @@ function bewege(){
   if(!mom)return;const t=(performance.now()-mom.start)/1000,d=mom.dauer;
   if(SPIEL[mom.art]){if(t>=d){MO.innerHTML='';mom=null;return}
     nachziehen(MO,SPIEL[mom.art](t,MOM?1330:1920,mom.d));const k=MO.querySelector('canvas');if(k)konfetti(k,t);requestAnimationFrame(bewege);return}
+  if(WERBUNG[mom.art]){if(t>=d){MO.innerHTML='';mom=null;return}WERBUNG[mom.art].male(MO,t,d);return requestAnimationFrame(bewege)}
   const e=MO.firstChild,q=s=>e.querySelector(s),txt=[...e.querySelectorAll('.tx>*')],img=q('img');
   if(t>=d){MO.innerHTML='';mom=null;return}
   if(mom.art=='statistik'){e.style.clipPath=`inset(0 ${(1-sanft(t/.55))*100}% 0 ${sanft((t-d+.45)/.45)*100}% round 22px)`;e.querySelectorAll('section').forEach((y,i)=>{const u=t-.3-i*.12;y.style.opacity=klemm(u/.3);y.style.transform=`translateY(${40*(1-sanft(u/.5))}px)`});return requestAnimationFrame(bewege)}

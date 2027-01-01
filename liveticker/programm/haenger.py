@@ -122,6 +122,11 @@ class Haenger:
         self._offen[bahn] = {"h": h, "ab": g[0][0], "zuletzt": zeit, "zu": False}
         return True
 
+    def offen(self):
+        """Marken der Tueren, die gerade offen stehen. Wird dieselbe gleich noch einmal geoeffnet, bleibt die Marke."""
+        with self._sperre:
+            return [f"tuer{o['h']['b']}-{o['h']['z']}" for o in self._offen if o and not o["zu"]]
+
     # --- Bedienseite ---
     def heute(self):
         with self._sperre:

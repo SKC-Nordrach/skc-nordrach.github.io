@@ -10,9 +10,10 @@ RUHE_WURF = 2.0
 LUECKE = .8     # Pause zwischen zwei Einblendungen
 VERFALL = 90    # wartet eine laenger, passt sie nicht mehr zum Spiel
 VERFALL_STATISTIK = 180   # sie kommt als Letzte und passt in die ganze Pause
+VERFALL_PAUSE = 600   # „Wir suchen Mitglieder“ kommt ganz zuletzt; geht es weiter, nimmt werbung.py sie weg
 DAUER = {"rekord": 8, "mannschaft": 8, "punkt": 7, "heimsieg": 9, "statistik": 20}
 GROSS = ("rekord", "mannschaft")
-RANG = ("heimsieg", "rekord", "mannschaft", "best", "sechshundert", "punkt", "neuner", "satz", "stark", "abraeumen", "volle", "satzende", "statistik")
+RANG = ("heimsieg", "rekord", "mannschaft", "best", "sechshundert", "punkt", "neuner", "satz", "stark", "abraeumen", "volle", "satzende", "stoerung", "statistik", "pause")
 VOLLE, ABRAEUMEN, STARK = 110, 60, 160   # ab so vielen Kegeln in einem Satz (Vorgabe vom 31.12.2026)
 SPIELE = 5      # so viele Ligaspiele braucht es, bevor "Neue Bestleistung" etwas heisst (wie in der App)
 SAETZE = 8      # dasselbe fuer den besten Satz: zwei Spiele
@@ -274,6 +275,20 @@ class Momente:
         """Nach dem Durchgang, nur im Stream: die Werte aller, die gespielt haben, siehe spielerwerte()."""
         self._neu(zeit, marke, gezeigt, "statistik", "", f"Durchgang {durchgang + 1}", "", d={"spieler": spieler})
 
+    def stelle_an(self, zeit, art, dauer, probe=False):
+        """Fuer Einblendungen ohne Spieler, siehe werbung.py."""
+        self._nr += 1
+        self.warten.append({"id": f"{int(zeit)}-{self._nr}", "art": art, "zahl": "", "titel": "", "text": "", "unten": "",
+                            "gross": False, "eigen": True, "dauer": dauer, "ab": zeit, "probe": probe})
+        self.warten.sort(key=lambda m: (RANG.index(m["art"]), m["ab"]))
+
+    def brich_ab(self, art):
+        """Nimmt diese Art weg, auch wenn sie gerade laeuft; was zum Ausprobieren angeklickt wurde, bleibt."""
+        weg = lambda m: m["art"] == art and not m.get("probe")
+        self.warten = [m for m in self.warten if not weg(m)]
+        if self.laeuft and weg(self.laeuft):
+            self.laeuft = None
+
     def probe(self, zeit, art):
         """Zum Ausprobieren beim Einrichten, mit erfundenen Werten."""
         if art == "statistik":
@@ -302,7 +317,7 @@ class Momente:
         if m and zeit - m["start"] >= m["dauer"] + LUECKE:
             m = self.laeuft = None
         if not m:
-            self.warten = [w for w in self.warten if zeit - w["ab"] < (VERFALL_STATISTIK if w["art"] == "statistik" else VERFALL)]
+            self.warten = [w for w in self.warten if zeit - w["ab"] < {"statistik": VERFALL_STATISTIK, "pause": VERFALL_PAUSE}.get(w["art"], VERFALL)]
             if self.warten:
                 m = self.laeuft = {**self.warten.pop(0), "start": zeit}
         if not m or zeit - m["start"] >= m["dauer"]:
