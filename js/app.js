@@ -1,22 +1,22 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=203';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=204';
 import { anmeldeFehler, MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=203';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=203';
-import { parseLigaTabelle } from './ligatabelle.js?v=203';
-import { parseLigaliste } from './ligaliste.js?v=203';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=203';
+         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=204';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=204';
+import { parseLigaTabelle } from './ligatabelle.js?v=204';
+import { parseLigaliste } from './ligaliste.js?v=204';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=204';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=203';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=203';
-import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=203';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=203';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=203';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=203';
-import { captcha, istCaptchaFehler } from './captcha.js?v=203';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=203';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=203';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=203';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=204';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=204';
+import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=204';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=204';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=204';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=204';
+import { captcha, istCaptchaFehler } from './captcha.js?v=204';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=204';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=204';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=204';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 

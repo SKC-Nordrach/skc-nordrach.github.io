@@ -207,7 +207,7 @@ export const NEUES = [
   [203, '2027-01-01', 'Saisonbericht mit den neuen Auswertungen', 'Der Bericht für die Generalversammlung enthält jetzt die Spieler der Spieltage, die Punktesammler, unsere Plätze in der Liga, Trainings-Duelle, die meisten Neuner in Folge und die Hänger je Bahn.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
-export const NUR_ADMIN = [184, 189];
+export const NUR_ADMIN = [184, 189, 204];
 
 export const neuste = liste => liste.at(-1)[0];
 export const seit = (nr, liste = NEUES) => liste.filter(e => e[0] > nr);
