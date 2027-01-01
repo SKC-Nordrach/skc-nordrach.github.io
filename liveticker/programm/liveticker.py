@@ -32,7 +32,7 @@ from bahntafel import Bahntafel  # noqa: E402
 import fernseher  # noqa: E402
 from haenger import Haenger  # noqa: E402
 import lieder  # noqa: E402
-from momente import EIGENE, Momente, aus_spielen, schluessel  # noqa: E402
+from momente import EIGENE, Momente, aus_spielen, schluessel, spielerwerte  # noqa: E402
 from leser import Ansicht, Bahnleser, entzerre, finde_tafeln, gefallene  # noqa: E402
 from spiel import PLAN, TEAMS, Spiel, mit_startern  # noqa: E402
 from uebertragung import Uebertragung, gleicher_gegner, meldung, passendes_spiel  # noqa: E402
@@ -52,6 +52,7 @@ HIER = Path(__file__).resolve().parent
 DATEN = Path(os.environ.get("LIVETICKER_DATEN", HIER.parent / "daten"))
 PORT = 8765
 STARTER = HIER.parent / "Liveticker starten.bat"
+STATISTIK_BIS = 900   # so lange nach dem letzten Wurf darf die Statistik eines Durchgangs noch kommen (Sekunden)
 TAKT = .35  # Sekunden zwischen zwei Auswertungen
 PFADE = ("/live/av0", "/1", "/stream1", "/live/0/MAIN", "/h264", "/")  # erster Pfad laut FoMaKo-Anleitung
 
@@ -524,6 +525,8 @@ class Ticker(threading.Thread):
     def _sieh_momente(self):
         t, d = time.time(), self.spiel.d
         self._pruefe_wechsel()
+        if self.einst.get("momente", True):
+            self._sieh_statistik(t)
         if t - self._moment_zeit < 1 or not self.einst.get("momente", True) or not (d["laeuft"] or d.get("ruht") or self.spiel.ende()):
             return
         self._moment_zeit = t
@@ -531,6 +534,36 @@ class Ticker(threading.Thread):
         self.momente.sieh(t, self._auswertung(), self.spiel.ende(), d.setdefault("gezeigt", []), self._momentwerte())
         if json.dumps(self._rekorde) != alt:
             sichere("einstellungen.json", self.einst)
+
+    def _sieh_statistik(self, t):
+        """Nach jedem Durchgang einmal die Werte aller vier im Stream. Ist vielleicht nur unterbrochen, erst ab den naechsten Probewuerfen."""
+        s, d = self.spiel, self.spiel.d
+        gezeigt = d.setdefault("gezeigt", [])
+        if d["laeuft"]:
+            if (m := f"statistik-{d['durchgang']}") in gezeigt:   # der Durchgang geht doch weiter oder wird wiederholt
+                gezeigt.remove(m)
+            return
+        if d["probe"]:
+            g = d["durchgang"] - 1
+        elif s.durchgang_gespielt() and not (d.get("ruht") and d["durchgang"] < s.letzter_durchgang()):
+            g = d["durchgang"]
+        else:
+            return
+        marke = f"statistik-{g}"
+        # nicht nach einem Neustart Stunden spaeter
+        if g < 0 or marke in gezeigt or t - d.get("zeiten", {}).get("letzter", 0) > STATISTIK_BIS:
+            return
+        a, w = s.auswertung(), self._wuerfe_des_spiels() or {"spieler": []}
+        alle, spieler = {"heim": [x["saetze"] for x in w["spieler"]], "gast": w.get("gast", [])}, []
+        for i in (g * 2, g * 2 + 1):
+            for team in TEAMS:
+                z = a[team]["zeilen"][i]
+                if z["begonnen"]:
+                    ersatz = [e for e in d.get("ersatz", []) if (e["team"], e["spieler"]) == (team, i)]
+                    z = {**z, "name": z["name"] or f"{'Heim' if team == 'heim' else 'Gast'} {i + 1}"}
+                    spieler.append(spielerwerte(z, a[team]["name"], alle[team][i] if i < len(alle[team]) else [], ersatz))
+        if spieler:
+            self.momente.statistik(t, marke, gezeigt, g, spieler)
 
     def _wurf_seit(self, bahn, platz, wurf):
         """Seit wann die Tafel diesen Wurf zeigt."""
