@@ -1,5 +1,5 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=198';
+import { EINSTELLUNGEN } from './config.js?v=199';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
 // Gerechnet wird in deutscher Zeit, damit die Saison auch auf einem Gerät im Ausland stimmt
@@ -135,6 +135,59 @@ export function schnittliste(ergebnisse, profile = []) {
 // Fahrgeld: jeder eingetragene Fahrer bekommt km hin und zurück x Kilometersatz bei Auswärtsspielen (Satz und erster Spieltag: geldRegel)
 // fahrten: [{spiel_id, profile_id}]
 // Hinrunde/Rückrunde: je Mannschaft die erste Hälfte der Spieltage der Saison (bei 18 Spieltagen 1–9) ist die Hinrunde
+// Punktesammler: gewonnene Mannschaftspunkte (MP) und Satzpunkte (SP) je Spieler aus den Spielberichten.
+// Es zählen nur gewertete Spiele mit eingelesenen Punkten (bei einer Auswechslung gehört der Punkt keinem allein).
+// art 'mp' oder 'sp'; gleiche Zahl heißt gleicher Platz, bei Gleichstand zuerst, wer weniger Spiele dafür gebraucht hat.
+export function punkteListe(ergebnisse, art = 'mp') {
+  const je = new Map();
+  for (const e of ergebnisse) {
+    if (!e.gewertet || e.mp == null || e.sp == null) continue;
+    const z = je.get(e.name) ?? { name: e.name, spiele: 0, mp: 0, sp: 0 };
+    z.spiele++; z.mp += Number(e.mp); z.sp += Number(e.sp); je.set(e.name, z);
+  }
+  const zeilen = [...je.values()].map(z => ({ ...z, wert: z[art], moeglich: art === 'mp' ? z.spiele : z.spiele * 4 }))
+    .map(z => ({ ...z, quote: z.wert / z.moeglich }))
+    .sort((a, b) => b.wert - a.wert || a.spiele - b.spiele || a.name.localeCompare(b.name, 'de'));
+  return zeilen.map(z => ({ ...z, platz: zeilen.findIndex(x => x.wert === z.wert) + 1 }));
+}
+
+// Gegner-Vorschau beim Spiel: Tabellenplatz und Form aus den hochgeladenen Liga-Tabellen, Spieler aus der Liga-Schnittliste.
+// staende: Zeilen aus liga_tabellen dieser Mannschaft (daten.tabelle, daten.begegnungen), ligaSpieler: Zeilen der Liga dieser Saison.
+// auswaerts: wir spielen bei ihnen, dann zählt ihr Heimschnitt, sonst ihr Auswärtsschnitt. Ohne Daten null.
+export function gegnerVorschau({ gegner, auswaerts, staende = [], ligaSpieler = [] }) {
+  const glatt = t => String(t ?? '').toLowerCase().replace(/[^a-z0-9äöüß]/g, '');
+  const club = String(gegner ?? '').replace(/\s+(?:[XMFD]?\d+)$/i, '').trim(), ziel = glatt(gegner);
+  const nachST = staende.slice().sort((a, b) => b.spieltag - a.spieltag);
+  const stand = nachST.find(x => x.daten?.tabelle?.some(r => glatt(r.team) === ziel));
+  const zeile = stand?.daten.tabelle.find(r => glatt(r.team) === ziel) ?? null;
+  const team = zeile?.team, gesehen = new Set(), form = [];
+  if (team) for (const x of nachST) for (const b of x.daten?.begegnungen ?? []) {
+    if (!b.mp || (b.heim !== team && b.gast !== team)) continue;
+    const k = b.heim + '|' + b.gast; if (gesehen.has(k)) continue; gesehen.add(k);
+    const [h, g] = b.mp.split(':').map(v => parseFloat(v.replace(',', '.')));
+    const w = b.heim === team ? h - g : g - h;
+    form.push({ a: w > 0 ? 'S' : w < 0 ? 'N' : 'U', st: x.spieltag, txt: `${b.heim} – ${b.gast} ${b.mp}` });
+  }
+  const seite = auswaerts ? 'h' : 'a';
+  const spieler = ligaSpieler.filter(z => z.club === club && z.sp > 0 && z.schnitt != null)
+    .map(z => ({ name: z.name, sp: z.sp, schnitt: Number(z.schnitt), ort: z[seite + '_sp'] > 0 && z[seite + '_schnitt'] != null ? Number(z[seite + '_schnitt']) : null }))
+    .sort((a, b) => b.schnitt - a.schnitt);
+  if (!zeile && !spieler.length) return null;
+  return { platz: zeile?.pl ?? null, von: stand?.daten.tabelle.length ?? null, spieltag: stand?.spieltag ?? null, punkte: zeile?.gesamt?.tp || null,
+    ortPunkte: zeile?.[auswaerts ? 'heim' : 'ausw']?.tp || null, form: form.slice(0, 5).reverse(), spieler, seite };
+}
+
+// Saisonziele (nur für die Person selbst): Schnitt erreichen, so viele Trainings, höchstens so viele Fehlwürfe.
+export const ZIELE = { schnitt: { titel: 'Schnitt', min: 200, max: 700, schritt: 0.5 }, trainings: { titel: 'Trainings', min: 1, max: 80, schritt: 1 }, fehlwuerfe: { titel: 'Höchstens Fehlwürfe', min: 0, max: 400, schritt: 1 } };
+// Stand eines Ziels: anteil 0 bis 1 für den Balken, erreicht, und was noch fehlt. ist == null heißt: noch kein Wert.
+export function zielStand(art, ziel, ist) {
+  if (ist == null) return { anteil: 0, erreicht: false, fehlt: null };
+  if (art === 'fehlwuerfe') return { anteil: ziel > 0 ? Math.min(1, ist / ziel) : ist > 0 ? 1 : 0, erreicht: ist <= ziel, fehlt: ziel - ist };
+  // Beim Schnitt zählen die letzten 30 Kegel bis zum Ziel, sonst wäre der Balken immer fast voll
+  const anteil = art === 'schnitt' ? (ist - (ziel - 30)) / 30 : ist / ziel;
+  return { anteil: Math.max(0, Math.min(1, anteil)), erreicht: ist >= ziel, fehlt: Math.max(0, ziel - ist) };
+}
+
 export function rundeVon(spiele) {
   const max = new Map();
   for (const s of spiele) max.set(s.mannschaft, Math.max(max.get(s.mannschaft) ?? 0, s.spieltag));
