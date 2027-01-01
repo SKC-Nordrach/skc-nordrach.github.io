@@ -3186,7 +3186,7 @@ begin
   insert into public.liveticker (spiel_id, stand, aktualisiert)
     values (spiel, jsonb_build_object('hand', true, 'von', auth.uid(), 'holz', jsonb_build_array(hw, hg),
       'punkte', jsonb_build_array(pw, pg), 'paare', liste, 'ende', fertig = n), now())
-    on conflict (spiel_id) do update set stand = excluded.stand, aktualisiert = excluded.aktualisiert, namen = null;
+    on conflict (spiel_id) do update set stand = excluded.stand, aktualisiert = excluded.aktualisiert, namen = '{}'::jsonb;
 end $$;
 revoke all on function public.auswaerts_melden(bigint, integer, jsonb) from public, anon, service_role;
 grant execute on function public.auswaerts_melden(bigint, integer, jsonb) to authenticated;
