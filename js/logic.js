@@ -1,5 +1,5 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=201';
+import { EINSTELLUNGEN } from './config.js?v=202';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
 // Gerechnet wird in deutscher Zeit, damit die Saison auch auf einem Gerät im Ausland stimmt
@@ -532,4 +532,25 @@ export function berlinInput(d) {
   if (!d) return '';
   const p = berlinFeld(d);
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+// Meldungen von Supabase beim Anmelden, Registrieren und beim neuen Passwort auf Deutsch
+const ANMELDEFEHLER = {
+  invalid_credentials: 'E-Mail oder Passwort stimmt nicht. Bitte prüfe beides.',
+  email_not_confirmed: 'Bitte bestätige zuerst deine E-Mail-Adresse über den Link in der Mail.',
+  user_already_exists: 'Mit dieser E-Mail-Adresse gibt es schon ein Konto. Bitte melde dich an.',
+  email_exists: 'Mit dieser E-Mail-Adresse gibt es schon ein Konto. Bitte melde dich an.',
+  email_address_invalid: 'Diese E-Mail-Adresse ist ungültig. Bitte prüfe sie.',
+  weak_password: 'Das Passwort ist zu einfach. Bitte wähle ein längeres.',
+  same_password: 'Das ist dein bisheriges Passwort. Bitte wähle ein anderes.',
+  signup_disabled: 'Neue Konten sind gerade nicht möglich. Bitte melde dich beim Vorstand.',
+  user_banned: 'Dieses Konto ist gesperrt. Bitte melde dich beim Vorstand.',
+  over_request_rate_limit: 'Zu viele Versuche. Bitte warte ein paar Minuten.',
+  over_email_send_rate_limit: 'Zu viele Versuche. Bitte warte eine Stunde oder melde dich beim Vorstand.',
+};
+export function anmeldeFehler(e) {
+  if (ANMELDEFEHLER[e?.code]) return ANMELDEFEHLER[e.code];
+  if (e?.status === 429) return ANMELDEFEHLER.over_request_rate_limit;
+  if (e?.name === 'AuthRetryableFetchError' || /fetch|network|load failed/i.test(e?.message ?? '')) return 'Keine Verbindung. Bitte prüfe dein Internet und versuche es noch einmal.';
+  return `Das hat nicht geklappt. Bitte versuche es noch einmal oder melde dich beim Vorstand. (${e?.code ?? e?.message ?? 'unbekannt'})`;
 }
