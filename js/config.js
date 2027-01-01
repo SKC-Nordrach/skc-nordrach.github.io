@@ -9,6 +9,8 @@ export const VEREIN = 'SKC Nordrach';
 // Kontakt für Fragen und vergessene Passwörter (steht auch in den Datenschutzhinweisen)
 export const KONTAKT_MAIL = 'skcnordrach@gmail.com';
 // Feste Adresse des YouTube-Kanals, führt zum laufenden Stream
+// Öffentliche Homepage des Vereins (Link oben auf der Startseite)
+export const HOMEPAGE_URL = 'https://skcnordrach.github.io/';
 export const STREAM_URL = 'https://www.youtube.com/@SKCNordrach/live';
 export const SHOP_URL = 'https://team.jako.com/de-de/team/skc_nordrach/';
 // Treffpunkt bei Heimspielen und Abfahrt bei Auswärtsspielen

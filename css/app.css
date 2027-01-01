@@ -475,3 +475,9 @@ nav button.an span { border-radius: 10px; }
 /* Bahnen (v200) */
 .haengerz.bahnz { grid-template-columns: 4.4em minmax(0, 1fr) 3.3em; } .haengerz.bahnz strong { font-size: 23px; }
 .bfazit { margin: 4px var(--rand) 14px; font-size: 16px; line-height: 1.4; }
+
+/* Foto zu einer Nachricht */
+.nfoto { display: block; width: 100%; max-height: 420px; object-fit: cover; border-radius: 12px; margin-top: 8px; background: var(--linie); } .nfoto[hidden] { display: none; }
+#newsFoto { display: grid; gap: 4px; justify-items: start; }
+/* Link zur Homepage oben auf der Startseite */
+.hplink { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: 0 var(--rand) 10px; padding: 0 14px; border: 1.5px solid #6f82a8; border-radius: 12px; color: #fff; font-weight: 600; text-decoration: none; } .hplink span { font-size: 22px; line-height: 1; }
