@@ -44,6 +44,33 @@ class Zeit:
         return w if self.p[w] > .4 else None
 
 
+class Neuner:
+    """Merkt, wenn auf einer Bahn eine Neun faellt. kennung bleibt bis zum naechsten Wurf gleich, sonst None.
+
+    Mit der Wurfzahl springt die mittlere Zahl auf 0, erst danach steht dort der Wurf, die Kegel folgen nach 4 bis 5 s.
+    Eine 9, die noch vom Wurf davor dasteht, zaehlt deshalb nicht."""
+
+    def __init__(self):
+        self.kennung, self._wurf, self._davor, self._weg, self._voll = None, None, None, False, False
+
+    def __call__(self, wurf, kegel, letzter, lampen, jetzt):
+        if wurf != self._wurf:
+            einer = self._wurf is not None and wurf == self._wurf + 1
+            self._davor = self._kegel if einer else 0 if wurf == 1 and self._wurf is not None else None
+            self.kennung, self._wurf, self._weg, self._voll = None, wurf, False, False
+        elif letzter != 9:
+            self._weg = True
+        self._kegel = kegel
+        self._voll |= self._weg and lampen == 9   # die Lampen blinken bei einer Neun
+        if self._davor is None:
+            return None
+        if kegel not in (self._davor, self._davor + 9):   # die Kegel sagen etwas anderes
+            return None
+        if self.kennung is None and (kegel != self._davor or letzter == 9 and self._voll):
+            self.kennung = round(jetzt * 1000)
+        return self.kennung
+
+
 class Bahntafel:
     def __init__(self):
         self.zeit = Zeit()
@@ -56,6 +83,7 @@ class Bahntafel:
         self.probe, self._leser = False, Bahnleser()   # eigener Leser, die Probewuerfe zaehlen im Spiel nicht
         self._letzter, self._gesamt, self._lampen = _Fest(), _Fest(), _Fest(2)
         self._vorher, self._wurf, self._daneben = np.zeros(1000), 0, 0
+        self._neun = Neuner()
 
     def _lies_gesamt(self, a, wurf, kegel):
         """Was der Spieler auf den Bahnen davor hatte, bleibt einen Satz lang gleich. Deshalb zaehlen alle Bilder zusammen."""
@@ -98,6 +126,7 @@ class Bahntafel:
             else:
                 gesamt = self._lies_gesamt(a, wurf, kegel)
             self.werte = {"wurf": wurf, "letzter": letzter, "bahn": kegel, "zeit": self.zeit(a), "fehl": L.fehl,
-                          "gesamt": gesamt, "probe": probe, "lampen": lampen}
+                          "gesamt": gesamt, "probe": probe, "lampen": lampen,
+                          "neun": self._neun(wurf, kegel, letzter, len(lampen), jetzt)}
         elif jetzt - self.gesehen > VERALTET:
             self.werte = None

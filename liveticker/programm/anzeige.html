@@ -40,7 +40,7 @@
 .bt{position:absolute;width:138px;height:107px;transform-origin:0 0;overflow:hidden;border-radius:0 0 6px 6px;background:#050B18;color:#fff}
 .bt .n{height:20px;padding:0 4px;line-height:20px;font-size:15px;font-weight:700;text-align:center;overflow:hidden;background:var(--navy)}
 .bt .r{display:grid;grid-template-columns:1fr .6fr 1fr;height:24px;font:400 21px/24px Anton,Impact,sans-serif;text-align:center}.bt .r>:last-child{color:#46FF5E}.bt .p{color:#FFD23F;margin-right:3px}
-.lu{position:absolute;background:#050B18}.bt svg{display:block;width:101px;height:37px;margin:0 auto}
+.lu{position:absolute;background:#050B18}.bt svg{display:block;width:101px;height:37px;margin:0 auto}.bt .ne{position:absolute;left:0;top:0;width:138px;height:107px}
 /* groessere Zahlen, Tempo unter dem Namen, Punkt vor dem Namen bei allen, die gerade spielen */
 .su{height:176px}.tn em{display:block;font:600 21px/1.15 Inter;letter-spacing:0;color:var(--grau)}.tn b{line-height:1.12}.z .n em{display:block;font:600 14px/1.1 Inter;color:var(--grau)}.z .n{line-height:1.12}#kurz div{width:140px}#kurz u{display:block;height:18px;line-height:18px;overflow:hidden;text-decoration:none}#kurz small{display:block;font-size:15px;font-weight:600;color:var(--grau)}.dran{background:#fff}.wz i{background:#E6EAF2}.wz .f{background:#fff}.wz .n{background:var(--navy)}.wz .o{background:#F2F4F7}.tz.dran .tn:not(.r) b::before,.tz.dran .tn.r b::after,.h .z.dran .nm::before,.g .z.dran .nm::after{content:'';display:inline-block;width:.72em;height:.72em;border-radius:50%;background:#D32020;margin-right:.3em;animation:puls 2s ease-in-out infinite;animation-delay:var(--takt)}.tz.dran .tn.r b::after,.g .z.dran .nm::after{margin:0 0 0 .3em}@keyframes puls{50%{opacity:.2}}.tz{grid-template-columns:minmax(0,1fr) 52px repeat(4,93px) 52px 126px 126px 126px 52px repeat(4,93px) 52px minmax(0,1fr);column-gap:4px;padding:0 36px}.tz:not(.kl) .s{height:70px;line-height:70px;font-size:45px;letter-spacing:-.5px}.tz:not(.kl) .k{font-size:76px;line-height:1.05}.tz:not(.kl) .m{font-size:54px}.tz:not(.kl) .p{font-size:30px;letter-spacing:-.5px}.tz .w{margin:0 8px 0 -8px}.tz .m~.w{margin:0 -8px 0 8px}.tn{margin-right:12px}.tn.r{margin-left:12px}.wz,.su{padding-left:36px;padding-right:36px}.su{grid-template-columns:1fr 94px 236px 170px 236px 94px 1fr}.su .k{font-size:116px;line-height:1.1}.su .m{font-size:78px;line-height:1.1}.tz.kl .w{font-size:20px}.tz:not(.kl) .halb{font-size:31px}.su .halb{font-size:44px;line-height:1.95}.h .z>.gleich:last-child,.g .z>.gleich:first-child{font-size:18px;letter-spacing:-.5px}.A.sieg{font-weight:400}.ko .sieg{color:#7FE08C}.minus{color:#C62828;font-weight:800}
 /* Training auf dem Fernseher: vier Bahnen nebeneinander */
@@ -103,6 +103,23 @@ function tafel(s,l){
 const kacheln=s=>`<div id="kurz">${s.training.bahnen.map((p,i)=>{const da=p&&(p.wuerfe.length||p.kegel);return`<div><u>${E(teile(p?.name||'')[0]||'Bahn '+(i+1))}</u><small>${p?.kmh?mittel(p.kmh):'&nbsp;'}</small><b class="A">${da?p.kegel:'–'}</b>${da?`Satz ${p.satz+1}: ${p.ges}`:'&nbsp;'}<small>${da?p.wuerfe.length:'–'} Wurf</small></div>`}).join('')}</div>`;
 // Kegel 1 (der Vordere) ist unten, wie auf der Tafel
 const KEGEL={1:[0,4],2:[-1,3],3:[1,3],4:[-2,2],5:[0,2],6:[2,2],7:[-1,1],8:[1,1],9:[0,0]};
+// Eine geworfene Neun: drei Sekunden lang eine grosse 9 ueber der ganzen Tafel, danach statt der Lampen eine kleine bis zum
+// naechsten Wurf. Das Programm gibt jeder Neun eine Kennung, die Bewegung rechnet die Seite selbst. Masse wie .bt, 138 x 107
+let neun;
+const zahl9=(x,y,g,s,o,f)=>`<g transform="translate(${x} ${y}) scale(${s})" opacity="${o}"><text font-family="Anton" font-size="${g}" text-anchor="middle" y="${g*.43}" fill="${f}">9</text></g>`,
+federn=x=>x<=0?0:x>=1?1:1-Math.pow(2,-9*x)*Math.cos(x*9),
+neunerbild=(t,i)=>{
+  const rein=sanft(t/.4),raus=sanft((t-2.9)/.45),a=-35+208*raus,b=-35+208*rein,u=t-.25;
+  return(t>2.6?'<path d="M0 44h138v37H0z" fill="#050B18"/>'+[-1,1].flatMap(s=>[0,1,2].map(j=>`<path transform="translate(${69+s*(19+j*13)} 62.5) skewX(-14)" d="M-3 -11h6v22h-6z" fill="${j?'#fff':'#FF6A13'}" opacity="${.9-j*.25}"/>`)).join('')+zahl9(69,62.5,36,1,1,'#FF6A13'):'')+
+  (raus<1?`<clipPath id="k${i}"><path d="M${a} 0H${b}L${b-27} 107H${a-27}Z"/></clipPath><g clip-path="url(#k${i})"><path d="M0 0h138v107H0z" fill="#FF6A13"/>${Array.from({length:12},(_,j)=>{const w=j*Math.PI/6+t*.5,p=w=>`L${69+130*Math.cos(w)} ${53+130*Math.sin(w)}`;return`<path d="M69 53${p(w)}${p(w+.26)}Z" fill="#FF8540"/>`}).join('')}${u>0?zahl9(70.5,56.5,104,.5+.5*federn(u/.6),klemm(u/.1),'#0A1F44')+zahl9(68.5,53.5,104,.5+.5*federn(u/.6),klemm(u/.1),'#fff'):''}</g>`:'')};
+function neuner(s){
+  const jetzt=performance.now(),erst=!neun;neun=neun||[];
+  s.bahnen.forEach((b,i)=>{const k=b.tafel&&b.tafel.neun;if(b.tafel&&k!=(neun[i]||{}).k)neun[i]={k,start:erst?-1e5:jetzt}});   // beim Laden der Seite nichts nachholen
+}
+function malNeuner(){
+  let an=false;
+  B.querySelectorAll('.ne').forEach(e=>{const t=(performance.now()-neun[e.dataset.i].start)/1000;if(t<3.5)an=true;e.innerHTML=neunerbild(t,e.dataset.i)});
+  cancelAnimationFrame(malNeuner.r);if(an)malNeuner.r=requestAnimationFrame(malNeuner)}
 function bahntafeln(s){
   if(!s.platz)return'';   // ohne Kamerabild bleiben die echten Tafeln zu sehen
   // Die Kegel stehen dicht unter der Tafel. Alle vier gleich gross, so breit wie der Abstand der Bahnen erlaubt
@@ -112,7 +129,7 @@ function bahntafeln(s){
     return(i<3&&s.bahnen[i+1].tafel?`<div class="lu" style="left:${m[0]+(i+.4)*ab}px;top:${unten-107*f}px;width:${ab*.2}px;height:${107*f}px"></div>`:'')+`<div class="bt" style="left:${m[0]+i*ab-69*f}px;top:${unten-107*f}px;transform:scale(${f})"><div class="n">${E(teile(t.name)[0])}</div>
     <div class="r"><span>${t.probe?'<i class="p">P</i>':''}${t.wurf}</span><span>${wert(t.letzter)}</span><span>${t.bahn}</span></div>
     <svg viewBox="-50.5 -6.5 101 37">${Object.entries(KEGEL).map(([k,[x,y]])=>t.lampen.includes(+k)?`<circle cx="${x*22}" cy="${y*6}" r="4.5" fill="#FF3B24"/>`:`<circle cx="${x*22}" cy="${y*6}" r="3.2" fill="none" stroke="#fff" stroke-width="2"/>`).join('')}</svg>
-    <div class="r"><span>${t.zeit==null?'':(t.zeit/10).toFixed(1).replace('.',',')}</span><span>${t.fehl}</span><span>${wert(t.gesamt)}</span></div></div>`}).join('')}
+    <div class="r"><span>${t.zeit==null?'':(t.zeit/10).toFixed(1).replace('.',',')}</span><span>${t.fehl}</span><span>${wert(t.gesamt)}</span></div>${t.neun?`<svg class="ne" data-i="${i}" viewBox="0 0 138 107"></svg>`:''}</div>`}).join('')}
 // zu lange Namen verkleinern statt abschneiden
 function passend(){B.querySelectorAll('.nn,.n,.tn b,#tb h2,#kurz u').forEach(e=>{const m=e.tagName=='B'?e.parentNode:e;let f=parseFloat(getComputedStyle(e).fontSize);const min=f*.4;while(m.scrollWidth>m.clientWidth&&f>min)e.style.fontSize=(f-=1)+'px'})}
 // Besondere Momente: das Programm sagt, was gerade laeuft und seit wann, die Bewegung rechnet die Seite selbst
@@ -144,9 +161,11 @@ async function neu(){
     const s=await(await fetch('/api/stand')).json(),j=JSON.stringify([s.tabelle,s.aufstellung,s.laeuft,s.probe,s.ende,s.begonnen,s.bahnen,s.platz,s.training.an,s.training.bahnen]);
     if(nr!==undefined&&nr!==s.update.hier.nr)return location.reload();nr=s.update.hier.nr;   // nach einem Update
     if(TV||MOM){await document.fonts.ready;moment(s.moment)}
+    if(BAHNEN)neuner(s);
     if(!MOM&&j!==alt){alt=j;
       B.style.setProperty('--takt',-(Date.now()%2000)+'ms');   // der Punkt pulsiert auch nach einer Aenderung im selben Takt weiter
       B.innerHTML=TV?(s.training.an?training(s):fernseher(s)):BAHNEN?bahntafeln(s):TRAIN?s.training.an?kacheln(s):'':s.aufstellung&&!s.training.an?tafel(s,!GAST):'';
+      if(BAHNEN)malNeuner();
       await document.fonts.ready;passend();
     }
   }catch(e){if(BAHNEN)B.innerHTML=alt=''}
