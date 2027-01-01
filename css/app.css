@@ -460,3 +460,18 @@ nav button.an span { border-radius: 10px; }
 .wadmin summary { min-height: 44px; display: flex; align-items: center; color: var(--grau); font-size: 15px; } .wadmin form { display: grid; gap: 10px; padding-bottom: 6px; } .wadmin label { display: grid; gap: 4px; }
 .wadmin .zweik { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pm b.halb { font-size: 36px; white-space: nowrap; }   /* halbe Punkte brauchen mehr Platz */
+/* Liga-Rangliste (v200): Nordracher fett, die anderen normal; Platz bis dreistellig */
+.rlz.fremd .t b { font-weight: 400; } .rlz.wirz .t b { font-weight: 800; }
+.ligarl .rl > * { grid-template-columns: 36px minmax(0, 1fr) 30px 70px; } .ligarl .rlz .pl b { font-size: 20px; }
+/* Spieler des Spieltags (v200) */
+.sds1 { display: block; width: 100%; padding: 18px var(--rand) 14px; border: 0; background: none; text-align: center; color: inherit; }
+.sds1 b { display: block; font: 400 30px/1.1 var(--titel); text-transform: uppercase; overflow-wrap: anywhere; } .sds1 strong { display: block; margin: 4px 0; font: 400 46px/1.05 var(--titel); color: var(--link); } .sds1 small { display: block; font-size: 15px; line-height: 1.35; color: var(--grau); }
+.sdsz { display: flex; align-items: center; gap: 10px; width: calc(100% - 2 * var(--rand)); min-height: 56px; margin: 0 var(--rand); padding: 6px 0; border: 0; border-top: 1px solid var(--linie); background: none; text-align: left; color: inherit; }
+.sdsz .nr { flex: none; width: 22px; font: 400 21px/1 var(--titel); color: var(--grau); } .sdsz .t { flex: 1; min-width: 0; } .sdsz .t b { display: block; font-size: 17px; font-weight: 600; } .sdsz .t small { display: block; font-size: 15px; color: var(--grau); } .sdsz > .plus { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* Hinspiel in der Aufstellung (v200) */
+.aufstk { display: flex; justify-content: flex-end; padding: 5px var(--rand); background: var(--bg); font-size: 15px; font-weight: 600; color: var(--grau); }
+.aufstk span, .aufst .hs > * { flex: none; width: 52px; text-align: right; } .aufstk span:first-child, .aufst .hs b { width: 66px; } .aufstk span:last-child, .aufst .hs i:last-child { width: 38px; }
+.aufst .hs { flex: none; display: flex; align-items: baseline; font-size: 17px; font-variant-numeric: tabular-nums; } .aufst .hs i { font-style: normal; } .aufst .hs b { font-weight: 800; }
+/* Bahnen (v200) */
+.haengerz.bahnz { grid-template-columns: 4.4em minmax(0, 1fr) 3.3em; } .haengerz.bahnz strong { font-size: 23px; }
+.bfazit { margin: 4px var(--rand) 14px; font-size: 16px; line-height: 1.4; }

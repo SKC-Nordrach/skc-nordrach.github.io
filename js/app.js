@@ -1,21 +1,21 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=199';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=200';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, punkteListe, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=199';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=199';
-import { parseLigaTabelle } from './ligatabelle.js?v=199';
-import { parseLigaliste } from './ligaliste.js?v=199';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=199';
+         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=200';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=200';
+import { parseLigaTabelle } from './ligatabelle.js?v=200';
+import { parseLigaliste } from './ligaliste.js?v=200';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=200';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=199';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=199';
-import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=199';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=199';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=199';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=199';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=199';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=199';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=199';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=200';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=200';
+import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=200';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=200';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=200';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=200';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=200';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=200';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=200';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -905,7 +905,11 @@ async function rueckblick(tage = 4) {
     const st = b.mp_wir > b.mp_gegner ? 'S' : b.mp_wir < b.mp_gegner ? 'N' : 'U';
     return { ...b, st, best, erg: erg ?? [] };
   });
-  return { saison: sa, spieltag: letzter.spieltag, zeilen };
+  // Spieler des Spieltags: dafür die Ergebnisse der Saison, nur in den Tagen nach einem Spieltag und zehn Minuten gemerkt
+  const y = +sa.slice(0, 4);
+  const saisonErg = await zwischen(`sds-${sa}`, ['ergebnisse', 'spielberichte'], () => alleZeilen(() => sb.from('ergebnisse').select('name, ges, gewertet, spielberichte!inner(datum)').gte('spielberichte.datum', `${y}-07-01`).lte('spielberichte.datum', `${y + 1}-06-30`).order('id')), 600000).catch(() => []);
+  const helden = spielerDesSpieltags(tag.flatMap(b => (b.ergebnisse ?? []).map(e => ({ ...e, datum: b.datum, mannschaft: b.mannschaft }))), saisonErg.map(e => ({ name: e.name, ges: e.ges, gewertet: e.gewertet, datum: e.spielberichte.datum })));
+  return { saison: sa, spieltag: letzter.spieltag, zeilen, helden };
 }
 const rueckblickKurz = rb => rb.zeilen.map(x => `${MANNSCHAFTEN[x.mannschaft]} ${zahl1(x.mp_wir)}:${zahl1(x.mp_gegner)} ${{ S: 'Sieg', U: 'Unentschieden', N: 'Niederlage' }[x.st]}${x.best ? ` (⭐ ${schoenerName(x.best.name).split(' ')[0]} ${x.best.ges})` : ''}`).join(' · ');
 
@@ -1060,6 +1064,11 @@ function startHtml(d) {
   const ergebnisse = letzte.filter(b => b !== meinLetztes);
   const letzteHtml = ergebnisse.length ? ab(frisch && !pokalOben.length ? 'So spielten die anderen' : `Ergebnisse vom Spieltag ${rb.spieltag}`, ergebnisse.map(b => rz(`${MANNSCHAFTEN[b.mannschaft]} ${b.heim ? 'gegen' : 'bei'} ${wieder(b.gegner)}`, {
     unter: b.best ? `${esc(schoenerName(b.best.name))} ${b.best.ges} Holz` : esc(b.hinweis ?? ''), rechts: b.mp_wir == null ? '' : `<span class="erg ${b.st}">${zahl1(b.mp_wir)}:${zahl1(b.mp_gegner)}</span>`, ziel: zumBericht(b) })).join('')) : '';
+  // Spieler des Spieltags: ohne Abstimmung, wer am weitesten über dem eigenen Schnitt lag
+  const sds = rb?.helden ?? [], zurListe = x => zu('schnitt', { schnitt: 'liste', spieler: x.name }), plus = x => `+${Math.max(1, Math.round(x.plus))}`;
+  const sdsHtml = sds.length ? ab('Spieler des Spieltags', `<button type="button" class="sds1" ${zurListe(sds[0])}><b>${esc(schoenerName(sds[0].name))}</b><strong>${plus(sds[0])}</strong><small>${sds[0].ges} Holz bei einem Schnitt von ${Math.round(sds[0].schnitt)}, ${MANNSCHAFTEN[sds[0].mannschaft]}</small></button>
+    ${sds.slice(1).map((x, i) => `<button type="button" class="sdsz" ${zurListe(x)}><span class="nr">${i + 2}</span><span class="t"><b>${esc(schoenerName(x.name))}</b><small>${x.ges} bei Schnitt ${Math.round(x.schnitt)}</small></span><b class="plus">${plus(x)}</b></button>`).join('')}
+    <p class="fussz">Ohne Abstimmung: wer am weitesten über dem eigenen Schnitt lag. Dabei ist, wer in dieser Saison schon drei gewertete Spiele hatte.</p>`, { rechts: `Spieltag ${rb.spieltag}`, klasse: 'sds' }) : '';
   const alsNaechstes = (frisch || pokalOben.length) && naechst ? ab('Als Nächstes', `${spielZeile(mein)}${naechsterStand}${andere.map(spielZeile).join('')}`, { klasse: 'mitstand' }) : '';
   // Drei Zahlen: Tabellenplatz, eigener Schnitt, nächster Geburtstag
   const tm = team && tabs.some(x => x.mannschaft === team) ? team : tabs[0]?.mannschaft, wir = tabs.find(x => x.mannschaft === tm)?.daten.tabelle.find(r => istWir(r.team));
@@ -1095,7 +1104,7 @@ function startHtml(d) {
   };
   return { html: `<div class="kopfteil"><div class="vzeile"><img src="icons/icon-192.png" alt="" width="36" height="36">${esc(VEREIN)}${S.ich.admin ? `<button type="button" class="adminknopf" ${zu('admin', { admin: null })}>${symbol('schild')}Admin</button>` : ''}</div>${held}${streamKnopf(sp)}${stand}</div>
     ${neuesZeile()}${offen.html ? ab('Wartet auf deine Antwort', offen.html, { zahl: offen.n, klasse: 'fragen' }) : ''}
-    ${festeHtml()}${vorstandZeile}${alsNaechstes}${letzteHtml}${frisch || pokalOben.length ? '' : weitere}${zahlenHtml}
+    ${festeHtml()}${vorstandZeile}${alsNaechstes}${sdsHtml}${letzteHtml}${frisch || pokalOben.length ? '' : weitere}${zahlenHtml}
     <div id="pushHinweis">${pushHinweisHtml()}</div>`, binde };
 }
 
@@ -1763,6 +1772,28 @@ function wurfNeuner(saetze, a, titel, text) {
 }
 const wurfTempo = (v, wurf) => wurfFelder('Geschwindigkeit in km/h', [['Durchschnitt', komma(v.schnitt)], ['Höchste', Math.round(v.max)], ['Niedrigste', Math.round(v.min)]],
   `Per Kamera gemessen. Ein Wurf kann um etwa ${TOLERANZ.wurf} km/h abweichen, der Durchschnitt um etwa ${TOLERANZ.schnitt}.${v.n < wurf ? ' Ein Strich heißt: nicht gemessen.' : ''}`);
+// ----- Bahnen: Abräumen und Volle je Bahn aus den Trainingsdurchgängen mit Startbahn (Regeln: js/logic.js) -----
+// Die Sätze je Durchgang merkt sich das Gerät, damit die einzelnen Würfe nur einmal geladen werden
+const BAHN_KEY = 'skc-bahnen';
+async function bahnenKarte(dg) {
+  const mit = dg.filter(d => d.bahn).slice(0, 40);
+  if (!mit.length) return '';
+  let merk = {}; try { merk = JSON.parse(localStorage.getItem(BAHN_KEY)) ?? {}; } catch { /* privat */ }
+  const key = d => `${d.id}:${d.ges}`, fehlt = mit.filter(d => !merk[key(d)]);
+  if (fehlt.length) {
+    const det = (await sb.from('wurf_details').select('durchgang_id, saetze').in('durchgang_id', fehlt.map(d => d.id))).data ?? [];
+    if (Object.keys(merk).length > 400) merk = {};
+    for (const d of fehlt) { const x = det.find(y => y.durchgang_id === d.id); if (x) merk[key(d)] = bahnSaetze(d.bahn, x.saetze).map(s => [s.bahn, s.volle, s.abr]); }
+    try { localStorage.setItem(BAHN_KEY, JSON.stringify(merk)); } catch { /* privat */ }
+  }
+  const w = bahnWerte(mit.flatMap(d => merk[key(d)] ?? []).map(([bahn, volle, abr]) => ({ bahn, volle, abr })));
+  if (!w.genug) return ab('Bahnen', `<p class="leerz">Ab ${w.min} Sätzen je Bahn steht hier, wie viel im Schnitt auf welcher Bahn fällt. Bisher sind es ${w.bahnen.slice(0, 3).map(b => b.n).join(', ')} und ${w.bahnen[3].n} Sätze auf Bahn 1 bis 4.</p>`);
+  const balken = f => { const max = Math.max(...w.bahnen.map(b => b[f])) || 1; return w.bahnen.map(b => `<div class="haengerz bahnz"><b>Bahn ${b.bahn}</b><span class="hb" aria-hidden="true"><i style="width:${Math.round(100 * b[f] / max)}%"></i></span><strong>${komma(b[f])}</strong></div>`).join(''); };
+  const satz = (f, x) => x ? `Auf Bahn ${x.bahn} ${f === 'abr' ? 'fallen beim Abräumen' : 'fallen in die Vollen'} ${komma(x.diff)} Kegel weniger als auf den anderen.` : f === 'abr' ? 'Beim Abräumen ist es auf allen Bahnen etwa gleich.' : 'In die Vollen ist es auf allen Bahnen etwa gleich.';
+  const fz = w.fazit, zuerst = fz.volle && (!fz.abr || fz.volle.diff > fz.abr.diff) ? 'volle' : 'abr', dann = zuerst === 'abr' ? 'volle' : 'abr';
+  return `${ab('Abräumen je Bahn', `${balken('abr')}<p class="bfazit"><b>${satz(zuerst, fz[zuerst])}</b> ${satz(dann, fz[dann])}</p>`, { rechts: `${w.n} Sätze` })}
+    ${ab('Volle je Bahn', balken('volle'))}<p class="ab fussz">Kegel je Satz (30 Wurf) im Schnitt, aus dem Training. Die Bahn je Satz ist mit dem üblichen Bahnwechsel ab der Startbahn gerechnet.</p>`;
+}
 // Teil von „Ergebnisse“: oben Person und Durchgang wählen, dann gleich die einzelnen Würfe, darunter Gasse und Abräumen.
 // Zur Wahl stehen man selbst und wer freigegeben hat; der Admin sieht alle, um Erkennungsfehler zu prüfen (die Datenbank gibt anderen nichts heraus)
 async function wurfSeite() {
@@ -1781,8 +1812,8 @@ async function wurfSeite() {
   const saetze = l.flatMap(x => details.find(y => y.durchgang_id === x.id)?.saetze ?? []).filter(s => s.length);
   const wahl = `<section class="ab polster wwahl">${spieler}
     <label>Durchgang<select id="wDg">${dg.map(x => `<option value="${x.id}" ${x === d ? 'selected' : ''}>${x.ges} am ${tTMJ(x.datum)}, ${x.art === 'spiel' ? esc(x.titel || 'Heimspiel') : 'Training'}</option>`).join('')}${dg.length > 1 && wer !== 'offen' ? `<option value="letzte" ${zusammen ? 'selected' : ''}>Die letzten ${Math.min(5, dg.length)} zusammen</option>` : ''}</select></label></section>`;
-  const best = neunerListe(serien)[0];
-  const unten = `${best ? ab('', rz('Meiste Neuner in Folge', { sym: 'pokal', unter: `${wurfWo(best)}, zur Bestenliste`, rechts: `<b class="erg">${best.serie}</b>`, ziel: zu('schnitt', { schnitt: 'historie', hist: 'besten', spieler: null }) })) : ''}
+  const best = neunerListe(serien)[0], bahnen = wer === 'offen' ? '' : await bahnenKarte(dg).catch(() => '');
+  const unten = `${bahnen}${best ? ab('', rz('Meiste Neuner in Folge', { sym: 'pokal', unter: `${wurfWo(best)}, zur Bestenliste`, rechts: `<b class="erg">${best.serie}</b>`, ziel: zu('schnitt', { schnitt: 'historie', hist: 'besten', spieler: null }) })) : ''}
     ${ich ? ab('', `<label class="check wfrei"><input type="checkbox" id="wFrei" ${offen.has(wer) ? 'checked' : ''}> Für alle Mitglieder freigeben</label>
       <p class="fussz">${offen.has(wer) ? 'Alle Mitglieder können hier deine einzelnen Würfe ansehen.' : 'Deine einzelnen Würfe sehen nur du und der Admin, falls etwas falsch erkannt wurde.'}</p>`) : ''}
     ${d?.profile_id && (ich || S.ich.admin) ? `<p class="ab leerz"><button type="button" class="link" data-wweg="${d.id}">${ich ? 'Das war nicht ich' : 'Zuordnung zurücknehmen'}</button></p>` : ''}`;
@@ -2013,6 +2044,23 @@ function punkteAnsicht(kopf, saison, erg) {
       : '<p class="leerz">In dieser Saison noch keine Punkte eingelesen.</p>', { rechts: `Saison ${saison.replace('/20', '/')}` })}
     <p class="ab fussz">${art === 'mp' ? 'Einen Mannschaftspunkt holt, wer sein Duell gewinnt: mehr Satzpunkte, bei 2:2 mehr Kegel. Bei Gleichstand gibt es einen halben.' : 'Einen Satzpunkt gibt es für jeden gewonnenen Satz (30 Wurf), einen halben bei gleicher Kegelzahl.'} Die Prozentzahl zeigt, wie viele der möglichen Punkte das sind. Spiele mit Auswechslung zählen nicht.${fehlt ? ' Bei einzelnen Spielen fehlen die Punkte noch.' : ''}</p>`);
 }
+// ----- Liga-Rangliste: alle Spieler der Liga aus der hochgeladenen Liga-Schnittliste -----
+const ladeLigaSpieler = saison => zwischen(`gv-liga-${saison}`, ['liga_spieler'], () => alleZeilen(() => sb.from('liga_spieler').select('saison, liga, name, club, sp, schnitt, h_sp, h_schnitt, a_sp, a_schnitt').eq('saison', saison).order('liga').order('name').order('club')), 300000);
+async function ligaAnsicht(kopf, saison) {
+  const alle = await ladeLigaSpieler(saison), ich = profilName(S.ich.id), wir = x => /nordrach/i.test(x.club ?? '');
+  // Vorgabe: die Liga, in der man selbst am häufigsten gespielt hat, sonst die der eigenen Mannschaft
+  const meine = alle.filter(x => x.name === ich && wir(x)).sort((a, b) => b.sp - a.sp)[0]?.liga;
+  const vorgabe = +Object.keys(LIGA_VON).find(m => LIGA_VON[m] === meine) || (LIGA_VON[S.ich.mannschaft] ? S.ich.mannschaft : 1);
+  const m = LIGA_VON[S.sub.ligaM] ? +S.sub.ligaM : vorgabe, teil = ['heim', 'ausw'].includes(S.sub.ligaTeil) ? S.sub.ligaTeil : 'ges';
+  const l = ligaRangliste(alle.filter(x => x.liga === LIGA_VON[m]), teil);
+  const TEIL = { ges: 'Gesamt', heim: 'Heim', ausw: 'Auswärts' };
+  zeigeFuer('schnitt', 'kasse')(`${kopf}<div class="chips">${Object.keys(LIGA_VON).map(k => `<button type="button" class="${+k === m ? 'an' : ''}" ${zu('schnitt', { ligaM: +k })}>${MANNSCHAFTEN[k]}</button>`).join('')}</div>
+    <div class="umschalter">${Object.entries(TEIL).map(([k, t]) => `<button type="button" class="${k === teil ? 'an' : ''}" ${zu('schnitt', { ligaTeil: k })}>${t}</button>`).join('')}</div>
+    ${ab(esc(LIGA_VON[m]), l.zeilen.length ? rangliste(['Sp.', 'Ø'], l.zeilen.map(z => ({ platz: z.platz ?? '–', name: esc(wir(z) ? schoenerName(z.name) : z.name), unter: esc(z.club ?? ''), werte: [z.sp, n2(z.schnitt)],
+        ich: z.name === ich && wir(z), klasse: wir(z) ? 'wirz' : 'fremd' })))
+      : '<p class="leerz">Für diese Liga ist noch keine Schnittliste hochgeladen.</p>', { rechts: l.zeilen.length ? `${l.zeilen.length} Spieler` : '', klasse: 'ligarl' })}
+    <p class="ab fussz">Alle Spieler der Liga nach ihrem Schnitt${teil === 'heim' ? ' daheim' : teil === 'ausw' ? ' auswärts' : ''}, Nordracher fett. Einen Platz bekommt, wer mindestens ${l.min} Spiele hat, die anderen stehen ohne Platz am Ende. Stand ist die zuletzt hochgeladene Liga-Schnittliste.</p>`);
+}
 // ----- Einsätze und Festspielen (Regeln: js/logic.js) -----
 const ladeEinsaetze = async saison => { const y = +saison.slice(0, 4);
   return (await alleZeilen(() => sb.from('ergebnisse').select('name, gewertet, ges, spielberichte!inner(mannschaft, datum, spieltag)').gte('spielberichte.datum', `${y}-07-01`).lte('spielberichte.datum', `${y + 1}-06-30`).order('id')))
@@ -2070,7 +2118,7 @@ function bindeSaison(neuZeichnen) {
 // Rangliste über die volle Breite: Platz, Name mit Unterzeile, rechts bis zu drei Werte (der letzte fett). Die eigene Zeile ist grau mit orangem Strich.
 // Es stehen immer alle Zeilen da. Texte kommen maskiert.
 function rangliste(spalten, zeilen) {
-  const el = z => { const tag = z.ziel ? 'button' : 'div'; return `<${tag} ${z.ziel ? `type="button" ${z.ziel}` : ''} class="rlz ${z.ich ? 'ich' : ''}"><span class="pl"><b>${z.platz}</b>${z.trend ?? ''}</span><span class="t"><b>${z.name}</b><small>${z.unter}</small></span>${z.werte.map(w => `<span class="w">${w}</span>`).join('')}</${tag}>`; };
+  const el = z => { const tag = z.ziel ? 'button' : 'div'; return `<${tag} ${z.ziel ? `type="button" ${z.ziel}` : ''} class="rlz ${z.ich ? 'ich' : ''} ${z.klasse ?? ''}"><span class="pl"><b>${z.platz}</b>${z.trend ?? ''}</span><span class="t"><b>${z.name}</b><small>${z.unter}</small></span>${z.werte.map(w => `<span class="w">${w}</span>`).join('')}</${tag}>`; };
   return `<div class="rl s${spalten.length}"><div class="rlk"><span></span><span>Name</span>${spalten.map(s => `<span class="w">${s}</span>`).join('')}</div>${zeilen.map(el).join('')}</div>`;
 }
 const inSaison = (datum, saison) => saisonVon(datum) === saison;
@@ -2410,7 +2458,7 @@ async function spiele() {
     tagesSpiele.length ? pruef(sb.from('mitfahrt_angebote').select('*').in('spiel_id', tagesSpiele)) : [],
     tagesSpiele.length ? pruef(sb.from('mitfahrer').select('*').in('spiel_id', tagesSpiele)) : [],
     zwischen('ber-kurz', ['spielberichte'], () => pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner, hinweis')), 300000),
-    zwischen('erg-gewertet', ['ergebnisse', 'spielberichte'], () => alleZeilen(() => sb.from('ergebnisse').select('bericht_id, name, gewertet, ges').eq('gewertet', true).order('id')), 300000),
+    zwischen('erg-gewertet', ['ergebnisse', 'spielberichte'], () => alleZeilen(() => sb.from('ergebnisse').select('bericht_id, name, gewertet, ges, sp, mp').eq('gewertet', true).order('id')), 300000),
     pruef(sb.from('training_ergebnisse').select('profile_id, wurf, ges').gte('datum', new Date(Date.now() - 42 * 864e5).toISOString().slice(0, 10))),
     tagesSpiele.length ? pruef(sb.from('verkehr').select('*').in('spiel_id', tagesSpiele)) : [],
     pruef(sb.from('absage_gruende').select('profile_id, grund').eq('saison', sw.saison).eq('spieltag', st)),
@@ -2422,7 +2470,7 @@ async function spiele() {
     rueckListe.some(r => r.abwesenheit_id) ? pruef(sb.from('abwesenheit_gruende').select('*').in('abwesenheit_id', rueckListe.filter(r => r.abwesenheit_id).map(r => r.abwesenheit_id))) : []);
   const [gvStaende, gvLiga] = await Promise.all([
     zwischen('gv-tabellen', ['liga_tabellen'], () => pruef(sb.from('liga_tabellen').select('saison, mannschaft, spieltag, daten').eq('saison', sw.saison)), 300000),
-    zwischen('gv-liga', ['liga_spieler'], () => alleZeilen(() => sb.from('liga_spieler').select('saison, liga, name, club, sp, schnitt, h_sp, h_schnitt, a_sp, a_schnitt').eq('saison', sw.saison).order('liga').order('name').order('club')), 300000),
+    ladeLigaSpieler(sw.saison),
   ]).catch(() => [[], []]);
   const statistik = spielStatistik(alleSpiele, berAlle, ergAlle, gvStaende, gvLiga);
   const jetzt = Date.now(), spieltage = spieltagDaten(spListe, sw.saison, st);
@@ -2448,7 +2496,10 @@ async function spiele() {
       : [['–', `Abfahrt ${esc(ORTE.auswaerts)}`], [s.anpfiff ? fZeit(ankunft(s.anpfiff)) : '–', 'Ankunft'], [o ? `${Math.round(o.km_einfach)} km` : '–', 'je Strecke']];
     const anfahrt = !s.heim && o && s.anpfiff ? anfahrtHtml(s, o, lage, !vorbei) : '';
     const angS = angebote.filter(x => x.spiel_id === s.id), mitS = mitfahrer.filter(x => x.spiel_id === s.id), fahrerS = fahrten.filter(f => f.spiel_id === s.id).map(f => f.profile_id);
-    const mann = p => { const f = FORM.get(p.profile_id)?.letzte ?? []; return `<li class="${p.position >= 7 ? 'ersatz' : ''} ${p.profile_id === S.ich.id ? 'ich' : ''}"><span class="nr">${p.position >= 7 ? 'E' : p.position}</span><span class="t"><b>${nameP(p.profile_id)}</b>${p.notiz ? `<small>${esc(p.notiz)}</small>` : ''}${s.heim ? liedLink(lieder?.von.get(p.profile_id)) : ''}${eigeneNotiz(s, p)}</span><span class="f3">${f.slice().reverse().map(x => x.ges).join(', ')}</span></li>`; };
+    // Gibt es ein Hinspiel, steht bei jedem Aufgestellten sein Ergebnis von damals statt der letzten drei Ergebnisse
+    const hinErg = hin ? new Map(ergAlle.filter(e => e.bericht_id === hin.id).map(e => [e.name, e])) : null;
+    const hinSpalten = p => { const h = hinErg.get(profilName(p.profile_id)); return `<span class="hs"><b>${h ? h.ges : '–'}</b><i>${h?.sp != null ? zahl1(h.sp) : '–'}</i><i>${h?.mp != null ? zahl1(h.mp) : '–'}</i></span>`; };
+    const mann = p => { const f = FORM.get(p.profile_id)?.letzte ?? []; return `<li class="${p.position >= 7 ? 'ersatz' : ''} ${p.profile_id === S.ich.id ? 'ich' : ''}"><span class="nr">${p.position >= 7 ? 'E' : p.position}</span><span class="t"><b>${nameP(p.profile_id)}</b>${p.notiz ? `<small>${esc(p.notiz)}</small>` : ''}${s.heim ? liedLink(lieder?.von.get(p.profile_id)) : ''}${eigeneNotiz(s, p)}</span>${hinErg ? hinSpalten(p) : `<span class="f3">${f.slice().reverse().map(x => x.ges).join(', ')}</span>`}</li>`; };
     const links = [
       o && !(anfahrt && o.adresse && !vorbei) ? rz(esc(o.name), { sym: 'ort', unter: esc(o.adresse ?? ''), ...(o.adresse && !s.heim ? { href: esc(routeUrl(o)), ziel: 'target="_blank" rel="noopener"' } : {}) }) : '',
       o?.telefon && !s.heim ? rz('Halle anrufen', { sym: 'telefon', unter: esc(o.telefon), href: `tel:${esc(o.telefon.replace(/[^\d+]/g, ''))}` }) : '',
@@ -2462,7 +2513,7 @@ async function spiele() {
       ${s.hinweis ? `<p class="ab hinweisz">${symbol('info')}${esc(s.hinweis)}</p>` : ''}
       ${lieder && !bearbeiten ? liedKarte(s, leute, lieder, ticker(s)) : ''}
       ${bearbeiten ? ab(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, aufstellungEditor(s, leute, rueckMitStandard(rueckListe, s.anpfiff ? berlinIso(s.anpfiff) : null)), { klasse: 'polster' })
-        : ticker(s) ? ab('Duelle', tick('duelle', s), { rechts: 'Holz', klasse: 'duelle' }) + liederListe(leute, lieder, ticker(s)) + werSpieltKarte([s]) : ab('Aufstellung', leute.length ? `<ol class="aufst">${leute.map(mann).join('')}</ol>` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: leute.length ? 'letzte 3 Ergebnisse' : '' })}
+        : ticker(s) ? ab('Duelle', tick('duelle', s), { rechts: 'Holz', klasse: 'duelle' }) + liederListe(leute, lieder, ticker(s)) + werSpieltKarte([s]) : ab('Aufstellung', leute.length ? `${hinErg ? '<div class="aufstk"><span>Hinspiel</span><span>Sätze</span><span>MP</span></div>' : ''}<ol class="aufst">${leute.map(mann).join('')}</ol>${hinErg ? '<p class="fussz">Ergebnis, Satzpunkte und Mannschaftspunkt aus dem Hinspiel. Strich: hat im Hinspiel nicht gespielt oder wurde gewechselt.</p>' : ''}` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: !leute.length ? '' : hinErg ? `Hinspiel ${zahl1(hin.mp_wir)}:${zahl1(hin.mp_gegner)}` : 'letzte 3 Ergebnisse' })}
       ${s.heim || berichtZu(s) ? '' : meldeBox(s, leute)}
       ${s.heim ? '' : ab('Mitfahren', mitfahrBlock(s, angS, mitS))}
       ${s.heim && vorbei ? await spielHaenger(s) + await spielPdfKarte(s) + await spielWuerfe(s.id, !!ticker(s)) : ''}
@@ -3119,9 +3170,9 @@ async function schnitt() {
   // Der Reiter „Kasse“ nutzt dieselbe Ansicht mit den Geld-Reitern
   const kasse = S.tab === 'kasse';
   // Die Geld-Ansichten aller gibt es nur im Reiter „Kasse“ und nur mit Kassensicht. Ein unbekannter Unterreiter aus der Adresse führt zur Schnittliste
-  const BEKANNT = ['liste', 'mehr', 'konto', 'berichte', 'historie', 'fleiss', 'punkte', 'einsaetze', 'ergebnisse', 'rekorde', 'tabelle', 'tipp', 'jahr', 'vergleich'];
+  const BEKANNT = ['liste', 'mehr', 'konto', 'berichte', 'historie', 'fleiss', 'punkte', 'liga', 'einsaetze', 'ergebnisse', 'rekorde', 'tabelle', 'tipp', 'jahr', 'vergleich'];
   const sub = kasse ? (kassenSicht() ? S.sub.kasse ?? 'konto' : 'konto') : BEKANNT.includes(S.sub.schnitt) ? S.sub.schnitt : 'liste';
-  const MEHR = [['fleiss', 'pokal', 'Die Fleißigsten', 'Meiste Würfe, Trainings und Spiele'], ['punkte', 'medaille', 'Punktesammler', 'Mannschaftspunkte und Satzpunkte'], ['einsaetze', 'haken', 'Einsätze und Festspielen', 'Wer darf noch wo spielen?'], ['vergleich', 'leute', 'Vergleich', 'Zwei Spieler nebeneinander'], ['jahr', 'stern', 'Dein Jahr', 'Dein Rückblick auf die Saison'], ['historie', 'kurve', 'Historie', 'Alle Saisons seit 2018/2019, Bestenliste']];
+  const MEHR = [['fleiss', 'pokal', 'Die Fleißigsten', 'Meiste Würfe, Trainings und Spiele'], ['punkte', 'medaille', 'Punktesammler', 'Mannschaftspunkte und Satzpunkte'], ['liga', 'balken', 'Liga-Rangliste', 'Alle Spieler der Liga nach Schnitt'], ['einsaetze', 'haken', 'Einsätze und Festspielen', 'Wer darf noch wo spielen?'], ['vergleich', 'leute', 'Vergleich', 'Zwei Spieler nebeneinander'], ['jahr', 'stern', 'Dein Jahr', 'Dein Rückblick auf die Saison'], ['historie', 'kurve', 'Historie', 'Alle Saisons seit 2018/2019, Bestenliste']];
   const inMehr = MEHR.find(([id]) => id === sub);
   const kopf = kasse ? sub === 'konto' ? seitenkopf('Mein Konto', 'Verein', 'verein') : seitenkopf('Kasse', vorstand() ? 'Vorstand' : 'Verein', vorstand() ? 'vorstand' : 'verein', { vorstand: null }) + reiterHtml('kasse', 'kopfteil')
     : sub === 'berichte' ? seitenkopf('Spielberichte', 'Vorstand', 'vorstand', { vorstand: null })
@@ -3138,7 +3189,7 @@ async function schnitt() {
   if (sub === 'einsaetze') return einsaetzeAnsicht(kopf);
   if (sub === 'ergebnisse' && S.sub.bericht) return berichtSeite(S.sub.bericht);
   // Einzelergebnisse schon anstoßen, statt erst nach der Saisonauswahl
-  const ergP = ['fahrgeld', 'tabelle', 'tipp'].includes(sub) ? null : alleZeilen(() => sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag, datum, gegner)').order('id'));
+  const ergP = ['fahrgeld', 'tabelle', 'tipp', 'liga'].includes(sub) ? null : alleZeilen(() => sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag, datum, gegner)').order('id'));
   ergP?.catch(() => {});
   const [ber, sp0] = await Promise.all([
     pruef(sb.from('spielberichte').select('datum')), pruef(sb.from('spiele').select('anpfiff')),
@@ -3149,6 +3200,7 @@ async function schnitt() {
   if (sub === 'fahrgeld') { await fahrgeldAnsicht(kopfS, sw.saison); fertig(); return; }
   if (sub === 'tabelle') { await tabellenAnsicht(kopfS, sw.saison); fertig(); return; }
   if (sub === 'tipp') { await tippAnsicht(kopfS, sw.saison); fertig(); return; }
+  if (sub === 'liga') { await ligaAnsicht(kopfS, sw.saison); fertig(); return; }
 
   const erg = (await ergP)
     .filter(e => inSaison(e.spielberichte.datum, sw.saison))
