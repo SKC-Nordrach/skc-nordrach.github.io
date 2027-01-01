@@ -1,22 +1,22 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=204';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, HOMEPAGE_URL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=205';
 import { anmeldeFehler, MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=204';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=204';
-import { parseLigaTabelle } from './ligatabelle.js?v=204';
-import { parseLigaliste } from './ligaliste.js?v=204';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=204';
+         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=205';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=205';
+import { parseLigaTabelle } from './ligatabelle.js?v=205';
+import { parseLigaliste } from './ligaliste.js?v=205';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=205';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=204';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=204';
-import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=204';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=204';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=204';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=204';
-import { captcha, istCaptchaFehler } from './captcha.js?v=204';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=204';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=204';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=204';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=205';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=205';
+import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=205';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=205';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=205';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=205';
+import { captcha, istCaptchaFehler } from './captcha.js?v=205';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=205';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=205';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=205';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -777,6 +777,40 @@ function zeigeKopf(el) {
 }
 const formDaten = f => Object.fromEntries(new FormData(f));
 
+// ---------- Fotos zu Nachrichten ----------
+// Ein Foto je Nachricht im Supabase-Speicher „news-fotos“ (news.foto = Dateiname). Jedes Gerät lädt ein Foto nur einmal
+// und hebt es im Cache „skc-fotos“ auf, das spart Datenverkehr im kostenlosen Tarif.
+const FOTOS = 'news-fotos', fotoAdressen = new Map();
+async function fotoAdresse(datei) {
+  if (fotoAdressen.has(datei)) return fotoAdressen.get(datei);
+  const lager = await caches.open('skc-fotos').catch(() => null), schluessel = `/foto/${datei}`;
+  let bild = await (await lager?.match(schluessel))?.blob();
+  if (!bild) {
+    const { data, error } = await sb.storage.from(FOTOS).download(datei);
+    if (error || !data) return null;
+    bild = data; lager?.put(schluessel, new Response(bild, { headers: { 'Content-Type': 'image/jpeg' } })).catch(() => {});
+  }
+  const adresse = URL.createObjectURL(bild); fotoAdressen.set(datei, adresse); return adresse;
+}
+// Füllt alle <img data-foto="Dateiname"> der Seite; was nicht lädt, bleibt unsichtbar
+const zeigeFotos = () => document.querySelectorAll('img[data-foto]').forEach(async b => { const a = await fotoAdresse(b.dataset.foto).catch(() => null); if (a) { b.src = a; b.hidden = false; } });
+// Verkleinert ein Foto im Handy auf höchstens 1600 px und rund 300 KB (JPEG). Dabei verschwinden Standort und andere Angaben aus der Datei.
+async function fotoKlein(datei, grenze = 300000) {
+  const bild = await createImageBitmap(datei, { imageOrientation: 'from-image' });
+  let f = Math.min(1, 1600 / Math.max(bild.width, bild.height)), q = .82, blob;
+  for (let i = 0; i < 8; i++) {
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(bild.width * f), height: Math.round(bild.height * f) });
+    c.getContext('2d').drawImage(bild, 0, 0, c.width, c.height);
+    blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+    if (!blob || blob.size <= grenze) break;
+    if (q > .6) q -= .1; else f *= .8;
+  }
+  bild.close?.();
+  if (!blob) throw new Error('Das Foto lässt sich nicht lesen.');
+  return blob;
+}
+const fotoWeg = datei => datei ? sb.storage.from(FOTOS).remove([datei]).catch(() => {}) : null;
+
 // ---------- News ----------
 // Reaktionen unter Nachrichten: wenige feste Zeichen mit Anzahl, darunter für alle sichtbar, wer reagiert hat
 const REAKTIONEN = ['👍', '🎉', '💪', '😂'];
@@ -872,7 +906,7 @@ async function news({ leise = false } = {}) {
   const mehr = inhalt => vorstand() ? `<details class="mehr"><summary aria-label="Mehr">···</summary><div class="mehrmenue">${inhalt}</div></details>` : '';
   const artikel = n => { const best = bestNeu.includes(n); return `<article class="eintrag ${best ? 'best' : ''}">
       ${mehr(`<button class="link" data-nedit="${n.id}">Nachricht bearbeiten</button><button class="link rot" data-del="${n.id}">Nachricht löschen</button>`)}
-      <h3>${esc(n.titel)}</h3><p class="text">${esc(best ? n.text.replace(/\n\nHerzlichen Glückwunsch!$/, '') : n.text).replace(/\n/g, '<br>')}</p>
+      <h3>${esc(n.titel)}</h3>${n.foto ? `<img class="nfoto" data-foto="${esc(n.foto)}" alt="" hidden>` : ''}<p class="text">${esc(best ? n.text.replace(/\n\nHerzlichen Glückwunsch!$/, '') : n.text).replace(/\n/g, '<br>')}</p>
       <div class="meta">${best ? '' : `${nameP(n.erstellt_von)}, `}${vorTagen(n.created_at)}</div>${reaktionHtml(n.id, reak)}</article>`; };
   inhalt(`${start.html}
     ${ab('Neues aus dem Verein', `${umfragenHtml(umfragen, stimmen)}${neues.map(artikel).join('') || '<p class="leer">Noch keine Neuigkeiten.</p>'}`, { klasse: 'neues' })}`);
@@ -880,10 +914,11 @@ async function news({ leise = false } = {}) {
   bindePushHinweis();
   bindeUmfragen(umfragen, stimmen);
   document.querySelectorAll('[data-reakbox]').forEach(b => bindeReaktionen(b, reak));
+  zeigeFotos();
   document.querySelectorAll('[data-nedit]').forEach(b => b.onclick = () => geheZu('vorstand', { vorstand: 'nachricht', newsEdit: liste.find(n => n.id === +b.dataset.nedit) }));
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('Nachricht löschen?')) return;
-    await pruef(sb.from('news').delete().eq('id', b.dataset.del), 'Gelöscht'); news();
+    await pruef(sb.from('news').delete().eq('id', b.dataset.del), 'Gelöscht'); fotoWeg(liste.find(n => n.id === +b.dataset.del)?.foto); news();
   });
 }
 // „heute“, „gestern“, sonst „30. Dezember“ (mit Jahr, wenn es länger als ein halbes Jahr her ist)
@@ -1127,7 +1162,7 @@ function startHtml(d) {
     bindeDuelle(news);
     document.querySelectorAll('[data-zeig]').forEach(b => b.onclick = () => { S.sub.springe = b.dataset.zeig; springe(); });
   };
-  return { html: `<div class="kopfteil"><div class="vzeile"><img src="icons/icon-192.png" alt="" width="36" height="36">${esc(VEREIN)}${S.ich.admin ? `<button type="button" class="adminknopf" ${zu('admin', { admin: null })}>${symbol('schild')}Admin</button>` : ''}</div>${held}${streamKnopf(sp)}${stand}</div>
+  return { html: `<div class="kopfteil"><div class="vzeile"><img src="icons/icon-192.png" alt="" width="36" height="36">${esc(VEREIN)}${S.ich.admin ? `<button type="button" class="adminknopf" ${zu('admin', { admin: null })}>${symbol('schild')}Admin</button>` : ''}</div><a class="hplink" href="${HOMEPAGE_URL}" ${neuesFenster}>Zur Homepage des Vereins<span aria-hidden="true">›</span></a>${held}${streamKnopf(sp)}${stand}</div>
     ${neuesZeile()}${offen.html ? ab('Wartet auf deine Antwort', offen.html, { zahl: offen.n, klasse: 'fragen' }) : ''}
     ${festeHtml()}${vorstandZeile}${alsNaechstes}${sdsHtml}${letzteHtml}${frisch || pokalOben.length ? '' : weitere}${zahlenHtml}
     <div id="pushHinweis">${pushHinweisHtml()}</div>`, binde };
@@ -5018,8 +5053,10 @@ async function nachrichtSeite() {
       ${offen ? `<label>Wann veröffentlichen?<select name="wann"><option value="jetzt">Sofort</option><option value="spaeter" ${n ? 'selected' : ''}>Später</option></select></label>
       <label id="newsZeit" ${n ? '' : 'hidden'}>Veröffentlichen am<input type="datetime-local" name="zeit" value="${lokalInput(n?.geplant)}"></label>
       <label class="check"><input type="checkbox" name="push" ${!n || n.geplant_push ? 'checked' : ''}> Push an alle senden</label>` : ''}
+      <label>Foto (wenn du magst)<input type="file" name="foto" accept="image/*"></label>
+      <div id="newsFoto" ${n?.foto ? '' : 'hidden'}><img class="nfoto" ${n?.foto ? `data-foto="${esc(n.foto)}" hidden` : ''} alt="Vorschau des Fotos"><button type="button" class="link rot" id="newsFotoWeg">Foto entfernen</button></div>
       <label class="check"><input type="checkbox" name="homepage" ${n?.homepage ? 'checked' : ''}> Auch auf der Homepage zeigen</label>
-      <p class="klein" id="newsHomepage" ${n?.homepage ? '' : 'hidden'}>Titel und Text sind dann für alle im Internet zu lesen, spätestens eine Stunde nach dem Veröffentlichen. Nenne dort niemanden, der damit nicht einverstanden ist.</p>
+      <p class="klein" id="newsHomepage" ${n?.homepage ? '' : 'hidden'}>Titel, Text und Foto sind dann für alle im Internet zu lesen, spätestens eine Stunde nach dem Veröffentlichen. Nenne dort niemanden, der damit nicht einverstanden ist.</p>
       <button class="btn voll" id="newsLos">${!offen ? 'Änderung speichern' : n ? 'Speichern' : 'Veröffentlichen'}</button>
       ${n?.geplant ? '<button type="button" class="btn rot voll" id="newsWeg">Geplante Nachricht löschen</button>' : ''}
       <p class="klein">${offen ? 'Die Nachricht erscheint auf der Startseite unter „Neues aus dem Verein“.' : 'Die Änderung ist sofort für alle zu sehen. Es wird kein neuer Push verschickt.'}</p></form>
@@ -5027,14 +5064,34 @@ async function nachrichtSeite() {
   const f = $('#newsForm'), fertig = () => geheZu('news', { vorstand: null, newsEdit: null });
   document.querySelectorAll('[data-geplant]').forEach(b => b.onclick = () => geheZu('vorstand', { newsEdit: geplant.find(x => x.id === +b.dataset.geplant) }));
   f.homepage?.addEventListener('change', () => { $('#newsHomepage').hidden = !f.homepage.checked; });
+  // Foto: neu gewähltes wird sofort verkleinert und als Vorschau gezeigt, hochgeladen erst beim Speichern
+  let fotoNeu = null, fotoRaus = false;
+  zeigeFotos();
+  f.foto.addEventListener('change', async () => {
+    const datei = f.foto.files[0]; if (!datei) return;
+    try { fotoNeu = await fotoKlein(datei); fotoRaus = false; const b = $('#newsFoto img'); b.src = URL.createObjectURL(fotoNeu); b.hidden = false; $('#newsFoto').hidden = false; }
+    catch { fotoNeu = null; f.foto.value = ''; toast('Dieses Foto lässt sich nicht verwenden. Bitte ein anderes wählen.', true); }
+  });
+  $('#newsFotoWeg').onclick = () => { fotoNeu = null; fotoRaus = true; f.foto.value = ''; $('#newsFoto').hidden = true; };
+  // lädt das neue Foto hoch und gibt zurück, was in news.foto stehen soll (undefined: unverändert)
+  const fotoSpeichern = async () => {
+    if (!fotoNeu) return fotoRaus && n?.foto ? null : undefined;
+    const datei = `${crypto.randomUUID()}.jpg`;
+    const { error } = await sb.storage.from(FOTOS).upload(datei, fotoNeu, { contentType: 'image/jpeg', cacheControl: '31536000' });
+    if (error) { toast('Das Foto konnte nicht hochgeladen werden. Bitte noch einmal versuchen.', true); throw error; }
+    return datei;
+  };
   f.wann?.addEventListener('change', () => { const s = f.wann.value === 'spaeter'; $('#newsZeit').hidden = !s; $('#newsLos').textContent = s ? 'Planen' : 'Veröffentlichen'; });
   $('#newsWeg')?.addEventListener('click', async () => {
     if (!confirm('Geplante Nachricht löschen?')) return;
-    await pruef(sb.from('news').delete().eq('id', n.id), 'Gelöscht'); geheZu('vorstand', { newsEdit: null });
+    await pruef(sb.from('news').delete().eq('id', n.id), 'Gelöscht'); fotoWeg(n.foto); geheZu('vorstand', { newsEdit: null });
   });
   f.onsubmit = async e => {
     e.preventDefault(); const d = formDaten(f), inhaltNeu = { titel: d.titel.trim(), text: d.text, ...(f.homepage ? { homepage: !!d.homepage } : {}) };   // ohne Haken im Formular bleibt der Wert, wie er ist
-    if (!offen) { await pruef(sb.from('news').update(inhaltNeu).eq('id', n.id), 'Gespeichert'); return fertig(); }
+    let foto; try { foto = await fotoSpeichern(); } catch { return; }
+    if (foto !== undefined) inhaltNeu.foto = foto;
+    const altesWeg = () => { if (foto !== undefined && n?.foto) fotoWeg(n.foto); };
+    if (!offen) { await pruef(sb.from('news').update(inhaltNeu).eq('id', n.id), 'Gespeichert'); altesWeg(); return fertig(); }
     const spaeter = d.wann === 'spaeter', am = spaeter && d.zeit ? berlinZeit(d.zeit) : null;
     if (spaeter && !(am > new Date())) return toast('Bitte einen Zeitpunkt in der Zukunft wählen.', true);
     const row = { ...inhaltNeu, geplant: am?.toISOString() ?? null, geplant_push: !!am && !!d.push };
@@ -5043,6 +5100,7 @@ async function nachrichtSeite() {
       const l = await pruef(sb.from('news').update(am ? row : { ...row, created_at: new Date().toISOString() }).eq('id', n.id).not('geplant', 'is', null).select('id'));
       if (!l?.length) { toast('Die Nachricht wurde inzwischen veröffentlicht.', true); return fertig(); }
     } else await pruef(sb.from('news').insert({ ...row, erstellt_von: S.ich.id }));
+    altesWeg();
     if (am) { toast(`Geplant für ${zeit(am)}`, 'ok'); return geheZu('vorstand', { newsEdit: null }); }
     toast('Veröffentlicht', 'ok');
     if (d.push) await sendePush(row.titel, row.text.slice(0, 120), '?tab=news', null, 'news', 'news');

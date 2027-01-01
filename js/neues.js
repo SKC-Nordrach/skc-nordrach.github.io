@@ -206,6 +206,7 @@ export const NEUES = [
   [202, '2027-01-01', 'Anmelden: Meldungen auf Deutsch'],
   [203, '2027-01-01', 'Saisonbericht mit den neuen Auswertungen', 'Der Bericht für die Generalversammlung enthält jetzt die Spieler der Spieltage, die Punktesammler, unsere Plätze in der Liga, Trainings-Duelle, die meisten Neuner in Folge und die Hänger je Bahn.'],
   [204, '2027-01-01', 'Für Amtsträger: Homepage', 'Nachrichten lassen sich per Haken auch auf der Homepage zeigen. Anfragen von der Homepage stehen unter Verein, Vorstand.'],
+  [205, '2027-01-01', 'Link zur Homepage und Foto zur Nachricht', 'Oben auf der Startseite geht es zur Homepage des Vereins. Amtsträger können einer Nachricht ein Foto mitgeben.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];
