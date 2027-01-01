@@ -5048,7 +5048,7 @@ async function anfragenSeite() {
   const eintrag = a => `<div class="wunsch${a.erledigt_am ? ' zu' : ''}"><p class="wt" style="white-space:pre-wrap">${esc(a.nachricht)}</p>
       <small>${esc(a.name)}, ${wochentag(a.am)}, ${tagMonat(a.am)}, ${fZeit(a.am)} Uhr</small><small>${esc(a.email)}</small>
       ${a.erledigt_am ? `<small>Erledigt am ${tagMonat(a.erledigt_am)}${person(a.erledigt_von) ? ` von ${esc(name(person(a.erledigt_von)))}` : ''}</small><button class="link" data-aweg="${a.id}">Löschen</button>`
-        : `<div class="zweik"><a class="btn" style="text-decoration:none" href="mailto:${esc(a.email)}?subject=${encodeURIComponent('Deine Anfrage an den SKC Nordrach')}">Per E-Mail antworten</a><button class="btn zweit" data-aerledigt="${a.id}">Erledigt</button></div>`}</div>`;
+        : `<div class="zweik"><a class="btn" style="text-decoration:none" href="mailto:${esc(a.email)}?subject=${encodeURIComponent('Deine Anfrage an den SKC Nordrach')}">Antworten</a><button class="btn zweit" data-aerledigt="${a.id}">Erledigt</button></div>`}</div>`;
   const offen = liste.filter(a => !a.erledigt_am), fertig = liste.filter(a => a.erledigt_am);
   zeigeFuer('vorstand')(`${seitenkopf('Anfragen von der Homepage', 'Vorstand', 'vorstand', { vorstand: null })}
     ${ab('Offen', offen.map(eintrag).join('') || '<p class="leerz">Gerade ist keine Anfrage offen.</p>', { zahl: offen.length })}
