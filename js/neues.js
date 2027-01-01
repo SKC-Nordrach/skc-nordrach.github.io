@@ -204,6 +204,7 @@ export const NEUES = [
   [200, '2027-01-01', 'Vier neue Funktionen', 'Liga-Rangliste unter Statistik, Mehr: alle Spieler deiner Liga nach Schnitt, gesamt, daheim und auswärts. Spieler des Spieltags auf der Startseite: wer am weitesten über dem eigenen Schnitt lag. Vor dem Rückspiel stehen in der Aufstellung die Ergebnisse und Punkte aus dem Hinspiel. Unter Training, Ergebnisse steht, wie viel du auf welcher Bahn triffst, sobald es je Bahn fünf Sätze gibt.'],
   [201, '2027-01-01', 'Sicherheitsprüfung beim Anmelden', 'Beim Anmelden und Registrieren prüft die App jetzt, ob ein Mensch davor sitzt. Meist merkst du davon nichts, manchmal musst du einen Haken setzen. Wer angemeldet ist, bleibt es.'],
   [202, '2027-01-01', 'Anmelden: Meldungen auf Deutsch'],
+  [203, '2027-01-01', 'Saisonbericht mit den neuen Auswertungen', 'Der Bericht für die Generalversammlung enthält jetzt die Spieler der Spieltage, die Punktesammler, unsere Plätze in der Liga, Trainings-Duelle, die meisten Neuner in Folge und die Hänger je Bahn.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];

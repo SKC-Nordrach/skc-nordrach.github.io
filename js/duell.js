@@ -21,3 +21,13 @@ export const gegnerVon = (alle, ich) => [...new Set(neueste(alle.filter(d => d.s
 export const offenMit = (alle, ich, gegner) => alle.find(d => ['angefragt', 'laeuft'].includes(d.stand) && [d.von, d.an].includes(ich) && [d.von, d.an].includes(gegner)) ?? null;
 // „3:2 für dich“; ein Unentschieden zählt für keinen
 export const standText = b => !b.l.length ? 'Noch kein Duell' : `Es steht ${b.siege}:${b.niederlagen}${b.siege > b.niederlagen ? ' für dich' : b.siege < b.niederlagen ? ' gegen dich' : ''}`;
+// Saisonbericht: Siege je Person aus allen Duellen mit Ergebnis, gleich viele Siege heißt gleicher Platz
+export function duellRang(alle) {
+  const je = new Map();
+  for (const d of alle.filter(d => d.stand === 'fertig')) for (const id of [d.von, d.an]) {
+    const z = je.get(id) ?? { id, duelle: 0, siege: 0, remis: 0, niederlagen: 0 };
+    z.duelle++; z[{ 1: 'siege', 0: 'remis', '-1': 'niederlagen' }[ausSicht(d, id).ausgang]]++; je.set(id, z);
+  }
+  const l = [...je.values()].sort((a, b) => b.siege - a.siege || a.niederlagen - b.niederlagen || b.duelle - a.duelle);
+  return l.map(z => ({ ...z, platz: 1 + l.filter(x => x.siege > z.siege).length }));
+}

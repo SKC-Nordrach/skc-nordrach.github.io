@@ -195,10 +195,10 @@ export function tabelle(doc, { titel: t = '', rechts = '', spalten, zeilen, koep
   // Höhe vorher ausmessen: Fehlt nur wenig, werden die Zeilen enger, erst dann beginnt die Tabelle auf der nächsten Seite
   let luft = doc.__luft;
   const mass = window.__createTable(doc, { ...optionen(luft), startY: doc.__y }), summe = l => l.reduce((a, z) => a + z.height, 0), oben = (t ? 7 : 0) + summe(mass.head), n = mass.head.length + mass.body.length + mass.foot.length;
-  const braucht = oben + summe(mass.body) + summe(mass.foot) + (h ? 2 + hinweisHoehe(doc, h) : 0), ganz = hoehe(doc) - UNTEN - OBEN2, eng = frei => luft - Math.max(0, braucht - frei) / (2 * n) - 0.001;
+  const braucht = oben + summe(mass.body) + summe(mass.foot) + (h ? 2.5 + hinweisHoehe(doc, h) : 0), ganz = hoehe(doc) - UNTEN - OBEN2, eng = frei => luft - Math.max(0, braucht - frei) / (2 * n) - 0.001;
   let rest = hoehe(doc) - UNTEN - doc.__y;
   if (eng(rest) < 0.9 && doc.__y > OBEN2 && (oben + summe(mass.body.slice(0, 3)) > rest || (eng(ganz) >= 0.9 && rest < ganz * 0.45))) { neueSeite(doc); rest = ganz; }
-  if (eng(rest) >= 0.9) luft = eng(rest);
+  if (eng(rest) >= (h ? 0.7 : 0.9)) luft = eng(rest);   // mit Erklärung darunter etwas enger, sonst stünde sie allein auf der nächsten Seite
   if (t) ueberschrift(doc, t, rechts);
   doc.autoTable({ ...optionen(luft), startY: doc.__y });
   doc.__y = doc.lastAutoTable.finalY + (h ? 2 : abstand(doc));
