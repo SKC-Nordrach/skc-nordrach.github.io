@@ -814,7 +814,7 @@ function bindeReaktionen(box, reak) {
 // Alle Daten der Startseite in einer Runde, nichts wartet aufeinander
 async function ladeStart(id) {
   const regel = trainingstag();
-  const [liste, umfragen, stimmen, termine, antworten, trTage, sp, verf, trAlle, tabs, tipps, aufgaben, rb, meinErg, unterwegs, fehlt, lieder, duelle] = await Promise.all([
+  const [liste, umfragen, stimmen, termine, antworten, trTage, sp, verf, trAlle, tabs, tipps, aufgaben, rb, meinErg, unterwegs, fehlt, wuensche, lieder, duelle] = await Promise.all([
     pruef(sb.from('news').select('*, reaktionen(news_id, profile_id, emoji)').order('created_at', { ascending: false }).limit(50)),
     pruef(sb.from('umfragen').select('*').order('created_at', { ascending: false }).limit(20)),
     pruef(sb.from('umfrage_stimmen').select('*')),
@@ -839,6 +839,7 @@ async function ladeStart(id) {
     })().catch(() => []),
     heuteUnterwegs(id).catch(() => ({ verkehr: [], mit: [] })),
     ladeSpiele().then(x => ohneBericht(x.spiele)),
+    offeneWuensche(id),
     ladeSpiele().then(x => liedSpiel(x, id) ? ladeLieder() : null),
     ladeDuelle(),
   ]);
@@ -847,7 +848,7 @@ async function ladeStart(id) {
   const ergSaison = meinErg.filter(e => e.spielberichte && inSaison(e.spielberichte.datum, saisonVon()))
     .map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum, spieltag: e.spielberichte.spieltag }));
   const meinSchnitt = ergSaison.length ? schnittliste(ergSaison, S.mitglieder).zeilen[0]?.gesamt : null;
-  return { liste, umfragen, stimmen, termine, antworten, tr, sp, verf, training: trAlle.filter(t => t.datum === tr.tag), tabs, tipps, aufgaben: aufgaben.data ?? [], rb, meinSchnitt, ergSaison, unterwegs, fehlt, lieder, duelle };
+  return { liste, umfragen, stimmen, termine, antworten, tr, sp, verf, training: trAlle.filter(t => t.datum === tr.tag), tabs, tipps, aufgaben: aufgaben.data ?? [], rb, meinSchnitt, ergSaison, unterwegs, fehlt, wuensche, lieder, duelle };
 }
 // Nur am Tag eines Auswärtsspiels: Verkehrslage und bei wem man mitfährt
 async function heuteUnterwegs(id) {
@@ -1010,13 +1011,20 @@ async function ohneBericht(spiele) {
   if (error) return [];
   return alt.filter(s => !data.some(b => b.mannschaft === s.mannschaft && b.spieltag === s.spieltag)).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff));
 }
-function zuErledigen(spiele, auf, aufgaben, fehlt = []) {
+// Nur Admin: Wünsche an die App, die noch auf eine Antwort warten, älteste zuerst. Beim Schnellstart ist das Profil noch nicht geladen, dann entscheidet zuErledigen
+async function offeneWuensche(id = S.ich?.id) {
+  if (S.ich?.id === id && !S.ich.admin) return [];
+  const { data, error } = await sb.from('wuensche').select('id, profile_id, text').eq('status', 'offen').is('antwort', null).order('erstellt');
+  return error ? [] : data;
+}
+function zuErledigen(spiele, auf, aufgaben, fehlt = [], wuensche = []) {
   if (!vorstand()) return [];
   const bis7 = isoPlus(heuteIso(), 7);
   return [...S.mitglieder.filter(m => m.konto && !m.freigegeben).map(m => ({ art: 'frei', m, kurz: 'Freigabe' })),
     ...(sportleitung() ? spiele.filter(s => s.anpfiff && new Date(s.anpfiff) > Date.now() && berlinIso(s.anpfiff) <= bis7 && !auf.some(a => a.spiel_id === s.id)).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff))
       .map(s => ({ art: 'auf', s, kurz: `Aufstellung ${MANNSCHAFTEN[s.mannschaft]}` })) : []),
     ...fehlt.map(s => ({ art: 'ber', s, kurz: `Spielbericht ${MANNSCHAFTEN[s.mannschaft]}` })),
+    ...(S.ich.admin ? wuensche.map(w => ({ art: 'wunsch', w, kurz: wuensche.length > 1 ? `${wuensche.length} Wünsche an die App` : 'Wunsch an die App' })) : []),
     ...aufgaben.filter(a => !a.faellig || a.faellig <= bis7).map(a => ({ art: 'aufg', a, kurz: a.titel }))];
 }
 
@@ -1024,7 +1032,7 @@ function zuErledigen(spiele, auf, aufgaben, fehlt = []) {
 const heldHtml = ({ ueber, gross, z1, z2, logo, ziel = '' }) => `<div class="held" ${ziel ? `role="link" tabindex="0" ${ziel}` : ''}><p class="ue">${ueber}</p><h1 style="--n:${Math.max(13, gross.length)}">${gross}</h1>
   <div class="hz"><div><p class="z1">${z1}</p><p class="z2">${z2}</p></div>${logo ?? ''}</div></div>`;
 function startHtml(d) {
-  const { tr, sp: { spiele: sp, orte, auf }, verf, tabs, aufgaben, rb, meinSchnitt, ergSaison, unterwegs, fehlt } = d;
+  const { tr, sp: { spiele: sp, orte, auf }, verf, tabs, aufgaben, rb, meinSchnitt, ergSaison, unterwegs, fehlt, wuensche } = d;
   const jetzt = Date.now(), passiv = S.ich.rolle === 'passiv', ort = s => orte.find(x => x.id === s.spielort_id), team = S.ich.mannschaft;
   // Zwischenstand der Heimspiele, bis der Spielbericht da ist
   zeigeTicker(sp.filter(s => !rb?.zeilen.some(b => b.mannschaft === s.mannschaft && b.spieltag === s.spieltag && s.anpfiff && b.datum === berlinIso(s.anpfiff))));
@@ -1072,7 +1080,7 @@ function startHtml(d) {
   if (pokalOben.length) { held = pokalOben.map(p => pokalTeil('start', p, 'pkstart')).join(''); stand = ''; meinLetztes = null; }
   const offen = offeneAntworten(d);
   S.offen = offen.n;
-  const amt = zuErledigen(sp, auf, aufgaben, fehlt);
+  const amt = zuErledigen(sp, auf, aufgaben, fehlt, wuensche);
   const vorstandZeile = !vorstand() ? '' : ab('', rz(`Vorstand${amt.length ? `, ${amt.length === 1 ? 'eine Sache' : `${amt.length} Dinge`} zu erledigen` : ''}`, { sym: 'schild', unter: amt.length ? esc([...new Set(amt.filter(x => x.art !== 'aufg').map(x => x.kurz)), amt.filter(x => x.art === 'aufg').length > 1 ? `${amt.filter(x => x.art === 'aufg').length} Aufgaben` : amt.find(x => x.art === 'aufg')?.kurz].filter(Boolean).join(', ')) : 'Eintragen, Kasse, Verwalten', klasse: 'einzeilig', ziel: zu('vorstand', { vorstand: null }) }));
   // Die übrigen Spiele des Spieltags
   const spielZeile = s => { const o = ort(s), a = binDrin(s); return rz(wieder(s.gegner), { links: ZEILE_ZEIT(fZeit(s.anpfiff), wochentag(s.anpfiff)), unter: ticker(s) ? `${MANNSCHAFTEN[s.mannschaft]} ${tick('kurz', s, 'span')}` : `${MANNSCHAFTEN[s.mannschaft]} ${s.heim ? 'daheim' : 'auswärts'}, ${treffText(s, o)}`, rechts: a ? `<span class="marke du">${a.position < 7 ? 'du spielst' : 'du bist Ersatz'}</span>` : '', ziel: zumSpiel(s) }); };
@@ -4899,12 +4907,12 @@ const datumLinks = d => `<span class="dat"><b>${d.toLocaleDateString('de-DE', { 
 const vorstandAufgaben = () => sb.from('aufgaben').select('id, titel, faellig').eq('erledigt', false).order('faellig').then(r => r.data ?? []);
 async function verein() {
   const heute = heuteIso();
-  const [termine, antworten, einsaetze, meineE, konto, { spiele, auf }, aufg, haenger] = await Promise.all([
+  const [termine, antworten, einsaetze, meineE, konto, { spiele, auf }, aufg, haenger, wuensche] = await Promise.all([
     pruef(sb.from('termine').select('*').gte('beginn', heute).order('beginn').limit(10)),
     pruef(sb.from('termin_antworten').select('termin_id, status').eq('profile_id', S.ich.id)),
     pruef(sb.from('einsaetze').select('*').gte('datum', heute).order('datum').limit(20)),
     pruef(sb.from('einsatz_personen').select('einsatz_id').eq('profile_id', S.ich.id)),
-    meinKonto().catch(() => []), ladeSpiele(), vorstand() ? vorstandAufgaben() : [], ladeHaenger(),
+    meinKonto().catch(() => []), ladeSpiele(), vorstand() ? vorstandAufgaben() : [], ladeHaenger(), offeneWuensche(),
   ]);
   const hMonat = haenger && haengerStand(haenger, tagVor(30)).liste.length;
   const jetzt = Date.now(), offen = konto.reduce((x, z) => x + z.fwOffen, 0), kriegst = konto.flatMap(z => z.fgR).reduce((x, r) => x + r.offen, 0);
@@ -4914,7 +4922,7 @@ async function verein() {
         rechts: !m && frist ? '<span class="marke du">antworten</span>' : '', ziel: zu('einsatz', { termine: 'termine', springe: `[data-termin-karte="${t.id}"]` }) }) }; }),
     ...einsaetze.filter(x => meineE.some(p => p.einsatz_id === x.id)).map(x => ({ d: new Date(`${x.datum}T${x.von ?? '12:00'}`), html: rz(esc(x.titel), { links: datumLinks(isoTag(x.datum)),
       unter: `${x.von ? zeitText(x) : wochentag(isoTag(x.datum))}, du bist eingeteilt`, ziel: zu('einsatz', { termine: 'einsaetze', springe: `[data-einsatz-karte="${x.id}"]` }) }) }))].sort((x, y) => x.d - y.d).slice(0, 3);
-  const amt = zuErledigen(spiele, auf, aufg.filter(x => !x.titel.startsWith('🔧')), vorstand() ? await ohneBericht(spiele) : []);
+  const amt = zuErledigen(spiele, auf, aufg.filter(x => !x.titel.startsWith('🔧')), vorstand() ? await ohneBericht(spiele) : [], wuensche);
   zeigeFuer('verein')(`${ab('Nächste Termine', `${naechste.map(x => x.html).join('')}${rz('Alle Termine und Geburtstage', { ziel: zu('einsatz', { termine: 'uebersicht' }), klasse: naechste.length ? '' : 'erste' })}`)}
     ${vorstand() ? ab('', rz('Vorstand', { sym: 'schild', unter: amt.length ? `${amt.length === 1 ? 'eine Sache' : `${amt.length} Dinge`} zu erledigen` : 'Eintragen, Kasse, Verwalten', ziel: zu('vorstand', { vorstand: null }) }))
       : kassenSicht() ? ab('', rz('Kasse', { sym: 'schild', unter: 'Fehlwurf-Geld und Fahrgeld, für Kassenprüfer', ziel: zu('kasse', { kasse: 'fwgeld' }) })) : ''}
@@ -4927,7 +4935,7 @@ async function verein() {
       ${rz('Vereinsshop', { sym: 'tasche', href: esc(ORTE.shop), ziel: 'target="_blank" rel="noopener"' })}
       ${rz('Regeln kurz erklärt', { sym: 'blatt', unter: 'Das Wichtigste vom Verband', ziel: zu('profil', { profil: 'regeln' }) })}
       ${rz('Was ist neu?', { sym: 'stern', unter: 'Alle Änderungen an der App', ziel: zu('profil', { profil: 'neues' }) })}
-      ${rz('Wünsche an die App', { sym: 'brief', unter: 'Was fehlt dir, was stört dich?', ziel: zu('profil', { profil: 'wuensche' }) })}
+      ${rz('Wünsche an die App', { sym: 'brief', unter: 'Was fehlt dir, was stört dich?', ziel: zu('profil', { profil: 'wuensche', wunschVon: null }) })}
       ${rz('Anleitung und Datenschutz', { sym: 'frage', ziel: zu('profil', { profil: 'hilfe' }) })}`)}`);
 }
 
@@ -4935,14 +4943,15 @@ async function verein() {
 async function vorstandSeite() {
   if (S.sub.vorstand === 'nachricht') return nachrichtSeite();
   if (S.sub.vorstand === 'abstimmung') return abstimmungSeite();
-  const [{ spiele, auf }, aufg] = await Promise.all([ladeSpiele(), vorstandAufgaben(), ladeMitglieder()]);
-  const tun = zuErledigen(spiele, auf, aufg.filter(x => !x.titel.startsWith('🔧')), await ohneBericht(spiele)), bahn = aufg.filter(x => x.titel.startsWith('🔧')).length;
+  const [{ spiele, auf }, aufg, wuensche] = await Promise.all([ladeSpiele(), vorstandAufgaben(), offeneWuensche(), ladeMitglieder()]);
+  const tun = zuErledigen(spiele, auf, aufg.filter(x => !x.titel.startsWith('🔧')), await ohneBericht(spiele), wuensche), bahn = aufg.filter(x => x.titel.startsWith('🔧')).length;
   const fehlend = tun.filter(x => x.art === 'auf').map(x => x.s);
   const verf = fehlend.length ? await pruef(sb.from('verfuegbarkeit').select('*').eq('saison', saisonVon(fehlend[0].anpfiff)).in('spieltag', [...new Set(fehlend.map(s => s.spieltag))])) : [];
   const da = s => spielend().filter(m => m.mannschaft === s.mannschaft && statusAm(verf.find(v => v.profile_id === m.id && v.spieltag === s.spieltag), berlinIso(s.anpfiff)) !== 'nein').length;
   const zeile = x => x.art === 'frei' ? rz(esc(name(x.m)), { sym: 'person', unter: 'wartet auf Freigabe', ziel: zu('mitglieder', { mitglied: null }) })
     : x.art === 'auf' ? rz(`${x.kurz} fehlt`, { sym: 'liste', unter: `${wochentag(x.s.anpfiff)} ${fZeit(x.s.anpfiff)}, ${da(x.s)} sind eingeplant`, ziel: zu('spiele', { aufst: 'spieltag', spiel: x.s.id, bearbeite: x.s.id }) })
     : x.art === 'ber' ? rz(`${x.kurz} fehlt`, { sym: 'blatt', unter: `${wochentag(x.s.anpfiff)}, ${tagMonat(x.s.anpfiff)} ${x.s.heim ? 'gegen' : 'bei'} ${esc(x.s.gegner)}, PDF hochladen`, ziel: 'data-pdfwahl', pfeil: 'laden' })
+    : x.art === 'wunsch' ? rz(`Wunsch von ${person(x.w.profile_id) ? esc(name(person(x.w.profile_id))) : 'einem ehemaligen Mitglied'}`, { sym: 'brief', unter: esc(x.w.text), ziel: zu('profil', { profil: 'wuensche', wunschVon: 'vorstand', springe: `[data-wunsch-karte="${x.w.id}"]` }) })
     : rz(esc(x.a.titel), { sym: 'haken', unter: x.a.faellig ? `${x.a.faellig < heuteIso() ? 'war fällig am' : 'bis'} ${wochentag(isoTag(x.a.faellig))}, ${tagMonat(isoTag(x.a.faellig))}` : 'Aufgabe ohne Termin', ziel: zu('profil', { profil: 'aufgaben' }) });
   const kachel = (sym, text, ziel) => `<button type="button" class="tun" ${ziel}>${symbol(sym)}<span>${text}</span></button>`;
   zeigeFuer('vorstand')(`${seitenkopf('Vorstand', 'Verein', 'verein')}
@@ -5081,23 +5090,27 @@ async function profil() {
 // ----- Wünsche an die App: jedes Mitglied schreibt, alle sehen alles mit Namen und stimmen zu; Status und Antwort setzt der Admin -----
 const WUNSCH_STATUS = { offen: '', geplant: 'Ist geplant', erledigt: 'Erledigt', abgelehnt: 'Wird nicht umgesetzt' };
 async function wunschSeite() {
+  // Aus „Zu erledigen“ führt der Pfeil dorthin zurück
+  const kopf = S.sub.wunschVon === 'vorstand' ? seitenkopf(PSEITEN.wuensche[0], 'Vorstand', 'vorstand', { vorstand: null }) : pKopf('wuensche');
   let liste, stimmen;
   try { [liste, stimmen] = await Promise.all([pruef(sb.from('wuensche').select('id, profile_id, text, erstellt, status, antwort').order('erstellt', { ascending: false })), alleZeilen(() => sb.from('wunsch_stimmen').select('wunsch_id, profile_id'))]); }
-  catch { return zeigeFuer('profil')(`${pKopf('wuensche')}${ab('', '<p class="leerz">Die Wünsche sind gerade nicht abrufbar.</p>')}`); }
+  catch { return zeigeFuer('profil')(`${kopf}${ab('', '<p class="leerz">Die Wünsche sind gerade nicht abrufbar.</p>')}`); }
   const zahl = id => stimmen.filter(x => x.wunsch_id === id).length, meine = id => stimmen.some(x => x.wunsch_id === id && x.profile_id === S.ich.id), zu_ = w => w.status === 'erledigt' || w.status === 'abgelehnt';
   // offene zuerst nach Zustimmung, dann die abgeschlossenen
   liste.sort((a, b) => zu_(a) - zu_(b) || zahl(b.id) - zahl(a.id) || b.erstellt.localeCompare(a.erstellt));
   const eintrag = w => { const n = zahl(w.id), ich = meine(w.id), eigen = w.profile_id === S.ich.id, st = WUNSCH_STATUS[w.status];
-    return `<div class="wunsch${zu_(w) ? ' zu' : ''}"><p class="wt">${esc(w.text)}</p><small>${person(w.profile_id) ? esc(name(person(w.profile_id))) : 'Ehemaliges Mitglied'}, ${kurzDatum(w.erstellt.slice(0, 10))}</small>
+    return `<div class="wunsch${zu_(w) ? ' zu' : ''}" data-wunsch-karte="${w.id}"><p class="wt">${esc(w.text)}</p><small>${person(w.profile_id) ? esc(name(person(w.profile_id))) : 'Ehemaliges Mitglied'}, ${kurzDatum(w.erstellt.slice(0, 10))}</small>
       ${st || w.antwort ? `<p class="wa"><b>${esc(st)}</b>${st && w.antwort ? ': ' : ''}${esc(w.antwort ?? '')}</p>` : ''}
       <div class="wz">${zu_(w) || eigen ? '<span></span>' : `<button class="pille${ich ? ' an' : ''}" data-wstimme="${w.id}" aria-pressed="${ich}">${ich ? 'Finde ich auch ✓' : 'Finde ich auch'}</button>`}<span class="grau">${n ? `${n} dafür` : eigen && !zu_(w) ? 'dein Wunsch' : ''}</span></div>
       ${eigen && w.status === 'offen' && !n ? `<button class="link" data-wweg="${w.id}">Wunsch zurückziehen</button>` : ''}
       ${S.ich.admin ? `<details class="wadmin"><summary>Antworten (nur Admin)</summary><form data-wantwort="${w.id}"><label>Stand<select name="status">${Object.entries(WUNSCH_STATUS).map(([k, v]) => `<option value="${k}" ${k === w.status ? 'selected' : ''}>${v || 'Offen'}</option>`).join('')}</select></label>
         <label>Antwort (freiwillig)<input name="antwort" maxlength="300" value="${esc(w.antwort ?? '')}"></label><div class="zweik"><button class="btn">Speichern</button><button type="button" class="btn zweit" data-wweg="${w.id}">Löschen</button></div></form></details>` : ''}</div>`; };
-  zeigeFuer('profil')(`${pKopf('wuensche')}
+  zeigeFuer('profil')(`${kopf}
     ${ab('', `<form id="wunschForm" class="wunschform"><textarea id="wunschText" aria-label="Dein Wunsch" name="text" rows="3" maxlength="500" required placeholder="Was fehlt dir, was stört dich?"></textarea><button class="btn voll">Wunsch abschicken</button></form>`)}
     ${ab('Wünsche', liste.map(eintrag).join('') || '<p class="leerz">Noch kein Wunsch. Schreib den ersten.</p>', { rechts: liste.length ? 'nach Zustimmung' : '' })}
     <p class="ab fussz">Alle Mitglieder sehen die Wünsche mit Namen. Mit „Finde ich auch“ zeigst du, dass dir ein Wunsch wichtig ist. Was viele wollen, kommt zuerst dran.</p>`);
+  // Aus „Zu erledigen“: direkt zum Wunsch, das Antwortfeld ist schon offen
+  if (S.sub.springe) { const d = document.querySelector(`${S.sub.springe} .wadmin`); if (d) d.open = true; springe(); }
   const neu = () => wunschSeite();
   document.getElementById('wunschForm').onsubmit = async e => { e.preventDefault(); const text = e.target.text.value.trim(); if (text.length < 5) return toast('Bitte etwas genauer beschreiben.', true);
     try { await pruef(sb.from('wuensche').insert({ profile_id: S.ich.id, text }), 'Danke, dein Wunsch ist da'); neu(); } catch { /* Meldung kam schon */ } };
