@@ -204,6 +204,7 @@ export const NEUES = [
   [200, '2027-01-01', 'Vier neue Funktionen', 'Liga-Rangliste unter Statistik, Mehr: alle Spieler deiner Liga nach Schnitt, gesamt, daheim und auswärts. Spieler des Spieltags auf der Startseite: wer am weitesten über dem eigenen Schnitt lag. Vor dem Rückspiel stehen in der Aufstellung die Ergebnisse und Punkte aus dem Hinspiel. Unter Training, Ergebnisse steht, wie viel du auf welcher Bahn triffst, sobald es je Bahn fünf Sätze gibt.'],
   [201, '2027-01-01', 'Sicherheitsprüfung beim Anmelden', 'Beim Anmelden und Registrieren prüft die App jetzt, ob ein Mensch davor sitzt. Meist merkst du davon nichts, manchmal musst du einen Haken setzen. Wer angemeldet ist, bleibt es.'],
   [202, '2027-01-01', 'Anmelden: Meldungen auf Deutsch'],
+  [203, '2027-01-01', 'Saisonbericht mit den neuen Auswertungen', 'Der Bericht für die Generalversammlung enthält jetzt die Spieler der Spieltage, die Punktesammler, unsere Plätze in der Liga, Trainings-Duelle, die meisten Neuner in Folge und die Hänger je Bahn.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];
@@ -222,12 +223,3 @@ export function fuerStart(gesehen, version, heute, liste = NEUES) {
   const da = liste.filter(e => e[0] <= version);
   return seit(gesehen ?? neuste(da) - 1, da).filter(e => e[3] && e[1] >= ab);
 }
-
-// Saisonbericht für die Generalversammlung: was im Lauf der Saison in die App kam, kurz nach Bereichen. Ohne Eintrag fehlt das Kapitel
-export const NEU_IM_BERICHT = { '2026/2027': [
-  ['Heimspiele', 'Liveticker auf dem Handy, Knopf zum Livestream, Spielverlauf als Kurve, Spielbericht und Wurfliste als PDF'],
-  ['Auswärtsspiele', 'Anfahrt mit Abfahrt und Fahrzeit, Zwischenstand vom Spielort, der Gegner mit Tabellenplatz und Spielern'],
-  ['Training', 'Jeder Wurf mit Auswertung und Geschwindigkeit, Live-Ansicht der Bahnen, Video zum Durchgang, Trainings-Duelle'],
-  ['Statistik', 'Die Fleißigsten, Punktesammler, Liga-Rangliste, Spieler des Spieltags, eigene Saisonziele'],
-  ['Verein', 'Erinnerung an Termine und Arbeitseinsätze, Hänger je Bahn, Wünsche an die App mit Abstimmung, Kurzanleitung'],
-] };
