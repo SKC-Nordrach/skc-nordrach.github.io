@@ -179,6 +179,18 @@ export function spielerDesSpieltags(tag, saison, min = 3) {
   return l.filter((x, i) => x.plus > 0 && l.findIndex(y => y.name === x.name) === i).slice(0, 3);
 }
 
+// Saisonbericht: der Spieler jedes Spieltags (Regel wie oben), nur Spieltage, an denen jemand über dem eigenen Schnitt lag.
+// ergebnisse: alle Ergebnisse der Saison mit spieltag. oft: wer es am häufigsten war, ab zweimal, bei Gleichstand mehrere
+export function spieltagsSieger(ergebnisse) {
+  const zeilen = [...new Set(ergebnisse.map(e => e.spieltag).filter(Boolean))].sort((a, b) => a - b).flatMap(st => {
+    const tag = ergebnisse.filter(e => e.spieltag === st), x = spielerDesSpieltags(tag, ergebnisse)[0];
+    return x ? [{ ...x, spieltag: st, datum: tag.find(e => e.name === x.name && e.ges === x.ges).datum }] : [];
+  });
+  const mal = new Map(); for (const z of zeilen) mal.set(z.name, (mal.get(z.name) ?? 0) + 1);
+  const meist = Math.max(0, ...mal.values());
+  return { zeilen, oft: meist < 2 ? null : { zahl: meist, namen: [...mal].filter(([, n]) => n === meist).map(([n]) => n) } };
+}
+
 // Deine Bahnen. Üblicher Bahnwechsel über 120 Wurf: erst auf die Nachbarbahn, dann auf die andere Seite (1, 2, 4, 3 oder 3, 4, 2, 1).
 export const bahnFolge = start => { const nachbar = b => b % 2 ? b + 1 : b - 1, seite = b => b <= 2 ? b + 2 : b - 2, b2 = nachbar(start), b3 = seite(b2); return [start, b2, b3, nachbar(b3)]; };
 // Ein Durchgang mit Startbahn: je vollständigem Satz (30 Wurf) die Bahn mit Vollen und Abräumen. saetze wie in wurf_details

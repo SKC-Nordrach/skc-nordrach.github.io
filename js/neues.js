@@ -222,3 +222,12 @@ export function fuerStart(gesehen, version, heute, liste = NEUES) {
   const da = liste.filter(e => e[0] <= version);
   return seit(gesehen ?? neuste(da) - 1, da).filter(e => e[3] && e[1] >= ab);
 }
+
+// Saisonbericht für die Generalversammlung: was im Lauf der Saison in die App kam, kurz nach Bereichen. Ohne Eintrag fehlt das Kapitel
+export const NEU_IM_BERICHT = { '2026/2027': [
+  ['Heimspiele', 'Liveticker auf dem Handy, Knopf zum Livestream, Spielverlauf als Kurve, Spielbericht und Wurfliste als PDF'],
+  ['Auswärtsspiele', 'Anfahrt mit Abfahrt und Fahrzeit, Zwischenstand vom Spielort, der Gegner mit Tabellenplatz und Spielern'],
+  ['Training', 'Jeder Wurf mit Auswertung und Geschwindigkeit, Live-Ansicht der Bahnen, Video zum Durchgang, Trainings-Duelle'],
+  ['Statistik', 'Die Fleißigsten, Punktesammler, Liga-Rangliste, Spieler des Spieltags, eigene Saisonziele'],
+  ['Verein', 'Erinnerung an Termine und Arbeitseinsätze, Hänger je Bahn, Wünsche an die App mit Abstimmung, Kurzanleitung'],
+] };

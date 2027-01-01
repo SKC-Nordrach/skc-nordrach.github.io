@@ -1,7 +1,7 @@
 import { createClient } from './supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=202';
 import { anmeldeFehler, MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=202';
+         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=202';
 import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=202';
 import { parseLigaTabelle } from './ligatabelle.js?v=202';
 import { parseLigaliste } from './ligaliste.js?v=202';
@@ -11,11 +11,11 @@ import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe,
 import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=202';
 import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=202';
 import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=202';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=202';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=202';
 import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=202';
 import { captcha, istCaptchaFehler } from './captcha.js?v=202';
 import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=202';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=202';
+import { NEUES, neuste, seit, kurzfassung, fuerStart, NEU_IM_BERICHT } from './neues.js?v=202';
 import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=202';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -5385,9 +5385,10 @@ async function saisonwechsel() {
 }
 
 async function jhvBericht(saison) {
+  const STUFE = window.__stufe ?? 3;   // ENTWURF, fällt nach der Wahl weg
   const [y1, y2] = saison.split('/').map(Number);
   const von = `${y1}-07-01`, bis = `${y2}-06-30`;
-  const [ber, ergRoh, spAlle, orte, fahrten, tabs, train, trErg, eins, pers, kasse, tipps, termine] = await Promise.all([
+  const [ber, ergRoh, spAlle, orte, fahrten, tabs, train, trErg, eins, pers, kasse, tipps, termine, ligaAlle, duelle, serien, haenger] = await Promise.all([
     pruef(sb.from('spielberichte').select('*').gte('datum', von).lte('datum', bis)),
     alleZeilen(() => sb.from('ergebnisse').select('*, spielberichte!inner(heim, mannschaft, spieltag, datum, gegner)').gte('spielberichte.datum', von).lte('spielberichte.datum', bis).order('id')),
     pruef(sb.from('spiele').select('*')),
@@ -5401,6 +5402,10 @@ async function jhvBericht(saison) {
     pruef(sb.from('kasse_status').select('*').eq('saison', saison)),
     alleZeilen(() => sb.from('tipps').select('*').order('spiel_id').order('profile_id')),
     pruef(sb.from('termine').select('*').gte('beginn', von).lte('beginn', bis + 'T23:59:59')).catch(() => []),
+    ladeLigaSpieler(saison),
+    alleZeilen(() => sb.from('duell_stand').select('*').eq('stand', 'fertig').gte('tag', von).lte('tag', bis).order('id')),
+    ladeSerien(),
+    pruef(sb.from('bahn_haenger').select('datum, wuerfe, haenger').gte('datum', von).lte('datum', bis)),
   ]);
   const erg = ergRoh.map(e => ({ ...e, heim: e.spielberichte.heim, mannschaft: e.spielberichte.mannschaft, datum: e.spielberichte.datum, spieltag: e.spielberichte.spieltag, gegner: e.spielberichte.gegner }));
   const nn = id => name(person(id)), am = iso => tagText(isoTag(iso)), zaehle = l => [...l.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map())].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de'));
@@ -5419,6 +5424,11 @@ async function jhvBericht(saison) {
   // Schnittliste, beste Ergebnisse, Training, Arbeitseinsätze
   const wertung = schnittliste(erg, S.mitglieder), liste = wertung.zeilen.filter(z => z.gesamt.spiele), wert = (z, k = 'ges') => z.spiele ? pdfZahl(z[k]) : '–';
   const top = erg.filter(e => e.gewertet).sort((a, b) => b.ges - a.ges).slice(0, 5);
+  // Punktesammler, Platz in der Liga, Spieler der Spieltage, Duelle, Neuner und Hänger: gleiche Regeln wie auf den Seiten der App
+  const punkteMp = punkteListe(erg, 'mp'), sieger = spieltagsSieger(erg), duellL = duellRang(duelle), neuner = neunerListe(serien.filter(d => d.datum >= von && d.datum <= bis)).filter(d => d.platz <= 5);
+  const ligaPlatz = [1, 2, 3].flatMap(m => { const l = ligaRangliste(ligaAlle.filter(x => x.liga === LIGA_VON[m]));
+    return l.zeilen.filter(z => z.platz && /nordrach/i.test(z.club ?? '')).map(z => ({ ...z, m, von: l.gewertet, roh: ligaAlle.find(x => x.liga === LIGA_VON[m] && x.name === z.name && x.club === z.club) })); });
+  const hStand = haengerStand(haenger, von);
   const fleiss = fleissigste({ umfrage: train, ergebnisse: trErg, spiele: erg, nameVon: profilName, heute: heuteIso() }), helfer = pers.filter(p => eins.some(e => e.id === p.einsatz_id));
 
   // Kasse
@@ -5450,6 +5460,16 @@ async function jhvBericht(saison) {
     if (top.length) tabelle(doc, { titel: kapitel('Beste Ergebnisse'), groesse: 9, spalten: [platzNr, { kopf: 'Name', breite: 37, fett: true }, { kopf: 'Mannschaft', breite: 21 }, { kopf: 'Spiel' }, { kopf: 'Datum', breite: 27 }, ...zahlen([['Volle', 13], ['Abräumen', 19]]), { kopf: 'Kegel', breite: 13, rechts: true, fett: true }],
       zeilen: top.map((e, i) => [i + 1, schoenerName(e.name), MANNSCHAFTEN[e.mannschaft] ?? '', `${e.heim ? 'gegen' : 'bei'} ${e.gegner}`, am(e.datum), e.volle, e.abr, e.ges]) });
     if (hoechste.length) tabelle(doc, { titel: 'Höchstes Ergebnis je Mannschaft', spalten: [{ breite: 23, fett: true }, { breite: 24, fett: true }, {}, { breite: 34, rechts: true, grau: true }], zeilen: hoechste.map(b => [MANNSCHAFTEN[b.mannschaft], `${b.holz_wir} Kegel`, `${b.heim ? 'gegen' : 'bei'} ${b.gegner}`, am(b.datum)]) });
+    if (STUFE && sieger.zeilen.length) tabelle(doc, { titel: 'Spieler der Spieltage', rechts: sieger.oft ? `am häufigsten: ${sieger.oft.namen.map(schoenerName).join(', ')} (${sieger.oft.zahl}-mal)` : '',
+      spalten: [{ kopf: 'Spieltag', breite: 18, rechts: true, grau: true }, { kopf: 'Datum', breite: 30 }, { kopf: 'Name', fett: true }, { kopf: 'Mannschaft', breite: 26 }, ...zahlen([['Kegel', 16], ['Schnitt davor', 27]]), { kopf: 'Darüber', breite: 20, rechts: true, fett: true }],
+      zeilen: sieger.zeilen.map(z => [z.spieltag, am(z.datum), schoenerName(z.name), MANNSCHAFTEN[z.mannschaft] ?? '', z.ges, pdfZahl(z.schnitt), `+${z.plus.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`]),
+      hinweis: 'Wer an einem Spieltag am weitesten über dem eigenen Schnitt lag, alle Mannschaften zusammen. Gewertet wird ab drei Spielen vor dem Spieltag.' });
+    if (STUFE && punkteMp.length) tabelle(doc, { titel: 'Punktesammler', rechts: 'alle Mannschaften zusammen', spalten: [platzNr, { kopf: 'Name', fett: true }, ...zahlen([['Spiele', 16], ['Satzpunkte', 24], ['von möglichen', 27]]), { kopf: 'Mannschaftspunkte', breite: 36, rechts: true, fett: true }, { kopf: 'Quote', breite: 17, rechts: true }],
+      zeilen: punkteMp.map(z => [z.platz, schoenerName(z.name), z.spiele, zahl1(z.sp), z.spiele * 4, zahl1(z.mp), `${Math.round(z.quote * 100)} %`]),
+      hinweis: 'Einen Mannschaftspunkt holt, wer sein Duell gewinnt, einen Satzpunkt jeder gewonnene Satz. Spiele mit Auswechslung zählen nicht. Quote: Anteil der möglichen Mannschaftspunkte.' });
+    if (STUFE && ligaPlatz.length) tabelle(doc, { titel: 'Unsere Spieler in der Liga', rechts: 'nach Schnitt, ab drei Spielen', spalten: [{ kopf: 'Mannschaft', breite: 23 }, { kopf: 'Name', fett: true }, ...zahlen([['Spiele', 16], ['Heim', 20], ['Auswärts', 20], ['Gesamt', 20]]), { kopf: 'Platz in der Liga', breite: 34, rechts: true, fett: true }],
+      zeilen: ligaPlatz.map(z => [MANNSCHAFTEN[z.m], schoenerName(z.name), z.sp, z.roh?.h_schnitt ? pdfZahl(+z.roh.h_schnitt) : '–', z.roh?.a_schnitt ? pdfZahl(+z.roh.a_schnitt) : '–', pdfZahl(z.schnitt), `${z.platz}. von ${z.von}`]),
+      hinweis: 'Stand ist die zuletzt hochgeladene Liga-Schnittliste. Wer in zwei Ligen gespielt hat, steht zweimal da.' });
     const { wuerfe: w, trainings: t, spiele: sp } = fleiss, ganz = x => x.toLocaleString('de-DE'), leer = [1, 2, 3].map(() => ({ content: '', styles: { lineWidth: 0 } })), nz = kopf => [platzNr, { kopf: 'Name', fett: true }, { kopf, breite: 24, rechts: true, fett: true }];
     const vorn = (l, eins, mehr) => { const e = l.filter(x => x.platz === 1); return e.length ? [[`${ganz(e[0].wert)} ${e[0].wert === 1 ? eins : mehr}`, e.length > 2 ? `${e.length} Spieler gleichauf` : e.map(x => schoenerName(x.name)).join(', ')]] : []; };
     if (w.length || t.length || sp.length) {
@@ -5460,6 +5480,12 @@ async function jhvBericht(saison) {
       if (sp.length) tabelle(doc, { titel: 'Meiste Spiele der Runde', rechts: 'alle Mannschaften zusammen', spalten: [platzNr, { kopf: 'Name', fett: true }, ...zahlen([1, 2, 3].map(m => [MANNSCHAFTEN[m], 26])), { kopf: 'Spiele', breite: 22, rechts: true, fett: true }],
         zeilen: sp.map(x => [x.platz, schoenerName(x.name), ...[1, 2, 3].map(m => x.je[m] || '–'), x.wert]), hinweis: 'Einwechslungen zählen mit. Bei gleicher Zahl teilen sich die Spieler den Platz.' });
     } else ohne('Die Fleißigsten der Saison', 'In dieser Saison ist noch kein Training und kein Spiel eingetragen.');
+    if (STUFE > 1 && duellL.length) tabelle(doc, { titel: 'Trainings-Duelle', rechts: `${duelle.length} ${duelle.length === 1 ? 'Duell' : 'Duelle'} mit Ergebnis`, spalten: [platzNr, { kopf: 'Name', fett: true }, ...zahlen([['Duelle', 20], ['Remis', 20], ['Niederl.', 22]]), { kopf: 'Siege', breite: 20, rechts: true, fett: true }],
+      zeilen: duellL.map(z => [z.platz, nn(z.id), z.duelle, z.remis, z.niederlagen, z.siege]) });
+    if (STUFE > 1 && neuner.length) tabelle(doc, { titel: 'Meiste Neuner in Folge', rechts: 'von der Kamera gezählt, die besten fünf', spalten: [platzNr, { kopf: 'Name', breite: 55, fett: true }, { kopf: 'Wobei' }, { kopf: 'Datum', breite: 30 }, { kopf: 'Neuner', breite: 20, rechts: true, fett: true }],
+      zeilen: neuner.map(d => [d.platz, nn(d.profile_id), d.art === 'spiel' ? d.titel || 'Heimspiel' : 'Training', am(d.datum), d.serie]) });
+    if (STUFE > 1 && hStand.bahnen.some(b => b.wuerfe)) tabelle(doc, { titel: 'Hänger je Bahn', rechts: `${hStand.liste.length} zusammen`, spalten: [{ kopf: 'Bahn', fett: true }, ...zahlen([['Würfe', 30], ['Ein Hänger alle', 40]]), { kopf: 'Hänger', breite: 24, rechts: true, fett: true }],
+      zeilen: hStand.bahnen.map(b => [`Bahn ${b.b}`, ganz(b.wuerfe), b.anzahl ? `${ganz(Math.round(b.wuerfe / b.anzahl))} Würfe` : '–', b.anzahl]), hinweis: 'Gezählt wird, wenn Kegel von Hand gelöst werden mussten, im Training und bei Heimspielen.' });
     if (eins.length) {
       tabelle(doc, { titel: kapitel('Arbeitseinsätze'), spalten: [{ kopf: 'Datum', breite: 30 }, { kopf: 'Einsatz', fett: true }, { kopf: 'Helfer', breite: 20, rechts: true }], zeilen: eins.slice().sort((a, b) => a.datum.localeCompare(b.datum)).map(e => [am(e.datum), e.titel, helfer.filter(p => p.einsatz_id === e.id).length]) });
       if (helfer.length) namensliste(doc, { titel: 'Einsätze je Helfer', eintraege: zaehle(helfer.map(p => p.profile_id ? nn(p.profile_id) : `${p.name_frei} (Helfer)`)) });
@@ -5472,6 +5498,7 @@ async function jhvBericht(saison) {
     if (jubilare.length) tabelle(doc, { titel: kapitel('Jubilare'), spalten: [{ kopf: 'Name', fett: true }, { kopf: 'Mitglied seit', breite: 34 }, { kopf: 'Jahre im Verein', breite: 34, rechts: true, fett: true }], zeilen: jubilare.map(j => [name(j.p), am(j.p.eintritt), j.jahre]) });
     else ohne('Jubilare', 'Keine runden Vereinsjubiläen in dieser Saison, laut Eintrittsdaten in der App.');
     if (termine.length) tabelle(doc, { titel: kapitel('Vereinstermine'), spalten: [{ kopf: 'Datum', breite: 30 }, { kopf: 'Termin', fett: true }, { kopf: 'Ort', breite: 60 }], zeilen: termine.slice().sort((a, b) => a.beginn.localeCompare(b.beginn)).map(t => [tagText(t.beginn), t.titel, t.ort]) });
+    if (STUFE > 2 && NEU_IM_BERICHT[saison]) tabelle(doc, { titel: 'Neu in der Vereins-App', spalten: [{ kopf: 'Bereich', breite: 34, fett: true }, { kopf: 'Was dazugekommen ist' }], zeilen: NEU_IM_BERICHT[saison] });
   });
 }
 
