@@ -33,6 +33,7 @@ import fernseher  # noqa: E402
 from haenger import Haenger  # noqa: E402
 import lieder  # noqa: E402
 from momente import EIGENE, Momente, aus_spielen, schluessel, spielerwerte  # noqa: E402
+from werbung import Werbung  # noqa: E402
 from leser import Ansicht, Bahnleser, entzerre, finde_tafeln, gefallene  # noqa: E402
 from spiel import PLAN, TEAMS, Spiel, mit_startern  # noqa: E402
 from uebertragung import Uebertragung, gleicher_gegner, meldung, passendes_spiel  # noqa: E402
@@ -199,6 +200,7 @@ class Ticker(threading.Thread):
         self._wurf_da = [(None, 0.0)] * 4   # laufender Wurf je Bahn und seit wann er zu sehen ist
         self._fertige_wuerfe = {}   # Wurfdatei eines Spiels, das nach einem Neustart nur noch angezeigt wird
         self.momente, self._moment_zeit = Momente(), 0.0
+        self.werbung = Werbung(self.momente)
         self._app_werte = lade("bestwerte.json", {})   # aus der App, fuer Tage ohne Internet
         self._gast_werte = lade("gaeste.json", {})     # ebenso, Bestleistungen der Gaeste eines Spiels
         self._satz_werte = None
@@ -347,6 +349,7 @@ class Ticker(threading.Thread):
             self._sichere_wuerfe()
             self._letzter_satz_fertig()
             self._sieh_momente()
+            self._sieh_werbung()
             self._sichern()
 
     def _zeige_tafeln(self, ansichten, entzerrt):
@@ -564,6 +567,23 @@ class Ticker(threading.Thread):
                     spieler.append(spielerwerte(z, a[team]["name"], alle[team][i] if i < len(alle[team]) else [], ersatz))
         if spieler:
             self.momente.statistik(t, marke, gezeigt, g, spieler)
+
+    def _sieh_werbung(self):
+        """„Wir suchen Mitglieder“: in der Pause zwischen zwei Durchgaengen und wenn vorne eine Tuer aufgeht."""
+        s, d = self.spiel, self.spiel.d
+        if not self.einst.get("werbung", True):
+            return
+        spielt = d["laeuft"] or d["probe"]
+        pause = not spielt and not any(self._probe) and s.durchgang_gespielt() and d["durchgang"] < s.letzter_durchgang()
+        self.werbung.sieh(time.time(), pause, d["durchgang"], self.haenger.offen() if spielt else [], d.setdefault("gezeigt", []))
+
+    def _setze_werbung(self, p):
+        if "probe" in p:
+            return self.werbung.probe(time.time(), p["probe"])
+        self.einst["werbung"] = bool(p["an"])
+        if not self.einst["werbung"]:
+            self.werbung.aus()
+        sichere("einstellungen.json", self.einst)
 
     def _wurf_seit(self, bahn, platz, wurf):
         """Seit wann die Tafel diesen Wurf zeigt."""
@@ -1333,7 +1353,7 @@ class Ticker(threading.Thread):
                     "ohne": bool(self._ohne and time.time() - self._ohne > 45), "begonnen": any(e for t in TEAMS for z in d["erg"][t] for e in z),
                     "update": self.update.stand(), "training": self._trainingsstand(), "haenger": self.haenger.heute(), "autostart": self.autostart, "stream": self.stream.stand(),
                     "vergleich": self.vergleich.stand(d, self.spiel.fertige()),
-                    "wuerfe": d.get("wuerfe"), "lieder": self._lieder(), "tabelle": self._auswertung(vorab=True), "moment": self.momente.jetzt(time.time()),
+                    "wuerfe": d.get("wuerfe"), "lieder": self._lieder(), "tabelle": self._auswertung(vorab=True), "moment": self.momente.jetzt(time.time()), "werbung": self.einst.get("werbung", True),
                     "momente": {"an": self.einst.get("momente", True), "rekord_an": bool(self.einst.get("rekord_an")), "rekorde": self._rekorde,
                                 "hand": self.einst.get("beste_mannschaft", {}), "app": self._app_werte.get("mannschaft", {}),
                                 "spieler": len(self._app_werte.get("spieler", {})), "saetze": len(self._beste_saetze())}}
@@ -1603,6 +1623,8 @@ class Ticker(threading.Thread):
                 sichere("einstellungen.json", self.einst)
             elif name == "momente":
                 self._setze_momente(p)
+            elif name == "werbung":
+                self._setze_werbung(p)
             elif name == "haenger":
                 self.haenger.berichtige(int(p["bahn"]), bool(p["dazu"]))
             elif name == "autostart":
@@ -1716,9 +1738,9 @@ class Seite(BaseHTTPRequestHandler):
         if pfad in ("/", "/obs-heim", "/obs-gast", "/obs-bahnen", "/obs-momente", "/obs-training", "/tv"):
             datei = "bedienung.html" if pfad == "/" else "anzeige.html"
             return self._antwort(200, "text/html; charset=utf-8", (HIER / datei).read_bytes())
-        bild = re.fullmatch(r"/bilder/(\w+\.(png|webp|woff2))", pfad)
+        bild = re.fullmatch(r"/bilder/(\w+\.(png|webp|woff2|webm))", pfad)
         if bild and (HIER / "bilder" / bild[1]).is_file():
-            typ = "font/woff2" if bild[2] == "woff2" else "image/" + bild[2]
+            typ = {"woff2": "font/woff2", "webm": "video/webm"}.get(bild[2], "image/" + bild[2])
             return self._antwort(200, typ, (HIER / "bilder" / bild[1]).read_bytes())
         blatt = re.fullmatch(r"/anleitung/(\w+\.(html|webp))", pfad)   # erzeugt aus anleitung-drucken/bau.py
         if blatt and (HIER / "anleitung" / blatt[1]).is_file():
@@ -1745,7 +1767,7 @@ class Seite(BaseHTTPRequestHandler):
             datei = DATEN / "videos" / m[1] / (m[2] + ".webm")
             if datei.is_file():
                 return self._antwort(200, "video/webm", datei.read_bytes())
-        if pfad in ("/wurfauswertung.js", "/training.js", "/logos.js"):
+        if pfad in ("/wurfauswertung.js", "/training.js", "/logos.js", "/werbung.js"):
             return self._antwort(200, "text/javascript; charset=utf-8", (HIER / pfad[1:]).read_bytes())
         if pfad == "/api/spiele":
             return self._json(self.ticker.spieleliste())

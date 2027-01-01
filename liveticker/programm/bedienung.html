@@ -173,6 +173,9 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
    <details style="margin-top:12px"><summary>Beste Mannschaftsergebnisse</summary><p>Nur eintragen, wenn es früher schon ein höheres Ergebnis gab. Sonst gilt das beste aus der App.</p><div class="reihe" id="mman"></div></details>
    <details style="margin-top:12px"><summary>Bahnrekorde</summary><label class="reihe" style="align-items:center"><input type="checkbox" id="mrek"><span>Bahnrekorde einblenden</span></label><p>Gilt auch für Gäste. Leere Zeilen werden nicht geprüft.</p><div id="mrl"></div></details>
    <p><button type="button" id="mok">Werte speichern</button> <span id="mokm" role="status"></span></p></section>
+  <section><h2>Wir suchen Mitglieder</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="wan"><span>Im Stream einblenden</span></label>
+   <p>In der Pause nach einem Durchgang das ganze Bild, 15 Sekunden. Geht im Spiel vorne eine Tür der Anzeigetafel auf, eine Leiste unten, 12 Sekunden. Beides kommt von selbst.</p>
+   <div class="reihe"><button type="button" id="wpause">Pause einmal zeigen</button><button type="button" id="wtuer">Leiste einmal zeigen</button></div></section>
   <section><h2>Update</h2><p id="uei"></p><p id="uen" class="gut"></p><p id="ueh" class="leise"></p><p id="uet" class="schlecht" role="status"></p><p class="uhr" data-uhr hidden></p><p data-warten hidden></p>
    <div class="reihe"><button type="button" class="jetzt" id="uej" data-update>Jetzt aktualisieren</button><button type="button" id="uez">Vorige Fassung zurückholen</button></div></section>
   <section><h2>Livestream auf YouTube</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="stansp"><span>Heimspiele von selbst streamen</span></label>
@@ -322,12 +325,13 @@ const REK=[['einzel','Einzel, 120 Wurf'],['satz','Satz, 30 Wurf'],['mannschaft6'
 $('mman').innerHTML=[1,2,3].map(n=>`<label>Mannschaft ${n}<input id="mm-${n}" inputmode="numeric" size="8"></label>`).join('');
 $('mrl').innerHTML=REK.map(([k,n])=>`<div class="reihe" style="margin-top:8px"><label>${n}<input id="mr-${k}" inputmode="numeric" size="8" placeholder="Kegel"></label><label>Name, Verein, Jahr<input id="mw-${k}" size="26" maxlength="60"></label></div>`).join('');
 $('man').onchange=e=>tu('momente',{momente:e.target.checked});$('mrek').onchange=e=>tu('momente',{rekord_an:e.target.checked});$('mprobe').onclick=()=>tu('momente',{probe:$('mart').value});
+$('wan').onchange=e=>tu('werbung',{an:e.target.checked});$('wpause').onclick=()=>tu('werbung',{probe:'pause'});$('wtuer').onclick=()=>tu('werbung',{probe:'stoerung'});
 let mVoll=false;
 $('mwe').onclick=e=>{const w=e.target.dataset.w;if(w){const[t,i]=w.split('-');tu('momente',{kein_wechsel:[t,+i]})}};
 $('mok').onclick=async()=>{const m={},r={};for(const n of[1,2,3])m[n]=$('mm-'+n).value;for(const[k]of REK)r[k]={kegel:$('mr-'+k).value,wer:$('mw-'+k).value};if(await tu('momente',{mannschaft:m,rekorde:r})){text('mokm','Gespeichert.');setTimeout(()=>text('mokm',''),4000)}};
 function momente(){const M=S.momente;
   html($('mwe'),T.flatMap(t=>S.tabelle[t].zeilen.map((z,i)=>z.wechsel==null?'':`<p>${E(z.name)} wurde eingewechselt. Das Gesamtergebnis zählt nicht als persönliche Bestleistung. <button type="button" data-w="${t}-${i}">Kein Wechsel, nur der Name war falsch</button></p>`)).join(''));
-$('man').checked=M.an;$('mrek').checked=M.rekord_an;
+$('man').checked=M.an;$('wan').checked=S.werbung;$('mrek').checked=M.rekord_an;
   text('mwert',M.spieler?`Aus der App: Bestleistungen (${M.spieler} Spieler) und beste Sätze (${M.saetze} Spieler).`:'Bestleistungen sind noch nicht da. Sie kommen, sobald die Vereins-App verbunden ist.');
   for(const n of[1,2,3])$('mm-'+n).placeholder=M.app[n+(n==3?'-4':'-6')]??'';
   if(!mVoll){mVoll=true;for(const n of[1,2,3])$('mm-'+n).value=M.hand[n]??'';for(const[k]of REK){$('mr-'+k).value=M.rekorde[k]?.kegel??'';$('mw-'+k).value=M.rekorde[k]?.wer??''}}}
