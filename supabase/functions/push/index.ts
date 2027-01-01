@@ -476,14 +476,6 @@ async function bearbeite(req: Request, body: any, admin: any): Promise<Response>
           `${String(body.text ?? "").slice(0, 120)} von kegel-sport.info geholt. Unter Verein → Vorstand prüfen und speichern.`,
           "./?tab=schnitt&sub=berichte", (vs ?? []).map((v) => v.id)));
       }
-      if (body.typ === "kontakt") {
-        // Jemand hat das Kontaktformular der Homepage ausgefüllt. Der Text der Anfrage steht bewusst nicht im Push.
-        const { data: vsAlle } = await admin.from("profiles").select("id, rolle, amt, admin, freigegeben").eq("freigegeben", true);
-        const vs = (vsAlle ?? []).filter((l) => istAmt(l));
-        return antwort(await sende("📬 Neue Anfrage über die Homepage",
-          "Jemand hat das Kontaktformular ausgefüllt. Unter Verein → Vorstand ansehen und antworten.",
-          "./?tab=vorstand&sub=anfragen", (vs ?? []).map((v) => v.id)));
-      }
       if (body.typ === "abruf_fehler") {
         // Der automatische Tabellenabruf von kegel-sport.info ist fehlgeschlagen: Vorstand informieren
         const { data: vsAlle } = await admin.from("profiles").select("id, rolle, amt, admin, freigegeben").eq("freigegeben", true);
