@@ -4,6 +4,8 @@ import numpy as np
 from leser import SCHAERFE, Bahnleser, gefallene
 
 FEST = 3          # so viele Bilder nacheinander muss ein neuer Wert zu sehen sein
+# Kegelbilder mit eigenem Namen, nach den gefallenen Kegeln eines Wurfs in die vollen neun. Nummer 1 ist der Vorderste, 5 der Koenig
+BILDER = {(1, 2, 3, 4, 6, 7, 8, 9): "kranz", (1, 2, 3, 7, 8, 9): "hamburger", (1, 5, 9): "autobahn"}
 VERALTET = 10     # Sekunden, danach lieber keine digitale Tafel als eine falsche
 
 
@@ -52,16 +54,32 @@ class Neuner:
 
     def __init__(self):
         self.kennung, self._wurf, self._davor, self._weg, self._voll = None, None, None, False, False
+        self.bild, self._seh, self._lampen = None, None, None
+        self._an = self._beginn = self._dazu = 0.0   # bild: Kegelbild mit eigenem Namen, Kennung wie bei der Neun
 
     def __call__(self, wurf, kegel, letzter, lampen, jetzt):
         if wurf != self._wurf:
             einer = self._wurf is not None and wurf == self._wurf + 1
             self._davor = self._kegel if einer else 0 if wurf == 1 and self._wurf is not None else None
-            self.kennung, self._wurf, self._weg, self._voll = None, wurf, False, False
+            self.kennung, self.bild, self._seh, self._wurf, self._weg, self._voll = None, None, None, wurf, False, False
+            self._beginn = self._dazu = jetzt
         elif letzter != 9:
             self._weg = True
         self._kegel = kegel
-        self._voll |= self._weg and lampen == 9   # die Lampen blinken bei einer Neun
+        self._voll |= self._weg and len(lampen) == 9   # die Lampen blinken bei einer Neun
+        bild = BILDER.get(tuple(lampen))
+        if bild and lampen != self._lampen:
+            self._an = jetzt
+        self._lampen = lampen
+        # Die Lampen koennen kurz vor der neuen Wurfzahl da sein. Was vom Wurf davor noch leuchtet, zaehlt nicht
+        if bild and self._an > self._beginn - 2:
+            self._seh = bild, len(lampen)
+        # Waehrend die Kegel fallen, sehen die Lampen kurz wie ein anderes Bild aus. Deshalb zaehlt es erst, wenn genau so viele
+        # Kegel dazugekommen sind, und danach nur kurz, sonst kaemen die Lampen schon vom naechsten Wurf
+        if self._davor is None or kegel == self._davor:
+            self._dazu = jetzt
+        elif self.bild is None and self._seh and kegel == self._davor + self._seh[1] and jetzt - self._dazu < 3:
+            self.bild = f"{self._seh[0]}-{round(jetzt * 1000)}"
         if self._davor is None:
             return None
         if kegel not in (self._davor, self._davor + 9):   # die Kegel sagen etwas anderes
@@ -127,6 +145,6 @@ class Bahntafel:
                 gesamt = self._lies_gesamt(a, wurf, kegel)
             self.werte = {"wurf": wurf, "letzter": letzter, "bahn": kegel, "zeit": self.zeit(a), "fehl": L.fehl,
                           "gesamt": gesamt, "probe": probe, "lampen": lampen,
-                          "neun": self._neun(wurf, kegel, letzter, len(lampen), jetzt)}
+                          "neun": self._neun(wurf, kegel, letzter, lampen, jetzt), "bild": self._neun.bild}
         elif jetzt - self.gesehen > VERALTET:
             self.werte = None

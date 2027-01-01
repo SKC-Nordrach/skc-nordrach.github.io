@@ -9,8 +9,9 @@ RUHE = 7.0      # so lange muss ein Ergebnis unveraendert dastehen
 RUHE_WURF = 2.0
 LUECKE = .8     # Pause zwischen zwei Einblendungen
 VERFALL = 90    # wartet eine laenger, passt sie nicht mehr zum Spiel
-DAUER = {"rekord": 8, "mannschaft": 8}
-RANG = ("rekord", "mannschaft", "best", "sechshundert", "neuner", "satz", "stark", "abraeumen", "volle")
+DAUER = {"rekord": 8, "mannschaft": 8, "punkt": 7, "heimsieg": 9}
+GROSS = ("rekord", "mannschaft")
+RANG = ("heimsieg", "rekord", "mannschaft", "best", "sechshundert", "punkt", "neuner", "satz", "stark", "abraeumen", "volle", "satzende")
 VOLLE, ABRAEUMEN, STARK = 110, 60, 160   # ab so vielen Kegeln in einem Satz (Vorgabe vom 31.12.2026)
 SPIELE = 5      # so viele Ligaspiele braucht es, bevor "Neue Bestleistung" etwas heisst (wie in der App)
 SAETZE = 8      # dasselbe fuer den besten Satz: zwei Spiele
@@ -25,6 +26,10 @@ def schluessel(name):
 def schoen(name):
     nach, _, vor = name.partition(",")
     return f"{vor.strip()} {nach.strip()}".strip()
+
+
+def nachname(name, sonst):
+    return name.partition(",")[0].strip() or sonst
 
 
 def tausend(k):
@@ -61,10 +66,10 @@ def merke_saetze(r, name, werte):
 
 class Momente:
     def __init__(self):
-        self.warten, self.laeuft, self._seit, self._nr = [], None, {}, 0
+        self.warten, self.laeuft, self._seit, self._nr, self._erst = [], None, {}, 0, True
 
     def leere(self):
-        self.warten, self.laeuft, self._seit = [], None, {}
+        self.warten, self.laeuft, self._seit, self._erst = [], None, {}, True
 
     # --- erkennen ---
     def _steht(self, marke, wert, zeit, ruhe):
@@ -88,6 +93,66 @@ class Momente:
                 self._gesamt(zeit, wer, name, z, gezeigt, werte, team)
         if ende:
             self._mannschaft(zeit, tabelle, gezeigt, werte)
+        self._duelle(zeit, tabelle, gezeigt)
+        self._heimsieg(zeit, tabelle, ende, gezeigt)
+        self._erst = False
+
+    def _duelle(self, zeit, tabelle, gezeigt):
+        """Ende von Satz 1 bis 3: beide Duelle zusammen, sobald alle vier Bahnen fertig sind. Nach Satz 4 steht fest, wer den
+        Mannschaftspunkt bekommt, dann gibt es statt des Satzes je Duell eine Einblendung."""
+        paare = list(zip(tabelle["heim"]["zeilen"], tabelle["gast"]["zeilen"]))
+        for a in range(0, len(paare), 2):
+            hier = [(i, p) for i, p in enumerate(paare[a:a + 2], a) if p[0]["begonnen"] or p[1]["begonnen"]]
+            if not hier:
+                continue
+            weiter = any(z["begonnen"] for p in paare[a + 2:] for z in p)   # schon der naechste Durchgang
+            for s in range(3):
+                marke = f"heim-{a}-e{s}"
+                saetze = [z["saetze"][s] for _, p in hier for z in p]
+                if marke in gezeigt or not all(map(self._fertig, saetze)):
+                    continue
+                if self._erst or weiter or any(z["saetze"][s + 1]["w"] > 5 for _, p in hier for z in p):
+                    gezeigt.append(marke)   # vorbei, zum Beispiel nach einem Neustart
+                elif self._steht(marke, tuple(x["k"] for x in saetze), zeit, RUHE):
+                    self._neu(zeit, marke, gezeigt, "satzende", "", "", "", d={"nr": s + 1, "duelle": [
+                        {"na": nachname(h["name"], f"Heim {i + 1}"), "nb": nachname(g["name"], f"Gast {i + 1}"),
+                         "a": h["saetze"][s]["k"], "b": g["saetze"][s]["k"]} for i, (h, g) in hier]})
+            for i, (h, g) in hier:
+                self._punkt(zeit, tabelle, i, h, g, gezeigt, weiter)
+
+    def _punkt(self, zeit, tabelle, i, h, g, gezeigt, weiter):
+        marke, saetze = f"heim-{i}-p", [(x, y) for x, y in zip(h["saetze"], g["saetze"])]
+        if marke in gezeigt or not all(self._fertig(x) for p in saetze for x in p):
+            return
+        if self._erst or weiter:
+            gezeigt.append(marke)
+            return
+        s = [(x["k"], y["k"]) for x, y in saetze]
+        if not self._steht(marke, tuple(s), zeit, RUHE):
+            return
+        # Erst die Satzpunkte, bei Gleichstand die Kegel (wie Spiel.auswertung)
+        sp, k = sum((x > y) - (x < y) for x, y in s), sum(x - y for x, y in s)
+        wer = sp or k
+        seiten = [(nachname(h["name"], f"Heim {i + 1}"), tabelle["heim"]["name"]), (nachname(g["name"], f"Gast {i + 1}"), tabelle["gast"]["name"])]
+        if wer < 0:   # wer gewonnen hat, steht vorn
+            seiten.reverse()
+            s = [(y, x) for x, y in s]
+        self._neu(zeit, marke, gezeigt, "punkt", "", "", "", eigen=wer >= 0, d={
+            "na": seiten[0][0], "nb": seiten[1][0], "team": seiten[0][1], "geteilt": not wer, "s": s,
+            "a": sum(x for x, _ in s), "b": sum(y for _, y in s)})
+
+    def _heimsieg(self, zeit, tabelle, ende, gezeigt):
+        h, g = tabelle["heim"], tabelle["gast"]
+        zeilen = [z for t in (h, g) for z in t["zeilen"] if z["begonnen"]]
+        if "heimsieg" in gezeigt or not ende or len(zeilen) not in (8, 12) or any(x["k"] is None for z in zeilen for x in z["saetze"]):
+            return
+        if self._erst:
+            gezeigt.append("heimsieg")   # das Spiel war schon vor dem Start des Programms zu Ende
+        # Erst die Punkte der letzten beiden Duelle zeigen, dann das Ergebnis
+        elif self._steht("heimsieg", (h["k"], g["k"], h["punkte"]), zeit, RUHE) and h["punkte"] > g["punkte"] \
+                and not any(m["art"] == "punkt" for m in self.warten):
+            self._neu(zeit, "heimsieg", gezeigt, "heimsieg", "", "", "", d={
+                "h": h["name"], "g": g["name"], "ph": h["punkte"], "pg": g["punkte"], "kh": h["k"], "kg": g["k"]})
 
     def _neuner(self, zeit, wer, name, z, gezeigt):
         n = serie(z.get("wuerfe"))
@@ -173,18 +238,26 @@ class Momente:
         return True
 
     # --- zeigen ---
-    def _neu(self, zeit, marke, gezeigt, art, zahl, titel, text, unten=""):
+    def _neu(self, zeit, marke, gezeigt, art, zahl, titel, text, unten="", eigen=None, d=None):
         if marke in gezeigt:
             return
         gezeigt.append(marke)
         self.warten = [m for m in self.warten if not (art == "neuner" and m["art"] == art and m["text"] == text)]   # nur die laengste Serie
         self._nr += 1
         self.warten.append({"id": f"{int(zeit)}-{self._nr}", "art": art, "zahl": zahl, "titel": titel, "text": text, "unten": unten,
-                            "gross": art in DAUER, "eigen": marke.startswith(("heim", "probe")), "dauer": DAUER.get(art, 6), "ab": zeit})
+                            "gross": art in GROSS, "eigen": marke.startswith(("heim", "probe")) if eigen is None else eigen,
+                            "dauer": DAUER.get(art, 6), "ab": zeit, "d": d})
         self.warten.sort(key=lambda m: (RANG.index(m["art"]), m["ab"]))
 
     def probe(self, zeit, art):
         """Zum Ausprobieren beim Einrichten, mit erfundenen Werten."""
+        d = {"satzende": {"nr": 3, "duelle": [{"na": "Muster", "nb": "Beispiel", "a": 131, "b": 128}, {"na": "Mustermann", "nb": "Gast", "a": 127, "b": 139}]},
+             "punkt": {"na": "Muster", "nb": "Beispiel", "team": "SKC Nordrach 1", "geteilt": False, "a": 541, "b": 525,
+                       "s": [(139, 128), (124, 130), (131, 128), (147, 139)]},
+             "heimsieg": {"h": "SKC Nordrach 1", "g": "KSC Marlen 1", "ph": 6, "pg": 2, "kh": 3210, "kg": 3190}}.get(art)
+        if d:
+            self._neu(zeit, f"probe{zeit}", [], art, "", "", "", d=d)
+            return
         b = {"neuner": ("3", "Neuner in Folge", "Max Muster"), "satz": ("152", "Bester Satz der Saison", "Max Muster, bisher 149 Kegel"),
              "volle": ("112", "Kegel in die Vollen", "Max Muster"), "abraeumen": ("63", "Kegel im Abräumen", "Max Muster"),
              "stark": ("165", "Kegel in einem Satz", "Max Muster, 62 im Abräumen"),

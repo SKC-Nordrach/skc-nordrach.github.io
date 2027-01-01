@@ -114,11 +114,11 @@ neunerbild=(t,i)=>{
   (raus<1?`<clipPath id="k${i}"><path d="M${a} 0H${b}L${b-27} 107H${a-27}Z"/></clipPath><g clip-path="url(#k${i})"><path d="M0 0h138v107H0z" fill="#FF6A13"/>${Array.from({length:12},(_,j)=>{const w=j*Math.PI/6+t*.5,p=w=>`L${69+130*Math.cos(w)} ${53+130*Math.sin(w)}`;return`<path d="M69 53${p(w)}${p(w+.26)}Z" fill="#FF8540"/>`}).join('')}${u>0?zahl9(70.5,56.5,104,.5+.5*federn(u/.6),klemm(u/.1),'#0A1F44')+zahl9(68.5,53.5,104,.5+.5*federn(u/.6),klemm(u/.1),'#fff'):''}</g>`:'')};
 function neuner(s){
   const jetzt=performance.now(),erst=!neun;neun=neun||[];
-  s.bahnen.forEach((b,i)=>{const k=b.tafel&&b.tafel.neun;if(b.tafel&&k!=(neun[i]||{}).k)neun[i]={k,start:erst?-1e5:jetzt}});   // beim Laden der Seite nichts nachholen
+  s.bahnen.forEach((b,i)=>{const k=b.tafel&&(b.tafel.neun||b.tafel.bild);if(b.tafel&&k!=(neun[i]||{}).k)neun[i]={k,start:erst?-1e5:jetzt}});   // beim Laden der Seite nichts nachholen
 }
 function malNeuner(){
   let an=false;
-  B.querySelectorAll('.ne').forEach(e=>{const t=(performance.now()-neun[e.dataset.i].start)/1000;if(t<3.5)an=true;e.innerHTML=neunerbild(t,e.dataset.i)});
+  B.querySelectorAll('.ne').forEach(e=>{const t=(performance.now()-neun[e.dataset.i].start)/1000;if(t<3.5)an=true;e.innerHTML=e.dataset.art=='neun'?neunerbild(t,e.dataset.i):t<3.2?BILD[e.dataset.art](t,e.dataset.i):''});
   cancelAnimationFrame(malNeuner.r);if(an)malNeuner.r=requestAnimationFrame(malNeuner)}
 function bahntafeln(s){
   if(!s.platz)return'';   // ohne Kamerabild bleiben die echten Tafeln zu sehen
@@ -129,21 +129,110 @@ function bahntafeln(s){
     return(i<3&&s.bahnen[i+1].tafel?`<div class="lu" style="left:${m[0]+(i+.4)*ab}px;top:${unten-107*f}px;width:${ab*.2}px;height:${107*f}px"></div>`:'')+`<div class="bt" style="left:${m[0]+i*ab-69*f}px;top:${unten-107*f}px;transform:scale(${f})"><div class="n">${E(teile(t.name)[0])}</div>
     <div class="r"><span>${t.probe?'<i class="p">P</i>':''}${t.wurf}</span><span>${wert(t.letzter)}</span><span>${t.bahn}</span></div>
     <svg viewBox="-50.5 -6.5 101 37">${Object.entries(KEGEL).map(([k,[x,y]])=>t.lampen.includes(+k)?`<circle cx="${x*22}" cy="${y*6}" r="4.5" fill="#FF3B24"/>`:`<circle cx="${x*22}" cy="${y*6}" r="3.2" fill="none" stroke="#fff" stroke-width="2"/>`).join('')}</svg>
-    <div class="r"><span>${t.zeit==null?'':(t.zeit/10).toFixed(1).replace('.',',')}</span><span>${t.fehl}</span><span>${wert(t.gesamt)}</span></div>${t.neun?`<svg class="ne" data-i="${i}" viewBox="0 0 138 107"></svg>`:''}</div>`}).join('')}
+    <div class="r"><span>${t.zeit==null?'':(t.zeit/10).toFixed(1).replace('.',',')}</span><span>${t.fehl}</span><span>${wert(t.gesamt)}</span></div>${t.neun||t.bild?`<svg class="ne" data-i="${i}" data-art="${t.neun?'neun':t.bild.split('-')[0]}" viewBox="0 0 138 107"></svg>`:''}</div>`}).join('')}
 // zu lange Namen verkleinern statt abschneiden
 function passend(){B.querySelectorAll('.nn,.n,.tn b,#tb h2,#kurz u').forEach(e=>{const m=e.tagName=='B'?e.parentNode:e;let f=parseFloat(getComputedStyle(e).fontSize);const min=f*.4;while(m.scrollWidth>m.clientWidth&&f>min)e.style.fontSize=(f-=1)+'px'})}
+// Satzende, Mannschaftspunkt und Heimsieg: jedes Bild haengt nur von t (Sekunden seit Beginn) und den Werten d ab.
+// W: 1920 am Fernseher (Leiste ueber dem Kopf), 1330 im Stream (Leiste unten im Bild)
+const OR='#FF6A13',HELLGRUEN='#7FE08C',MATT='#9FB0CC',pkt=n=>n>999?Math.floor(n/1000)+'.'+String(n%1000).padStart(3,0):''+n,beide=x=>{x=klemm(x);return x<.5?4*x**3:1-(2-2*x)**3/2},
+mess=document.createElement('canvas').getContext('2d'),breit=(f,t)=>{mess.font=f;return mess.measureText(t).width},
+// Schriftgroesse, mit der der Text in die Breite passt
+passt=(t,w,g,f)=>Math.max(g*.4,Math.min(g,Math.floor(g*w/Math.max(1,breit(f.replace('#',g),t))))),ANT='400 #px Anton',INT='700 #px Inter',
+box=(x,y,w,h,s,i='')=>`<div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;${s}">${i}</div>`,
+an=(g,z,f='#fff')=>`font:400 ${g}px/${z}px Anton;color:${f};`,it=(g,z,f='#fff',w=700)=>`font:${w} ${g}px/${z}px Inter;color:${f};`,
+wappen=(n,x,y,g,s='')=>logoPfad(n)?`<img alt="" src="${logoPfad(n)}" style="position:absolute;left:${x}px;top:${y}px;width:${g}px;height:${g}px;${s}">`:'';
+function leiste(t,W,D,innen,links,F=400,feld=OR){
+  const rein=sanft(t/.45),voll=W+220,raus=sanft((t-D+.45)/.45),str=W<1900;
+  return`<div style="position:absolute;overflow:hidden;background:var(--navy);width:${W}px;height:164px;${str?'left:295px;bottom:56px;':'left:0;top:0;'}clip-path:inset(0 ${raus?raus*100:(1-klemm(rein*1.05))*100}% 0 0 ${str?'round 18px':''})"><div style="opacity:${klemm((t-.6)/.3)}">${innen}</div><div style="position:absolute;left:-80px;top:0;bottom:0;width:${voll*rein-(voll-(F+100))*sanft((t-.45)/.5)}px;background:${feld};transform:skewX(-14deg)"></div><div style="position:absolute;left:0;top:0;width:${F}px;height:164px;text-align:center;opacity:${klemm((t-.5)/.2)};transform:scale(${.6+.4*sanft((t-.55)/.35)})">${links}</div></div>`}
+const SPIEL={
+  satzende(t,W,d){
+    const x0=450,b=(W-x0-30)/d.duelle.length,tv=W>1900,m=b/2,zg=tv?84:64,ng=tv?34:25,u=tv?190:130,F=Math.min(m-34,300);
+    return leiste(t,W,6,d.duelle.map((q,i)=>{const s=sanft((t-1.3-i*.45)/.4),g=Math.sign(q.b-q.a),f=j=>s>.5&&g?g==j?HELLGRUEN:MATT:'#fff',z=v=>Math.round(v*sanft((t-.7-i*.45)/.6)),gr=j=>1+(g==j?.12*s:0);
+      return box(x0+i*b,0,b,164,i?'border-left:2px solid rgba(255,255,255,.14);':'',
+        box(m-24-F,14,F,40,it(passt(q.na,F,ng,INT),40,f(-1))+'text-align:right;',E(q.na))+box(m+24,14,F,40,it(passt(q.nb,F,ng,INT),40,f(1)),E(q.nb))+
+        box(m-24-F,54,F,92,an(zg,92,f(-1))+`text-align:right;transform-origin:100% 50%;transform:scale(${gr(-1)});`,z(q.a))+box(m-20,50,40,92,an(50,92)+'text-align:center;',':')+
+        box(m+24,54,F,92,an(zg,92,f(1))+`transform-origin:0 50%;transform:scale(${gr(1)});`,z(q.b))+box(g<0?m-24-u*s:m+24,149,g?u*s:0,7,`background:${OR};border-radius:4px;`))}).join(''),
+      box(0,20,380,40,it(28,40),'Ergebnis')+box(0,54,380,96,an(84,96),'Satz '+d.nr),380)},
+  punkt(t,W,d){
+    const tv=W>1900,x0=520,kb=tv?112:84,sp=tv?14:10,xs=x0+(tv?610:370),F=xs-x0-20,da=t>3.1,f=t-3.1,
+    n=Math.max(0,Math.min(4,Math.floor((t-1.275)/.45)+1)),offen=d.s.slice(0,n),st=w=>Z(offen.reduce((a,[x,y])=>a+(x==y?.5:(x>y)==w?1:0),0)),
+    titel=da?d.geteilt?'Punkt geteilt':'Mannschaftspunkt':'Duell beendet',unter=`${d.na} ${d.a} : ${d.b} ${d.nb}`,fuer=da?d.geteilt?'Je ein halber Punkt':passt('Punkt für '+d.team,330,26,INT)<22?d.team:'Punkt für '+d.team:'Sätze';
+    return leiste(t,W,7,box(x0,20,F,70,an(passt(titel.toUpperCase(),F,tv?64:44,ANT),70)+'text-transform:uppercase;',titel)+box(x0,92,F,46,it(passt(unter,F,tv?34:25,INT),46,'#DCE4F2',600),E(unter))+
+      d.s.map(([a,b],i)=>{const u=klemm((t-1.1-i*.45)/.35),auf=u>.5,g=a>b;
+        return box(xs+i*(kb+sp),22,kb,120,`border-radius:14px;transform:scaleY(${u==0||u==1?1:Math.max(.03,Math.abs(Math.cos(u*Math.PI)))});background:${auf?g?'#2E7D32':'rgba(255,255,255,.13)':'rgba(255,255,255,.07)'};text-align:center;`,
+          box(0,auf?12:0,kb,auf?62:120,an(auf&&!tv?40:auf?52:54,auf?62:120,auf?'#fff':'rgba(255,255,255,.35)'),auf?a:i+1)+box(0,74,kb,36,it(tv?27:22,36,g?'#fff':MATT,600),auf?b:''))}).join('')+
+      (tv&&!d.geteilt?wappen(d.team,W-164,18,128,`transform:scale(${da?1+.18*Math.exp(-f*4)*Math.cos(f*14):1});`):''),
+      box(0,18,400,90,an(da?100:80,90)+`transform:scale(${da?.5+.5*federn(f/.6):1});`,da?d.geteilt?'½':'+1':st(true)+' : '+st(false))+box(30,112,330,36,it(passt(fuer,330,26,INT),36),E(fuer)),400,mom&&!mom.eigen?'#1546D8':OR)},
+  heimsieg(t,W,d){
+    const tv=W>1900,w=tv?1920:1600,h=tv?1080:330,rein=sanft(t/.55),raus=sanft((t-8.5)/.5),s=federn((t-.9)/.7),grau='<span style="color:'+MATT+'">',
+    q=(v)=>`opacity:${klemm((t-v)/.3)};transform:translateY(${50*(1-sanft((t-v)/.5))}px);`,n=v=>pkt(Math.round(v*sanft((t-1.9)/1.1))),gr=tv?58:38,
+    zwei=d.h+' gegen '+d.g,kl=passt(zwei.toUpperCase(),700,38,ANT),ng=Math.min(passt(d.h.toUpperCase(),860,58,ANT),passt(d.g.toUpperCase(),860,58,ANT)),
+    papier=`<canvas width="${w}" height="${h}" style="position:absolute;left:0;top:0"></canvas>`;
+    return`<div style="position:absolute;overflow:hidden;background:var(--navy);left:${tv?0:160}px;${tv?'top:0':'bottom:56px'};width:${w}px;height:${h}px;clip-path:inset(0 ${(1-rein)*100}% 0 ${raus*100}% ${tv?'':'round 22px'})">`+(tv?
+      `<div style="position:absolute;left:-200px;right:-200px;top:395px;height:300px;background:${OR};transform:skewY(-4deg);clip-path:inset(0 ${100-100*sanft((t-.4)/.5)}% 0 0)"></div>`+papier+wappen(d.h,300,105,210,q(.7))+wappen(d.g,1410,105,210,q(.9))+
+      box(530,135,860,150,an(ng,75)+'text-align:center;text-transform:uppercase;'+q(.8),`${E(d.h)}<br>${grau}${E(d.g)}</span>`)+
+      box(0,395,1920,300,an(250,300)+`text-align:center;text-transform:uppercase;opacity:${klemm((t-.85)/.1)};transform:scale(${2-s});`,'Heimsieg')+
+      box(0,745,1920,190,an(165,190)+'text-align:center;'+q(1.6),`${Z(d.ph)} : ${Z(d.pg)}`)+box(0,940,1920,70,it(46,70,'#DCE4F2',600)+'text-align:center;'+q(1.9),`${n(d.kh)} : ${n(d.kg)} Kegel`)
+      :`<div style="position:absolute;left:-160px;top:0;bottom:0;width:${980*sanft((t-.3)/.5)}px;background:${OR};transform:skewX(-14deg)"></div>`+papier+
+      box(30,0,720,330,an(170,330)+`text-align:center;text-transform:uppercase;opacity:${klemm((t-.85)/.1)};transform:scale(${1.8-.8*s});`,'Heimsieg')+wappen(d.h,880,34,120,q(.9))+wappen(d.g,1390,34,120,q(1.1))+
+      box(1000,24,390,140,an(112,140)+'text-align:center;'+q(1.3),`${Z(d.ph)} : ${Z(d.pg)}`)+box(845,178,700,60,an(kl,60)+'text-align:center;text-transform:uppercase;'+q(1.5),`${E(d.h)} ${grau}gegen</span> ${E(d.g)}`)+
+      box(840,240,710,56,it(34,56,'#DCE4F2',600)+'text-align:center;'+q(1.7),`${n(d.kh)} : ${n(d.kg)} Kegel`))+'</div>'}};
+// Nur aendern, was sich geaendert hat: Wuerden die Bilder jedes Mal neu entstehen, koennten sie flackern
+const schablone=document.createElement('template');
+function nachziehen(ziel,html){
+  const gleich=(a,b)=>{
+    const x=[...a.childNodes],y=[...b.childNodes];
+    if(x.length!=y.length||x.some((k,i)=>k.nodeName!=y[i].nodeName)){a.replaceChildren(...y.map(k=>document.importNode(k,true)));return}
+    x.forEach((k,i)=>{const n=y[i];if(k.nodeType==3){if(k.data!=n.data)k.data=n.data;return}const s=n.getAttribute('style');if(s!=k._s)k.setAttribute('style',k._s=s);gleich(k,n)})};
+  schablone.innerHTML=html;gleich(ziel,schablone.content)}
+// Konfetti in den Vereinsfarben, faellt nach einer festen Gleichung
+function konfetti(k,t){
+  const c=k.getContext('2d'),w=k.width,h=k.height,tv=h>1000,z=i=>{const v=Math.sin(i*127.1+3.3)*43758.5453;return v-Math.floor(v)};
+  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w,h);
+  for(let i=0;i<(tv?300:170);i++){
+    const u=t-.9-z(i)*5.5;if(u<0)continue;
+    const y=-40+(tv?150:60)*u+(tv?55:22)*u*u*(.5+z(i+900));if(y>h+20)continue;
+    const g=(tv?12:8)+z(i+40)*(tv?14:8),x=z(i+500)*w+70*Math.sin(u*2+i),b=(u*440*(z(i+7)-.5)+i*40)*Math.PI/180,s=.35+.65*Math.abs(Math.cos(u*5+i));
+    c.setTransform(Math.cos(b),Math.sin(b),-Math.sin(b)*s,Math.cos(b)*s,x,y);c.fillStyle=['#fff',OR,'#1546D8','#FFC29E'][i%4];c.fillRect(-g/2,-g*.275,g,g*.55)}}
+// Kegelbilder mit eigenem Namen auf der Bahnanzeige, je 3,2 Sekunden. Kranz: die acht Lampen laufen drei Sekunden um den stehenden Koenig und kehren an ihren Platz zurueck
+const KEGELPFAD="M0-15c4 0 5.4 3.2 4.4 6.6-.8 2.7-.6 4.2 1.5 7.7C8.5 3.5 8.3 10 5 15H-5C-8.3 10-8.5 3.5-5.9-.7-3.8-4.2-3.6-5.7-4.4-8.4-5.4-11.8-4-15 0-15z",BILD={kranz:kranzbild,hamburger,autobahn},kegelform=(x,y,s,o=1)=>`<g transform="translate(${x} ${y}) scale(${s})" opacity="${o}"><path d="${KEGELPFAD}" fill="#fff"/><path d="M-4.2-6.5h8.4" stroke="${OR}" stroke-width="2"/></g>`,
+auftritt=(t,i,g,f)=>{const h=43.5*sanft(t/.3)*(1-sanft((t-2.85)/.35));return`<clipPath id="m${i}"><path d="M0 ${63.5-h}h138v${2*h}H0z"/></clipPath><g clip-path="url(#m${i})"><path d="M0 20h138v87H0z" fill="${g}"/>${f}</g>`};
+function kranzbild(t){
+  const r=sanft(t/.45)*(1-beide((t-2.7)/.45)),dreh=beide((Math.min(t,2.7)-.3)/2.4)*Math.PI*2;
+  return`<path d="M0 20h138v87H0z" fill="#0A1F44" opacity="${Math.min(1,r*1.3)}"/>`+(r<1?`<path d="M0 44h138v37H0z" fill="#050B18" opacity="${1-r}"/>`:'')+
+  [[0,4],[1,3],[2,2],[1,1],[0,0],[-1,1],[-2,2],[-1,3]].map(([x,y],i)=>{const w=i*Math.PI/4+Math.PI/2-dreh,a=69+x*22,b=50.5+y*6;
+    return`<circle cx="${a+(69+32*Math.cos(w)-a)*r}" cy="${b+(63.5+32*Math.sin(w)-b)*r}" r="${4.5+4*r}" fill="${r>.5&&Math.cos(w-t*6)>.6?'#FFB489':r>.02?OR:'#FF3B24'}"/>`}).join('')+
+  `<circle cx="69" cy="62.5" r="3.2" fill="none" stroke="#fff" stroke-width="2" opacity="${1-r}"/><g transform="translate(69 65.5) scale(${Math.max(.01,r*1.05*(1+.08*Math.sin(t*7)))})"><path d="${KEGELPFAD}" fill="#fff"/><path d="M-4.2-6.5h8.4" stroke="${OR}" stroke-width="2"/></g>`}
+// Hamburger: linker, mittlerer und rechter Kegel stehen noch und werden zum Belag
+function hamburger(t,i){
+  const zu=federn((t-.7)/.6);
+  return auftritt(t,i,'#0A1F44','<g transform="translate(69 65) scale(1.32) translate(-69 -51)">'+[-2,0,2].map(x=>kegelform(69+x*14,54,.72)).join('')+
+  `<g transform="translate(0 ${40*(1-zu)})"><path d="M28 65h82v4c0 5-4 8-9 8H37c-5 0-9-3-9-8z" fill="#D98A3D"/><path d="M26 64q5.4 5 10.8 0t10.8 0 10.8 0 10.8 0 10.8 0 10.8 0 10.8 0 10.8 0v-3H26z" fill="#4CAF50"/></g>
+  <g transform="translate(0 ${-42*(1-zu)})"><path d="M28 44c0-13 18-19 41-19s41 6 41 19z" fill="#E79B4B"/><path d="M27 43h84v3.5H27z" fill="#FFC531"/><path d="M84 46.5h16l-8 6z" fill="#FFC531"/>${[[48,36],[58,31],[69,35],[80,30.5],[90,36]].map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="2.2" ry="1.3" fill="#FFF1D6"/>`).join('')}</g></g>`)}
+// Autobahn: Vorderster, Koenig und Hinterster sind raus, durch die freie Gasse laeuft eine Strasse
+function autobahn(t,i){
+  const auf=sanft((t-.45)/.5),o=2+4*auf,u=10+34*auf;let f=`<path d="M${69-o} 20h${2*o}L${69+u} 107H${69-u}z" fill="#3A4252"/><path d="M${69-o} 20L${69-u} 107M${69+o} 20L${69+u} 107" stroke="#fff" stroke-width="2"/>`;
+  for(let j=-1;j<5;j++){const z=(j+t*1.5%1)/4;if(z<0||z>1)continue;const w=1+2.6*z,h=3+13*z;f+=`<path d="M${69-w/2} ${20+87*z*z}h${w}l${.3*z} ${h}h${-w-.6*z}z" fill="#fff" opacity="${auf}"/>`}
+  for(const[x,y]of[[0,0],[-1,1],[1,1],[0,2],[-2,2],[2,2],[-1,3],[1,3],[0,4]]){
+    if(!x){const v=klemm((t-.3)/.4);if(v<1)f+=kegelform(69,38+y*12+v*18,.6+.08*y,1-v);continue}
+    f+=kegelform(69+Math.sign(x)*((Math.abs(x)*15+4)*(1-auf)+(Math.abs(x)==2?55:27+y*7)*auf),33+y*14,.55+.13*y)}
+  return auftritt(t,i,'#123163',f)}
 // Besondere Momente: das Programm sagt, was gerade laeuft und seit wann, die Bewegung rechnet die Seite selbst
 const klemm=x=>Math.max(0,Math.min(1,x)),sanft=x=>1-(1-klemm(x))**3;
 let mom=null;
 function moment(m){
   if(!m||mom&&mom.id==m.id)return;   // laeuft schon, das Ende kennt die Seite selbst
   mom={...m,start:performance.now()-m.alter*1000};
+  if(SPIEL[m.art]){MO.innerHTML='';return bewege()}
   MO.innerHTML=`<div class="${m.gross?'rek':'bn'}${MOM?' str':''}"><div class="or"></div>${m.gross?'<div class="gl"></div>':''}<div class="za">${E(m.zahl)}</div><div class="tx"><b>${E(MOM?m.titel:m.titel.replace('sbest','s-\nbest'))}</b><span>${E(m.text)}</span><em>${E(m.unten)}</em></div>${m.eigen?'<img src="/bilder/nordrach.png" alt="">':''}</div>`;
   const pass=(e,w)=>{let f=parseFloat(getComputedStyle(e).fontSize);const min=f*.35;while(e.scrollWidth>w&&f>min)e.style.fontSize=(f-=2)+'px'};
   const z=MO.querySelector('.za'),b=z.clientWidth;z.style.width='max-content';pass(z,b);z.style.width='';
   MO.querySelectorAll('.tx>*').forEach(e=>pass(e,e.parentNode.clientWidth));bewege()}
 function bewege(){
-  if(!mom)return;const t=(performance.now()-mom.start)/1000,d=mom.dauer,e=MO.firstChild,q=s=>e.querySelector(s),txt=[...e.querySelectorAll('.tx>*')],img=q('img');
+  if(!mom)return;const t=(performance.now()-mom.start)/1000,d=mom.dauer;
+  if(SPIEL[mom.art]){if(t>=d){MO.innerHTML='';mom=null;return}
+    nachziehen(MO,SPIEL[mom.art](t,MOM?1330:1920,mom.d));const k=MO.querySelector('canvas');if(k)konfetti(k,t);requestAnimationFrame(bewege);return}
+  const e=MO.firstChild,q=s=>e.querySelector(s),txt=[...e.querySelectorAll('.tx>*')],img=q('img');
   if(t>=d){MO.innerHTML='';mom=null;return}
   const B=e.offsetWidth,rund=MOM?'round 18px':'',raus=sanft((t-d+.45)/.45),za=q('.za');
   if(mom.gross){
