@@ -5017,14 +5017,14 @@ async function nachrichtSeite() {
     ${geplant.length ? ab('Geplant', geplant.map(x => rz(esc(x.titel), { sym: 'kalender', unter: `${zeit(x.geplant)}${x.geplant_push ? ', mit Push' : ''}`, ziel: `data-geplant="${x.id}"` })).join('')) : ''}`);
   const f = $('#newsForm'), fertig = () => geheZu('news', { vorstand: null, newsEdit: null });
   document.querySelectorAll('[data-geplant]').forEach(b => b.onclick = () => geheZu('vorstand', { newsEdit: geplant.find(x => x.id === +b.dataset.geplant) }));
-  f.homepage.addEventListener('change', () => { $('#newsHomepage').hidden = !f.homepage.checked; });
+  f.homepage?.addEventListener('change', () => { $('#newsHomepage').hidden = !f.homepage.checked; });
   f.wann?.addEventListener('change', () => { const s = f.wann.value === 'spaeter'; $('#newsZeit').hidden = !s; $('#newsLos').textContent = s ? 'Planen' : 'Veröffentlichen'; });
   $('#newsWeg')?.addEventListener('click', async () => {
     if (!confirm('Geplante Nachricht löschen?')) return;
     await pruef(sb.from('news').delete().eq('id', n.id), 'Gelöscht'); geheZu('vorstand', { newsEdit: null });
   });
   f.onsubmit = async e => {
-    e.preventDefault(); const d = formDaten(f), inhaltNeu = { titel: d.titel.trim(), text: d.text, homepage: !!d.homepage };
+    e.preventDefault(); const d = formDaten(f), inhaltNeu = { titel: d.titel.trim(), text: d.text, ...(f.homepage ? { homepage: !!d.homepage } : {}) };   // ohne Haken im Formular bleibt der Wert, wie er ist
     if (!offen) { await pruef(sb.from('news').update(inhaltNeu).eq('id', n.id), 'Gespeichert'); return fertig(); }
     const spaeter = d.wann === 'spaeter', am = spaeter && d.zeit ? berlinZeit(d.zeit) : null;
     if (spaeter && !(am > new Date())) return toast('Bitte einen Zeitpunkt in der Zukunft wählen.', true);
