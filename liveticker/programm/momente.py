@@ -9,9 +9,10 @@ RUHE = 7.0      # so lange muss ein Ergebnis unveraendert dastehen
 RUHE_WURF = 2.0
 LUECKE = .8     # Pause zwischen zwei Einblendungen
 VERFALL = 90    # wartet eine laenger, passt sie nicht mehr zum Spiel
-DAUER = {"rekord": 8, "mannschaft": 8, "punkt": 7, "heimsieg": 9}
+VERFALL_STATISTIK = 180   # sie kommt als Letzte und passt in die ganze Pause
+DAUER = {"rekord": 8, "mannschaft": 8, "punkt": 7, "heimsieg": 9, "statistik": 20}
 GROSS = ("rekord", "mannschaft")
-RANG = ("heimsieg", "rekord", "mannschaft", "best", "sechshundert", "punkt", "neuner", "satz", "stark", "abraeumen", "volle", "satzende")
+RANG = ("heimsieg", "rekord", "mannschaft", "best", "sechshundert", "punkt", "neuner", "satz", "stark", "abraeumen", "volle", "satzende", "statistik")
 VOLLE, ABRAEUMEN, STARK = 110, 60, 160   # ab so vielen Kegeln in einem Satz (Vorgabe vom 31.12.2026)
 SPIELE = 5      # so viele Ligaspiele braucht es, bevor "Neue Bestleistung" etwas heisst (wie in der App)
 SAETZE = 8      # dasselbe fuer den besten Satz: zwei Spiele
@@ -62,6 +63,26 @@ def merke_saetze(r, name, werte):
     if werte and (s := schluessel(name)):
         alt = r.get(s, [0, 0])
         r[s] = [max(alt[0], *werte), alt[1] + len(werte)]
+
+
+def spielerwerte(z, verein, saetze, ersatz=()):
+    """Was die Statistik nach dem Durchgang von einem Spieler zeigt. Was nicht sicher ist, bleibt None.
+
+    z: Zeile aus Spiel.auswertung(), saetze: seine einzelnen Wuerfe, ersatz: Auswechslungen auf diesem Platz."""
+    volle = [s["v"] for s in z["saetze"] if s["k"] is not None]
+    wuerfe = [w for s in saetze for w in s if w.get("k") is not None]
+    kmh = [w["kmh"] for s in saetze for w in s if w.get("kmh")]
+    genug = len(kmh) * 2 >= z["w"]   # der schnellste und der langsamste sagen nur etwas, wenn die meisten Wuerfe gemessen sind
+    volle = None if None in volle else sum(volle)
+    namen = [n.strip() for x in [*(e["raus"] for e in ersatz), z["name"]] for n in x.split("/") if n.strip()]
+    name = " / ".join(n.partition(",")[0] for n in namen) if len(namen) > 1 else schoen(z["name"])   # zu zweit nur die Nachnamen, sonst zu lang
+    if z.get("wechsel") is not None and len(namen) == 1:
+        name += " (eingewechselt)"   # nur der Name wurde geaendert, der erste ist nicht mehr bekannt
+    return {"name": name, "verein": verein, "kegel": z["k"], "volle": volle, "abr": None if volle is None else z["k"] - volle,
+            # fehlt ein Wurf oder wurde ein Ergebnis berichtigt, stimmt die Zahl der Neuner vielleicht nicht
+            "neuner": sum(w["k"] == 9 for w in wuerfe) if len(wuerfe) == z["w"] and sum(w["k"] for w in wuerfe) == z["k"] else None,
+            "fehl": z["f"], "kmh": round(sum(kmh) / len(kmh), 1) if kmh else None,
+            "max": max(kmh) if kmh and genug else None, "min": min(kmh) if kmh and genug else None}
 
 
 class Momente:
@@ -249,8 +270,17 @@ class Momente:
                             "dauer": DAUER.get(art, 6), "ab": zeit, "d": d})
         self.warten.sort(key=lambda m: (RANG.index(m["art"]), m["ab"]))
 
+    def statistik(self, zeit, marke, gezeigt, durchgang, spieler):
+        """Nach dem Durchgang, nur im Stream: die Werte aller, die gespielt haben, siehe spielerwerte()."""
+        self._neu(zeit, marke, gezeigt, "statistik", "", f"Durchgang {durchgang + 1}", "", d={"spieler": spieler})
+
     def probe(self, zeit, art):
         """Zum Ausprobieren beim Einrichten, mit erfundenen Werten."""
+        if art == "statistik":
+            f = ("name", "verein", "kegel", "volle", "abr", "neuner", "fehl", "kmh", "max", "min")
+            return self.statistik(zeit, f"probe{zeit}", [], 0, [dict(zip(f, w)) for w in (
+                ("Max Muster", "SKC Nordrach", 548, 372, 176, 14, 4, 27.4, 30.2, 24.1), ("Karl Beispiel", "Gast", 537, 367, 170, 11, 7, 31.8, 34.9, 28.3),
+                ("Anna Muster", "SKC Nordrach", 512, 358, 154, 9, 8, 22.6, 25.1, 19.8), ("Eva Beispiel", "Gast", 520, 362, 158, 10, 7, 25.1, 27.7, 22.4))])
         d = {"satzende": {"nr": 3, "duelle": [{"na": "Muster", "nb": "Beispiel", "a": 131, "b": 128}, {"na": "Mustermann", "nb": "Gast", "a": 127, "b": 139}]},
              "punkt": {"na": "Muster", "nb": "Beispiel", "team": "SKC Nordrach 1", "geteilt": False, "a": 541, "b": 525,
                        "s": [(139, 128), (124, 130), (131, 128), (147, 139)]},
@@ -272,7 +302,7 @@ class Momente:
         if m and zeit - m["start"] >= m["dauer"] + LUECKE:
             m = self.laeuft = None
         if not m:
-            self.warten = [w for w in self.warten if zeit - w["ab"] < VERFALL]
+            self.warten = [w for w in self.warten if zeit - w["ab"] < (VERFALL_STATISTIK if w["art"] == "statistik" else VERFALL)]
             if self.warten:
                 m = self.laeuft = {**self.warten.pop(0), "start": zeit}
         if not m or zeit - m["start"] >= m["dauer"]:

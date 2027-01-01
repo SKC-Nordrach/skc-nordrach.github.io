@@ -59,6 +59,10 @@
 .rek .tx{position:absolute;left:980px;top:300px;width:880px}.rek .tx>*{display:block;width:max-content}.rek .tx b{font:400 150px/1.15 Anton;text-transform:uppercase;white-space:pre}.rek .tx span{font:400 92px/1.35 Anton}.rek .tx em{margin-top:10px;font:600 42px/1.3 Inter;color:#DCE4F2}
 .rek img{position:absolute;right:70px;top:70px;width:190px;height:190px}
 .rek.str{inset:auto;left:160px;bottom:56px;width:1600px;height:280px;border-radius:22px}.rek.str .or{left:-120px;width:670px}.rek.str .za{left:20px;top:0;width:480px;font-size:230px;line-height:276px}.rek.str .tx{left:620px;top:34px;width:760px}.rek.str .tx b{font-size:84px}.rek.str .tx span{font-size:54px;line-height:1.3}.rek.str .tx em{margin-top:2px;font-size:32px}.rek.str img{width:150px;height:150px;top:65px;right:46px}
+/* Nach dem Durchgang: die Werte aller vier, nur im Stream */
+.stat{position:absolute;left:60px;bottom:34px;width:1800px;padding:0 24px 24px;border-radius:22px;overflow:hidden;background:var(--navy)}.stat .or{position:absolute;left:-60px;top:0;width:150px;height:92px;transform:skewX(-14deg);background:#FF6A13}.stat h1{position:relative;margin-left:110px;font:400 52px/92px Anton;text-transform:uppercase}
+.stat main{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:14px}.stat section{padding:16px 24px;border-radius:14px;background:#fff;color:var(--navy)}.stat h2{height:48px;overflow:hidden;font-size:38px;line-height:48px;font-weight:800}.stat small{color:var(--grau);font-size:24px;font-weight:600}.stat .ve{display:block;height:30px;line-height:30px;overflow:hidden}.stat .ke{font:400 124px/142px Anton}
+.stat p{display:flex;justify-content:space-between;align-items:center;height:43px;border-top:1px solid var(--hell);font-size:31px;font-weight:800}.stat p small{font-size:25px}
 </style>
 <div id="b"></div><div id="mo"></div>
 <script src="/logos.js"></script>
@@ -220,9 +224,16 @@ function autobahn(t,i){
 // Besondere Momente: das Programm sagt, was gerade laeuft und seit wann, die Bewegung rechnet die Seite selbst
 const klemm=x=>Math.max(0,Math.min(1,x)),sanft=x=>1-(1-klemm(x))**3;
 let mom=null;
+function statistik(m){
+  const P=m.d.spieler,rund=v=>v==null?null:Math.round(v),zeilen=[['Volle',p=>p.volle],['Abräumen',p=>p.abr],['Neuner',p=>p.neuner],['Fehlwürfe',p=>p.fehl],
+    ...P.some(p=>p.kmh)?[['Ø km/h',p=>p.kmh==null?null:p.kmh.toFixed(1).replace('.',',')],['Schnellster km/h',p=>rund(p.max)],['Langsamster km/h',p=>rund(p.min)]]:[]];
+  MO.innerHTML=`<div class="stat"><div class="or"></div><h1>${E(m.titel)}</h1><main>${P.map(p=>`<section><h2>${E(p.name)}</h2><small class="ve">${E(p.verein)}</small><div class="ke">${p.kegel}</div>${zeilen.map(([n,w])=>`<p><small>${n}</small>${oder(w(p))}</p>`).join('')}</section>`).join('')}</main></div>`;
+  MO.querySelectorAll('h2,.ve').forEach(e=>{let f=parseFloat(getComputedStyle(e).fontSize);const min=f*.4;while(e.scrollWidth>e.clientWidth&&f>min)e.style.fontSize=(f-=1)+'px'})}
 function moment(m){
   if(!m||mom&&mom.id==m.id)return;   // laeuft schon, das Ende kennt die Seite selbst
+  if(m.art=='statistik'&&!MOM)return;
   mom={...m,start:performance.now()-m.alter*1000};
+  if(m.art=='statistik'){statistik(m);return bewege()}
   if(SPIEL[m.art]){MO.innerHTML='';return bewege()}
   MO.innerHTML=`<div class="${m.gross?'rek':'bn'}${MOM?' str':''}"><div class="or"></div>${m.gross?'<div class="gl"></div>':''}<div class="za">${E(m.zahl)}</div><div class="tx"><b>${E(MOM?m.titel:m.titel.replace('sbest','s-\nbest'))}</b><span>${E(m.text)}</span><em>${E(m.unten)}</em></div>${m.eigen?'<img src="/bilder/nordrach.png" alt="">':''}</div>`;
   const pass=(e,w)=>{let f=parseFloat(getComputedStyle(e).fontSize);const min=f*.35;while(e.scrollWidth>w&&f>min)e.style.fontSize=(f-=2)+'px'};
@@ -234,6 +245,7 @@ function bewege(){
     nachziehen(MO,SPIEL[mom.art](t,MOM?1330:1920,mom.d));const k=MO.querySelector('canvas');if(k)konfetti(k,t);requestAnimationFrame(bewege);return}
   const e=MO.firstChild,q=s=>e.querySelector(s),txt=[...e.querySelectorAll('.tx>*')],img=q('img');
   if(t>=d){MO.innerHTML='';mom=null;return}
+  if(mom.art=='statistik'){e.style.clipPath=`inset(0 ${(1-sanft(t/.55))*100}% 0 ${sanft((t-d+.45)/.45)*100}% round 22px)`;e.querySelectorAll('section').forEach((y,i)=>{const u=t-.3-i*.12;y.style.opacity=klemm(u/.3);y.style.transform=`translateY(${40*(1-sanft(u/.5))}px)`});return requestAnimationFrame(bewege)}
   const B=e.offsetWidth,rund=MOM?'round 18px':'',raus=sanft((t-d+.45)/.45),za=q('.za');
   if(mom.gross){
     const ziel=+mom.zahl.replace('.',''),n=Math.round(ziel*sanft((t-.35)/1.3));za.textContent=ziel>999&&n>999?Math.floor(n/1000)+'.'+String(n%1000).padStart(3,0):n;za.style.opacity=klemm((t-.3)/.2);
