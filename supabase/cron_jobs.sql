@@ -14,6 +14,10 @@ select cron.schedule('geburtstag-jubilaeum', '0 6,7 * * *', $cron$
 select public.cron_senden('push', '{"typ":"geburtstag"}');
 $cron$);
 
+select cron.schedule('kontakt-aufraeumen', '47 2 * * 0', $cron$
+delete from public.kontakt_anfragen where am < now() - interval '6 months';
+$cron$);
+
 select cron.schedule('nachricht-geplant', '*/5 * * * *', $cron$
 select public.cron_senden('push', '{"typ":"news_geplant"}') where exists (select 1 from public.news where geplant <= now());
 $cron$);

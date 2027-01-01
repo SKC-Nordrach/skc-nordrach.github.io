@@ -380,7 +380,7 @@ async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   const q = new URLSearchParams(location.search), tab = q.get('tab'), sub = q.get('sub');
   if (tab) S.tab = tab;
-  const subKey = { training: 'training', schnitt: 'schnitt', kasse: 'kasse', einsatz: 'termine' }[tab];
+  const subKey = { training: 'training', schnitt: 'schnitt', kasse: 'kasse', einsatz: 'termine', vorstand: 'vorstand' }[tab];
   if (sub && subKey) S.sub[subKey] = sub;
   if (tab === 'profil' && q.get('seite')) S.sub.profil = q.get('seite');
   const [schnell, { data, error }] = await Promise.all([zeigeSchnell(), sb.auth.getSession()]);
@@ -4935,7 +4935,10 @@ async function verein() {
 async function vorstandSeite() {
   if (S.sub.vorstand === 'nachricht') return nachrichtSeite();
   if (S.sub.vorstand === 'abstimmung') return abstimmungSeite();
+  if (S.sub.vorstand === 'anfragen') return anfragenSeite();
   const [{ spiele, auf }, aufg] = await Promise.all([ladeSpiele(), vorstandAufgaben(), ladeMitglieder()]);
+  // Anfragen über das Kontaktformular der Homepage. null: Tabelle nicht abrufbar, dann fehlt die Zeile
+  const anfr = await sb.from('kontakt_anfragen').select('id', { count: 'exact', head: true }).is('erledigt_am', null), anfragen = anfr.error ? null : anfr.count ?? 0;
   const tun = zuErledigen(spiele, auf, aufg.filter(x => !x.titel.startsWith('🔧')), await ohneBericht(spiele)), bahn = aufg.filter(x => x.titel.startsWith('🔧')).length;
   const fehlend = tun.filter(x => x.art === 'auf').map(x => x.s);
   const verf = fehlend.length ? await pruef(sb.from('verfuegbarkeit').select('*').eq('saison', saisonVon(fehlend[0].anpfiff)).in('spieltag', [...new Set(fehlend.map(s => s.spieltag))])) : [];
@@ -4950,7 +4953,7 @@ async function vorstandSeite() {
     ${ab('Eintragen', `<div class="tunr"><label class="tun">${symbol('laden')}<span>Spielbericht oder Tabelle (PDF)</span><input type="file" id="pdfStart" accept="application/pdf" multiple hidden></label>
       ${kachel('liste', 'Aufstellung und Fahrer', zu('spiele', { aufst: 'spieltag', spiel: null, spieltag: null }))}${kachel('brief', 'Nachricht', zu('vorstand', { vorstand: 'nachricht', newsEdit: null }))}${kachel('wahl', 'Abstimmung', zu('vorstand', { vorstand: 'abstimmung' }))}
       ${kachel('kalender', 'Termin', zu('einsatz', { termine: 'termine', terminNeu: true, terminEdit: null }))}${kachel('werkzeug', 'Arbeitseinsatz', zu('einsatz', { termine: 'einsaetze', einsatzNeu: true, einsatzForm: null }))}</div>`)}
-    ${ab('Verwalten', `${rz('Kasse', { sym: 'euro', unter: 'Fehlwurf-Geld und Fahrgeld', ziel: zu('kasse', { kasse: 'fwgeld' }) })}${rz('Mitglieder und Ämter', { sym: 'leute', ziel: zu('mitglieder', { mitglied: null }) })}
+    ${ab('Verwalten', `${anfragen === null ? '' : rz('Anfragen von der Homepage', { sym: 'brief', unter: anfragen ? `${anfragen} offen` : 'Keine offene Anfrage', ziel: zu('vorstand', { vorstand: 'anfragen' }) })}${rz('Kasse', { sym: 'euro', unter: 'Fehlwurf-Geld und Fahrgeld', ziel: zu('kasse', { kasse: 'fwgeld' }) })}${rz('Mitglieder und Ämter', { sym: 'leute', ziel: zu('mitglieder', { mitglied: null }) })}
       ${sportleitung() ? rz('Pokal', { sym: 'pokal', unter: S.ich.admin ? 'Pokalspiel eintragen, Probe-Pokal starten' : 'Pokalspiel eintragen', ziel: zu('spiele', { aufst: 'pokal', pokal: null }) }) : ''}
       ${rz('Aufgaben und Bahnmeldungen', { sym: 'haken', unter: bahn ? `${bahn} ${bahn === 1 ? 'Meldung' : 'Meldungen'} zur Bahn offen` : '', ziel: zu('profil', { profil: 'aufgaben' }) })}${rz('Spielberichte prüfen und speichern', { sym: 'blatt', unter: S.entwurf?.length ? `${S.entwurf.length} noch nicht gespeichert` : '', ziel: zu('schnitt', { schnitt: 'berichte' }) })}
       ${rz('Spielplan, Orte, Saisonwechsel', { sym: 'regler', ziel: zu('profil', { profil: 'verwaltung' }) })}${S.ich.admin ? rz('Admin', { sym: 'schild', unter: 'Rechte, Push, Sicherung', ziel: zu('admin', { admin: null }) }) : ''}`)}`);
@@ -5036,6 +5039,25 @@ async function nachrichtSeite() {
     if (d.push) await sendePush(row.titel, row.text.slice(0, 120), '?tab=news', null, 'news', 'news');
     fertig();
   };
+}
+// Anfragen aus dem Kontaktformular der Homepage: lesen, per E-Mail antworten, abhaken (nur Amtsträger, Tabelle kontakt_anfragen)
+async function anfragenSeite() {
+  let liste;
+  try { liste = await pruef(sb.from('kontakt_anfragen').select('*').order('am', { ascending: false })); }
+  catch { return zeigeFuer('vorstand')(`${seitenkopf('Anfragen von der Homepage', 'Vorstand', 'vorstand', { vorstand: null })}${ab('', '<p class="leerz">Die Anfragen sind gerade nicht abrufbar.</p>')}`); }
+  const eintrag = a => `<div class="wunsch${a.erledigt_am ? ' zu' : ''}"><p class="wt" style="white-space:pre-wrap">${esc(a.nachricht)}</p>
+      <small>${esc(a.name)}, ${wochentag(a.am)}, ${tagMonat(a.am)}, ${fZeit(a.am)} Uhr</small><small>${esc(a.email)}</small>
+      ${a.erledigt_am ? `<small>Erledigt am ${tagMonat(a.erledigt_am)}${person(a.erledigt_von) ? ` von ${esc(name(person(a.erledigt_von)))}` : ''}</small><button class="link" data-aweg="${a.id}">Löschen</button>`
+        : `<div class="zweik"><a class="btn" style="text-decoration:none" href="mailto:${esc(a.email)}?subject=${encodeURIComponent('Deine Anfrage an den SKC Nordrach')}">Per E-Mail antworten</a><button class="btn zweit" data-aerledigt="${a.id}">Erledigt</button></div>`}</div>`;
+  const offen = liste.filter(a => !a.erledigt_am), fertig = liste.filter(a => a.erledigt_am);
+  zeigeFuer('vorstand')(`${seitenkopf('Anfragen von der Homepage', 'Vorstand', 'vorstand', { vorstand: null })}
+    ${ab('Offen', offen.map(eintrag).join('') || '<p class="leerz">Gerade ist keine Anfrage offen.</p>', { zahl: offen.length })}
+    ${fertig.length ? ab('Erledigt', fertig.map(eintrag).join('')) : ''}
+    <p class="ab fussz">Die Anfragen kommen aus dem Kontaktformular der Homepage und sind nur für Amtsträger sichtbar. Nach sechs Monaten werden sie automatisch gelöscht.</p>`);
+  document.querySelectorAll('[data-aerledigt]').forEach(b => b.onclick = async () => { b.disabled = true;
+    try { await pruef(sb.from('kontakt_anfragen').update({ erledigt_am: new Date().toISOString(), erledigt_von: S.ich.id }).eq('id', +b.dataset.aerledigt), 'Erledigt'); } catch { /* Meldung kam schon */ } anfragenSeite(); });
+  document.querySelectorAll('[data-aweg]').forEach(b => b.onclick = async () => { if (!confirm('Diese Anfrage löschen?')) return;
+    try { await pruef(sb.from('kontakt_anfragen').delete().eq('id', +b.dataset.aweg), 'Gelöscht'); } catch { /* Meldung kam schon */ } anfragenSeite(); });
 }
 function abstimmungSeite() {
   zeigeFuer('vorstand')(`${seitenkopf('Neue Abstimmung', 'Vorstand', 'vorstand', { vorstand: null })}
