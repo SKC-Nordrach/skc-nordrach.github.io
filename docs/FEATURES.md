@@ -25,7 +25,7 @@ Stand: 18.12.2026, v126. Kennzeichnung wie in PROJECT_AUDIT.md. Status: **fertig
 | 17 | Gegner-Vorschau (v199) | fertig | `logic.js: gegnerVorschau()`; Tabellenplatz und letzte Ergebnisse aus `liga_tabellen`, Spieler aus `liga_spieler`, beim Spiel im aufklappbaren Abschnitt. |
 | 18 | Punktesammler (v199) | fertig | `logic.js: punkteListe()`; Satz- und Mannschaftspunkte je Spieler (`ergebnisse.sp`, `ergebnisse.mp`) aus dem Spielbericht, bei Auswechslung ohne Mannschaftspunkt. |
 | 19 | Saisonziele (v199) | fertig | Tabelle `ziele`, bis zu drei je Saison (Schnitt, Trainings, Fehlwürfe), nur für die Person selbst lesbar; Anzeige in „Dein Jahr“. |
-| 20 | Wünsche an die App (v199) | fertig | Tabellen `wuensche` und `wunsch_stimmen`; alle Mitglieder lesen mit Namen und stimmen zu, Stand und Antwort setzt nur der Admin. |
+| 20 | Wünsche an die App (v199) | fertig | Tabellen `wuensche` und `wunsch_stimmen`; alle Mitglieder lesen mit Namen und stimmen zu, Stand und Antwort setzt nur der Admin. Unbeantwortete Wünsche stehen bei ihm unter „Zu erledigen“ (v204). |
 | 21 | Liga-Rangliste (v200) | fertig | `logic.js: ligaRangliste()`; alle Spieler einer Liga aus `liga_spieler` nach Schnitt, gesamt, daheim, auswärts; Platz ab 3 Spielen (Teilwertung ab 2). |
 | 22 | Spieler des Spieltags (v200) | fertig | `logic.js: spielerDesSpieltags()`; ohne Abstimmung, größter Abstand zum eigenen Schnitt vor dem Spieltag, ab drei gewerteten Spielen; im Rückblick auf der Startseite. |
 | 23 | Hinspiel in der Aufstellung (v200) | fertig | Gibt es ein Hinspiel, stehen je Aufgestelltem Ergebnis, Satzpunkte und Mannschaftspunkt von damals statt der letzten drei Ergebnisse. |
