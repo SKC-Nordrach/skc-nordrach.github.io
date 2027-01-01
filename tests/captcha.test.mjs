@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { captcha, istCaptchaFehler } from '../js/captcha.js';
+import { anmeldeFehler } from '../js/logic.js';
 
 const bau = async (opt = {}) => {
   const ruf = { reset: 0, lade: 0 };
@@ -46,4 +47,11 @@ test('Fehler der Prüfung erkannt, falsches Passwort nicht', () => {
   assert.ok(istCaptchaFehler({ code: 'captcha_failed' }));
   assert.ok(istCaptchaFehler({ message: 'captcha protection: request disallowed (no captcha_token found)' }));
   assert.ok(!istCaptchaFehler({ code: 'invalid_credentials', message: 'Invalid login credentials' }));
+});
+
+test('Meldungen beim Anmelden auf Deutsch', () => {
+  assert.match(anmeldeFehler({ code: 'invalid_credentials', message: 'Invalid login credentials' }), /^E-Mail oder Passwort stimmt nicht/);
+  assert.match(anmeldeFehler({ name: 'AuthRetryableFetchError', message: 'Failed to fetch', status: 0 }), /^Keine Verbindung/);
+  assert.match(anmeldeFehler({ status: 429, message: 'Request rate limit reached' }), /^Zu viele Versuche/);
+  assert.match(anmeldeFehler({ code: 'neu_und_unbekannt' }), /nicht geklappt.*neu_und_unbekannt/);
 });

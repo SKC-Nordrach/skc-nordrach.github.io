@@ -203,6 +203,7 @@ export const NEUES = [
   [199, '2027-01-01', 'Fünf neue Funktionen', 'Auswärtsspiele: Wer aufgestellt ist, meldet nach jedem Durchgang den Zwischenstand, alle sehen ihn beim Spiel. Beim Spiel steht jetzt auch der Gegner mit Tabellenplatz, letzten Ergebnissen und Spielern. Unter Statistik → Mehr gibt es die Punktesammler. In „Dein Jahr“ kannst du dir bis zu drei Ziele setzen, die nur du siehst. Unter Verein → „Wünsche an die App“ schreibst du, was dir fehlt, und stimmst für Wünsche anderer.'],
   [200, '2027-01-01', 'Vier neue Funktionen', 'Liga-Rangliste unter Statistik, Mehr: alle Spieler deiner Liga nach Schnitt, gesamt, daheim und auswärts. Spieler des Spieltags auf der Startseite: wer am weitesten über dem eigenen Schnitt lag. Vor dem Rückspiel stehen in der Aufstellung die Ergebnisse und Punkte aus dem Hinspiel. Unter Training, Ergebnisse steht, wie viel du auf welcher Bahn triffst, sobald es je Bahn fünf Sätze gibt.'],
   [201, '2027-01-01', 'Sicherheitsprüfung beim Anmelden', 'Beim Anmelden und Registrieren prüft die App jetzt, ob ein Mensch davor sitzt. Meist merkst du davon nichts, manchmal musst du einen Haken setzen. Wer angemeldet ist, bleibt es.'],
+  [202, '2027-01-01', 'Anmelden: Meldungen auf Deutsch'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];
