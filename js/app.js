@@ -1,21 +1,22 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=200';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=201';
 import { MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=200';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=200';
-import { parseLigaTabelle } from './ligatabelle.js?v=200';
-import { parseLigaliste } from './ligaliste.js?v=200';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=200';
+         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=201';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=201';
+import { parseLigaTabelle } from './ligatabelle.js?v=201';
+import { parseLigaliste } from './ligaliste.js?v=201';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=201';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=200';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=200';
-import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=200';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=200';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=200';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=200';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=200';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=200';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=200';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=201';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=201';
+import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=201';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=201';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText } from './duell.js?v=201';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=201';
+import { captcha, istCaptchaFehler } from './captcha.js?v=201';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=201';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=201';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=201';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -554,7 +555,9 @@ async function ladeSieger() {
   for (const r of data ?? []) { if (!S.sieger.has(r.profile_id)) S.sieger.set(r.profile_id, []); S.sieger.get(r.profile_id).push(r.saison); }
 }
 
+let pruefung = null;   // Sicherheitsprüfung der gerade gezeigten Anmeldeseite
 function zeigeLogin(modus = 'login') {
+  pruefung?.weg(); pruefung = null;
   // Passwort vergessen: ohne Mailversand nur Hinweis, an wen man sich wendet (Zurücksetzen macht der Admin)
   const formular = modus === 'vergessen' ? `
     <div class="karte vergessen"><div class="vg-ic">🔑</div><h2>Passwort vergessen?</h2>
@@ -570,6 +573,8 @@ function zeigeLogin(modus = 'login') {
       <label class="pwfeld">Passwort<input name="pw" type="password" minlength="8" required autocomplete="${modus === 'login' ? 'current-password' : 'new-password'}"><button type="button" class="pwzeigen" aria-label="Passwort anzeigen">👁 Anzeigen</button></label>
       ${modus === 'registrieren' ? `<p class="klein pwtipp">Mindestens 8 Zeichen. <b>Tipp:</b> Passwort auf einen Zettel schreiben und gut aufheben.</p>
         <p class="klein">Welche Daten die App speichert und wer sie sieht, steht in den <a href="datenschutz.html">Datenschutzhinweisen</a>.</p>` : ''}
+      <div class="pruefung"></div>
+      <p class="pruefhinweis" role="alert" hidden>Die Sicherheitsprüfung hat nicht geklappt. Bitte prüfe dein Internet und versuche es noch einmal. Klappt es weiter nicht, melde dich beim <b>Vorstand</b>.</p>
       <button class="btn voll">${modus === 'login' ? 'Anmelden' : 'Konto erstellen'}</button>
     </form>`;
   $('#app').innerHTML = `
@@ -588,18 +593,28 @@ function zeigeLogin(modus = 'login') {
     b.setAttribute('aria-label', zu ? 'Passwort verbergen' : 'Passwort anzeigen');
   });
   if (modus === 'vergessen') return;
-  $('#loginForm').onsubmit = async e => {
+  const form = $('#loginForm'), knopf = form.querySelector('.btn.voll'), hinweis = form.querySelector('.pruefhinweis'), knopfText = knopf.textContent;
+  const p = pruefung = captcha(form.querySelector('.pruefung'), { schluessel: TURNSTILE_KEY, dunkel: document.documentElement.dataset.thema === 'dunkel' });
+  form.onsubmit = async e => {
     e.preventDefault();
-    const f = Object.fromEntries(new FormData(e.target));
-    if (modus === 'login') {
-      const { error } = await sb.auth.signInWithPassword({ email: f.email, password: f.pw });
-      if (error) toast('Anmeldung fehlgeschlagen: ' + error.message, true);
-    } else {
-      const { data, error } = await sb.auth.signUp({ email: f.email, password: f.pw,
-        options: { data: { vorname: f.vorname.trim(), nachname: f.nachname.trim() }, emailRedirectTo: location.origin + location.pathname } });
-      if (error) return toast(error.message, true);
-      if (!data.session) toast('Bitte bestätige deine E-Mail-Adresse über den Link in der Mail.');
-    }
+    if (knopf.disabled) return;
+    const f = Object.fromEntries(new FormData(form));
+    knopf.disabled = true; knopf.textContent = 'Einen Moment …'; hinweis.hidden = true;
+    let text = knopfText;
+    try {
+      const { token: captchaToken, haken } = await p.hole();
+      if (!form.isConnected) return;
+      if (haken) return toast('Bitte setze zuerst den Haken über dem Knopf.', true);
+      const { data, error } = modus === 'login'
+        ? await sb.auth.signInWithPassword({ email: f.email, password: f.pw, options: { captchaToken } })
+        : await sb.auth.signUp({ email: f.email, password: f.pw,
+          options: { captchaToken, data: { vorname: f.vorname.trim(), nachname: f.nachname.trim() }, emailRedirectTo: location.origin + location.pathname } });
+      if (error) {
+        p.neu();
+        if (istCaptchaFehler(error)) { hinweis.hidden = false; text = 'Noch einmal versuchen'; }
+        else toast((modus === 'login' ? 'Anmeldung fehlgeschlagen: ' : '') + error.message, true);
+      } else if (!data.session) { p.neu(); toast('Bitte bestätige deine E-Mail-Adresse über den Link in der Mail.'); }
+    } finally { knopf.disabled = false; knopf.textContent = text; }
   };
 }
 
