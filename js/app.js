@@ -5006,19 +5006,22 @@ async function nachrichtSeite() {
       ${offen ? `<label>Wann veröffentlichen?<select name="wann"><option value="jetzt">Sofort</option><option value="spaeter" ${n ? 'selected' : ''}>Später</option></select></label>
       <label id="newsZeit" ${n ? '' : 'hidden'}>Veröffentlichen am<input type="datetime-local" name="zeit" value="${lokalInput(n?.geplant)}"></label>
       <label class="check"><input type="checkbox" name="push" ${!n || n.geplant_push ? 'checked' : ''}> Push an alle senden</label>` : ''}
+      <label class="check"><input type="checkbox" name="homepage" ${n?.homepage ? 'checked' : ''}> Auch auf der Homepage zeigen</label>
+      <p class="klein" id="newsHomepage" ${n?.homepage ? '' : 'hidden'}>Titel und Text sind dann für alle im Internet zu lesen, spätestens eine Stunde nach dem Veröffentlichen. Nenne dort niemanden, der damit nicht einverstanden ist.</p>
       <button class="btn voll" id="newsLos">${!offen ? 'Änderung speichern' : n ? 'Speichern' : 'Veröffentlichen'}</button>
       ${n?.geplant ? '<button type="button" class="btn rot voll" id="newsWeg">Geplante Nachricht löschen</button>' : ''}
       <p class="klein">${offen ? 'Die Nachricht erscheint auf der Startseite unter „Neues aus dem Verein“.' : 'Die Änderung ist sofort für alle zu sehen. Es wird kein neuer Push verschickt.'}</p></form>
     ${geplant.length ? ab('Geplant', geplant.map(x => rz(esc(x.titel), { sym: 'kalender', unter: `${zeit(x.geplant)}${x.geplant_push ? ', mit Push' : ''}`, ziel: `data-geplant="${x.id}"` })).join('')) : ''}`);
   const f = $('#newsForm'), fertig = () => geheZu('news', { vorstand: null, newsEdit: null });
   document.querySelectorAll('[data-geplant]').forEach(b => b.onclick = () => geheZu('vorstand', { newsEdit: geplant.find(x => x.id === +b.dataset.geplant) }));
+  f.homepage.addEventListener('change', () => { $('#newsHomepage').hidden = !f.homepage.checked; });
   f.wann?.addEventListener('change', () => { const s = f.wann.value === 'spaeter'; $('#newsZeit').hidden = !s; $('#newsLos').textContent = s ? 'Planen' : 'Veröffentlichen'; });
   $('#newsWeg')?.addEventListener('click', async () => {
     if (!confirm('Geplante Nachricht löschen?')) return;
     await pruef(sb.from('news').delete().eq('id', n.id), 'Gelöscht'); geheZu('vorstand', { newsEdit: null });
   });
   f.onsubmit = async e => {
-    e.preventDefault(); const d = formDaten(f), inhaltNeu = { titel: d.titel.trim(), text: d.text };
+    e.preventDefault(); const d = formDaten(f), inhaltNeu = { titel: d.titel.trim(), text: d.text, homepage: !!d.homepage };
     if (!offen) { await pruef(sb.from('news').update(inhaltNeu).eq('id', n.id), 'Gespeichert'); return fertig(); }
     const spaeter = d.wann === 'spaeter', am = spaeter && d.zeit ? berlinZeit(d.zeit) : null;
     if (spaeter && !(am > new Date())) return toast('Bitte einen Zeitpunkt in der Zukunft wählen.', true);
