@@ -1,5 +1,5 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=199';
+import { EINSTELLUNGEN } from './config.js?v=200';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
 // Gerechnet wird in deutscher Zeit, damit die Saison auch auf einem Gerät im Ausland stimmt
@@ -149,6 +149,57 @@ export function punkteListe(ergebnisse, art = 'mp') {
     .map(z => ({ ...z, quote: z.wert / z.moeglich }))
     .sort((a, b) => b.wert - a.wert || a.spiele - b.spiele || a.name.localeCompare(b.name, 'de'));
   return zeilen.map(z => ({ ...z, platz: zeilen.findIndex(x => x.wert === z.wert) + 1 }));
+}
+
+// Liga-Rangliste: alle Spieler einer Liga aus der hochgeladenen Liga-Schnittliste, nach Schnitt geordnet.
+// teil 'ges', 'heim' oder 'ausw'. Einen Platz bekommt, wer mindestens min Spiele hat (gesamt 3, daheim und auswärts 2),
+// damit ein einzelnes gutes Spiel nicht oben steht; die anderen folgen ohne Platz. Gleicher Schnitt heißt gleicher Platz.
+export function ligaRangliste(spieler, teil = 'ges', min = teil === 'ges' ? 3 : 2) {
+  const [fSp, fSchnitt] = { heim: ['h_sp', 'h_schnitt'], ausw: ['a_sp', 'a_schnitt'] }[teil] ?? ['sp', 'schnitt'];
+  const alle = spieler.map(x => ({ name: x.name, club: x.club, sp: Number(x[fSp]) || 0, schnitt: Number(x[fSchnitt]) || 0 })).filter(x => x.sp > 0 && x.schnitt > 0)
+    .sort((a, b) => b.schnitt - a.schnitt || b.sp - a.sp || a.name.localeCompare(b.name, 'de'));
+  const mit = alle.filter(x => x.sp >= min), ohne = alle.filter(x => x.sp < min);
+  return { min, gewertet: mit.length, zeilen: [...mit.map(z => ({ ...z, platz: mit.findIndex(x => x.schnitt === z.schnitt) + 1 })), ...ohne.map(z => ({ ...z, platz: null }))] };
+}
+
+// Spieler des Spieltags: wer am weitesten über dem eigenen Schnitt lag. Ohne Abstimmung.
+// tag: Ergebnisse des Spieltags, saison: alle Ergebnisse der Saison (je name, ges, gewertet, datum).
+// Der Schnitt kommt aus den gewerteten Spielen vor diesem Tag; wer davon weniger als min hat, ist nicht dabei.
+// Höchstens drei, nur wer über seinem Schnitt lag; bei gleichem Abstand zuerst das höhere Ergebnis.
+export function spielerDesSpieltags(tag, saison, min = 3) {
+  const l = [];
+  for (const e of tag) {
+    if (!e.gewertet) continue;
+    const vor = saison.filter(x => x.gewertet && x.name === e.name && x.datum < e.datum);
+    if (vor.length < min) continue;
+    const schnitt = vor.reduce((s, x) => s + x.ges, 0) / vor.length;
+    l.push({ name: e.name, ges: e.ges, mannschaft: e.mannschaft, schnitt, plus: e.ges - schnitt, spiele: vor.length });
+  }
+  l.sort((a, b) => b.plus - a.plus || b.ges - a.ges || a.name.localeCompare(b.name, 'de'));
+  return l.filter((x, i) => x.plus > 0 && l.findIndex(y => y.name === x.name) === i).slice(0, 3);
+}
+
+// Deine Bahnen. Üblicher Bahnwechsel über 120 Wurf: erst auf die Nachbarbahn, dann auf die andere Seite (1, 2, 4, 3 oder 3, 4, 2, 1).
+export const bahnFolge = start => { const nachbar = b => b % 2 ? b + 1 : b - 1, seite = b => b <= 2 ? b + 2 : b - 2, b2 = nachbar(start), b3 = seite(b2); return [start, b2, b3, nachbar(b3)]; };
+// Ein Durchgang mit Startbahn: je vollständigem Satz (30 Wurf) die Bahn mit Vollen und Abräumen. saetze wie in wurf_details
+// (je Wurf n: Nummer im Satz, s: Stand im Satz). Ein Satz ohne gesehenen 15. oder 30. Wurf zählt nicht.
+export function bahnSaetze(startbahn, saetze) {
+  if (!(startbahn >= 1 && startbahn <= 4)) return [];
+  const folge = bahnFolge(startbahn);
+  return (saetze ?? []).slice(0, 4).flatMap((s, i) => {
+    const v = s?.find(w => w.n === 15)?.s, ende = s?.at(-1);
+    return v == null || ende?.n !== 30 || ende.s == null ? [] : [{ bahn: folge[i], volle: v, abr: ende.s - v }];
+  });
+}
+// Schnitt je Bahn aus solchen Sätzen. genug: jede Bahn hat mindestens min Sätze, vorher wird nichts ausgewertet.
+// fazit je Teil: die schwächste Bahn, wenn sie mindestens ab Kegel unter dem Schnitt der anderen drei liegt, sonst null.
+export function bahnWerte(saetze, min = 5, ab = 3) {
+  const bahnen = [1, 2, 3, 4].map(b => { const l = saetze.filter(x => x.bahn === b), m = f => l.length ? l.reduce((s, x) => s + x[f], 0) / l.length : null;
+    return { bahn: b, n: l.length, volle: m('volle'), abr: m('abr') }; });
+  const genug = bahnen.every(x => x.n >= min);
+  const schwach = f => { const x = bahnen.slice().sort((a, b) => a[f] - b[f])[0], rest = bahnen.filter(y => y !== x), diff = rest.reduce((s, y) => s + y[f], 0) / rest.length - x[f];
+    return diff >= ab ? { bahn: x.bahn, diff } : null; };
+  return { bahnen, min, genug, n: saetze.length, fazit: genug ? { abr: schwach('abr'), volle: schwach('volle') } : null };
 }
 
 // Gegner-Vorschau beim Spiel: Tabellenplatz und Form aus den hochgeladenen Liga-Tabellen, Spieler aus der Liga-Schnittliste.

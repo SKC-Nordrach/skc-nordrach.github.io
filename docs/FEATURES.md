@@ -26,6 +26,10 @@ Stand: 18.12.2026, v126. Kennzeichnung wie in PROJECT_AUDIT.md. Status: **fertig
 | 18 | Punktesammler (v199) | fertig | `logic.js: punkteListe()`; Satz- und Mannschaftspunkte je Spieler (`ergebnisse.sp`, `ergebnisse.mp`) aus dem Spielbericht, bei Auswechslung ohne Mannschaftspunkt. |
 | 19 | Saisonziele (v199) | fertig | Tabelle `ziele`, bis zu drei je Saison (Schnitt, Trainings, Fehlwürfe), nur für die Person selbst lesbar; Anzeige in „Dein Jahr“. |
 | 20 | Wünsche an die App (v199) | fertig | Tabellen `wuensche` und `wunsch_stimmen`; alle Mitglieder lesen mit Namen und stimmen zu, Stand und Antwort setzt nur der Admin. |
+| 21 | Liga-Rangliste (v200) | fertig | `logic.js: ligaRangliste()`; alle Spieler einer Liga aus `liga_spieler` nach Schnitt, gesamt, daheim, auswärts; Platz ab 3 Spielen (Teilwertung ab 2). |
+| 22 | Spieler des Spieltags (v200) | fertig | `logic.js: spielerDesSpieltags()`; ohne Abstimmung, größter Abstand zum eigenen Schnitt vor dem Spieltag, ab drei gewerteten Spielen; im Rückblick auf der Startseite. |
+| 23 | Hinspiel in der Aufstellung (v200) | fertig | Gibt es ein Hinspiel, stehen je Aufgestelltem Ergebnis, Satzpunkte und Mannschaftspunkt von damals statt der letzten drei Ergebnisse. |
+| 24 | Bahnen (v200) | fertig | `logic.js: bahnSaetze()`, `bahnWerte()`; Volle und Abräumen je Bahn aus Trainingsdurchgängen mit Startbahn, Anzeige ab fünf Sätzen je Bahn; Sätze je Durchgang merkt sich das Gerät. |
 
 Weitere vorhandene Funktionen [C]: Abwesenheiten, Absage nur mit Grund (Grund nur für Betroffene und Sportleitung, Hinweis gegen Gesundheitsangaben), Absage-Alarm, Mitfahrbörse, Stau-Hinweis (TomTom), Spieltags-Ansage mit Wetter, Kalender-Abo (iCal), Vereinstermine mit Zusagen, Geburtstage/Jubiläen, Tippspiel, Ligatabellen mit Formkurve und Saisonverlauf, Historie ab 2018/19, Spielervergleich, „Dein Jahr“, Saisonbericht-PDF, Aufgaben, Bahnmeldungen, Material, Saisonwechsel-Checkliste, Admin-Bereich (Push-Protokoll, Automatik-Ampel, Änderungsprotokoll, Sicherung zurückspielen, Ansicht als Mitglied), wöchentliche Datensicherung mit Excel-Export.
 
