@@ -421,3 +421,42 @@ nav button.an span { border-radius: 10px; }
 .wtab tbody :is(th, td) { border-top: 1px solid var(--linie); } .wtab th[scope="row"] { padding-left: 0; text-align: left; font-weight: 500; color: var(--text); white-space: nowrap; } .wtab tbody .sum :is(th, td) { border-top: 2px solid var(--text); } .wtab .sum td { font: 400 24px/1.2 var(--titel); } .wtab .sum th[scope="row"] { font-weight: 700; }
 [data-schrift="sehrgross"] .wtab :is(th, td) { padding-inline: 2px; } [data-schrift="sehrgross"] .wtab tbody :is(th, td) { font-size: 15px; } [data-schrift="sehrgross"] .wtab .sum td { font-size: 21px; } @media (max-width: 345px) { .wtab :is(th, td) { padding-inline: 2px; } [data-schrift="sehrgross"] .wtab tbody :is(th, td) { font-size: 13px; } [data-schrift="sehrgross"] .wtab .sum td { font-size: 18px; } }
 .wtempo { padding: 12px var(--rand) 4px; } .wtempo:last-child { padding-bottom: 14px; }
+
+/* Gegner-Vorschau in der Karte beim Spiel (v199) */
+.gvkopf { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 4px 0 10px; }
+.gvkopf b { font-size: 1.1em; } .gvkopf small { grid-column: 1 / -1; color: var(--grau); font-size: 15px; }
+.formb { display: inline-flex; gap: 4px; }
+.formb i { font-style: normal; font-weight: 700; font-size: 15px; width: 26px; height: 26px; border-radius: 6px; display: inline-grid; place-items: center; color: #fff; background: #5b6472; }
+.formb i.S { background: #1546d8; } .formb i.U { background: #3d4654; }
+
+/* Saisonziele in „Dein Jahr“ (v199) */
+.zielz { padding: 12px var(--rand); border-top: 1px solid var(--linie); } .abkopf + .zielz { border-top: 0; }
+.zielz .o { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } .zielz .o b { font-size: 18px; }
+.zielz small { display: block; margin-top: 6px; color: var(--grau); font-size: 15px; }
+.zielb { height: 12px; margin-top: 8px; background: var(--linie); border-radius: 6px; overflow: hidden; }
+.zielb i { display: block; height: 100%; background: var(--link); border-radius: 6px; } .zielb.drueber i { background: var(--grau); }
+.zielform { display: grid; gap: 10px; padding: 0 0 14px; } .zielform label { display: grid; gap: 4px; }
+
+/* Auswärtsspiel von Hand melden (v199) */
+.meldeform { display: grid; gap: 12px; padding: 0 0 14px; } .meldeform label { display: grid; gap: 4px; }
+.meldep { border: 1.5px solid var(--linie); border-radius: 12px; padding: 10px 12px 12px; margin: 0; display: grid; gap: 10px; min-width: 0; }
+.meldep legend { font-weight: 700; padding: 0 6px; }
+.meldep .zweik { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .meldep .zweik input { font-size: 20px; font-weight: 700; text-align: center; }
+.meldep .pkt { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; }
+.meldep .pkt label { display: block; } .meldep .pkt input { position: absolute; opacity: 0; pointer-events: none; }
+.meldep .pkt span { display: grid; place-items: center; min-height: 46px; padding: 4px; border: 1.5px solid var(--feld); border-radius: 10px; font-size: 15px; text-align: center; }
+.meldep .pkt input:checked + span { background: var(--knopf); border-color: var(--knopf); color: #fff; font-weight: 700; }
+.meldep .pkt input:focus-visible + span { outline: 2px solid var(--link); outline-offset: 2px; }
+
+/* Wünsche an die App (v199) */
+.wunschform { display: grid; gap: 10px; padding: 12px var(--rand) 14px; } .wunschform textarea { width: 100%; box-sizing: border-box; }
+.wunsch { padding: 12px var(--rand) 14px; border-top: 1px solid var(--linie); display: grid; gap: 6px; } .abkopf + .wunsch { border-top: 0; }
+.wunsch .wt { margin: 0; font-weight: 700; font-size: 17px; white-space: pre-line; overflow-wrap: anywhere; } .wunsch small { color: var(--grau); font-size: 15px; }
+.wunsch .wa { margin: 0; font-size: 15px; } .wunsch.zu .wt { font-weight: 600; }
+.wunsch .wz { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 24px; }
+.wunsch .pille { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1.5px solid var(--knopf); background: transparent; color: var(--link); font-size: 15px; font-weight: 600; }
+.wunsch .pille.an { background: var(--knopf); color: #fff; }
+.wunsch .link { justify-self: start; background: none; border: 0; padding: 6px 0; font-size: 15px; text-decoration: underline; color: var(--link); }
+.wadmin summary { min-height: 44px; display: flex; align-items: center; color: var(--grau); font-size: 15px; } .wadmin form { display: grid; gap: 10px; padding-bottom: 6px; } .wadmin label { display: grid; gap: 4px; }
+.wadmin .zweik { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pm b.halb { font-size: 36px; white-space: nowrap; }   /* halbe Punkte brauchen mehr Platz */

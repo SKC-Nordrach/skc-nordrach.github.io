@@ -55,6 +55,11 @@ export async function parseSpielbericht(pdfjs, data, vereinsname = 'SKC Nordrach
     const yEnd = (kopfzeilen[k + 1] ?? ende).y;
     const colX = {};
     for (const l of kz.items) if (['Volle', 'Abr.', 'Fw.', 'Ges.'].includes(l.s) && meineSeite(l)) colX[l.s] = l.x;
+    // Satzpunkte (SP) und Mannschaftspunkt (MP) des Spielers: eigene Spalten mit Komma, der MP steht nur in einer Zeile des Blocks
+    const pktX = {};
+    for (const l of kz.items) if (['SP', 'MP'].includes(l.s) && meineSeite(l)) pktX[l.s] = l.x;
+    const punkt = (its, x) => { const hit = x == null ? null : its.find(i => /^\d+,\d+$/.test(i.s) && Math.abs(i.x - x) < 8); return hit ? Number(hit.s.replace(',', '.')) : null; };
+    let mp = null;
     const block = rows.filter(r => r.y < kz.y && r.y > yEnd);
     const namen = [], werte = [];
     let abWurf = null;
@@ -69,10 +74,12 @@ export async function parseSpielbericht(pdfjs, data, vereinsname = 'SKC Nordrach
         const hit = its.find(i => /^\d+$/.test(i.s) && Math.abs(i.x - x) < 12);
         if (hit) v[lbl] = Number(hit.s);
       }
-      if (v['Ges.'] !== undefined) werte.push({ volle: v['Volle'] ?? 0, abr: v['Abr.'] ?? 0, fw: v['Fw.'] ?? 0, ges: v['Ges.'] });
+      mp ??= punkt(its, pktX.MP);
+      if (v['Ges.'] !== undefined) werte.push({ volle: v['Volle'] ?? 0, abr: v['Abr.'] ?? 0, fw: v['Fw.'] ?? 0, ges: v['Ges.'], sp: punkt(its, pktX.SP) });
     }
     const summe = werte.pop();
     const bahnen = werte;
+    if (summe) summe.mp = mp;
     const name = n => n.replace(/\s*,\s*/, ' ').replace(/\s+/g, ' ').trim(); // "Roth, Marcel" -> "Roth Marcel"
     const sum = (arr, f) => arr.reduce((a, b) => a + b[f], 0);
     if (!summe || bahnen.length !== 4 || sum(bahnen, 'ges') !== summe.ges)
@@ -97,6 +104,8 @@ export async function parseSpielbericht(pdfjs, data, vereinsname = 'SKC Nordrach
       namen.slice(0, 2).forEach((n, idx) => ergebnisse.push({
         name: name(n), gewertet: false, volle: sum(teile[idx], 'volle'), abr: sum(teile[idx], 'abr'),
         fw: sum(teile[idx], 'fw'), ges: sum(teile[idx], 'ges'), bahnen: teile[idx].length, ab_wurf: abWurf, pruefen: !sauber,
+        // Satzpunkte der selbst gespielten Bahnen; der Mannschaftspunkt gehört bei einer Auswechslung keinem allein
+        sp: teile[idx].some(b => b.sp == null) ? null : sum(teile[idx], 'sp'), mp: null,
       }));
     }
   });

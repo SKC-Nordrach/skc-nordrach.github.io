@@ -200,6 +200,7 @@ export const NEUES = [
   [196, '2026-12-31', 'PDFs in neuem Aussehen', 'Alle PDFs haben einen dunklen Kopf mit Logo und Titel, ohne orangen Balken, wie schon der Spielbericht. Der Saisonbericht zeigt oben die wichtigsten Zahlen der Saison.'],
   [197, '2026-12-31', 'Die App in neuem Aussehen', 'Die App sieht jetzt aus wie unsere Beiträge auf Instagram: Jeder Abschnitt ist eine Karte mit dunkler Überschrift, Uhrzeiten stehen in dunklen Feldern, Schnittliste und Tabelle sind Kacheln. Alles steht am gewohnten Platz. Nachrichten auf der Startseite stehen ganz da, „Weiterlesen“ gibt es nicht mehr.'],
   [198, '2026-12-31', 'Volle, Abräumen, Gesamt und Fehlwürfe ganz oben', 'Unter Training → „Ergebnisse“ steht vor den einzelnen Würfen eine Tabelle mit Volle, Abräumen, Gesamt und Fehlwürfen für jeden Satz und zusammen. Neuner und Geschwindigkeit stehen jetzt unter den Würfen.'],
+  [199, '2027-01-01', 'Fünf neue Funktionen', 'Auswärtsspiele: Wer aufgestellt ist, meldet nach jedem Durchgang den Zwischenstand, alle sehen ihn beim Spiel. Beim Spiel steht jetzt auch der Gegner mit Tabellenplatz, letzten Ergebnissen und Spielern. Unter Statistik → Mehr gibt es die Punktesammler. In „Dein Jahr“ kannst du dir bis zu drei Ziele setzen, die nur du siehst. Unter Verein → „Wünsche an die App“ schreibst du, was dir fehlt, und stimmst für Wünsche anderer.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];

@@ -21,6 +21,11 @@ Stand: 18.12.2026, v126. Kennzeichnung wie in PROJECT_AUDIT.md. Status: **fertig
 | 13 | Mobile Darstellung | fertig, ungetestet | Mobile-first-CSS, 5 Media-Queries, Dunkelmodus, Schriftgröße wählbar [C]. Gerätetests nicht durchgeführt [?]. |
 | 14 | PWA und Installation | fertig | Manifest mit maskable Icon, Service Worker, Update-Banner, Web Push inkl. iOS-Hinweis [C]. |
 | 15 | Fehlerbehandlung und Datenaktualisierung | teilweise | globales Fehlerprotokoll, Netzabbruch-Erkennung beim Speichern, Rückfall auf zuletzt geladene Daten nach 5 s [C]. Keine Offline-Warteschlange für Schreibvorgänge; veraltete Daten werden nicht als solche gekennzeichnet [C]. |
+| 16 | Auswärts-Ticker von Hand (v199) | fertig | Aufgestellte und Sportleitung melden je Durchgang zwei Paare (Kegel, Mannschaftspunkt) über `auswaerts_melden`; Anzeige über die Tabelle `liveticker` mit `hand: true`, Abfrage bei reinen Auswärtstagen einmal je Minute; der Spielbericht ersetzt die Meldung. |
+| 17 | Gegner-Vorschau (v199) | fertig | `logic.js: gegnerVorschau()`; Tabellenplatz und letzte Ergebnisse aus `liga_tabellen`, Spieler aus `liga_spieler`, beim Spiel im aufklappbaren Abschnitt. |
+| 18 | Punktesammler (v199) | fertig | `logic.js: punkteListe()`; Satz- und Mannschaftspunkte je Spieler (`ergebnisse.sp`, `ergebnisse.mp`) aus dem Spielbericht, bei Auswechslung ohne Mannschaftspunkt. |
+| 19 | Saisonziele (v199) | fertig | Tabelle `ziele`, bis zu drei je Saison (Schnitt, Trainings, Fehlwürfe), nur für die Person selbst lesbar; Anzeige in „Dein Jahr“. |
+| 20 | Wünsche an die App (v199) | fertig | Tabellen `wuensche` und `wunsch_stimmen`; alle Mitglieder lesen mit Namen und stimmen zu, Stand und Antwort setzt nur der Admin. |
 
 Weitere vorhandene Funktionen [C]: Abwesenheiten, Absage nur mit Grund (Grund nur für Betroffene und Sportleitung, Hinweis gegen Gesundheitsangaben), Absage-Alarm, Mitfahrbörse, Stau-Hinweis (TomTom), Spieltags-Ansage mit Wetter, Kalender-Abo (iCal), Vereinstermine mit Zusagen, Geburtstage/Jubiläen, Tippspiel, Ligatabellen mit Formkurve und Saisonverlauf, Historie ab 2018/19, Spielervergleich, „Dein Jahr“, Saisonbericht-PDF, Aufgaben, Bahnmeldungen, Material, Saisonwechsel-Checkliste, Admin-Bereich (Push-Protokoll, Automatik-Ampel, Änderungsprotokoll, Sicherung zurückspielen, Ansicht als Mitglied), wöchentliche Datensicherung mit Excel-Export.
 
