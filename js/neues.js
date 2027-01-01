@@ -208,6 +208,7 @@ export const NEUES = [
   [204, '2027-01-01', 'Für Amtsträger: Homepage', 'Nachrichten lassen sich per Haken auch auf der Homepage zeigen. Anfragen von der Homepage stehen unter Verein, Vorstand.'],
   [205, '2027-01-01', 'Link zur Homepage und Foto zur Nachricht', 'Oben auf der Startseite geht es zur Homepage des Vereins. Amtsträger können einer Nachricht ein Foto mitgeben.'],
   [206, '2027-01-01', 'Symbol der App mit Schild „APP“', 'So lässt sich die App auf dem Startbildschirm von der Homepage unterscheiden. Das Handy tauscht das Symbol nach ein paar Tagen von selbst.'],
+  [207, '2027-01-01', 'Symbol der App: Schild „APP“ sitzt oben', 'So bleibt es auf jedem Handy lesbar, und das Logo wird nicht mehr angeschnitten.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];
