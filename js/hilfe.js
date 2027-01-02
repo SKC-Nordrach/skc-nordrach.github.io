@@ -50,15 +50,16 @@ export const HILFE = {
   'profil/material': ['Material', ['Hier steht, was im Schrank liegt und was knapp wird.'], { vorstand: 'Mit + und − änderst du die Menge.' }],
   'profil/haenger': ['Hänger je Bahn', ['Ein Hänger ist ein verhedderter Kegel, den jemand von Hand lösen musste.', 'Die App zählt ihn, wenn beim Spielen die Tür der Anzeigetafel aufgeht.', 'Oben wählst du 30 Tage oder die ganze Saison.']],
   'profil/wuensche': ['Wünsche an die App', ['Schreib auf, was dir fehlt oder dich stört, und tippe auf *Wunsch abschicken*.', 'Gefällt dir ein Wunsch von anderen, tippe auf *Finde ich auch*.', 'Alle Mitglieder sehen die Wünsche mit Namen.']],
+  'profil/kegelstueble': ['Neues aus dem Kegelstüble', ['Hier stehen kurze Meldungen aus dem Kegelstüble, zum Beispiel zu Aktionen.', 'Nach dem letzten Tag verschwinden sie von selbst.', 'Nachrichten aufs Handy schaltest du unter *Einstellungen*, *Push-Nachrichten* ab.']],
   'profil/aufgaben': ['Aufgaben', ['Hier stehen die Aufgaben der Vorstandschaft und Meldungen zur Kegelbahn.', 'Neue Aufgaben legst du unten an. Alle Amtsträger bekommen eine Push-Nachricht.']],
   'profil/verwaltung': ['Spielplan, Orte, Saison', ['Tippe auf eine Zeile, um sie aufzuklappen.', '*Saisonwechsel* führt dich Schritt für Schritt durch die neue Saison.', 'Den Bericht für die Generalversammlung gibt es ganz unten als PDF.']],
   'vorstand': ['Vorstand', ['Unter *Zu erledigen* steht, was gerade offen ist. Ein Tipp führt direkt hin.', 'Unter *Eintragen* legst du Neues an.', 'Darunter stehen Spielbetrieb, Mitglieder und Kasse sowie Kegelstüble und Homepage.']],
   'vorstand/nachricht': ['Nachricht schreiben', ['Titel und Text eintragen, dann auf *Veröffentlichen* tippen.', 'Mit *Später* wählst du einen Zeitpunkt.', 'Mit dem Haken bei *Push an alle senden* bekommen alle eine Benachrichtigung.', 'Auf der Homepage steht die Nachricht nur, wenn du den Haken dafür setzt.']],
   'vorstand/abstimmung': ['Abstimmung anlegen', ['Frage eintragen, darunter jede Antwort in eine eigene Zeile.', 'Kurze Antworten passen nebeneinander und lassen sich leichter antippen.', 'Mit *Abstimmung starten* erscheint sie bei allen auf der Startseite.']],
-  'vorstand/anfragen': ['Anfragen von der Homepage', ['Hier stehen Nachrichten aus dem Kontaktformular der Homepage.', 'Nach sechs Monaten werden sie automatisch gelöscht.']],
+  'vorstand/anfragen': ['Anfragen von der Homepage', ['Hier stehen Nachrichten von der Homepage, aus *Kontakt* und *Mitglied werden*.', 'Nach sechs Monaten werden sie automatisch gelöscht.']],
   'vorstand/kegelstueble': ['Kegelstüble auf der Homepage', ['Was du hier änderst, steht danach auf der Homepage.', 'Es dauert etwas, bis die Homepage den neuen Stand zeigt.']],
   'vorstand/bahn': ['Bahnbelegung', ['Hier siehst du, wann die Bahnen durch Training, Heimspiele und Vermietungen belegt sind.', 'Vermietungen trägt die Pächterin oder der Pächter ein.']],
-  'kegelstueble': ['Kegelstüble', ['*Anfragen*: Wer über die Homepage eine Bahn mieten will.', '*Bahnbelegung*: Was schon belegt ist. Dort trägst du Vermietungen ein.', '*Homepage*: Öffnungszeiten, Speisekarte und Fotos.']],
+  'kegelstueble': ['Kegelstüble', ['*Anfragen*: Wer über die Homepage eine Bahn mieten will.', '*Bahnbelegung*: Was schon belegt ist. Dort trägst du Vermietungen ein.', '*Homepage*: Neues schreiben, Öffnungszeiten, Speisekarte und Fotos.']],
 };
 // Welche Hilfe gehört zur offenen Seite? sub ist S.sub der App.
 export function hilfeSchluessel(tab, sub = {}) {
