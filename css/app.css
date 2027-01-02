@@ -62,8 +62,8 @@ h2 { font-size: 20px; line-height: 1.25; font-weight: 700; } h3 { font-size: 17p
 .vzeile img { border-radius: 50%; background: #fff; }
 .adminknopf { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin-left: auto; padding: 0 14px 0 11px; border: 1.5px solid #6f82a8; border-radius: 12px; background: none; color: #fff; font: 600 17px/1 Inter, system-ui, sans-serif; letter-spacing: 0; } .adminknopf .sym { width: 22px; height: 22px; }
 /* schmale Handys und große Schrift: „SKC Nordrach“ bleibt in einer Zeile, dafür fällt das Schild weg, zuletzt das Logo */
-@media (max-width: 345px) { .adminknopf { padding: 0 12px; } .adminknopf .sym, [data-schrift="gross"] .vzeile.mitamt img { display: none; } }
-@media (max-width: 370px) { [data-schrift="sehrgross"] .vzeile.mitamt img { display: none; } }
+@media (max-width: 345px) { .adminknopf { padding: 0 12px; } .adminknopf .sym, [data-schrift="gross"] .vzeile:has(.adminknopf) img { display: none; } }
+@media (max-width: 370px) { [data-schrift="sehrgross"] .vzeile:has(.adminknopf) img { display: none; } }
 @media (max-width: 385px) { [data-schrift="gross"] .adminknopf { padding: 0 12px; } [data-schrift="gross"] .adminknopf .sym { display: none; } }
 @media (max-width: 430px) { [data-schrift="sehrgross"] .adminknopf { padding: 0 12px; } [data-schrift="sehrgross"] .adminknopf .sym { display: none; } }
 .held { padding: 2px var(--rand) 16px; }
@@ -480,11 +480,8 @@ nav button.an span { border-radius: 10px; }
 .nfoto { display: block; width: 100%; max-height: 420px; object-fit: cover; border-radius: 12px; margin-top: 8px; background: var(--linie); } .nfoto[hidden] { display: none; }
 #newsFoto { display: grid; gap: 4px; justify-items: start; }
 /* Link zur Homepage oben auf der Startseite */
-.vzeile > span { white-space: nowrap; } .vkn { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; } .vkn .adminknopf { margin-left: 0; text-decoration: none; text-transform: none; } .vkn a .sym { width: 16px; height: 16px; } .vkn a.adminknopf { padding: 0 10px 0 13px; }
-/* Mit zweitem Knopf (Admin, Kegelstüble) ohne Symbole; passt es nicht, rücken die Knöpfe in eine eigene Zeile */
-.vzeile { height: auto; min-height: 56px; flex-wrap: wrap; row-gap: 2px; } .vzeile.mitamt { gap: 7px; padding-block: 6px; } .vzeile.mitamt .vkn { gap: 6px; } .vzeile.mitamt .adminknopf { padding: 0 8px; font-size: 16px; } .vzeile.mitamt .sym { display: none; } @media (max-width: 385px) { .vzeile.mitamt img { display: none; } }
-/* Abstimmen auf der Startseite, Kacheln unter „Verein“ */
-.wahlen { margin-top: 10px; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } .wahlen button { min-height: 50px; padding: 6px; } .wahlen b { max-width: 100%; font-size: 16px; overflow-wrap: break-word; hyphens: auto; } .wahlen.lang button { align-items: flex-start; padding: 8px 14px; text-align: left; }
+.hplink { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: 0 var(--rand) 10px; padding: 0 14px; border: 1.5px solid #6f82a8; border-radius: 12px; color: #fff; font-weight: 600; text-decoration: none; } .hplink span { font-size: 22px; line-height: 1; }
+/* Kacheln unter „Verein“ */
 .vtun { padding-top: 16px; } .vtun > :last-child:nth-child(odd) { grid-column: 1 / -1; } .tun small { display: block; margin-top: 3px; font-size: 15px; font-weight: 600; color: var(--grau); } .tun small.du { color: var(--du); }
 .ab.bahnmeld form { padding: 12px var(--rand) 16px; } .ab.bahnmeld form p { margin-top: 0; }
 /* Kegelstüble pflegen */

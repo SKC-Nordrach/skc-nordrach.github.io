@@ -1014,7 +1014,7 @@ async function news({ leise = false } = {}) {
       <h3>${esc(n.titel)}</h3>${n.foto ? `<img class="nfoto" data-foto="${esc(n.foto)}" alt="" hidden>` : ''}<p class="text">${esc(best ? n.text.replace(/\n\nHerzlichen Glückwunsch!$/, '') : n.text).replace(/\n/g, '<br>')}</p>
       <div class="meta">${best ? '' : `${nameP(n.erstellt_von)}, `}${vorTagen(n.created_at)}</div>${reaktionHtml(n.id, reak)}</article>`; };
   inhalt(`${start.html}
-    ${ab('Neues aus dem Verein', `${umfragenHtml(umfragen.filter(u => !wartetAufStimme(u, stimmen) || S.umfrageAuf?.has(u.id)), stimmen)}${neues.map(artikel).join('') || '<p class="leer">Noch keine Neuigkeiten.</p>'}`, { klasse: 'neues' })}`);
+    ${ab('Neues aus dem Verein', `${umfragenHtml(umfragen, stimmen)}${neues.map(artikel).join('') || '<p class="leer">Noch keine Neuigkeiten.</p>'}`, { klasse: 'neues' })}`);
   start.binde();
   bindePushHinweis();
   bindeUmfragen(umfragen, stimmen);
@@ -1132,12 +1132,9 @@ function offeneAntworten({ termine, antworten, tr, training, umfragen, stimmen, 
     zeilen.push(`<div class="frage"><button type="button" class="terminlink" ${ziel}><b>${esc(t.titel)} am ${wochentag(t.beginn)}, ${tagMonat(t.beginn)}</b>${symbol('rechts', 'pf')}<small>${fZeit(t.beginn)} Uhr${t.ort ? `, ${esc(t.ort)}` : ''}${t.zusage_bis ? `, Antwort bis ${tagMonat(isoTag(t.zusage_bis))}` : ''}</small>${t.beschreibung ? `<span class="tx">${esc(t.beschreibung)}</span>` : ''}</button>
       <div class="zweik"><button type="button" class="btn" data-startantwort="${t.id}" data-status="ja">Ich komme</button><button type="button" class="btn zweit" data-startantwort="${t.id}" data-status="nein">Ich komme nicht</button></div></div>`);
   }
-  // Abstimmungen: hier abstimmen. Unter „Neues aus dem Verein“ stehen sie erst mit der eigenen Stimme oder nach einem Tipp auf die Frage (Zwischenstand)
-  for (const u of umfragen) if (wartetAufStimme(u, stimmen)) {
-    n++; if (S.umfrageAuf?.has(u.id)) { zeilen.push(rz(esc(u.frage), { unter: 'Abstimmung, steht unten bei „Neues aus dem Verein“', ziel: `data-zeig="#umfrage-${u.id}"` })); continue; }
-    const lang = u.optionen.length > 4 || u.optionen.some(o => o.length > (u.optionen.length === 3 ? 11 : 16));   // lange Antworten untereinander
-    zeilen.push(`<div class="frage"><button type="button" class="terminlink" data-umfauf="${u.id}"><b>${esc(u.frage)}</b>${symbol('rechts', 'pf')}<small>Abstimmung${u.ende ? ` bis ${wochentag(u.ende)}, ${tagMonat(u.ende)}` : ''}${u.mehrfach ? ', mehrere Antworten möglich' : ''}</small></button>
-      <div class="zeiten wahlen ${lang ? 'lang' : ''}" style="--n:${lang ? 1 : u.optionen.length === 4 ? 2 : u.optionen.length}">${u.optionen.map((o, i) => `<button type="button" data-u="${u.id}" data-o="${i}"><b>${esc(o)}</b></button>`).join('')}</div></div>`);
+  // Abstimmungen: stehen weiter unten bei „Neues aus dem Verein“
+  for (const u of umfragen) if ((!u.ende || new Date(u.ende) > jetzt) && !stimmen.some(x => x.umfrage_id === u.id && x.profile_id === S.ich.id)) {
+    n++; zeilen.push(rz(esc(u.frage), { unter: `Abstimmung${u.ende ? ` bis ${wochentag(u.ende)}, ${tagMonat(u.ende)}` : ''}`, ziel: `data-zeig="#umfrage-${u.id}"` }));
   }
   // Tippspiel: frühestens zwei Kalendertage vor dem ersten offenen Spiel (Samstag: ab Donnerstag), tippen geht schon vorher
   const getippt = new Set(tipps.map(x => x.spiel_id));
@@ -1270,8 +1267,7 @@ function startHtml(d) {
     bindeDuelle(news);
     document.querySelectorAll('[data-zeig]').forEach(b => b.onclick = () => { S.sub.springe = b.dataset.zeig; springe(); });
   };
-  const amtKnopf = S.ich.admin ? `<button type="button" class="adminknopf" ${zu('admin', { admin: null })}>${symbol('schild')}Admin</button>` : istPaechter(S.ich) ? `<button type="button" class="adminknopf" ${zu('kegelstueble', { ks: 'bahn', bahn: null })}>${symbol('kegel')}Kegelstüble</button>` : '';
-  return { html: `<div class="kopfteil"><div class="vzeile ${amtKnopf ? 'mitamt' : ''}"><img src="icons/icon-192.png" alt="" width="36" height="36"><span>${esc(VEREIN)}</span><div class="vkn"><a class="adminknopf" href="${HOMEPAGE_URL}" ${neuesFenster} aria-label="Zur Homepage des Vereins">Homepage${symbol('rechts')}</a>${amtKnopf}</div></div>${held}${streamKnopf(sp)}${stand}</div>
+  return { html: `<div class="kopfteil"><div class="vzeile"><img src="icons/icon-192.png" alt="" width="36" height="36">${esc(VEREIN)}${S.ich.admin ? `<button type="button" class="adminknopf" ${zu('admin', { admin: null })}>${symbol('schild')}Admin</button>` : istPaechter(S.ich) ? `<button type="button" class="adminknopf" ${zu('kegelstueble', { ks: 'bahn', bahn: null })}>${symbol('kegel')}Kegelstüble</button>` : ''}</div><a class="hplink" href="${HOMEPAGE_URL}" ${neuesFenster}>Zur Homepage des Vereins<span aria-hidden="true">›</span></a>${held}${streamKnopf(sp)}${stand}</div>
     ${neuesZeile()}${offen.html ? ab('Wartet auf deine Antwort', offen.html, { zahl: offen.n, klasse: 'fragen' }) : ''}
     ${festeHtml()}${vorstandZeile}${alsNaechstes}${sdsHtml}${letzteHtml}${frisch || pokalOben.length ? '' : weitere}${zahlenHtml}
     <div id="pushHinweis">${pushHinweisHtml()}</div>`, binde };
@@ -1434,7 +1430,6 @@ function bindeTermine(termine, antworten, neu = termineTab) {
 }
 
 // ---------- Abstimmungen ----------
-const wartetAufStimme = (u, stimmen) => (!u.ende || new Date(u.ende) > Date.now()) && !stimmen.some(x => x.umfrage_id === u.id && x.profile_id === S.ich.id);
 function umfragenHtml(umfragen, stimmen) {
   const jetzt = Date.now();
   const karte = u => {
@@ -1464,10 +1459,6 @@ function umfragenHtml(umfragen, stimmen) {
 }
 
 function bindeUmfragen(umfragen, stimmen) {
-  document.querySelectorAll('[data-umfauf]').forEach(b => b.onclick = async () => {
-    (S.umfrageAuf ??= new Set()).add(+b.dataset.umfauf); S.sub.springe = `#umfrage-${b.dataset.umfauf}`;
-    await news(); springe();
-  });
   document.querySelectorAll('[data-u]').forEach(b => b.onclick = async () => {
     const uid = +b.dataset.u, opt = +b.dataset.o, u = umfragen.find(x => x.id === uid);
     const meine = stimmen.filter(x => x.umfrage_id === uid && x.profile_id === S.ich.id);
@@ -1475,7 +1466,7 @@ function bindeUmfragen(umfragen, stimmen) {
       await pruef(sb.from('umfrage_stimmen').delete().eq('umfrage_id', uid).eq('profile_id', S.ich.id).eq('option', opt));
     } else {
       if (!u.mehrfach && meine.length) await pruef(sb.from('umfrage_stimmen').delete().eq('umfrage_id', uid).eq('profile_id', S.ich.id));
-      await pruef(sb.from('umfrage_stimmen').insert({ umfrage_id: uid, profile_id: S.ich.id, option: opt }), b.closest('.wahlen') ? `Danke. ${u.mehrfach ? 'Weitere Antworten und das' : 'Das'} Ergebnis unter „Neues aus dem Verein“` : undefined);
+      await pruef(sb.from('umfrage_stimmen').insert({ umfrage_id: uid, profile_id: S.ich.id, option: opt }));
     }
     news();
   });
@@ -5625,7 +5616,7 @@ async function ehrungenSeite() {
     ${error ? `<p class="ab hinweisz">${symbol('info')}Die Haken sind gerade nicht abrufbar.</p>` : ''}
     ${offen.length ? ab('Noch nicht überreicht', offen.map(j => zeile(j, true)).join(''), { zahl: offen.length }) : ''}
     ${ab(`Jubiläen ${jahr}`, liste.map(j => zeile(j)).join('') || '<p class="leerz">In diesem Jahr hat nach den Eintrittsdaten niemand ein rundes Jubiläum.</p>', { zahl: liste.length })}
-    ${ohne.length ? ab('Ohne Eintrittsdatum', ohne.map(m => rz(esc(name(m)), { sym: 'person', unter: 'Datum eintragen', ziel: zu('mitglieder', { mitglied: m.id, mitgliedVon: 'ehrungen' }) })).join(''), { zahl: ohne.length }) : ''}
+    ${ohne.length ? ab('Ohne Eintrittsdatum', ohne.map(m => rz(esc(name(m)), { sym: 'person', unter: 'Eintrittsdatum fehlt', ziel: zu('mitglieder', { mitglied: m.id, mitgliedVon: 'ehrungen' }) })).join('')) : ''}
     <div class="knopfleiste">${pdfKnopf('ehrPdf')}</div>
     <p class="ab fussz">Es zählen ${JUBILAEEN.slice(0, -1).join(', ')} und ${JUBILAEEN.at(-1)} Jahre, gerechnet nach Kalenderjahr.</p>`);
   document.querySelectorAll('[data-ehrjahr]').forEach(b => b.onclick = () => { S.sub.ehrJahr = +b.dataset.ehrjahr; ehrungenSeite(); });
