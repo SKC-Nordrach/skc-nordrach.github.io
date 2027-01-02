@@ -1,22 +1,23 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, HOMEPAGE_URL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=212';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, HOMEPAGE_URL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=213';
 import { anmeldeFehler, MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=212';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=212';
-import { parseLigaTabelle } from './ligatabelle.js?v=212';
-import { parseLigaliste } from './ligaliste.js?v=212';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=212';
+         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=213';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=213';
+import { parseLigaTabelle } from './ligatabelle.js?v=213';
+import { parseLigaliste } from './ligaliste.js?v=213';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=213';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=212';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=212';
-import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=212';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=212';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=212';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=212';
-import { captcha, istCaptchaFehler } from './captcha.js?v=212';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=212';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=212';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=212';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=213';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=213';
+import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=213';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=213';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=213';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=213';
+import { captcha, istCaptchaFehler } from './captcha.js?v=213';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=213';
+import { belegung, konflikte, blatt, bahnText, uhr, plusTage, plusMonate, BAHNEN, MONATE_VORAUS } from './bahn.js?v=213';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=213';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=213';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -69,7 +70,7 @@ const zwischenWeg = tabelle => { for (const [k, e] of ZWISCHEN) if (!tabelle || 
     for (const m of ['insert', 'update', 'upsert', 'delete']) { const o = q[m].bind(q); q[m] = (...a) => { if (S.ansicht) return gesperrt(); zwischenWeg(t); return o(...a); }; }
     return q; };
   // Ansicht als Mitglied (Admin): nichts speichern, keine schreibenden Funktionen, keine Pushs
-  const rpc = sb.rpc.bind(sb); sb.rpc = (n, ...a) => S.ansicht && n !== 'tipp_sieger' ? gesperrt() : rpc(n, ...a); }
+  const rpc = sb.rpc.bind(sb); sb.rpc = (n, ...a) => S.ansicht && !['tipp_sieger', 'bahn_kalender'].includes(n) ? gesperrt() : rpc(n, ...a); }
 const NUR_ANSICHT = 'Nur Ansicht: Es wird nichts gespeichert.';
 function gesperrt() {   // verhält sich wie eine Abfrage, die mit einer Meldung endet
   const p = new Proxy(() => p, { get: (_, k) => k === 'then' ? (ja, nein) => Promise.resolve({ data: null, error: { message: NUR_ANSICHT } }).then(ja, nein) : () => p });
@@ -652,12 +653,20 @@ function zeigeWarten() {
   $('#raus').onclick = abmelden;
 }
 
-// Zugang „Pächter“: kein Mitglied, pflegt nur die Angaben des Kegelstüble für die Homepage
+// Zugang „Pächter“: kein Mitglied, sieht die Bahnbelegung und pflegt die Angaben des Kegelstüble für die Homepage
 function zeigePaechter() {
-  $('#app').innerHTML = `<div class="paechter"><div class="login" style="padding-bottom:0"><h1>Kegelstüble pflegen</h1><p>Angemeldet als ${esc(name(S.ich))}. Hier änderst du, was auf der Homepage über das Kegelstüble steht.</p></div>
-    <div id="inhalt"><div id="ksPflege"></div><div class="karte"><button class="btn zweit voll" id="raus">Abmelden</button></div></div></div>`;
+  $('#app').innerHTML = `<div class="paechter"><div class="login" style="padding-bottom:0"><h1>Kegelstüble</h1><p>Angemeldet als ${esc(name(S.ich))}.</p></div>
+    <div id="inhalt"><div class="umschalter"><button type="button" data-ksteil="bahn">Bahnbelegung</button><button type="button" data-ksteil="seite">Homepage</button></div><div id="ksPflege"></div><div class="karte"><button class="btn zweit voll" id="raus">Abmelden</button></div></div></div>`;
   $('#raus').onclick = abmelden;
-  kegelstuebleFormular($('#ksPflege'));
+  const zeige = teil => {
+    document.querySelectorAll('[data-ksteil]').forEach(b => b.classList.toggle('an', b.dataset.ksteil === teil));
+    const el = document.createElement('div'); el.id = 'ksPflege'; $('#ksPflege').replaceWith(el);   // neues Element: eine noch ladende Seite schreibt ins Leere
+    if (teil === 'seite') return kegelstuebleFormular(el);
+    const oeffne = ziel => { bahnSeite(el, { ziel, oeffne }); scrollTo(0, 0); };
+    bahnSeite(el, { oeffne });
+  };
+  document.querySelectorAll('[data-ksteil]').forEach(b => b.onclick = () => zeige(b.dataset.ksteil));
+  zeige('bahn');
 }
 
 // ---------- Rahmen ----------
@@ -671,6 +680,7 @@ const REITER = {
   spiele: [['Spieltag', 'spiele', { aufst: 'spieltag', spiel: null }], ['Ergebnisse', 'schnitt', { schnitt: 'ergebnisse', bericht: null }], ['Tabelle', 'schnitt', { schnitt: 'tabelle', tabTeil: null }]],
   training: [['Eintragen', 'training', { training: 'umfrage' }], ['Live', 'training', { training: 'live' }], ['Ergebnisse', 'training', { training: 'schnitt', wurf: null, wer: null }], ['Duell', 'training', { training: 'duell', duell: null }]],
   statistik: [['Spiele', 'schnitt', { schnitt: 'liste', spieler: null }], ['Training', 'training', { training: 'liste' }], ['Mehr', 'schnitt', { schnitt: 'mehr' }]],
+  kegelstueble: [['Bahnbelegung', 'kegelstueble', { ks: 'bahn', bahn: null }], ['Homepage', 'kegelstueble', { ks: 'seite', bahn: null }]],
   kasse: [['Fehlwurf-Geld', 'kasse', { kasse: 'fwgeld' }], ['Fahrgeld', 'kasse', { kasse: 'fahrgeld' }]],
 };
 const reiterHtml = (punkt, klasse = '') => `<div class="kreiter ${klasse}" data-punkt="${punkt}">${REITER[punkt].map(([t, tab, mit]) => `<button type="button" ${zu(tab, mit)}>${t}</button>`).join('')}</div>`;
@@ -684,7 +694,7 @@ function haupt() {
   return 'verein';
 }
 const reiterAn = ([, tab, mit]) => S.tab === tab && Object.entries(mit).every(([k, v]) => v == null || (S.sub[k] ?? VORGABE[k]) === v);
-const VORGABE = { aufst: 'spieltag', training: 'umfrage', schnitt: 'liste' };
+const VORGABE = { ks: 'bahn', aufst: 'spieltag', training: 'umfrage', schnitt: 'liste' };
 // Eine Seite öffnen; jedes Element mit data-zu (siehe zu() in js/design.js) führt hierher
 function geheZu(tab, mit = {}) { S.tab = tab; Object.assign(S.sub, mit); render(); }
 document.addEventListener('click', e => {
@@ -746,7 +756,7 @@ async function zeigeAnsicht() {
 // Zurück-Taste (Android) und Zurückwischen (iPhone): Jede geöffnete Seite wird im Verlauf gemerkt, „Zurück“ öffnet die vorige.
 // Je Ansicht die Felder aus S.sub, die eine eigene Seite ausmachen, mit ihrer Vorgabe
 const WEGE = { training: { training: 'umfrage', wurf: null, wer: null, duell: null }, spiele: { aufst: 'spieltag', spiel: null, pokal: null }, schnitt: { schnitt: 'liste', spieler: null, bericht: null, tabTeil: null }, kasse: { kasse: 'konto' },
-  einsatz: { termine: 'uebersicht' }, profil: { profil: null }, mitglieder: { mitglied: null }, vorstand: { vorstand: null }, admin: { admin: null }, absage: { absageTag: null } };
+  einsatz: { termine: 'uebersicht' }, profil: { profil: null }, mitglieder: { mitglied: null }, vorstand: { vorstand: null }, kegelstueble: { ks: 'bahn', bahn: null }, admin: { admin: null }, absage: { absageTag: null } };
 let ersterWeg = true, gehtZurueck = false;
 function wegMerken() {
   if (gehtZurueck) return;
@@ -1173,7 +1183,7 @@ function startHtml(d) {
     bindeDuelle(news);
     document.querySelectorAll('[data-zeig]').forEach(b => b.onclick = () => { S.sub.springe = b.dataset.zeig; springe(); });
   };
-  return { html: `<div class="kopfteil"><div class="vzeile"><img src="icons/icon-192.png" alt="" width="36" height="36">${esc(VEREIN)}${S.ich.admin ? `<button type="button" class="adminknopf" ${zu('admin', { admin: null })}>${symbol('schild')}Admin</button>` : istPaechter(S.ich) ? `<button type="button" class="adminknopf" ${zu('kegelstueble')}>${symbol('kegel')}Kegelstüble</button>` : ''}</div><a class="hplink" href="${HOMEPAGE_URL}" ${neuesFenster}>Zur Homepage des Vereins<span aria-hidden="true">›</span></a>${held}${streamKnopf(sp)}${stand}</div>
+  return { html: `<div class="kopfteil"><div class="vzeile"><img src="icons/icon-192.png" alt="" width="36" height="36">${esc(VEREIN)}${S.ich.admin ? `<button type="button" class="adminknopf" ${zu('admin', { admin: null })}>${symbol('schild')}Admin</button>` : istPaechter(S.ich) ? `<button type="button" class="adminknopf" ${zu('kegelstueble', { ks: 'bahn', bahn: null })}>${symbol('kegel')}Kegelstüble</button>` : ''}</div><a class="hplink" href="${HOMEPAGE_URL}" ${neuesFenster}>Zur Homepage des Vereins<span aria-hidden="true">›</span></a>${held}${streamKnopf(sp)}${stand}</div>
     ${neuesZeile()}${offen.html ? ab('Wartet auf deine Antwort', offen.html, { zahl: offen.n, klasse: 'fragen' }) : ''}
     ${festeHtml()}${vorstandZeile}${alsNaechstes}${sdsHtml}${letzteHtml}${frisch || pokalOben.length ? '' : weitere}${zahlenHtml}
     <div id="pushHinweis">${pushHinweisHtml()}</div>`, binde };
@@ -4986,7 +4996,7 @@ async function verein() {
     ${ab('Für dich', `${rz('Mein Konto', { sym: 'euro', unter: kriegst ? `du bekommst noch ${euro(kriegst)} Fahrgeld` : '', rechts: offen ? `<b class="wert du">${euro(offen)} offen</b>` : '', ziel: zu('kasse', { kasse: 'konto' }) })}
       ${S.ich.rolle === 'passiv' && !sportleitung() ? '' : rz('Urlaub und Abwesenheit', { sym: 'sonne', ziel: zu('profil', { profil: 'abwesenheit' }) })}
       ${rz('Einstellungen', { sym: 'regler', unter: 'Push, Schriftgröße, Kalender, meine Daten', ziel: zu('profil', { profil: 'einstellungen' }) })}`)}
-    ${ab('Im Verein', `${istPaechter(S.ich) ? rz('Kegelstüble auf der Homepage', { sym: 'kegel', unter: 'Öffnungszeiten, Speisekarte, Fotos', ziel: zu('kegelstueble') }) : ''}${rz('Mitglieder', { sym: 'leute', rechts: `<span class="wert still">${waehlbar().length}</span>`, ziel: zu('mitglieder', { mitglied: null }) })}
+    ${ab('Im Verein', `${istPaechter(S.ich) ? rz('Kegelstüble', { sym: 'kegel', unter: 'Bahnbelegung und Angaben für die Homepage', ziel: zu('kegelstueble', { ks: 'bahn', bahn: null }) }) : ''}${rz('Mitglieder', { sym: 'leute', rechts: `<span class="wert still">${waehlbar().length}</span>`, ziel: zu('mitglieder', { mitglied: null }) })}
       ${rz('Material', { sym: 'kiste', ziel: zu('profil', { profil: 'material' }) })}
       ${haenger ? rz('Hänger je Bahn', { sym: 'werkzeug', unter: haenger.length ? `${hMonat || 'Kein'} Hänger in den letzten 30 Tagen` : 'Noch nichts gezählt', ziel: zu('profil', { profil: 'haenger', haengerZeit: 'monat' }) }) : ''}
       ${rz('Vereinsshop', { sym: 'tasche', href: esc(ORTE.shop), ziel: 'target="_blank" rel="noopener"' })}
@@ -5002,6 +5012,7 @@ async function vorstandSeite() {
   if (S.sub.vorstand === 'abstimmung') return abstimmungSeite();
   if (S.sub.vorstand === 'anfragen') return anfragenSeite();
   if (S.sub.vorstand === 'kegelstueble') return kegelstuebleSeite();
+  if (S.sub.vorstand === 'bahn') { zeigeFuer('vorstand')(`${seitenkopf('Bahnbelegung', 'Vorstand', 'vorstand', { vorstand: null })}<div id="bahnEl"></div>`); return bahnSeite($('#bahnEl')); }
   const [{ spiele, auf }, aufg, wuensche] = await Promise.all([ladeSpiele(), vorstandAufgaben(), offeneWuensche(), ladeMitglieder()]);
   // Anfragen über das Kontaktformular der Homepage. null: Tabelle nicht abrufbar, dann fehlt die Zeile
   const anfr = await sb.from('kontakt_anfragen').select('id', { count: 'exact', head: true }).is('erledigt_am', null), anfragen = anfr.error ? null : anfr.count ?? 0;
@@ -5020,7 +5031,7 @@ async function vorstandSeite() {
     ${ab('Eintragen', `<div class="tunr"><label class="tun">${symbol('laden')}<span>Spielbericht oder Tabelle (PDF)</span><input type="file" id="pdfStart" accept="application/pdf" multiple hidden></label>
       ${kachel('liste', 'Aufstellung und Fahrer', zu('spiele', { aufst: 'spieltag', spiel: null, spieltag: null }))}${kachel('brief', 'Nachricht', zu('vorstand', { vorstand: 'nachricht', newsEdit: null }))}${kachel('wahl', 'Abstimmung', zu('vorstand', { vorstand: 'abstimmung' }))}
       ${kachel('kalender', 'Termin', zu('einsatz', { termine: 'termine', terminNeu: true, terminEdit: null }))}${kachel('werkzeug', 'Arbeitseinsatz', zu('einsatz', { termine: 'einsaetze', einsatzNeu: true, einsatzForm: null }))}</div>`)}
-    ${ab('Verwalten', `${anfragen === null ? '' : rz('Anfragen von der Homepage', { sym: 'brief', unter: anfragen ? `${anfragen} offen` : 'Keine offene Anfrage', ziel: zu('vorstand', { vorstand: 'anfragen' }) })}${rz('Kegelstüble auf der Homepage', { sym: 'kegel', unter: 'Öffnungszeiten, Speisekarte, Fotos', ziel: zu('vorstand', { vorstand: 'kegelstueble' }) })}${rz('Kasse', { sym: 'euro', unter: 'Fehlwurf-Geld und Fahrgeld', ziel: zu('kasse', { kasse: 'fwgeld' }) })}${rz('Mitglieder und Ämter', { sym: 'leute', ziel: zu('mitglieder', { mitglied: null }) })}
+    ${ab('Verwalten', `${anfragen === null ? '' : rz('Anfragen von der Homepage', { sym: 'brief', unter: anfragen ? `${anfragen} offen` : 'Keine offene Anfrage', ziel: zu('vorstand', { vorstand: 'anfragen' }) })}${rz('Bahnbelegung', { sym: 'kalender', unter: 'Training, Heimspiele, Vermietungen', ziel: zu('vorstand', { vorstand: 'bahn' }) })}${rz('Kegelstüble auf der Homepage', { sym: 'kegel', unter: 'Öffnungszeiten, Speisekarte, Fotos', ziel: zu('vorstand', { vorstand: 'kegelstueble' }) })}${rz('Kasse', { sym: 'euro', unter: 'Fehlwurf-Geld und Fahrgeld', ziel: zu('kasse', { kasse: 'fwgeld' }) })}${rz('Mitglieder und Ämter', { sym: 'leute', ziel: zu('mitglieder', { mitglied: null }) })}
       ${sportleitung() ? rz('Pokal', { sym: 'pokal', unter: S.ich.admin ? 'Pokalspiel eintragen, Probe-Pokal starten' : 'Pokalspiel eintragen', ziel: zu('spiele', { aufst: 'pokal', pokal: null }) }) : ''}
       ${rz('Aufgaben und Bahnmeldungen', { sym: 'haken', unter: bahn ? `${bahn} ${bahn === 1 ? 'Meldung' : 'Meldungen'} zur Bahn offen` : '', ziel: zu('profil', { profil: 'aufgaben' }) })}${rz('Spielberichte prüfen und speichern', { sym: 'blatt', unter: S.entwurf?.length ? `${S.entwurf.length} noch nicht gespeichert` : '', ziel: zu('schnitt', { schnitt: 'berichte' }) })}
       ${rz('Spielplan, Orte, Saisonwechsel', { sym: 'regler', ziel: zu('profil', { profil: 'verwaltung' }) })}${S.ich.admin ? rz('Admin', { sym: 'schild', unter: 'Rechte, Push, Sicherung', ziel: zu('admin', { admin: null }) }) : ''}`)}`);
@@ -5135,8 +5146,13 @@ async function nachrichtSeite() {
 // Pflegen dürfen der Zugang „Pächter“ und die Amtsträger. Die Homepage holt die Angaben mit ihrer Kopie ab.
 const KS = 'kegelstueble', KS_TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], KS_MAX = { karte: 4, fotos: 6 };
 async function kegelstuebleSeite() {
-  const eigen = S.tab === 'kegelstueble';   // Mitglied mit dem Amt „Pächter“: eigene Seite unter Verein
-  zeigeFuer(eigen ? 'kegelstueble' : 'vorstand')(`${eigen ? seitenkopf('Kegelstüble auf der Homepage', 'Verein', 'verein') : seitenkopf('Kegelstüble auf der Homepage', 'Vorstand', 'vorstand', { vorstand: null })}<div id="ksPflege"></div>
+  const eigen = S.tab === 'kegelstueble';   // Mitglied mit dem Amt „Pächter“: eigene Seite unter Verein mit den Reitern „Bahnbelegung“ und „Homepage“
+  if (eigen && S.sub.ks !== 'seite') {
+    const ziel = S.sub.bahn ?? null;
+    zeigeFuer('kegelstueble')(`${ziel ? seitenkopf(ziel === 'neu' ? 'Vermietung eintragen' : 'Vermietung ändern', 'Bahnbelegung', 'kegelstueble', { bahn: null }) : seitenkopf('Kegelstüble', 'Verein', 'verein') + reiterHtml('kegelstueble', 'kopfteil')}<div id="bahnEl"></div>`);
+    return bahnSeite($('#bahnEl'), { ziel, oeffne: z => geheZu('kegelstueble', { bahn: z }), kopf: true });
+  }
+  zeigeFuer(eigen ? 'kegelstueble' : 'vorstand')(`${eigen ? seitenkopf('Kegelstüble', 'Verein', 'verein') + reiterHtml('kegelstueble', 'kopfteil') : seitenkopf('Kegelstüble auf der Homepage', 'Vorstand', 'vorstand', { vorstand: null })}<div id="ksPflege"></div>
     ${eigen ? '' : `<p class="ab fussz">Die Pächterin pflegt diese Angaben selbst. Ist sie Mitglied, gibt ihr der Admin oder der 1./2. Vorstand unter „Mitglieder und Ämter“ das Amt „Pächter Kegelstüble“. Ist sie kein Mitglied, registriert sie sich in der App und bekommt dort bei „Wartet auf Freigabe“ nur den Zugang fürs Kegelstüble.</p>`}`);
   await kegelstuebleFormular($('#ksPflege'));
 }
@@ -5230,6 +5246,89 @@ async function kegelstuebleFormular(el) {
       k = { ...k, ...neu };
     } catch { /* Meldung kam schon */ } finally { knopf.disabled = false; }
   };
+}
+// ---------- Bahnbelegung (Rechenteil js/bahn.js, Daten aus bahn_kalender()) ----------
+// Training und Heimspiele kommen von selbst aus Trainingstagen und Spielplan, Vermietungen trägt nur der Pächter ein. Amtsträger sehen sie ohne Notiz.
+// Gelesen wird mit rpc (POST): So legt der Service Worker die Telefonnummern der Gäste nicht im Gerätespeicher ab.
+const BAHN_ART = { T: 'Training', H: 'Heimspiel', V: 'Vermietet' }, bahnMarke = a => `<span class="bmarke ${a}" aria-hidden="true">${a}</span>`;
+const bahnStand = { monat: null, tag: null };   // bleibt beim Öffnen und Schließen des Formulars stehen
+// el: leeres Element; ziel: null Kalender, 'neu' oder Nummer des Eintrags; oeffne: wechselt das Ziel (fehlt beim Vorstand: nur ansehen); kopf: Überschrift steht schon im Seitenkopf
+async function bahnSeite(el, { ziel = null, oeffne = null, kopf = false } = {}) {
+  const heute = heuteIso(), jetzt = heute.slice(0, 7), ab1 = `${plusMonate(jetzt, -2)}-01`, bis = plusTage(`${plusMonate(jetzt, MONATE_VORAUS + 1)}-01`, -1);
+  let d;
+  try { d = await pruef(sb.rpc('bahn_kalender', { p_von: ab1, p_bis: bis })); }
+  catch { if (el.isConnected) el.innerHTML = '<div class="karte"><p>Die Bahnbelegung ist gerade nicht abrufbar. Bitte später noch einmal versuchen.</p></div>'; return; }
+  if (!el.isConnected) return;
+  const darf = !!oeffne && istPaechter(S.ich), eintrag = darf && ziel && ziel !== 'neu' ? d.vermietet.find(v => v.id === +ziel) : null;
+  if (darf && (ziel === 'neu' || eintrag)) return bahnFormular(el, d, eintrag, { oeffne, kopf, heute, bis });
+  const alle = belegung(d, d.vermietet, ab1, bis);
+  bahnStand.monat ??= jetzt;
+  const zeile = x => { const zeit = `${uhr(x.von)} bis ${uhr(x.bis)} Uhr`;
+    const unter = `${zeit}${x.art === 'H' ? `, Beginn ${x.beginn.map(uhr).join(' und ')} Uhr` : x.art === 'V' ? `<br>${bahnText(x.bahnen)}${x.woechentlich ? ', jede Woche' : ''}` : ''}${x.notiz ? `<br>${esc(x.notiz)}` : ''}${x.mit?.length ? `<em>Überschneidung: ${x.mit.map(esc).join(', ')}</em>` : ''}`;
+    const innen = `<span class="bd"><b>${x.tag.slice(8)}.${x.tag.slice(5, 7)}.</b>${wochentag(isoTag(x.tag)).slice(0, 2)}</span>${bahnMarke(x.art)}<span class="t"><b>${esc(x.titel)}</b><small>${unter}</small></span>`;
+    return x.art === 'V' && darf ? `<button type="button" class="bzeile" data-bahnid="${x.id}" data-bahnam="${x.tag}">${innen}${symbol('rechts', 'pf')}</button>` : `<div class="bzeile">${innen}</div>`; };
+  const zeichne = () => {
+    const m = bahnStand.monat, tag = bahnStand.tag?.startsWith(m) ? bahnStand.tag : null, name = new Date(`${m}-01T12:00:00Z`).toLocaleDateString('de-DE', { ...TZ, month: 'long' });
+    const imMonat = alle.filter(x => x.tag.startsWith(m)), liste = tag ? imMonat.filter(x => x.tag === tag) : m === jetzt ? alle.filter(x => x.tag >= heute && x.tag <= plusTage(heute, 31)) : imMonat;
+    const frei = tag ? BAHNEN.filter(b => !liste.some(x => x.bahnen.includes(b))) : [];
+    el.innerHTML = `${darf ? `<div class="knopfleiste"><button type="button" class="btn voll" id="bahnNeu">${tag && tag >= heute ? `Vermietung am ${tagMonat(isoTag(tag))} eintragen` : 'Vermietung eintragen'}</button></div>` : ''}
+      <section class="ab"><div class="bkal"><div class="bkopf"><button type="button" data-blaettern="-1" aria-label="Voriger Monat" ${m <= ab1.slice(0, 7) ? 'disabled' : ''}>${symbol('links')}</button><b aria-live="polite">${name} ${m.slice(0, 4)}</b><button type="button" data-blaettern="1" aria-label="Nächster Monat" ${m >= bis.slice(0, 7) ? 'disabled' : ''}>${symbol('rechts')}</button></div>
+        <div class="btage">${KS_TAGE.map(t => `<i aria-hidden="true">${t.slice(0, 2)}</i>`).join('')}${blatt(m).map(t => { if (!t.startsWith(m)) return '<span></span>';
+          const arten = ['T', 'H', 'V'].filter(a => imMonat.some(x => x.tag === t && x.art === a));
+          return `<button type="button" data-bahntag="${t}" class="${t === heute ? 'heute' : ''} ${t === tag ? 'wahl' : ''}" aria-pressed="${t === tag}" aria-label="${wochentag(isoTag(t))}, ${tagMonat(isoTag(t))}: ${arten.map(a => BAHN_ART[a]).join(', ') || 'frei'}">${+t.slice(8)}<span>${arten.map(bahnMarke).join('')}</span></button>`; }).join('')}</div>
+        <div class="blegende">${Object.entries(BAHN_ART).map(([a, t]) => `<span>${bahnMarke(a)}${t}</span>`).join('')}</div></div></section>
+      ${ab(tag ? `${wochentag(isoTag(tag))}, ${tagMonat(isoTag(tag))}` : m > jetzt || m < jetzt ? `Belegt im ${name}` : 'Als Nächstes belegt', `${liste.map(zeile).join('') || `<p class="leerz">${tag ? 'An diesem Tag ist nichts eingetragen.' : 'Nichts eingetragen.'}</p>`}${tag && liste.length && frei.length ? `<p class="bfrei">Den ganzen Tag frei: ${frei.length === 1 ? 'Bahn' : 'Bahnen'} ${frei.join(', ')}</p>` : ''}${tag ? '<div class="balle"><button type="button" class="link" id="bahnAlle">Ganzen Monat zeigen</button></div>' : ''}`)}
+      <p class="ab fussz">Training und Heimspiele stehen von selbst hier, auch wenn sie verlegt werden. Ein Heimspiel belegt die Bahnen ab einer Stunde vor Beginn bis etwa drei Stunden danach.${darf ? '' : ' Vermietungen trägt die Pächterin ein.'}</p>`;
+    el.querySelectorAll('[data-blaettern]').forEach(b => b.onclick = () => { bahnStand.monat = plusMonate(m, +b.dataset.blaettern); bahnStand.tag = null; zeichne(); el.querySelector(`[data-blaettern="${b.dataset.blaettern}"]`).focus({ preventScroll: true }); });
+    el.querySelectorAll('[data-bahntag]').forEach(b => b.onclick = () => { bahnStand.tag = tag === b.dataset.bahntag ? null : b.dataset.bahntag; zeichne(); el.querySelector(`[data-bahntag="${b.dataset.bahntag}"]`).focus({ preventScroll: true }); });
+    el.querySelectorAll('[data-bahnid]').forEach(b => b.onclick = () => { bahnStand.termin = b.dataset.bahnam; oeffne(b.dataset.bahnid); });
+    $('#bahnAlle')?.addEventListener('click', () => { bahnStand.tag = null; zeichne(); });
+    $('#bahnNeu')?.addEventListener('click', () => oeffne('neu'));
+  };
+  zeichne();
+}
+function bahnFormular(el, d, e, { oeffne, kopf, heute, bis }) {
+  const wahl = bahnStand.tag && bahnStand.tag >= heute ? bahnStand.tag : heute, termin = e?.woechentlich ? bahnStand.termin : null;
+  const zurueck = () => oeffne(null), feld = (n, v) => `name="${n}" value="${esc(v)}"`;
+  el.innerHTML = `<form id="bahnForm" class="karte">${kopf ? '' : `<h3>${e ? 'Vermietung ändern' : 'Vermietung eintragen'}</h3>`}
+      <label>Anlass<input ${feld('anlass', e?.anlass ?? '')} maxlength="60" required placeholder="z. B. Geburtstag, Stammtisch"></label>
+      <p class="klein">Den Anlass sieht auch der Vorstand. Namen bitte nur in die Notiz.</p>
+      <label>${e?.woechentlich ? 'Erster Tag' : 'Tag'}<input type="date" ${feld('datum', e?.datum ?? wahl)} required></label>
+      <div class="bzeiten"><label>Von<input type="time" ${feld('von', e?.von ?? '18:00')} required></label><label>Bis<input type="time" ${feld('bis', e?.bis ?? '22:00')} required></label></div>
+      <fieldset class="bbahnen"><legend>Welche Bahnen?</legend>${BAHNEN.map(b => `<label><input type="checkbox" name="bahn" value="${b}" ${e?.bahnen.includes(b) ? 'checked' : ''}><span>${b}</span></label>`).join('')}<button type="button" class="link" id="bahnenAlle">Alle</button></fieldset>
+      <div id="bahnWarn" role="status"></div>
+      <label>Wiederholen<select name="wdh"><option value="">Einmalig</option><option value="1" ${e?.woechentlich ? 'selected' : ''}>Jede Woche</option></select></label>
+      <label id="serieBis" ${e?.woechentlich ? '' : 'hidden'}>Letzter Tag (freiwillig)<input type="date" ${feld('serie_bis', e?.serie_bis ?? '')}></label>
+      <label>Notiz, in der App nur für dich<textarea name="notiz" rows="3" maxlength="300" placeholder="z. B. Name und Telefon des Gastes">${esc(e?.notiz ?? '')}</textarea></label>
+      <p class="klein">Die Notiz wird 30 Tage nach dem letzten Termin gelöscht.</p>
+      <button class="btn voll" id="bahnLos">Speichern</button>
+      ${kopf ? '' : '<button type="button" class="btn zweit voll" id="bahnAb">Zurück zum Kalender</button>'}</form>
+    ${e ? `<div class="karte">${termin ? `<button type="button" class="btn zweit voll" id="bahnTagWeg">Nur am ${tagMonat(isoTag(termin))} ausfallen lassen</button>` : ''}<button type="button" class="link rot" id="bahnWeg">${e.woechentlich ? 'Ganze Wiederholung löschen' : 'Vermietung löschen'}</button></div>` : ''}`;
+  const f = $('#bahnForm'), lies = () => { const x = formDaten(f); return { id: e?.id ?? null, anlass: x.anlass.trim(), datum: x.datum, von: x.von, bis: x.bis, bahnen: new FormData(f).getAll('bahn').map(Number), woechentlich: !!x.wdh, serie_bis: x.wdh && x.serie_bis || null, ausnahmen: e?.ausnahmen ?? [], notiz: x.notiz.trim() }; };
+  const warne = () => {
+    const x = lies(); $('#serieBis').hidden = !x.woechentlich;
+    const l = x.datum && x.von && x.bis && x.bahnen.length ? konflikte(x, d, d.vermietet, bis) : [];
+    $('#bahnWarn').innerHTML = l.length ? `<div class="bwarn">${symbol('warnung')}<span><b>${l.length === 1 ? 'Überschneidung' : `${l.length} Überschneidungen`}</b>${l.slice(0, 3).map(k => `<br>${tagMonat(isoTag(k.tag))}: ${esc(k.titel)}, ${uhr(k.von)} bis ${uhr(k.bis)} Uhr${k.art === 'V' ? `, ${bahnText(k.bahnen)}` : ''}`).join('')}${l.length > 3 ? `<br>und ${l.length - 3} weitere` : ''}<br>Speichern geht trotzdem.</span></div>` : '';
+  };
+  f.addEventListener('input', warne); f.addEventListener('change', warne); warne();
+  $('#bahnenAlle').onclick = () => { f.querySelectorAll('[name=bahn]').forEach(b => { b.checked = true; }); warne(); };
+  $('#bahnAb')?.addEventListener('click', zurueck);
+  f.onsubmit = async ev => {
+    ev.preventDefault(); const x = lies();
+    if (!x.anlass) return toast('Bitte einen Anlass eintragen.', true);
+    if (!x.bahnen.length) return toast('Bitte mindestens eine Bahn wählen.', true);
+    if (x.bis <= x.von) return toast('Das Ende muss nach dem Beginn liegen. Geht es über Mitternacht, trage 23:59 ein.', true);
+    if (x.serie_bis && x.serie_bis < x.datum) return toast('Der letzte Tag liegt vor dem ersten.', true);
+    $('#bahnLos').disabled = true;
+    try {
+      await pruef(sb.rpc('bahn_speichern', { p_id: x.id, p_datum: x.datum, p_von: x.von, p_bis: x.bis, p_bahnen: x.bahnen, p_anlass: x.anlass, p_woechentlich: x.woechentlich, p_serie_bis: x.serie_bis, p_notiz: x.notiz }), 'Gespeichert');
+      bahnStand.monat = x.datum < heute ? heute.slice(0, 7) : x.datum <= bis ? x.datum.slice(0, 7) : bahnStand.monat; bahnStand.tag = null; zurueck();
+    } catch { if ($('#bahnLos')) $('#bahnLos').disabled = false; }   // Meldung kam schon
+  };
+  const loesche = async (tag, frage, ok) => { if (!confirm(frage)) return;
+    try { await pruef(sb.rpc('bahn_loeschen', { p_id: e.id, p_tag: tag }), ok); bahnStand.tag = null; zurueck(); } catch { /* Meldung kam schon */ } };
+  $('#bahnTagWeg')?.addEventListener('click', () => loesche(termin, `„${e.anlass}“ am ${tagMonat(isoTag(termin))} ausfallen lassen?`, 'Fällt aus'));
+  $('#bahnWeg')?.addEventListener('click', () => loesche(null, e.woechentlich ? `„${e.anlass}“ mit allen Terminen löschen?` : `„${e.anlass}“ löschen?`, 'Gelöscht'));
 }
 // Anfragen aus dem Kontaktformular der Homepage: lesen, per E-Mail antworten, abhaken (nur Amtsträger, Tabelle kontakt_anfragen)
 async function anfragenSeite() {
@@ -5870,7 +5969,7 @@ async function aPushLog() {
 // stunde: Sollzeit in Deutschland. Diese Jobs starten wegen der Sommerzeit doppelt, nur der Lauf zur Sollstunde arbeitet.
 const JOBS = { trainingsumfrage: ['Trainingsumfrage (Push)', 12], 'training-feste-plaetze': ['Feste Trainingsplätze eintragen', 12], 'spiel-erinnerung': ['Erinnerung am Vortag', 18], 'rueckmelde-erinnerung': ['Montags-Erinnerung', 18],
   'geburtstag-jubilaeum': ['Geburtstage und Jubiläen', 8], 'aufgaben-erinnerung': ['Fällige Aufgaben', 8], 'spieltag-ansage': ['Spieltags-Ansage', 7], 'stau-check': ['Stau-Prüfung'], 'termin-erinnerung': ['Erinnerung an Termine und Einsätze'], 'training-ergebnis': ['Erinnerung ans Trainingsergebnis'], 'nachricht-geplant': ['Geplante Nachrichten'], 'wurf-nachricht': ['Würfe nach dem Durchgang'],
-  'sicherung-woechentlich': ['Wöchentliche Datensicherung'], 'protokolle-aufraeumen': ['Alte Protokolle löschen'] };
+  'sicherung-woechentlich': ['Wöchentliche Datensicherung'], 'protokolle-aufraeumen': ['Alte Protokolle löschen'], 'bahnbelegung-aufraeumen': ['Alte Vermietungen löschen'] };
 function cronPasst(plan) {
   const feld = (f, min, max) => new Set(f.split(',').flatMap(t => { const [b, s] = t.split('/'), [v, z] = b === '*' ? [min, max] : b.includes('-') ? b.split('-').map(Number) : [+b, s ? max : +b];
     const l = []; for (let i = v; i <= z; i += +(s ?? 1)) l.push(i); return l; }));
