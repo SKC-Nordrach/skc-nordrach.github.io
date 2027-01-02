@@ -54,6 +54,8 @@ Aufbau der Seiten (v215): Auf der Startseite wird eine offene Abstimmung direkt 
 
 Neues aus dem Kegelstüble (v216): Die Pächterin schreibt im Bereich „Kegelstüble“, Reiter „Homepage“, kurze Meldungen mit Ablaufdatum (Tabelle `kegelstueble_neues`, schreiben nur über `kegelstueble_neues_speichern()`, höchstens drei gleichzeitig). Mitglieder sehen sie unter Verein, Besucher auf der Homepage. Push auf Wunsch, höchstens einmal am Tag, über die Edge Function `kontakt-push` (Art `kegelstueble`, abschaltbar). „Mitglied werden“ auf der Homepage legt über `interesse_senden()` eine Anfrage bei `kontakt_anfragen` ab; im Feld `email` kann dann eine Telefonnummer stehen.
 
+Hilfe je Seite (v217): Der Knopf „Hilfe“ oben rechts öffnet ein Blatt mit höchstens vier kurzen Sätzen zur offenen Seite, Amtsträger bekommen teils einen Satz mehr. Texte in `js/hilfe.js`; wer einen Knopf umbenennt, passt sie dort an. Ohne Knopf: Startseite, Absage, Admin-Bereich und reine Erklärseiten (`OHNE_HILFE`). `tests/hilfe.test.mjs` meldet neue Seiten ohne Text.
+
 Entfernt am 18.12.2026: der frühere automatische Abruf von kegel-sport.info (Funktion `tabellen-abruf` aus dem Repository, Tabelle `bericht_pdfs`) und die nie genutzte Tabelle `hallen_notizen`. Die Funktion `tabellen-abruf` ist in Supabase noch angelegt und wird nicht mehr aufgerufen.
 Nicht vorhanden: Datenschutzhinweis/Impressum in der App, Mehrvereinsfähigkeit, Excel-Import, Offline-Schreiben, automatisierte Tests.
 

@@ -5,6 +5,7 @@ import { anmeldeFehler, MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeReg
 import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=216';
 import { parseLigaTabelle } from './ligatabelle.js?v=216';
 import { parseLigaliste } from './ligaliste.js?v=216';
+import { hilfeFuer } from './hilfe.js?v=216';
 import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=216';
 const alterVon = geb => jahreImVerein(geb);
 import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=216';
@@ -796,8 +797,20 @@ function zeigeKopf(el) {
   if (titel) k.append(titel);
   else if (!zurueck && h !== 'start') k.insertAdjacentHTML('beforeend', `<h1>${MENUE.find(m => m[0] === h)[1]}</h1>${REITER[h] ? reiterHtml(h) : ''}`);
   k.append(...teile);
+  document.querySelector('.hilfeblatt')?.close();
+  if (hilfeFuer(S.tab, S.sub)) k.insertAdjacentHTML('beforeend', `<button type="button" class="hilfek" data-hilfe aria-haspopup="dialog">${symbol('frage')}Hilfe</button>`);
   zeigeMenue();
 }
+// Hilfe zur offenen Seite als Blatt von unten (Texte in js/hilfe.js). <dialog>: Zurück-Taste und Esc schließen es, der Rest der Seite ist solange gesperrt.
+function zeigeHilfe() {
+  const h = hilfeFuer(S.tab, S.sub, { vorstand: vorstand(), sport: sportleitung() }); if (!h || document.querySelector('.hilfeblatt')) return;
+  const d = document.createElement('dialog'); d.className = 'hilfeblatt'; d.setAttribute('aria-labelledby', 'hilfeTitel');
+  d.innerHTML = `<div><h2 id="hilfeTitel">Hilfe: ${esc(h[0])}</h2><ol>${h[1].map(t => `<li>${esc(t).replace(/\*([^*]+)\*/g, '<b>$1</b>')}</li>`).join('')}</ol><button type="button" class="btn voll" autofocus>Verstanden</button></div>`;
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('.btn')) d.close(); });   // daneben tippen schließt auch
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d); d.showModal();
+}
+document.addEventListener('click', e => { if (e.target.closest?.('[data-hilfe]')) zeigeHilfe(); });
 const formDaten = f => Object.fromEntries(new FormData(f));
 
 // ---------- Fotos zu Nachrichten ----------
