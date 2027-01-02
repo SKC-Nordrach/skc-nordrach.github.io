@@ -84,7 +84,7 @@ export function werteHtml(p, uhr) {
 
 export const holzText = t => `${t.holz[0]} : ${t.holz[1]}`;
 export const punkteText = (t, trenner = ':') => t.punkte ? t.punkte.map(komma).join(trenner) : '';
-export function abstandText({ holz: [a, b] }) { return a === b ? 'Gleichstand' : `${Math.abs(a - b)} Holz ${a > b ? 'Vorsprung' : 'Rückstand'}`; }
+export function abstandText({ holz: [a, b] }) { return a === b ? 'Gleichstand' : `${Math.abs(a - b)} Kegel ${a > b ? 'Vorsprung' : 'Rückstand'}`; }
 export const aktivMarke = live => `<span class="livem ${live ? '' : 'aus'}">Liveticker ${live ? 'aktiv' : 'aus'}</span>`;
 export const marke = t => t.live ? '<span class="livem">Live</span>' : `<span class="livem aus">${t.ende ? 'Endstand' : 'Zwischenstand'}</span>`;
 // Satz und Wurf aus der Zahl aller Würfe eines Spielers (30 je Satz)
@@ -117,7 +117,7 @@ export function duelleHtml(t, ich = {}) {
 }
 
 // ----- Spielverlauf nach einem Heimspiel: teams aus dem Protokoll des Streaming-PCs (spiel_protokolle), je Spieler vier Sätze -----
-// Vorsprung in Holz nach jedem Satz, beginnend mit 0. Im Durchgang spielen immer zwei Paare gleichzeitig. Ohne einen einzigen Satz zählt ein
+// Vorsprung in Kegel nach jedem Satz, beginnend mit 0. Im Durchgang spielen immer zwei Paare gleichzeitig. Ohne einen einzigen Satz zählt ein
 // Spieler 0 (nicht angetreten); fehlt sonst ein Satz oder ein ganzer Durchgang, gibt es keine Kurve (null) statt einer falschen
 export function spielverlauf(teams) {
   if (teams?.length !== 2) return null;
@@ -136,7 +136,7 @@ export function spielverlauf(teams) {
 }
 export function verlaufText(l) {
   const seite = Math.sign(l.at(-1));
-  if (!seite) return 'Am Ende gleich viel Holz.';
+  if (!seite) return 'Am Ende gleich viele Kegel.';
   let ab = l.length - 1; while (Math.sign(l[ab - 1]) === seite) ab--;
   return `${ab === 1 ? 'Vom ersten Satz an' : `Ab dem ${(ab - 1) % 4 + 1}. Satz im ${Math.ceil(ab / 4)}. Durchgang`} ${seite > 0 ? 'vorn' : 'in Rückstand'}.`;
 }
@@ -146,7 +146,7 @@ export function verlaufHtml(l) {
   const x = i => 2 + i * (X1 - 2) / n, y = v => max === min ? (OBEN + UNTEN) / 2 : OBEN + (max - v) * (UNTEN - OBEN) / (max - min), ende = y(l[n]), null_ = y(0);
   const punkt = i => `<circle cx="${x(i)}" cy="${y(l[i])}" r="4.5" class="vpkt"/>`, spitze = (v, dy) => { const i = l.indexOf(v); return v && i !== n ? `${punkt(i)}<text x="${Math.max(18, x(i))}" y="${y(v) + dy}" class="wertz" text-anchor="middle">${zahl(v)}</text>` : ''; };
   const gleich = Math.abs(ende - null_) >= 18 ? null_ : ende + (null_ < ende ? -18 : 18);   // nicht auf dem Endwert
-  return `<svg class="grafik verlauf" viewBox="0 0 ${W} 190" role="img" aria-label="Vorsprung in Holz nach jedem Satz: ${l.slice(1).map(zahl).join(', ')}">
+  return `<svg class="grafik verlauf" viewBox="0 0 ${W} 190" role="img" aria-label="Vorsprung in Kegel nach jedem Satz: ${l.slice(1).map(zahl).join(', ')}">
     ${Array.from({ length: n / 4 - 1 }, (_, d) => `<line x1="${x(d * 4 + 4)}" x2="${x(d * 4 + 4)}" y1="8" y2="164" class="gitter"/>`).join('')}
     <line x1="2" x2="${X1}" y1="${null_}" y2="${null_}" class="nulll"/>
     <polyline class="schnittlinie" points="${l.map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/>

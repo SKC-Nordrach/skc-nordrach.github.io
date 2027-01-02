@@ -50,6 +50,8 @@ Pokal (v171): Pokalspiele (Tabelle `pokalspiele`) legen Vorstände und Sportwart
 
 Admin-Bereich (v177): Nachrichten lassen sich bearbeiten und planen (`news.geplant`, Cron-Job `nachricht-geplant`, Push-Typ `news_geplant`), geänderte Spiele auf Rückfrage an die Mannschaft melden (Push-Art `spielaenderung`), fehlende Spielberichte stehen unter „Zu erledigen“, Treffpunkte und Links ändert der Admin selbst (`einstellungen`, Schlüssel `orte`, Vorgaben in `js/config.js`).
 
+Aufbau der Seiten (v215): Auf der Startseite wird eine offene Abstimmung direkt unter „Wartet auf deine Antwort“ beantwortet; der Zwischenstand steht erst nach der eigenen Stimme oder nach Antippen unter „Neues aus dem Verein“. Der Homepage-Knopf steht neben dem Vereinsnamen. Statistik → Mehr hat drei Gruppen. Verein zeigt vier Kacheln, darunter „Mehr“ mit den Sammelseiten „Kegelbahn“ (Problem melden, Hänger, Material) und „Hilfe und Neues“ (Anleitung, Datenschutz, App teilen, Was ist neu?, Wünsche). Der Vorstandsbereich hat statt „Verwalten“ die Gruppen Spielbetrieb, Mitglieder und Kasse, Kegelstüble und Homepage. Feste Begriffe: „Kegel“ (nicht „Holz“), „Unentschieden“ (nicht „Remis“), Statistik-Reiter „Schnitt“.
+
 Entfernt am 18.12.2026: der frühere automatische Abruf von kegel-sport.info (Funktion `tabellen-abruf` aus dem Repository, Tabelle `bericht_pdfs`) und die nie genutzte Tabelle `hallen_notizen`. Die Funktion `tabellen-abruf` ist in Supabase noch angelegt und wird nicht mehr aufgerufen.
 Nicht vorhanden: Datenschutzhinweis/Impressum in der App, Mehrvereinsfähigkeit, Excel-Import, Offline-Schreiben, automatisierte Tests.
 

@@ -1,23 +1,23 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, HOMEPAGE_URL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=214';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, HOMEPAGE_URL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=215';
 import { anmeldeFehler, MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=214';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=214';
-import { parseLigaTabelle } from './ligatabelle.js?v=214';
-import { parseLigaliste } from './ligaliste.js?v=214';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=214';
+         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=215';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=215';
+import { parseLigaTabelle } from './ligatabelle.js?v=215';
+import { parseLigaliste } from './ligaliste.js?v=215';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=215';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=214';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=214';
-import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=214';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=214';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=214';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=214';
-import { captcha, istCaptchaFehler } from './captcha.js?v=214';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=214';
-import { belegung, konflikte, pruefeAnfrage, minuten, blatt, bahnText, uhr, plusTage, plusMonate, BAHNEN, MONATE_VORAUS } from './bahn.js?v=214';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=214';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=214';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=215';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=215';
+import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=215';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=215';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=215';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=215';
+import { captcha, istCaptchaFehler } from './captcha.js?v=215';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=215';
+import { belegung, konflikte, pruefeAnfrage, minuten, blatt, bahnText, uhr, plusTage, plusMonate, BAHNEN, MONATE_VORAUS } from './bahn.js?v=215';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=215';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=215';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -681,7 +681,7 @@ const MENUE = [['start', 'Start', 'start', 'news'], ['spiele', 'Spiele', 'liste'
 const REITER = {
   spiele: [['Spieltag', 'spiele', { aufst: 'spieltag', spiel: null }], ['Ergebnisse', 'schnitt', { schnitt: 'ergebnisse', bericht: null }], ['Tabelle', 'schnitt', { schnitt: 'tabelle', tabTeil: null }]],
   training: [['Eintragen', 'training', { training: 'umfrage' }], ['Live', 'training', { training: 'live' }], ['Ergebnisse', 'training', { training: 'schnitt', wurf: null, wer: null }], ['Duell', 'training', { training: 'duell', duell: null }]],
-  statistik: [['Spiele', 'schnitt', { schnitt: 'liste', spieler: null }], ['Training', 'training', { training: 'liste' }], ['Mehr', 'schnitt', { schnitt: 'mehr' }]],
+  statistik: [['Schnitt', 'schnitt', { schnitt: 'liste', spieler: null }], ['Training', 'training', { training: 'liste' }], ['Mehr', 'schnitt', { schnitt: 'mehr' }]],
   kegelstueble: [['Anfragen', 'kegelstueble', { ks: 'anfragen', bahn: null }], ['Bahnbelegung', 'kegelstueble', { ks: 'bahn', bahn: null }], ['Homepage', 'kegelstueble', { ks: 'seite', bahn: null }]],
   kasse: [['Fehlwurf-Geld', 'kasse', { kasse: 'fwgeld' }], ['Fahrgeld', 'kasse', { kasse: 'fahrgeld' }]],
 };
@@ -692,7 +692,7 @@ function haupt() {
   if (S.tab === 'news' || S.tab === 'absage') return 'start';
   if (S.tab === 'spiele') return 'spiele';
   if (S.tab === 'training') return s.training === 'liste' ? 'statistik' : 'training';
-  if (S.tab === 'schnitt') return ['ergebnisse', 'tabelle', 'tipp', 'rekorde'].includes(s.schnitt) ? 'spiele' : s.schnitt === 'berichte' ? 'verein' : 'statistik';
+  if (S.tab === 'schnitt') return s.schnitt === 'rekorde' && s.rekordeVon === 'mehr' ? 'statistik' : ['ergebnisse', 'tabelle', 'tipp', 'rekorde'].includes(s.schnitt) ? 'spiele' : s.schnitt === 'berichte' ? 'verein' : 'statistik';
   return 'verein';
 }
 const reiterAn = ([, tab, mit]) => S.tab === tab && Object.entries(mit).every(([k, v]) => v == null || (S.sub[k] ?? VORGABE[k]) === v);
@@ -932,7 +932,7 @@ async function news({ leise = false } = {}) {
       <h3>${esc(n.titel)}</h3>${n.foto ? `<img class="nfoto" data-foto="${esc(n.foto)}" alt="" hidden>` : ''}<p class="text">${esc(best ? n.text.replace(/\n\nHerzlichen Glückwunsch!$/, '') : n.text).replace(/\n/g, '<br>')}</p>
       <div class="meta">${best ? '' : `${nameP(n.erstellt_von)}, `}${vorTagen(n.created_at)}</div>${reaktionHtml(n.id, reak)}</article>`; };
   inhalt(`${start.html}
-    ${ab('Neues aus dem Verein', `${umfragenHtml(umfragen, stimmen)}${neues.map(artikel).join('') || '<p class="leer">Noch keine Neuigkeiten.</p>'}`, { klasse: 'neues' })}`);
+    ${ab('Neues aus dem Verein', `${umfragenHtml(umfragen.filter(u => !wartetAufStimme(u, stimmen) || S.umfrageAuf?.has(u.id)), stimmen)}${neues.map(artikel).join('') || '<p class="leer">Noch keine Neuigkeiten.</p>'}`, { klasse: 'neues' })}`);
   start.binde();
   bindePushHinweis();
   bindeUmfragen(umfragen, stimmen);
@@ -1050,9 +1050,12 @@ function offeneAntworten({ termine, antworten, tr, training, umfragen, stimmen, 
     zeilen.push(`<div class="frage"><button type="button" class="terminlink" ${ziel}><b>${esc(t.titel)} am ${wochentag(t.beginn)}, ${tagMonat(t.beginn)}</b>${symbol('rechts', 'pf')}<small>${fZeit(t.beginn)} Uhr${t.ort ? `, ${esc(t.ort)}` : ''}${t.zusage_bis ? `, Antwort bis ${tagMonat(isoTag(t.zusage_bis))}` : ''}</small>${t.beschreibung ? `<span class="tx">${esc(t.beschreibung)}</span>` : ''}</button>
       <div class="zweik"><button type="button" class="btn" data-startantwort="${t.id}" data-status="ja">Ich komme</button><button type="button" class="btn zweit" data-startantwort="${t.id}" data-status="nein">Ich komme nicht</button></div></div>`);
   }
-  // Abstimmungen: stehen weiter unten bei „Neues aus dem Verein“
-  for (const u of umfragen) if ((!u.ende || new Date(u.ende) > jetzt) && !stimmen.some(x => x.umfrage_id === u.id && x.profile_id === S.ich.id)) {
-    n++; zeilen.push(rz(esc(u.frage), { unter: `Abstimmung${u.ende ? ` bis ${wochentag(u.ende)}, ${tagMonat(u.ende)}` : ''}`, ziel: `data-zeig="#umfrage-${u.id}"` }));
+  // Abstimmungen: hier abstimmen. Unter „Neues aus dem Verein“ stehen sie erst mit der eigenen Stimme oder nach einem Tipp auf die Frage (Zwischenstand)
+  for (const u of umfragen) if (wartetAufStimme(u, stimmen)) {
+    n++; if (S.umfrageAuf?.has(u.id)) { zeilen.push(rz(esc(u.frage), { unter: 'Abstimmung, steht unten bei „Neues aus dem Verein“', ziel: `data-zeig="#umfrage-${u.id}"` })); continue; }
+    const lang = u.optionen.length > 4 || u.optionen.some(o => o.length > (u.optionen.length === 3 ? 11 : 16));   // lange Antworten untereinander
+    zeilen.push(`<div class="frage"><button type="button" class="terminlink" data-umfauf="${u.id}"><b>${esc(u.frage)}</b>${symbol('rechts', 'pf')}<small>Abstimmung${u.ende ? ` bis ${wochentag(u.ende)}, ${tagMonat(u.ende)}` : ''}${u.mehrfach ? ', mehrere Antworten möglich' : ''}</small></button>
+      <div class="zeiten wahlen ${lang ? 'lang' : ''}" style="--n:${lang ? 1 : u.optionen.length === 4 ? 2 : u.optionen.length}">${u.optionen.map((o, i) => `<button type="button" data-u="${u.id}" data-o="${i}"><b>${esc(o)}</b></button>`).join('')}</div></div>`);
   }
   // Tippspiel: frühestens zwei Kalendertage vor dem ersten offenen Spiel (Samstag: ab Donnerstag), tippen geht schon vorher
   const getippt = new Set(tipps.map(x => x.spiel_id));
@@ -1129,9 +1132,9 @@ function startHtml(d) {
   if (frisch) {
     const x = meinLetztes = letzte.find(b => b.erg.some(e => e.name === ich)) ?? letzte.find(b => b.mannschaft === team) ?? letzte[0], e = x.erg.find(r => r.name === ich);
     held = heldHtml({ ueber: `${e ? 'Dein letztes Spiel' : 'Letztes Spiel'} am ${tagMonat(isoTag(x.datum))}`, gross: x.mp_wir == null ? 'Ergebnis' : `${zahl1(x.mp_wir)}:${zahl1(x.mp_gegner)} ${wort[x.st]}`, z1: paar(x),
-      z2: x.holz_wir ? `${x.holz_wir}${x.holz_gegner ? ` zu ${x.holz_gegner}` : ''} Holz` : esc(x.hinweis ?? ''), logo: gegnerBild(x.gegner, 60), ziel: zumBericht(x) });
+      z2: x.holz_wir ? `${x.holz_wir}${x.holz_gegner ? ` zu ${x.holz_gegner}` : ''} Kegel` : esc(x.hinweis ?? ''), logo: gegnerBild(x.gegner, 60), ziel: zumBericht(x) });
     const werte = letzte.flatMap(b => b.erg).filter(r => r.gewertet).map(r => r.ges), meineWerte = ergSaison.filter(r => r.gewertet).map(r => r.ges);
-    stand = e ? standBalken(`${e.ges} Holz`, !e.gewertet ? 'Wechsel, zählt nicht zum Schnitt' : e.ges >= Math.max(...werte) ? 'Bestwert am Spieltag' : e.ges >= Math.max(...meineWerte) ? 'dein Bestwert der Saison' : meinSchnitt?.spiele ? `dein Schnitt ist ${n2(meinSchnitt.ges)}` : '', { sym: 'kegel', knopf: 'Alle Werte', ziel: zu('schnitt', { schnitt: 'liste', spieler: ich }) }) : '';
+    stand = e ? standBalken(`${e.ges} Kegel`, !e.gewertet ? 'Wechsel, zählt nicht zum Schnitt' : e.ges >= Math.max(...werte) ? 'Bestwert am Spieltag' : e.ges >= Math.max(...meineWerte) ? 'dein Bestwert der Saison' : meinSchnitt?.spiele ? `dein Schnitt ist ${n2(meinSchnitt.ges)}` : '', { sym: 'kegel', knopf: 'Alle Werte', ziel: zu('schnitt', { schnitt: 'liste', spieler: ich }) }) : '';
   }
   // Pokal steht statt des Ligaspiels im Kopf, je Mannschaft ein Feld. Das Ligaspiel rückt dann unter „Als Nächstes“
   const pokalOben = pokalStart(mein, frisch);
@@ -1146,10 +1149,10 @@ function startHtml(d) {
   const weitere = andere.length ? ab(nurHeute ? 'Heute spielen auch' : we ? 'Am Wochenende spielen auch' : `Am Spieltag ${naechst.spieltag} spielen auch`, andere.map(spielZeile).join('')) : '';
   const ergebnisse = letzte.filter(b => b !== meinLetztes);
   const letzteHtml = ergebnisse.length ? ab(frisch && !pokalOben.length ? 'So spielten die anderen' : `Ergebnisse vom Spieltag ${rb.spieltag}`, ergebnisse.map(b => rz(`${MANNSCHAFTEN[b.mannschaft]} ${b.heim ? 'gegen' : 'bei'} ${wieder(b.gegner)}`, {
-    unter: b.best ? `${esc(schoenerName(b.best.name))} ${b.best.ges} Holz` : esc(b.hinweis ?? ''), rechts: b.mp_wir == null ? '' : `<span class="erg ${b.st}">${zahl1(b.mp_wir)}:${zahl1(b.mp_gegner)}</span>`, ziel: zumBericht(b) })).join('')) : '';
+    unter: b.best ? `${esc(schoenerName(b.best.name))} ${b.best.ges} Kegel` : esc(b.hinweis ?? ''), rechts: b.mp_wir == null ? '' : `<span class="erg ${b.st}">${zahl1(b.mp_wir)}:${zahl1(b.mp_gegner)}</span>`, ziel: zumBericht(b) })).join('')) : '';
   // Spieler des Spieltags: ohne Abstimmung, wer am weitesten über dem eigenen Schnitt lag
   const sds = rb?.helden ?? [], zurListe = x => zu('schnitt', { schnitt: 'liste', spieler: x.name }), plus = x => `+${Math.max(1, Math.round(x.plus))}`;
-  const sdsHtml = sds.length ? ab('Spieler des Spieltags', `<button type="button" class="sds1" ${zurListe(sds[0])}><b>${esc(schoenerName(sds[0].name))}</b><strong>${plus(sds[0])}</strong><small>${sds[0].ges} Holz bei einem Schnitt von ${Math.round(sds[0].schnitt)}, ${MANNSCHAFTEN[sds[0].mannschaft]}</small></button>
+  const sdsHtml = sds.length ? ab('Spieler des Spieltags', `<button type="button" class="sds1" ${zurListe(sds[0])}><b>${esc(schoenerName(sds[0].name))}</b><strong>${plus(sds[0])}</strong><small>${sds[0].ges} Kegel bei einem Schnitt von ${Math.round(sds[0].schnitt)}, ${MANNSCHAFTEN[sds[0].mannschaft]}</small></button>
     ${sds.slice(1).map((x, i) => `<button type="button" class="sdsz" ${zurListe(x)}><span class="nr">${i + 2}</span><span class="t"><b>${esc(schoenerName(x.name))}</b><small>${x.ges} bei Schnitt ${Math.round(x.schnitt)}</small></span><b class="plus">${plus(x)}</b></button>`).join('')}
     <p class="fussz">Ohne Abstimmung: wer am weitesten über dem eigenen Schnitt lag. Dabei ist, wer in dieser Saison schon drei gewertete Spiele hatte.</p>`, { rechts: `Spieltag ${rb.spieltag}`, klasse: 'sds' }) : '';
   const alsNaechstes = (frisch || pokalOben.length) && naechst ? ab('Als Nächstes', `${spielZeile(mein)}${naechsterStand}${andere.map(spielZeile).join('')}`, { klasse: 'mitstand' }) : '';
@@ -1185,7 +1188,8 @@ function startHtml(d) {
     bindeDuelle(news);
     document.querySelectorAll('[data-zeig]').forEach(b => b.onclick = () => { S.sub.springe = b.dataset.zeig; springe(); });
   };
-  return { html: `<div class="kopfteil"><div class="vzeile"><img src="icons/icon-192.png" alt="" width="36" height="36">${esc(VEREIN)}${S.ich.admin ? `<button type="button" class="adminknopf" ${zu('admin', { admin: null })}>${symbol('schild')}Admin</button>` : istPaechter(S.ich) ? `<button type="button" class="adminknopf" ${zu('kegelstueble', { ks: 'bahn', bahn: null })}>${symbol('kegel')}Kegelstüble</button>` : ''}</div><a class="hplink" href="${HOMEPAGE_URL}" ${neuesFenster}>Zur Homepage des Vereins<span aria-hidden="true">›</span></a>${held}${streamKnopf(sp)}${stand}</div>
+  const amtKnopf = S.ich.admin ? `<button type="button" class="adminknopf" ${zu('admin', { admin: null })}>${symbol('schild')}Admin</button>` : istPaechter(S.ich) ? `<button type="button" class="adminknopf" ${zu('kegelstueble', { ks: 'bahn', bahn: null })}>${symbol('kegel')}Kegelstüble</button>` : '';
+  return { html: `<div class="kopfteil"><div class="vzeile ${amtKnopf ? 'mitamt' : ''}"><img src="icons/icon-192.png" alt="" width="36" height="36"><span>${esc(VEREIN)}</span><div class="vkn"><a class="adminknopf" href="${HOMEPAGE_URL}" ${neuesFenster} aria-label="Zur Homepage des Vereins">Homepage${symbol('rechts')}</a>${amtKnopf}</div></div>${held}${streamKnopf(sp)}${stand}</div>
     ${neuesZeile()}${offen.html ? ab('Wartet auf deine Antwort', offen.html, { zahl: offen.n, klasse: 'fragen' }) : ''}
     ${festeHtml()}${vorstandZeile}${alsNaechstes}${sdsHtml}${letzteHtml}${frisch || pokalOben.length ? '' : weitere}${zahlenHtml}
     <div id="pushHinweis">${pushHinweisHtml()}</div>`, binde };
@@ -1348,6 +1352,7 @@ function bindeTermine(termine, antworten, neu = termineTab) {
 }
 
 // ---------- Abstimmungen ----------
+const wartetAufStimme = (u, stimmen) => (!u.ende || new Date(u.ende) > Date.now()) && !stimmen.some(x => x.umfrage_id === u.id && x.profile_id === S.ich.id);
 function umfragenHtml(umfragen, stimmen) {
   const jetzt = Date.now();
   const karte = u => {
@@ -1377,6 +1382,10 @@ function umfragenHtml(umfragen, stimmen) {
 }
 
 function bindeUmfragen(umfragen, stimmen) {
+  document.querySelectorAll('[data-umfauf]').forEach(b => b.onclick = async () => {
+    (S.umfrageAuf ??= new Set()).add(+b.dataset.umfauf); S.sub.springe = `#umfrage-${b.dataset.umfauf}`;
+    await news(); springe();
+  });
   document.querySelectorAll('[data-u]').forEach(b => b.onclick = async () => {
     const uid = +b.dataset.u, opt = +b.dataset.o, u = umfragen.find(x => x.id === uid);
     const meine = stimmen.filter(x => x.umfrage_id === uid && x.profile_id === S.ich.id);
@@ -1384,7 +1393,7 @@ function bindeUmfragen(umfragen, stimmen) {
       await pruef(sb.from('umfrage_stimmen').delete().eq('umfrage_id', uid).eq('profile_id', S.ich.id).eq('option', opt));
     } else {
       if (!u.mehrfach && meine.length) await pruef(sb.from('umfrage_stimmen').delete().eq('umfrage_id', uid).eq('profile_id', S.ich.id));
-      await pruef(sb.from('umfrage_stimmen').insert({ umfrage_id: uid, profile_id: S.ich.id, option: opt }));
+      await pruef(sb.from('umfrage_stimmen').insert({ umfrage_id: uid, profile_id: S.ich.id, option: opt }), b.closest('.wahlen') ? `Danke. ${u.mehrfach ? 'Weitere Antworten und das' : 'Das'} Ergebnis unter „Neues aus dem Verein“` : undefined);
     }
     news();
   });
@@ -1449,26 +1458,13 @@ async function training() {
         : `${hinweise}<p class="hinw">${offen ? `Eintragen geht bis ${wt}, ${Math.max(...UHRZEITEN)} Uhr.` : 'Die Umfrage ist geschlossen. Die nächste startet am Sonntag um 12 Uhr.'}</p>${uhren.map(uhr).join('')}`}</section>
     ${fleissHtml}
     ${ab('Nach dem Training', `${ergebnisKarte && !ohneNamen ? '' : rz('Ergebnis eintragen', { sym: 'stift', unter: schnittTr ? `Dein Schnitt im Training liegt bei ${schnittTr}` : 'Gesamt je Durchgang, der Rest ist freiwillig', ziel: zu('training', { training: 'schnitt', wurf: null, wer: null, trForm: true }) })}
-      <details class="klappz bahnmeld"><summary>${symbol('werkzeug', 'l')}Problem an der Bahn melden</summary>
-        <form id="bahnForm"><p class="klein">Klemmt ein Kegel, spinnt die Anzeige oder fehlt etwas? Der Vorstand bekommt es als Aufgabe mit Push.</p>
-        <textarea name="text" rows="2" maxlength="400" required placeholder="z. B. Bahn 3: Kegel 5 bleibt hängen" aria-label="Was ist kaputt?"></textarea>
-        <button class="btn voll">Melden</button></form></details>`)}
+      <details class="klappz bahnmeld"><summary>${symbol('werkzeug', 'l')}Problem an der Bahn melden</summary>${BAHN_FORM}</details>`)}
     ${bahnHtml}
     ${vorstand() ? ab('Für den Vorstand', `${offen && andereDa.length ? `<details class="klappz"><summary>${symbol('leute', 'l')}Andere austragen</summary>${andereDa.sort((x, y) => x.uhrzeit - y.uhrzeit).map(e => `<div class="verfzeile"><span><b>${nameP(e.profile_id)}</b><small>${e.uhrzeit} Uhr</small></span><button type="button" class="btn klein zweit" data-raus="${e.id}">Austragen</button></div>`).join('')}</details>` : ''}
       ${trainingsplanHtml(tr, plan)}`) : ''}`);
   bindeTrainingsplan(); bindeWuerfe();
   bindeTrainingErgebnisse(durchgangKurz);
-  $('#bahnForm')?.addEventListener('submit', async e => {
-    e.preventDefault(); const k = e.target.querySelector('button'); k.disabled = true;
-    const { data: id, error } = await sb.rpc('bahn_melden', { text_: new FormData(e.target).get('text') });
-    if (error) { toast(error.message, true); k.disabled = false; return; }
-    funktion('push', { body: { typ: 'bahnmeldung', id } }).catch(() => {});
-    toast('Danke, der Vorstand ist informiert'); e.target.reset(); k.disabled = false; training();
-  });
-  document.querySelectorAll('[data-bmerl]').forEach(c => c.onchange = async () => {
-    const { data } = await sb.from('aufgaben').select('*').eq('id', +c.dataset.bmerl).single();
-    if (data) await aufgabeErledigt(data, c.checked); training();
-  });
+  bindeBahn(training);
   document.querySelectorAll('[data-ein]').forEach(b => b.onclick = async () => {
     await pruef(sb.from('training').insert({ uhrzeit: +b.dataset.ein, profile_id: S.ich.id, datum: tag }), 'Eingetragen').catch(() => {});
     training();
@@ -1560,7 +1556,7 @@ function trainingsListe(eintraege) {
 }
 
 const durchgangHtml = i => `<div class="durchgang" data-dg="${i}"><h4>${i + 1}. Durchgang${i ? ' <button type="button" class="link rot dgweg">entfernen</button>' : ''}</h4>
-  <label>Gesamt (Holz)<input type="number" name="ges${i}" min="0" max="1200" inputmode="numeric" required class="gross"></label>
+  <label>Gesamt (Kegel)<input type="number" name="ges${i}" min="0" max="1200" inputmode="numeric" required class="gross"></label>
   <div class="drei"><label>Volle<input type="number" name="volle${i}" min="0" inputmode="numeric"></label>
   <label>Abräumen<input type="number" name="abr${i}" min="0" inputmode="numeric"></label>
   <label>Fehlwürfe<input type="number" name="fw${i}" min="0" inputmode="numeric"></label></div></div>`;
@@ -1718,8 +1714,8 @@ function zuordnenHtml(data) {
   const tage = [...new Set(offen.map(d => d.datum))].sort().reverse().map(t => [t, offen.filter(d => d.datum === t).map(d => ({ d, z: durchgangZeit(d) })).sort((a, b) => nachBeginn(a.z, b.z))]);
   const eintrag = ({ d, z }) => { const zeit = z.von ? `${fZeit(z.von)} bis ${fZeit(z.bis)} Uhr` : z.bis ? `Fertig gegen ${fZeit(z.bis)} Uhr` : 'Uhrzeit unbekannt', wo = z.bahn ? `Start auf Bahn ${z.bahn}` : '', spiel = d.art === 'spiel' ? esc(d.titel || 'Heimspiel') : '';
     return `<div class="wurfz"><div class="wk"><span class="t"><b>${zeit}</b>${wo || spiel ? `<small class="wwo">${[spiel, wo].filter(Boolean).join(', ')}</small>` : ''}<small>${wurfWerte(d)}${d.wurf < 120 ? `, nur ${d.wurf}&nbsp;Wurf` : ''}${d.name ? `, am PC „${esc(d.name)}“` : ''}</small></span><b class="erg">${d.ges}</b></div>
-      <div class="wknopf"><button type="button" class="btn" data-wzu="${d.id}">Das war ich</button><select data-wwer="${d.id}" aria-label="Anderer Name, ${zeit}, ${d.ges} Holz"><option value="">Anderer Name</option>${wahl}</select></div>${
-      S.ich.admin ? `<button type="button" class="link rot wdel" data-wdel="${d.id}" aria-label="Löschen, ${d.ges} Holz">Löschen</button>` : ''}</div>`; };
+      <div class="wknopf"><button type="button" class="btn" data-wzu="${d.id}">Das war ich</button><select data-wwer="${d.id}" aria-label="Anderer Name, ${zeit}, ${d.ges} Kegel"><option value="">Anderer Name</option>${wahl}</select></div>${
+      S.ich.admin ? `<button type="button" class="link rot wdel" data-wdel="${d.id}" aria-label="Löschen, ${d.ges} Kegel">Löschen</button>` : ''}</div>`; };
   return ab('Wer hat das gespielt?', `${offen.length ? '<p class="hinw">Von den Anzeigetafeln gelesen. Du kannst auch für andere zuordnen.</p>' : ''}${tage.map(([t, l]) => tagKopf(t, `${l.length} offen`) + l.map(eintrag).join('')).join('')}${
     fuerAndere.map(d => `<div class="rz"><span class="t"><b>${nameP(d.profile_id)}: ${d.ges}</b><small>${wurfTag(d)}, von dir zugeordnet</small></span><button type="button" class="link" data-wweg="${d.id}">Zurücknehmen</button></div>`).join('')}`, { zahl: offen.length });
 }
@@ -1949,7 +1945,7 @@ function bindeWuerfe() {
   document.querySelectorAll('[data-wwer]').forEach(s => s.onchange = () => { if (s.value) { s.disabled = true; ordne(s.dataset.wwer, s.value, `Eingetragen für ${name(person(s.value))}`); } });
   // Nur Admin und nur ohne Namen, das prüft auch die Datenbank
   document.querySelectorAll('[data-wdel]').forEach(b => b.onclick = async () => {
-    if (!confirm(`${b.closest('.wurfz').querySelector('.erg').textContent} Holz endgültig löschen? Der Durchgang und seine Würfe sind dann weg.`)) return;
+    if (!confirm(`${b.closest('.wurfz').querySelector('.erg').textContent} Kegel endgültig löschen? Der Durchgang und seine Würfe sind dann weg.`)) return;
     b.disabled = true;
     const { error } = await sb.rpc('wurf_loeschen', { durchgang: +b.dataset.wdel });
     toast(error ? error.message : 'Gelöscht', !!error);
@@ -2088,7 +2084,7 @@ async function trainingsAuswertungPdf(saison, phase) {
       hinweis: 'Trainings: Termine laut Trainingsumfrage oder mit eingetragenem Ergebnis. Beteiligung: Anteil an den Trainingswochen des Zeitraums. Ein Durchgang hat 120 Wurf; Würfe zählen nur, wenn ein Ergebnis eingetragen ist. Volle, Abräumen und Fehlwürfe sind freiwillig, der Schnitt kommt nur aus Durchgängen mit Angabe. Ø Spiele: Spielschnitt der ganzen Saison. Differenz: Trainingsschnitt gegenüber dem Spielschnitt.' });
     // Einzelne Durchgänge anderer sieht wie im Reiter Training nur der Vorstand
     if (beste && vorstand()) tabelle(doc, { titel: 'Beste Durchgänge', breit: 170,
-      spalten: [{ kopf: 'Platz', breite: 14, rechts: true, grau: true }, { kopf: 'Name', fett: true }, { kopf: 'Datum', breite: 28 }, ...[['Volle', 20], ['Abräumen', 22], ['Fehlwürfe', 21]].map(([kopf, breite]) => ({ kopf, breite, rechts: true })), { kopf: 'Holz', breite: 20, rechts: true, fett: true }],
+      spalten: [{ kopf: 'Platz', breite: 14, rechts: true, grau: true }, { kopf: 'Name', fett: true }, { kopf: 'Datum', breite: 28 }, ...[['Volle', 20], ['Abräumen', 22], ['Fehlwürfe', 21]].map(([kopf, breite]) => ({ kopf, breite, rechts: true })), { kopf: 'Kegel', breite: 20, rechts: true, fett: true }],
       zeilen: a.beste.map((x, i) => [i + 1, schoenerName(nn(x.profile_id)), datum(x.datum), x.volle ?? '–', x.abr ?? '–', x.fw ?? '–', x.ges]) });
   });
 }
@@ -2472,7 +2468,7 @@ function spielStatistik(alleSpiele, berichte, ergebnisse, staende = [], ligaSpie
         <div class="tabelle"><table><thead><tr><th class="links">Spieler</th><th>Sp.</th><th>Ø</th><th>${ortWort}</th></tr></thead>
         <tbody>${gv.spieler.map(z => `<tr><td class="links">${esc(z.name)}</td><td>${z.sp}</td><td class="fett">${zahl1(Math.round(z.schnitt * 10) / 10)}</td><td>${z.ort == null ? '–' : zahl1(Math.round(z.ort * 10) / 10)}</td></tr>`).join('')}</tbody></table></div>
         <p class="klein grau">Aus der Liga-Schnittliste. S Sieg, U unentschieden, N Niederlage, das neueste Spiel steht rechts.</p>` : ''}`;
-    const zeile = b => rz(`${b.heim ? 'Daheim' : 'Auswärts'} am ${kurzDatum(b.datum)}`, { unter: b.holz_wir ? `${b.holz_wir}${b.holz_gegner ? ` zu ${b.holz_gegner}` : ''} Holz` : '', rechts: ergZahl(b) });
+    const zeile = b => rz(`${b.heim ? 'Daheim' : 'Auswärts'} am ${kurzDatum(b.datum)}`, { unter: b.holz_wir ? `${b.holz_wir}${b.holz_gegner ? ` zu ${b.holz_gegner}` : ''} Kegel` : '', rechts: ergZahl(b) });
     const aufgestellt = new Set(leute.map(a => { const p = person(a.profile_id); return p ? `${p.nachname} ${p.vorname}`.trim() : ''; }));
     const proName = new Map();
     for (const e of halle) { const z = proName.get(e.name) ?? { name: e.name, n: 0, summe: 0, best: 0 }; z.n++; z.summe += e.ges; z.best = Math.max(z.best, e.ges); proName.set(e.name, z); }
@@ -2587,7 +2583,7 @@ async function spiele() {
       o && !(anfahrt && o.adresse && !vorbei) ? rz(esc(o.name), { sym: 'ort', unter: esc(o.adresse ?? ''), ...(o.adresse && !s.heim ? { href: esc(routeUrl(o)), ziel: 'target="_blank" rel="noopener"' } : {}) }) : '',
       o?.telefon && !s.heim ? rz('Halle anrufen', { sym: 'telefon', unter: esc(o.telefon), href: `tel:${esc(o.telefon.replace(/[^\d+]/g, ''))}` }) : '',
       offenTipp ? rz(tipp ? `Dein Tipp: ${mp(tipp.wir)}:${mp(tipp.gegner)} für uns` : 'Dein Tipp fehlt noch', { sym: 'ziel', unter: `bis ${wochentag(s.anpfiff)}, ${fZeit(s.anpfiff)} Uhr`, ziel: zu('schnitt', { schnitt: 'tipp' }) }) : '',
-      hin ? rz(`Hinspiel ${zahl1(hin.mp_wir)}:${zahl1(hin.mp_gegner)} ${ERG_WORT[spielAusgang(hin)] ?? ''}`, { sym: 'balken', unter: hin.holz_wir ? `${hin.holz_wir}${hin.holz_gegner ? ` zu ${hin.holz_gegner}` : ''} Holz` : '', ziel: zu('schnitt', { schnitt: 'ergebnisse', bericht: hin.id }) }) : '',
+      hin ? rz(`Hinspiel ${zahl1(hin.mp_wir)}:${zahl1(hin.mp_gegner)} ${ERG_WORT[spielAusgang(hin)] ?? ''}`, { sym: 'balken', unter: hin.holz_wir ? `${hin.holz_wir}${hin.holz_gegner ? ` zu ${hin.holz_gegner}` : ''} Kegel` : '', ziel: zu('schnitt', { schnitt: 'ergebnisse', bericht: hin.id }) }) : '',
       !s.heim && !vorbei ? rz('Taktik', { sym: 'regler', unter: 'Aufstellungen durchrechnen', ziel: zu('spiele', { aufst: 'taktik', tk: { spiel: s.id, club: null, zettel: [], kader: null, wahl: null } }) }) : ''].join('');
     return `${seitenkopf('', `Spieltag ${st}`, 'spiele', { aufst: 'spieltag', spiel: null, bearbeite: null, spielForm: null, fahrer: null })}
       <div class="kopfteil paarfeld"><div class="paarung">${s.heim ? wir : sie}${ticker(s) ? tick('mitte', s, 'span', 'pm') : `<span class="pm"><b>${s.anpfiff ? fZeit(s.anpfiff) : '–'}</b><small>${s.anpfiff ? `${wochentag(s.anpfiff).slice(0, 2)}, ${tagMonat(s.anpfiff)}` : 'Zeit offen'}</small></span>`}${s.heim ? sie : wir}</div>
@@ -2596,7 +2592,7 @@ async function spiele() {
       ${s.hinweis ? `<p class="ab hinweisz">${symbol('info')}${esc(s.hinweis)}</p>` : ''}
       ${lieder && !bearbeiten ? liedKarte(s, leute, lieder, ticker(s)) : ''}
       ${bearbeiten ? ab(`Aufstellung ${MANNSCHAFTEN[s.mannschaft]}`, aufstellungEditor(s, leute, rueckMitStandard(rueckListe, s.anpfiff ? berlinIso(s.anpfiff) : null)), { klasse: 'polster' })
-        : ticker(s) ? ab('Duelle', tick('duelle', s), { rechts: 'Holz', klasse: 'duelle' }) + liederListe(leute, lieder, ticker(s)) + werSpieltKarte([s]) : ab('Aufstellung', leute.length ? `${hinErg ? '<div class="aufstk"><span>Hinspiel</span><span>Sätze</span><span>MP</span></div>' : ''}<ol class="aufst">${leute.map(mann).join('')}</ol>${hinErg ? '<p class="fussz">Ergebnis, Satzpunkte und Mannschaftspunkt aus dem Hinspiel. Strich: hat im Hinspiel nicht gespielt oder wurde gewechselt.</p>' : ''}` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: !leute.length ? '' : hinErg ? `Hinspiel ${zahl1(hin.mp_wir)}:${zahl1(hin.mp_gegner)}` : 'letzte 3 Ergebnisse' })}
+        : ticker(s) ? ab('Duelle', tick('duelle', s), { rechts: 'Kegel', klasse: 'duelle' }) + liederListe(leute, lieder, ticker(s)) + werSpieltKarte([s]) : ab('Aufstellung', leute.length ? `${hinErg ? '<div class="aufstk"><span>Hinspiel</span><span>Sätze</span><span>MP</span></div>' : ''}<ol class="aufst">${leute.map(mann).join('')}</ol>${hinErg ? '<p class="fussz">Ergebnis, Satzpunkte und Mannschaftspunkt aus dem Hinspiel. Strich: hat im Hinspiel nicht gespielt oder wurde gewechselt.</p>' : ''}` : '<p class="leerz">Die Aufstellung folgt noch.</p>', { rechts: !leute.length ? '' : hinErg ? `Hinspiel ${zahl1(hin.mp_wir)}:${zahl1(hin.mp_gegner)}` : 'letzte 3 Ergebnisse' })}
       ${s.heim || berichtZu(s) ? '' : meldeBox(s, leute)}
       ${s.heim ? '' : ab('Mitfahren', mitfahrBlock(s, angS, mitS))}
       ${s.heim && vorbei ? await spielHaenger(s) + await spielPdfKarte(s) + await spielWuerfe(s.id, !!ticker(s)) : ''}
@@ -2617,7 +2613,7 @@ async function spiele() {
     return `<button type="button" class="spielz" ${b ? zu('schnitt', { schnitt: 'ergebnisse', bericht: b.id, berichtVon: 'spiele' }) : zu('spiele', { aufst: 'spieltag', spiel: s.id })}>
       <span class="zeit">${b ? ergZahl(b) : `<b>${s.anpfiff ? fZeit(s.anpfiff) : '–'}</b>`}<small class="${s.heim ? 'heim' : ''}">${s.heim ? 'Heim' : 'Auswärts'}</small></span>
       <span class="t"><span class="tm">${MANNSCHAFTEN[s.mannschaft]}${deins ? ` <i class="marke du">${deins}</i>` : ''}</span><b>${wieder(s.gegner)}</b>
-        ${ticker(s) ? tick('zeile', s, 'span') : `<small>${b ? (b.holz_wir ? `${b.holz_wir}${b.holz_gegner ? ` zu ${b.holz_gegner}` : ''} Holz` : ERG_WORT[spielAusgang(b)] ?? '') : `${treffText(s, o)}${s.heim ? `, ${esc(ORTE.heim)}` : o ? `, ${esc(ORTE.auswaerts)}` : ''}`}</small>`}
+        ${ticker(s) ? tick('zeile', s, 'span') : `<small>${b ? (b.holz_wir ? `${b.holz_wir}${b.holz_gegner ? ` zu ${b.holz_gegner}` : ''} Kegel` : ERG_WORT[spielAusgang(b)] ?? '') : `${treffText(s, o)}${s.heim ? `, ${esc(ORTE.heim)}` : o ? `, ${esc(ORTE.auswaerts)}` : ''}`}</small>`}
         ${b || ticker(s) ? '' : `<span class="wer">${stamm.length ? `${stamm.map(nachname).join(', ')}${ersatz.length ? `, Ersatz ${ersatz.map(nachname).join(', ')}` : ''}` : vorbei ? 'Der Spielbericht fehlt noch' : 'Aufstellung folgt noch'}</span>`}
         ${s.hinweis && !b ? `<span class="wer">${esc(s.hinweis)}</span>` : ''}
         ${lage?.stau ? `<span class="fahrt stau">${symbol('warnung')}Stau, ${lage.mehr} Minuten länger${lage.frueher ? `, Abfahrt ${fZeit(lage.neu)}` : ''}</span>` : frei > 0 && !vorbei ? `<span class="fahrt">${symbol('auto')}Noch ${frei === 1 ? 'ein Platz' : `${frei} Plätze`} frei</span>` : ''}</span>
@@ -2948,8 +2944,8 @@ function formBerechnen(berAlle, ergAlle, trAlle, saison) {
     return [m.id, { letzte, schnitt, diff: schnitt != null && sai.length >= 3 ? o3 - schnitt : null, tr: mw(tr), trN: tr.length }];
   }));
 }
-const formPfeil = f => f?.diff == null ? '' : f.diff >= 8 ? `<b class="fp hoch" title="letzte 3 Spiele ${Math.round(f.diff)} Holz über dem Saisonschnitt">▲</b>`
-  : f.diff <= -8 ? `<b class="fp runter" title="letzte 3 Spiele ${Math.round(-f.diff)} Holz unter dem Saisonschnitt">▼</b>` : `<b class="fp" title="im Bereich des Saisonschnitts">►</b>`;
+const formPfeil = f => f?.diff == null ? '' : f.diff >= 8 ? `<b class="fp hoch" title="letzte 3 Spiele ${Math.round(f.diff)} Kegel über dem Saisonschnitt">▲</b>`
+  : f.diff <= -8 ? `<b class="fp runter" title="letzte 3 Spiele ${Math.round(-f.diff)} Kegel unter dem Saisonschnitt">▼</b>` : `<b class="fp" title="im Bereich des Saisonschnitts">►</b>`;
 function formTabelle(rueck) {
   const z = { ja: 0, undefined: 1, nein: 2 };
   const leute = spielend().filter(m => FORM.get(m.id)?.letzte.length || FORM.get(m.id)?.tr != null)
@@ -2960,7 +2956,7 @@ function formTabelle(rueck) {
     ${leute.map(m => { const f = FORM.get(m.id); return `<tr><td class="links">${rueck ? (ZEICHEN[rueck.get(m.id)] ?? '❔ ') : ''}${esc(m.vorname)} ${esc(m.nachname)}</td>
       <td>${f.letzte.slice().reverse().map(x => x.ges).join(' · ') || '–'}</td><td>${f.schnitt != null ? Math.round(f.schnitt) : '–'} ${formPfeil(f)}</td>
       <td>${f.tr != null ? Math.round(f.tr) : '–'}</td></tr>`; }).join('')}</tbody></table></div>
-    <p class="klein">▲ letzte 3 Spiele mindestens 8 Holz über dem Saisonschnitt, ▼ mindestens 8 darunter (ab 3 Saisonspielen). Ø Training: Trainingsschnitt pro 120 Wurf der letzten 6 Wochen.</p></details>`;
+    <p class="klein">▲ letzte 3 Spiele mindestens 8 Kegel über dem Saisonschnitt, ▼ mindestens 8 darunter (ab 3 Saisonspielen). Ø Training: Trainingsschnitt pro 120 Wurf der letzten 6 Wochen.</p></details>`;
 }
 
 // ----- Eigenes Lied für die Probewürfe beim Heimspiel (Tabelle lieder, je Mitglied ein Name als Text) -----
@@ -3173,7 +3169,7 @@ async function taktik() {
         <div><span class="gross">${pz(sim.niederlage)}</span><span class="klein">Niederlage</span></div>
       </div>
       <p class="klein">Erwartet ${zahl1(sim.mp)} von ${k + 2} Mannschaftspunkten. Chance auf mehr Gesamtholz (2 MP): ${pz(bew.holz)}.
-        Holz erwartet ${Math.round(wir.reduce((a, p) => a + p.mu, 0))} : ${Math.round(gegner.reduce((a, p) => a + p.mu, 0))}</p>
+        Kegel erwartet ${Math.round(wir.reduce((a, p) => a + p.mu, 0))} : ${Math.round(gegner.reduce((a, p) => a + p.mu, 0))}</p>
       ${manuell ? `<p class="hinweis">Von Hand geändert. Die statistisch beste Aufstellung hätte ${pz(beste.sieg)} Siegchance.
         <button class="link" id="tkBeste">Beste Aufstellung wiederherstellen</button></p>` : '<p class="klein gruentext">Das ist die statistisch beste Aufstellung.</p>'}
       <div class="tabelle"><table class="taktik"><thead><tr><th>Pos.</th><th>Gegner</th><th>Unser Spieler</th><th>Sieg</th></tr></thead><tbody>
@@ -3211,7 +3207,7 @@ async function taktik() {
     <div class="karte"><h3>Aufstellung und Siegchancen</h3>${ergebnis}</div>
     <details class="karte"><summary>So wird gerechnet</summary><p class="klein">
       Grundlage ist die Einzelschnittliste der Liga von kegel-sport.info. Für die Gegner zählt ihr Heimschnitt, für uns der Auswärtsschnitt, jeweils mit dem Gesamtschnitt abgefedert, damit ein einzelnes Spiel nicht zu viel Gewicht hat.
-      Wie stark ein Spieler schwankt, wird aus seinem besten und schlechtesten Spiel geschätzt (mindestens 15, höchstens 60 Holz, Erfahrungswert 29).
+      Wie stark ein Spieler schwankt, wird aus seinem besten und schlechtesten Spiel geschätzt (mindestens 15, höchstens 60 Kegel, Erfahrungswert 29).
       Ein Duell zählt hier nach Gesamtholz; im echten Spiel entscheiden Satzpunkte, das Ergebnis ist also eine Näherung.
       Die beste Aufstellung prüft alle Kombinationen aus dem Kader und wählt die mit der höchsten Siegchance (20.000 simulierte Spiele).
       Fehlerhafte Werte in der Liste (z. B. ein Heimschnitt unter dem schlechtesten Spiel) werden ignoriert.</p></details>
@@ -3255,16 +3251,21 @@ async function schnitt() {
   // Die Geld-Ansichten aller gibt es nur im Reiter „Kasse“ und nur mit Kassensicht. Ein unbekannter Unterreiter aus der Adresse führt zur Schnittliste
   const BEKANNT = ['liste', 'mehr', 'konto', 'berichte', 'historie', 'fleiss', 'punkte', 'liga', 'einsaetze', 'ergebnisse', 'rekorde', 'tabelle', 'tipp', 'jahr', 'vergleich'];
   const sub = kasse ? (kassenSicht() ? S.sub.kasse ?? 'konto' : 'konto') : BEKANNT.includes(S.sub.schnitt) ? S.sub.schnitt : 'liste';
-  const MEHR = [['fleiss', 'pokal', 'Die Fleißigsten', 'Meiste Würfe, Trainings und Spiele'], ['punkte', 'medaille', 'Punktesammler', 'Mannschaftspunkte und Satzpunkte'], ['liga', 'balken', 'Liga-Rangliste', 'Alle Spieler der Liga nach Schnitt'], ['einsaetze', 'haken', 'Einsätze und Festspielen', 'Wer darf noch wo spielen?'], ['vergleich', 'leute', 'Vergleich', 'Zwei Spieler nebeneinander'], ['jahr', 'stern', 'Dein Jahr', 'Dein Rückblick auf die Saison'], ['historie', 'kurve', 'Historie', 'Alle Saisons seit 2018/2019, Bestenliste']];
+  // Statistik → Mehr, in drei Gruppen: Unteransicht, Symbol, Titel, Erklärung
+  const GRUPPEN = [['Über dich', [['jahr', 'stern', 'Dein Jahr', 'Dein Rückblick und deine Ziele'], ['vergleich', 'leute', 'Vergleich', 'Zwei Spieler nebeneinander']]],
+    ['Ranglisten', [['fleiss', 'pokal', 'Die Fleißigsten', 'Meiste Würfe, Trainings und Spiele'], ['punkte', 'medaille', 'Punktesammler', 'Mannschaftspunkte und Satzpunkte'], ['liga', 'balken', 'Liga-Rangliste', 'Alle Spieler der Liga nach Schnitt'], ['rekorde', 'ziel', 'Rekorde der Saison', 'Höchste Ergebnisse, auch unter Spiele']]],
+    ['Zum Nachschlagen', [['historie', 'kurve', 'Historie', 'Alle Saisons seit 2018/2019, Bestenliste'], ['einsaetze', 'haken', 'Einsätze und Festspielen', 'Wer darf noch wo spielen?']]]];
+  const MEHR = GRUPPEN.flatMap(([, l]) => l).filter(([id]) => id !== 'rekorde');
   const inMehr = MEHR.find(([id]) => id === sub);
   const kopf = kasse ? sub === 'konto' ? seitenkopf('Mein Konto', 'Verein', 'verein') : seitenkopf('Kasse', vorstand() ? 'Vorstand' : 'Verein', vorstand() ? 'vorstand' : 'verein', { vorstand: null }) + reiterHtml('kasse', 'kopfteil')
     : sub === 'berichte' ? seitenkopf('Spielberichte', 'Vorstand', 'vorstand', { vorstand: null })
     : sub === 'tipp' ? seitenkopf('Tippspiel', 'Spiele', 'spiele', { aufst: 'spieltag', spiel: null })
+    : sub === 'rekorde' && S.sub.rekordeVon === 'mehr' ? seitenkopf('Rekorde', 'Mehr', 'schnitt', { schnitt: 'mehr' })
     : sub === 'rekorde' ? seitenkopf('Rekorde', 'Ergebnisse', 'schnitt', { schnitt: 'ergebnisse', bericht: null })
     : inMehr ? seitenkopf(inMehr[2], 'Mehr', 'schnitt', { schnitt: 'mehr' })
     : sub === 'liste' && S.sub.spieler ? seitenkopf(esc(schoenerName(S.sub.spieler)), 'Schnittliste', 'schnitt', { schnitt: 'liste', spieler: null })
     : sub === 'tabelle' && S.sub.tabTeil ? seitenkopf({ mehr: 'Heim, auswärts, Form', spiele: 'Spiele der Liga', verlauf: 'Verlauf' }[S.sub.tabTeil], 'Tabelle', 'schnitt', { schnitt: 'tabelle', tabTeil: null }) : '';
-  if (sub === 'mehr') return zeigeFuer('schnitt', 'kasse')(ab('', MEHR.map(([id, ic, t, u]) => rz(t, { sym: ic, unter: u, ziel: zu('schnitt', { schnitt: id }) })).join('')));
+  if (sub === 'mehr') return zeigeFuer('schnitt', 'kasse')(GRUPPEN.map(([titel, l]) => ab(titel, l.map(([id, ic, t, u]) => rz(t, { sym: ic, unter: u, ziel: zu('schnitt', { schnitt: id, ...(id === 'rekorde' && { rekordeVon: 'mehr' }) }) })).join(''))).join(''));
   if (sub === 'konto') return zeigeFuer('schnitt', 'kasse')(kopf + await meinKontoHtml());
   if (sub === 'berichte') { zeigeFuer('schnitt', 'kasse')(kopf + '<div id="berichte" class="voll"></div>'); return berichte(); }
   if (sub === 'historie') return historieAnsicht(kopf);
@@ -3373,10 +3374,10 @@ async function ergebnisAnsicht(kopf, saison, erg, nurRekorde = false) {
     const l = berichte.filter(b => b.mannschaft === m).sort((x, y) => x.spieltag - y.spieltag); if (!l.length) return '';
     const mitHolz = l.filter(b => b.holz_wir), z = { S: 0, U: 0, N: 0 }; l.forEach(b => { const w = ausgang(b); if (w) z[w]++; });
     const tp = l.reduce((x, b) => x + (b.tp_wir ?? 0), 0), tpg = l.reduce((x, b) => x + (b.tp_gegner ?? 0), 0), b = l.at(-1);
-    return ab(MANNSCHAFTEN[m], `<p class="hinw">${tp}:${tpg} Punkte${mitHolz.length ? `, im Schnitt ${Math.round(mitHolz.reduce((x, y) => x + y.holz_wir, 0) / mitHolz.length)} Holz` : ''}</p>
+    return ab(MANNSCHAFTEN[m], `<p class="hinw">${[...[mz(z.S, 'Sieg', 'Siege'), mz(z.U, 'Unentschieden', 'Unentschieden'), mz(z.N, 'Niederlage', 'Niederlagen')].filter(Boolean), mitHolz.length ? `im Schnitt ${Math.round(mitHolz.reduce((x, y) => x + y.holz_wir, 0) / mitHolz.length)} Kegel` : ''].filter(Boolean).join(', ')}</p>
       <div class="streifen">${l.map(x => { const e = x.mp_wir == null ? '–' : `${zahl1(x.mp_wir)}:${zahl1(x.mp_gegner)}`; return `<button type="button" ${zumBericht(x)} aria-label="Spieltag ${x.spieltag} ${x.heim ? 'gegen' : 'bei'} ${esc(x.gegner)}, ${e} ${ERG_WORT[ausgang(x)] ?? ''}"><b class="${ausgang(x)}">${e}</b><small>${x.spieltag}</small></button>`; }).join('')}</div>
-      ${rz(wieder(b.gegner), { links: gegnerBild(b.gegner, 40, 'l'), unter: `Zuletzt ${b.heim ? 'daheim' : 'auswärts'}${b.holz_wir ? `, ${b.holz_wir}${b.holz_gegner ? ` zu ${b.holz_gegner}` : ''} Holz` : ''}${b.hinweis ? `, ${esc(b.hinweis)}` : ''}`, rechts: ergZahl(b), ziel: zumBericht(b) })}`,
-      { rechts: [mz(z.S, 'Sieg', 'Siege'), mz(z.U, 'Remis', 'Remis'), mz(z.N, 'Niederlage', 'Niederlagen')].filter(Boolean).join(', ') });
+      ${rz(wieder(b.gegner), { links: gegnerBild(b.gegner, 40, 'l'), unter: `Zuletzt ${b.heim ? 'daheim' : 'auswärts'}${b.holz_wir ? `, ${b.holz_wir}${b.holz_gegner ? ` zu ${b.holz_gegner}` : ''} Kegel` : ''}${b.hinweis ? `, ${esc(b.hinweis)}` : ''}`, rechts: ergZahl(b), ziel: zumBericht(b) })}`,
+      { rechts: `${tp}:${tpg} Punkte` });
   }).join('');
 
   // Rekorde
@@ -3407,7 +3408,7 @@ async function ergebnisAnsicht(kopf, saison, erg, nurRekorde = false) {
   };
   const rekorde = () => `<div class="umschalter">${rekordTeams.map(m => `<button type="button" data-rekm="${m}" class="${m === rekordWahl ? 'an' : ''}">${m ? MANNSCHAFTEN[m] : 'Gesamt'}</button>`).join('')}</div>${rekordTeams.map(rekordBlock).join('')}`;
   zeigeFuer('schnitt', 'kasse')(kopf + (nurRekorde ? gew.length ? rekorde() : '<p class="ab leer">Noch keine Ergebnisse in dieser Saison.</p>' : berichte.length ? `<p class="einl">Blau ist gewonnen, dunkelgrau verloren. Antippen zeigt die Einzelergebnisse.</p>${mannschaften}
-    ${ab('', `${sdt}${gew.length ? rz('Rekorde der Saison', { sym: 'pokal', ziel: zu('schnitt', { schnitt: 'rekorde' }) }) : ''}`)}
+    ${ab('', `${sdt}${gew.length ? rz('Rekorde der Saison', { sym: 'pokal', ziel: zu('schnitt', { schnitt: 'rekorde', rekordeVon: null }) }) : ''}`)}
     ${fehltGegner ? '<p class="ab fussz">Bei einigen älteren Spielen fehlt das Gegnerergebnis. Lade diese Spielberichte unter Verein → Vorstand noch einmal hoch.</p>' : ''}`
     : '<p class="ab leer">Noch keine Spielberichte in dieser Saison.</p>'));
   document.querySelectorAll('[data-rekm]').forEach(k => k.onclick = () => {
@@ -3427,10 +3428,10 @@ async function berichtSeite(id) {
   const wir = `<span class="ps"><img class="rund" src="icons/icon-192.png" alt="" width="60" height="60"><b>Nordrach<br>${MANNSCHAFTEN[b.mannschaft] ?? ''}</b></span>`, sie = `<span class="ps">${gegnerBild(b.gegner, 60) || '<i class="ohnebild"></i>'}<b>${wieder(b.gegner)}</b></span>`;
   const diff = b.holz_wir && b.holz_gegner ? b.holz_wir - b.holz_gegner : null, besteId = l.find(e => e.gewertet)?.id;
   // Kurve aus dem Protokoll, das spielPdfKarte gerade geladen hat. Weicht das Ende vom Spielbericht ab, wurde an den Tafeln etwas falsch gelesen: dann steht es dabei
-  const kurve = spielverlauf(S.protokoll?.teams), verlauf = kurve ? ab('Spielverlauf', `<div class="polster">${verlaufHtml(kurve)}</div><p class="hinw">${verlaufText(kurve)}${diff != null && diff !== kurve.at(-1) ? ` Von den Anzeigetafeln gelesen, laut Spielbericht waren es am Ende ${diff > 0 ? '+' : ''}${diff}.` : ''}</p>`, { rechts: 'Holz nach jedem Satz' }) : '';
+  const kurve = spielverlauf(S.protokoll?.teams), verlauf = kurve ? ab('Spielverlauf', `<div class="polster">${verlaufHtml(kurve)}</div><p class="hinw">${verlaufText(kurve)}${diff != null && diff !== kurve.at(-1) ? ` Von den Anzeigetafeln gelesen, laut Spielbericht waren es am Ende ${diff > 0 ? '+' : ''}${diff}.` : ''}</p>`, { rechts: 'Kegel nach jedem Satz' }) : '';
   zeigeFuer('schnitt', 'kasse')(`${seitenkopf('', ...zur)}
     <div class="kopfteil paarfeld"><div class="paarung">${b.heim ? wir : sie}<span class="pm"><b>${b.mp_wir == null ? '–' : `${zahl1(b.mp_wir)}:${zahl1(b.mp_gegner)}`}</b><small>${ERG_WORT[w] ?? ''}</small></span>${b.heim ? sie : wir}</div>
-      <div class="pfakten"><span><b>${b.holz_wir ?? '–'}</b><small>Holz Nordrach</small></span><span><b>${b.holz_gegner ?? '–'}</b><small>Holz Gegner</small></span>${diff == null ? '' : `<span><b>${diff > 0 ? '+' : ''}${diff}</b><small>Unterschied</small></span>`}</div></div>
+      <div class="pfakten"><span><b>${b.holz_wir ?? '–'}</b><small>Kegel Nordrach</small></span><span><b>${b.holz_gegner ?? '–'}</b><small>Kegel Gegner</small></span>${diff == null ? '' : `<span><b>${diff > 0 ? '+' : ''}${diff}</b><small>Unterschied</small></span>`}</div></div>
     ${b.hinweis ? `<p class="ab hinweisz">${symbol('info')}${esc(b.hinweis)}</p>` : ''}
     ${verlauf}
     ${l.length ? ab('Einzelergebnisse', l.map(e => `<button type="button" class="rz ez ${e.name === ich ? 'ich' : ''}" ${zu('schnitt', { schnitt: 'liste', spieler: e.name })}><span class="t"><b>${esc(schoenerName(e.name))}</b><small>Volle ${e.volle}, Abräumen ${e.abr}, Fehlwürfe ${e.fw}${e.gewertet ? '' : ', Wechsel'}</small></span>${e.id === besteId ? symbol('stern', 'o') : ''}<b class="wert">${e.ges}</b></button>`).join(''),
@@ -3452,7 +3453,7 @@ async function tabellenAnsicht(kopf, saison) {
   const ansicht = S.sub.tabSicht ?? 'gesamt';
   const d = t?.daten;
   const vz = x => x == null ? '' : (x > 0 ? '+' : '') + zahl1(x);
-  // Saisonverlauf: Platz und Holz je Spieltag, auf Wunsch mit den Vorjahren
+  // Saisonverlauf: Platz und Kegel je Spieltag, auf Wunsch mit den Vorjahren
   const [vlTab, vlBer] = m ? await Promise.all([
     pruef(sb.from('liga_tabellen').select('saison, spieltag, tabelle:daten->tabelle').eq('mannschaft', m)),
     pruef(sb.from('spielberichte').select('datum, spieltag, holz_wir').eq('mannschaft', m)),
@@ -3497,7 +3498,7 @@ async function tabellenAnsicht(kopf, saison) {
       : teil === 'spiele' ? `${ab(`Spieltag ${d.spieltag}`, d.begegnungen.map(b => spiel(b, true)).join('') || '<p class="leerz">Keine Ergebnisse in der Tabelle.</p>', { rechts: standwahl })}${d.naechster.length ? ab('Nächster Spieltag', d.naechster.map(b => spiel(b, false)).join('')) : ''}`
       : teil === 'verlauf' ? saisonVerlaufKarte(saison, vlTab, vlBer)
       : `${ab(esc(d.liga), einfach(), { rechts: standwahl })}
-      ${ab('', `${rz(mitForm ? 'Heim, auswärts und Form' : 'Heim und auswärts', { ziel: mit('mehr') })}${rz('Alle Spiele der Liga', { unter: `Ergebnisse Spieltag ${d.spieltag}${d.naechster.length ? `, Vorschau Spieltag ${d.spieltag + 1}` : ''}`, ziel: mit('spiele') })}${rz('Verlauf unserer Mannschaft', { unter: 'Platz und Holz je Spieltag', ziel: mit('verlauf') })}
+      ${ab('', `${rz(mitForm ? 'Heim, auswärts und Form' : 'Heim und auswärts', { ziel: mit('mehr') })}${rz('Alle Spiele der Liga', { unter: `Ergebnisse Spieltag ${d.spieltag}${d.naechster.length ? `, Vorschau Spieltag ${d.spieltag + 1}` : ''}`, ziel: mit('spiele') })}${rz('Verlauf unserer Mannschaft', { unter: 'Platz und Kegel je Spieltag', ziel: mit('verlauf') })}
         <p class="fussz">Kegel ist der Schnitt je Spiel.${vorher ? ` ▲ und ▼ zeigen die Plätze seit Spieltag ${vorher.spieltag}.` : ''} Quelle: Verbandstabelle vom ${esc(t.stand)}.</p>`)}`}
     ${vorstand() && !teil ? `<details class="karte"><summary>Tabellen aktualisieren</summary>
       <p class="klein">Das PDF „Tabelle“ von kegel-sport.info hochladen, mehrere Ligen auf einmal sind möglich. Ein Stand vom gleichen Spieltag wird ersetzt.</p>
@@ -3668,7 +3669,7 @@ function vergleichAnsicht(kopf, erg, liste, hist) {
     ${zeile('Ø Fehlwürfe', g(za)?.gesamt.fw, g(zb)?.gesamt.fw, n2, true)}
     ${zeile('Bestes Spiel', bestes(a), bestes(b), x => x)}
     ${zeile('Platz', za?.gesamt.spiele ? za.platz : null, zb?.gesamt.spiele ? zb.platz : null, x => x + '.', true)}`}
-    ${gemeinsam.length ? `<p class="duell">In ${gemeinsam.length === 1 ? 'einem gemeinsamen Spiel' : `${gemeinsam.length} gemeinsamen Spielen`} hatte ${esc(a.split(' ').slice(-1)[0])} ${sa}-mal mehr Holz, ${esc(b.split(' ').slice(-1)[0])} ${sb2}-mal.</p>` : ''}
+    ${gemeinsam.length ? `<p class="duell">In ${gemeinsam.length === 1 ? 'einem gemeinsamen Spiel' : `${gemeinsam.length} gemeinsamen Spielen`} hatte ${esc(a.split(' ').slice(-1)[0])} ${sa}-mal mehr Kegel, ${esc(b.split(' ').slice(-1)[0])} ${sb2}-mal.</p>` : ''}
     </div>
     ${saisonsAlle.length ? `<div class="karte"><h3>Saisonschnitt über die Jahre</h3><div class="tabelle"><table class="eng umbrkopf"><thead><tr><th class="links">Saison</th><th>${esc(a)}</th><th>${esc(b)}</th></tr></thead>
       <tbody>${saisonsAlle.map(sa => { const x = hs(a, sa), y = hs(b, sa); const bx = x && y ? (x.schnitt > y.schnitt ? 1 : y.schnitt > x.schnitt ? 2 : 0) : 0;
@@ -3751,7 +3752,7 @@ async function deinJahr(kopf, saison, erg, sl) {
   const vorname = p?.vorname ?? nm.split(' ').slice(-1)[0];
   const teilText = [`🎳 Mein Kegeljahr ${saison} beim SKC Nordrach`,
     gew.length ? `${gew.length} Spiele, Schnitt ${n2(zeile.gesamt.ges)}, Platz ${zeile.platz} in der Vereinsliste` : '',
-    bestes ? `Bestes Spiel: ${bestes.ges} Holz` : '', trainings ? `${trainings}× beim Training` : '',
+    bestes ? `Bestes Spiel: ${bestes.ges} Kegel` : '', trainings ? `${trainings}× beim Training` : '',
     km ? `${Math.round(km)} km zu Auswärtsspielen` : '', jahre ? `${jahre} Jahre im Verein` : ''].filter(Boolean).join('\n');
   // Eigene Ziele: nur bei sich selbst und nur in der laufenden Saison, sieht sonst niemand
   const mitZielen = nm === ichName && saison === saisonVon() && !S.ansicht;
@@ -3922,7 +3923,7 @@ async function historieAnsicht(kopf) {
     const nrz = (i, rest) => `<tr><td>${i + 1}</td>${rest}</tr>`;
     html = `<p class="klein">Alle Saisons ab ${liste[liste.length - 1]}. Saisonschnitte zählen nur mit mindestens ${MIN_SPIELE} Spielen, Heim und Auswärts mit mindestens 4 Spielen.</p>
       ${tab('🏆 Bester Saisonschnitt', '<th class="links">Name</th><th class="links">Saison</th><th>Sp.</th><th>Schnitt</th>', b.saisonschnitt.map((z, i) => nrz(i, `<td class="links">${nameLink(z.name)}</td><td class="links">${z.saison}${laufendHinweis(z)}</td><td>${z.sp}</td><td class="fett">${n2(z.schnitt)}</td>`)))}
-      ${tab('🎯 Höchstes Einzelergebnis', '<th class="links">Name</th><th class="links">Saison</th><th>Holz</th>', b.einzel.map((z, i) => nrz(i, `<td class="links">${nameLink(z.name)}</td><td class="links">${z.saison}${laufendHinweis(z)}</td><td class="fett">${z.max}</td>`)))}
+      ${tab('🎯 Höchstes Einzelergebnis', '<th class="links">Name</th><th class="links">Saison</th><th>Kegel</th>', b.einzel.map((z, i) => nrz(i, `<td class="links">${nameLink(z.name)}</td><td class="links">${z.saison}${laufendHinweis(z)}</td><td class="fett">${z.max}</td>`)))}
       ${serien.length ? tab('🎳 Meiste Neuner in Folge', '<th class="links">Name</th><th>Neuner</th>', serien.map(d => `<tr><td>${d.platz}</td><td class="links">${esc(`${person(d.profile_id).nachname} ${person(d.profile_id).vorname}`)}<small class="unter">${wurfWo(d)}</small></td><td class="fett">${d.serie}</td></tr>`)) : ''}
       ${b.titel.length ? tab('🥇 Vereinsbester der Saison', '<th class="links">Name</th><th>Mal</th>', b.titel.map((p, i) => nrz(i, `<td class="links">${nameLink(p.name)}</td><td class="fett">${p.titel}</td>`))) : ''}
       ${tab('🏠 Bester Heimschnitt', '<th class="links">Name</th><th class="links">Saison</th><th>Sp.</th><th>Schnitt</th>', b.heim.map((z, i) => nrz(i, `<td class="links">${nameLink(z.name)}</td><td class="links">${z.saison}</td><td>${z.h_sp}</td><td class="fett">${n2(z.h_schnitt)}</td>`)))}
@@ -3940,7 +3941,7 @@ async function historieAnsicht(kopf) {
   bindePdfFeld('histUpload');
 }
 
-// ----- Saisonverlauf: Tabellenplatz und Mannschafts-Holz je Spieltag, aktuelle Saison plus bis zu 2 Vorjahre -----
+// ----- Saisonverlauf: Tabellenplatz und Mannschafts-Kegel je Spieltag, aktuelle Saison plus bis zu 2 Vorjahre -----
 function saisonVerlaufKarte(saison, tabs, ber) {
   const saisons = [...new Set([...tabs.map(t => t.saison), ...ber.map(b => saisonVon(b.datum))])].filter(x => x <= saison).sort().reverse();
   const zeige = S.sub.vlVorjahre ? saisons.slice(0, 3) : [saison];
@@ -3953,7 +3954,7 @@ function saisonVerlaufKarte(saison, tabs, ber) {
   return `<div class="karte"><h3>${MANNSCHAFTEN[S.sub.tabM] ?? ''} in der Saison ${saison}</h3>
     ${saisons.length > 1 ? `<label class="check"><input type="checkbox" id="vlVorjahre" ${S.sub.vlVorjahre ? 'checked' : ''}> Vorjahre zum Vergleich einblenden</label>` : ''}
     ${platz.some(r => r.p.length) ? `<p class="klein fett">Tabellenplatz</p>${linienVergleich(platz, { umgedreht: true, ganz: true })}` : ''}
-    ${holz.some(r => r.p.length) ? `<p class="klein fett">Holz der Mannschaft</p>${linienVergleich(holz, {})}` : ''}
+    ${holz.some(r => r.p.length) ? `<p class="klein fett">Kegel der Mannschaft</p>${linienVergleich(holz, {})}` : ''}
     ${leg}<p class="klein grau">Unten steht der Spieltag.${S.sub.vlVorjahre ? ' Nach Auf- oder Abstieg ist die Liga eine andere.' : ''}</p></div>`;
 }
 function linienVergleich(reihen, { umgedreht = false, ganz = false }) {
@@ -3972,7 +3973,7 @@ function linienVergleich(reihen, { umgedreht = false, ganz = false }) {
     ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="gitter"/><text x="${L - 4}" y="${y(v) + 3}" class="achse" text-anchor="end">${Math.round(v)}${ganz ? '.' : ''}</text>`).join('')}
     ${xt.map(v => `<text x="${x(v)}" y="${H - 6}" class="achse" text-anchor="middle">${v}</text>`).join('')}
     ${reihen.map((r, i) => r.p.length ? `<polyline class="vlinie v${i}" points="${r.p.map(q => `${x(q.x)},${y(q.y)}`).join(' ')}"/>
-      ${r.p.map(q => `<circle cx="${x(q.x)}" cy="${y(q.y)}" r="${i ? 2.5 : 3.5}" class="vpunkt v${i}"><title>${r.name}, Spieltag ${q.x}: ${q.y}${ganz ? '. Platz' : ' Holz'}</title></circle>`).join('')}` : '').join('')}
+      ${r.p.map(q => `<circle cx="${x(q.x)}" cy="${y(q.y)}" r="${i ? 2.5 : 3.5}" class="vpunkt v${i}"><title>${r.name}, Spieltag ${q.x}: ${q.y}${ganz ? '. Platz' : ' Kegel'}</title></circle>`).join('')}` : '').join('')}
   </svg>`;
 }
 
@@ -4060,12 +4061,12 @@ function ergebnisMeldung(berichte) {
     const bester = b.ergebnisse.filter(r => r.gewertet).sort((x, y) => y.ges - x.ges)[0];
     const ha = b.seite === 'heim' ? 'gegen' : 'bei';
     zeilen.push(`${team}: ${ausgang ? ausgang + ' ' : ''}${ha} ${b.gegner}` +
-      (mpW != null ? `, ${zahl1(mpW)}:${zahl1(mpG)} MP` : '') + (me.holz_wir ? `, ${me.holz_wir}:${me.holz_gegner} Holz` : '') +
-      (bester ? `\nBester Spieler: ${bester.name} mit ${bester.ges} Holz` : ''));
+      (mpW != null ? `, ${zahl1(mpW)}:${zahl1(mpG)} MP` : '') + (me.holz_wir ? `, ${me.holz_wir}:${me.holz_gegner} Kegel` : '') +
+      (bester ? `\nBester Spieler: ${bester.name} mit ${bester.ges} Kegel` : ''));
     kurz.push(`${team}: ${ausgang || 'gespielt'}${mpW != null ? ' ' + zahl1(mpW) + ':' + zahl1(mpG) : ''}`);
   }
   const top = berichte.flatMap(b => b.ergebnisse.filter(r => r.gewertet)).sort((x, y) => y.ges - x.ges)[0];
-  const text = zeilen.join('\n\n') + (top && berichte.length > 1 ? `\n\nSpieler des Spieltags: ${top.name} mit ${top.ges} Holz` : '') + '\n\nDie Schnittliste ist aktualisiert.';
+  const text = zeilen.join('\n\n') + (top && berichte.length > 1 ? `\n\nSpieler des Spieltags: ${top.name} mit ${top.ges} Kegel` : '') + '\n\nDie Schnittliste ist aktualisiert.';
   return { titel, text, kurz: kurz.join(' · ') + (top ? ` · Bester: ${top.name} ${top.ges}` : '') };
 }
 
@@ -4161,9 +4162,9 @@ function bestleistungen(entwurf, vorher, hist_) {
     const saisonAlt = eigene.filter(e => e.saison === sa);
     const saisonBest = Math.max(0, ...saisonAlt.map(e => e.ges));
     const nameSchoen = schoenerName(r.name);
-    if (r.ges > vereinsBest && vereinsBest > 0) { funde.push({ r, art: 'Vereinsrekord', pb: r.ges > persBest, text: `${nameSchoen}: ${r.ges} Holz – neuer Vereinsrekord! (bisher ${vereinsBest})` }); vereinsBest = r.ges; }
-    else if (spieleBisher >= 5 && r.ges > persBest) funde.push({ r, art: 'persönliche Bestleistung', pb: true, text: `${nameSchoen}: ${r.ges} Holz – persönliche Bestleistung (bisher ${persBest})` });
-    else if (saisonAlt.length >= 3 && r.ges > saisonBest) funde.push({ r, art: 'Saisonbestleistung', text: `${nameSchoen}: ${r.ges} Holz – beste Leistung der Saison (bisher ${saisonBest})` });
+    if (r.ges > vereinsBest && vereinsBest > 0) { funde.push({ r, art: 'Vereinsrekord', pb: r.ges > persBest, text: `${nameSchoen}: ${r.ges} Kegel – neuer Vereinsrekord! (bisher ${vereinsBest})` }); vereinsBest = r.ges; }
+    else if (spieleBisher >= 5 && r.ges > persBest) funde.push({ r, art: 'persönliche Bestleistung', pb: true, text: `${nameSchoen}: ${r.ges} Kegel – persönliche Bestleistung (bisher ${persBest})` });
+    else if (saisonAlt.length >= 3 && r.ges > saisonBest) funde.push({ r, art: 'Saisonbestleistung', text: `${nameSchoen}: ${r.ges} Kegel – beste Leistung der Saison (bisher ${saisonBest})` });
     altApp.push({ name: r.name, ges: r.ges, saison: sa });
   }
   if (!funde.length) return null;
@@ -4192,13 +4193,13 @@ async function berichte() {
       <form id="kampflosForm">
         <label>Spiel<select name="spiel">${ohneBericht.map(x => `<option value="${x.id}">ST ${x.spieltag} · ${esc(MANNSCHAFTEN[x.mannschaft])} · ${x.heim ? 'gegen' : 'bei'} ${esc(x.gegner)} · ${fDatum(x.anpfiff)}</option>`).join('')}</select></label>
         <label>Ausgang<select name="ausgang"><option value="wir">Nordrach nicht angetreten (verloren)</option><option value="gegner">Gegner nicht angetreten (gewonnen)</option></select></label>
-        <p class="klein">Gewertet wird mit allen Mannschaftspunkten (8:0 bzw. 6:0 bei Mixed 2) und 2:0 Tabellenpunkten. Holz und Schnittliste bleiben unberührt.</p>
+        <p class="klein">Gewertet wird mit allen Mannschaftspunkten (8:0 bzw. 6:0 bei Mixed 2) und 2:0 Tabellenpunkten. Kegel und Schnittliste bleiben unberührt.</p>
         <button class="btn">Eintragen</button></form></details>` : ''}
     ${e ? e.map((b, i) => `<div class="karte entwurf">
       <h3>${esc(MANNSCHAFTEN[b.mannschaft] ?? b.unser_team)}, Spieltag ${esc(b.spieltag)}, ${esc(b.datum)}</h3>
       <p class="klein">${b.seite === 'heim' ? 'Heimspiel gegen' : 'Auswärts bei'} ${esc(b.gegner)} (${esc(b.liga)}), Spiel-ID ${esc(b.spiel_id)}
         ${b.schonDa ? '<br><strong class="rot">Dieser Bericht ist schon gespeichert und wird ersetzt.</strong>' : ''}</p>
-      ${b.mannschaftsergebnis?.holz_wir ? `<p><strong>${b.mannschaftsergebnis.holz_wir} : ${b.mannschaftsergebnis.holz_gegner} Holz</strong>, ${zahl1(b.mannschaftsergebnis.mp_wir)} : ${zahl1(b.mannschaftsergebnis.mp_gegner)} MP, ${zahl1(b.mannschaftsergebnis.sp_wir)} : ${zahl1(b.mannschaftsergebnis.sp_gegner)} SP</p>` : ''}
+      ${b.mannschaftsergebnis?.holz_wir ? `<p><strong>${b.mannschaftsergebnis.holz_wir} : ${b.mannschaftsergebnis.holz_gegner} Kegel</strong>, ${zahl1(b.mannschaftsergebnis.mp_wir)} : ${zahl1(b.mannschaftsergebnis.mp_gegner)} MP, ${zahl1(b.mannschaftsergebnis.sp_wir)} : ${zahl1(b.mannschaftsergebnis.sp_gegner)} SP</p>` : ''}
       ${b.warnungen.map(w => `<p class="warnung">⚠️ ${esc(w)}</p>`).join('')}
       ${!b.mannschaft ? `<label>Mannschaft<select data-mann="${i}">${[1, 2, 3].map(m => `<option value="${m}">${MANNSCHAFTEN[m]}</option>`).join('')}</select></label>` : ''}
       <div class="tabelle"><table><thead><tr><th class="links">Name</th><th>Voll</th><th>Abr.</th><th>F</th><th>Ges.</th></tr></thead>
@@ -4912,7 +4913,7 @@ async function mitgliedDetail(id) {
         <dt>Mannschaft</dt><dd>${m.mannschaft ? MANNSCHAFTEN[m.mannschaft] : '–'}</dd>
         <dt>Spielt</dt><dd>${ROLLEN[m.rolle] ?? 'Aktiv'}</dd>
         ${amtText(m) ? `<dt>Amt</dt><dd>${amtText(m)}</dd>` : ''}
-        ${m.bestleistung ? `<dt>Bestleistung</dt><dd>${m.bestleistung} Holz${m.bestleistung_info ? ` <span class="grau">(${esc(m.bestleistung_info)})</span>` : ''}</dd>` : ''}
+        ${m.bestleistung ? `<dt>Bestleistung</dt><dd>${m.bestleistung} Kegel${m.bestleistung_info ? ` <span class="grau">(${esc(m.bestleistung_info)})</span>` : ''}</dd>` : ''}
         <dt>Geburtstag</dt><dd>${m.geburtstag ? `${tTMJ(m.geburtstag)} <span class="grau">(${alterVon(m.geburtstag)} Jahre)</span>` : '–'}</dd>
         <dt>Im Verein</dt><dd>${m.eintritt ? `seit ${tTMJ(m.eintritt)} <span class="grau">(${jahreImVerein(m.eintritt)} Jahre)</span>` : '–'}</dd></dl></div>`);
     } else {
@@ -4974,16 +4975,16 @@ async function mitgliedDetail(id) {
 // ---------- Verein: Termine, Vorstand, eigene Einstellungen und alles rund um den Verein ----------
 const datumLinks = d => `<span class="dat"><b>${d.toLocaleDateString('de-DE', { ...TZ, day: 'numeric' })}.</b><small>${d.toLocaleDateString('de-DE', { ...TZ, month: 'short' })}</small></span>`;
 const vorstandAufgaben = () => sb.from('aufgaben').select('id, titel, faellig').eq('erledigt', false).order('faellig').then(r => r.data ?? []);
+const kachel = (sym, text, ziel, unter = '') => `<button type="button" class="tun" ${ziel}>${symbol(sym)}<span>${text}${unter}</span></button>`;
 async function verein() {
   const heute = heuteIso();
-  const [termine, antworten, einsaetze, meineE, konto, { spiele, auf }, aufg, haenger, wuensche] = await Promise.all([
+  const [termine, antworten, einsaetze, meineE, konto, { spiele, auf }, aufg, wuensche] = await Promise.all([
     pruef(sb.from('termine').select('*').gte('beginn', heute).order('beginn').limit(10)),
     pruef(sb.from('termin_antworten').select('termin_id, status').eq('profile_id', S.ich.id)),
     pruef(sb.from('einsaetze').select('*').gte('datum', heute).order('datum').limit(20)),
     pruef(sb.from('einsatz_personen').select('einsatz_id').eq('profile_id', S.ich.id)),
-    meinKonto().catch(() => []), ladeSpiele(), vorstand() ? vorstandAufgaben() : [], ladeHaenger(), offeneWuensche(),
+    meinKonto().catch(() => []), ladeSpiele(), vorstand() ? vorstandAufgaben() : [], offeneWuensche(),
   ]);
-  const hMonat = haenger && haengerStand(haenger, tagVor(30)).liste.length;
   const jetzt = Date.now(), offen = konto.reduce((x, z) => x + z.fwOffen, 0), kriegst = konto.flatMap(z => z.fgR).reduce((x, r) => x + r.offen, 0);
   const naechste = [...termine.filter(t => terminEnde(t) > jetzt).map(t => {
       const m = antworten.find(x => x.termin_id === t.id), frist = !t.zusage_bis || new Date(t.zusage_bis + 'T23:59:59') > jetzt;
@@ -4995,17 +4996,13 @@ async function verein() {
   zeigeFuer('verein')(`${ab('Nächste Termine', `${naechste.map(x => x.html).join('')}${rz('Alle Termine und Geburtstage', { ziel: zu('einsatz', { termine: 'uebersicht' }), klasse: naechste.length ? '' : 'erste' })}`)}
     ${vorstand() ? ab('', rz('Vorstand', { sym: 'schild', unter: amt.length ? `${amt.length === 1 ? 'eine Sache' : `${amt.length} Dinge`} zu erledigen` : 'Eintragen, Kasse, Verwalten', ziel: zu('vorstand', { vorstand: null }) }))
       : kassenSicht() ? ab('', rz('Kasse', { sym: 'schild', unter: 'Fehlwurf-Geld und Fahrgeld, für Kassenprüfer', ziel: zu('kasse', { kasse: 'fwgeld' }) })) : ''}
-    ${ab('Für dich', `${rz('Mein Konto', { sym: 'euro', unter: kriegst ? `du bekommst noch ${euro(kriegst)} Fahrgeld` : '', rechts: offen ? `<b class="wert du">${euro(offen)} offen</b>` : '', ziel: zu('kasse', { kasse: 'konto' }) })}
-      ${S.ich.rolle === 'passiv' && !sportleitung() ? '' : rz('Urlaub und Abwesenheit', { sym: 'sonne', ziel: zu('profil', { profil: 'abwesenheit' }) })}
-      ${rz('Einstellungen', { sym: 'regler', unter: 'Push, Schriftgröße, Kalender, meine Daten', ziel: zu('profil', { profil: 'einstellungen' }) })}`)}
-    ${ab('Im Verein', `${istPaechter(S.ich) ? rz('Kegelstüble', { sym: 'kegel', unter: 'Anfragen, Bahnbelegung, Homepage', ziel: zu('kegelstueble', { ks: 'bahn', bahn: null }) }) : ''}${rz('Mitglieder', { sym: 'leute', rechts: `<span class="wert still">${waehlbar().length}</span>`, ziel: zu('mitglieder', { mitglied: null }) })}
-      ${rz('Material', { sym: 'kiste', ziel: zu('profil', { profil: 'material' }) })}
-      ${haenger ? rz('Hänger je Bahn', { sym: 'werkzeug', unter: haenger.length ? `${hMonat || 'Kein'} Hänger in den letzten 30 Tagen` : 'Noch nichts gezählt', ziel: zu('profil', { profil: 'haenger', haengerZeit: 'monat' }) }) : ''}
-      ${rz('Vereinsshop', { sym: 'tasche', href: esc(ORTE.shop), ziel: 'target="_blank" rel="noopener"' })}
+    ${ab('', `<div class="tunr vtun">${kachel('euro', 'Mein Konto', zu('kasse', { kasse: 'konto' }), offen ? `<small class="du">${euro(offen)} offen</small>` : kriegst ? `<small>du bekommst ${euro(kriegst)}</small>` : '')}
+      ${S.ich.rolle === 'passiv' && !sportleitung() ? '' : kachel('sonne', 'Urlaub und Abwesenheit', zu('profil', { profil: 'abwesenheit' }))}
+      ${kachel('leute', 'Mitglieder', zu('mitglieder', { mitglied: null }))}${kachel('regler', 'Einstellungen', zu('profil', { profil: 'einstellungen' }))}</div>`)}
+    ${ab('Mehr', `${istPaechter(S.ich) ? rz('Kegelstüble', { sym: 'kegel', unter: 'Anfragen, Bahnbelegung, Homepage', ziel: zu('kegelstueble', { ks: 'bahn', bahn: null }) }) : ''}${rz('Kegelbahn', { sym: 'kegel', unter: 'Problem melden, Hänger, Material', ziel: zu('profil', { profil: 'bahn' }) })}
       ${rz('Regeln kurz erklärt', { sym: 'blatt', unter: 'Das Wichtigste vom Verband', ziel: zu('profil', { profil: 'regeln' }) })}
-      ${rz('Was ist neu?', { sym: 'stern', unter: 'Alle Änderungen an der App', ziel: zu('profil', { profil: 'neues' }) })}
-      ${rz('Wünsche an die App', { sym: 'brief', unter: 'Was fehlt dir, was stört dich?', ziel: zu('profil', { profil: 'wuensche', wunschVon: null }) })}
-      ${rz('Anleitung und Datenschutz', { sym: 'frage', ziel: zu('profil', { profil: 'hilfe' }) })}`)}`);
+      ${rz('Vereinsshop', { sym: 'tasche', href: esc(ORTE.shop), ziel: 'target="_blank" rel="noopener"' })}
+      ${rz('Hilfe und Neues', { sym: 'frage', unter: 'Anleitung, Was ist neu?, Wünsche, Datenschutz', ziel: zu('profil', { profil: 'hilfe' }) })}`)}`);
 }
 
 // ---------- Vorstand: zu erledigen, eintragen, verwalten ----------
@@ -5027,16 +5024,18 @@ async function vorstandSeite() {
     : x.art === 'ber' ? rz(`${x.kurz} fehlt`, { sym: 'blatt', unter: `${wochentag(x.s.anpfiff)}, ${tagMonat(x.s.anpfiff)} ${x.s.heim ? 'gegen' : 'bei'} ${esc(x.s.gegner)}, PDF hochladen`, ziel: 'data-pdfwahl', pfeil: 'laden' })
     : x.art === 'wunsch' ? rz(`Wunsch von ${person(x.w.profile_id) ? esc(name(person(x.w.profile_id))) : 'einem ehemaligen Mitglied'}`, { sym: 'brief', unter: esc(x.w.text), ziel: zu('profil', { profil: 'wuensche', wunschVon: 'vorstand', springe: `[data-wunsch-karte="${x.w.id}"]` }) })
     : rz(esc(x.a.titel), { sym: 'haken', unter: x.a.faellig ? `${x.a.faellig < heuteIso() ? 'war fällig am' : 'bis'} ${wochentag(isoTag(x.a.faellig))}, ${tagMonat(isoTag(x.a.faellig))}` : 'Aufgabe ohne Termin', ziel: zu('profil', { profil: 'aufgaben' }) });
-  const kachel = (sym, text, ziel) => `<button type="button" class="tun" ${ziel}>${symbol(sym)}<span>${text}</span></button>`;
   zeigeFuer('vorstand')(`${seitenkopf('Vorstand', 'Verein', 'verein')}
     ${ab('Zu erledigen', tun.map(zeile).join('') || '<p class="leerz">Gerade ist nichts offen.</p>', { zahl: tun.length })}
     ${ab('Eintragen', `<div class="tunr"><label class="tun">${symbol('laden')}<span>Spielbericht oder Tabelle (PDF)</span><input type="file" id="pdfStart" accept="application/pdf" multiple hidden></label>
       ${kachel('liste', 'Aufstellung und Fahrer', zu('spiele', { aufst: 'spieltag', spiel: null, spieltag: null }))}${kachel('brief', 'Nachricht', zu('vorstand', { vorstand: 'nachricht', newsEdit: null }))}${kachel('wahl', 'Abstimmung', zu('vorstand', { vorstand: 'abstimmung' }))}
       ${kachel('kalender', 'Termin', zu('einsatz', { termine: 'termine', terminNeu: true, terminEdit: null }))}${kachel('werkzeug', 'Arbeitseinsatz', zu('einsatz', { termine: 'einsaetze', einsatzNeu: true, einsatzForm: null }))}</div>`)}
-    ${ab('Verwalten', `${anfragen === null ? '' : rz('Anfragen von der Homepage', { sym: 'brief', unter: anfragen ? `${anfragen} offen` : 'Keine offene Anfrage', ziel: zu('vorstand', { vorstand: 'anfragen' }) })}${rz('Bahnbelegung', { sym: 'kalender', unter: 'Training, Heimspiele, Vermietungen', ziel: zu('vorstand', { vorstand: 'bahn' }) })}${rz('Kegelstüble auf der Homepage', { sym: 'kegel', unter: 'Öffnungszeiten, Speisekarte, Fotos', ziel: zu('vorstand', { vorstand: 'kegelstueble' }) })}${rz('Kasse', { sym: 'euro', unter: 'Fehlwurf-Geld und Fahrgeld', ziel: zu('kasse', { kasse: 'fwgeld' }) })}${rz('Mitglieder und Ämter', { sym: 'leute', ziel: zu('mitglieder', { mitglied: null }) })}
-      ${sportleitung() ? rz('Pokal', { sym: 'pokal', unter: S.ich.admin ? 'Pokalspiel eintragen, Probe-Pokal starten' : 'Pokalspiel eintragen', ziel: zu('spiele', { aufst: 'pokal', pokal: null }) }) : ''}
-      ${rz('Aufgaben und Bahnmeldungen', { sym: 'haken', unter: bahn ? `${bahn} ${bahn === 1 ? 'Meldung' : 'Meldungen'} zur Bahn offen` : '', ziel: zu('profil', { profil: 'aufgaben' }) })}${rz('Spielberichte prüfen und speichern', { sym: 'blatt', unter: S.entwurf?.length ? `${S.entwurf.length} noch nicht gespeichert` : '', ziel: zu('schnitt', { schnitt: 'berichte' }) })}
-      ${rz('Spielplan, Orte, Saisonwechsel', { sym: 'regler', ziel: zu('profil', { profil: 'verwaltung' }) })}${S.ich.admin ? rz('Admin', { sym: 'schild', unter: 'Rechte, Push, Sicherung', ziel: zu('admin', { admin: null }) }) : ''}`)}`);
+    ${ab('Spielbetrieb', `${rz('Spielberichte prüfen und speichern', { sym: 'blatt', unter: S.entwurf?.length ? `${S.entwurf.length} noch nicht gespeichert` : '', ziel: zu('schnitt', { schnitt: 'berichte' }) })}${rz('Spielplan, Orte, Saisonwechsel', { sym: 'regler', ziel: zu('profil', { profil: 'verwaltung' }) })}
+      ${sportleitung() ? rz('Pokal', { sym: 'pokal', unter: S.ich.admin ? 'Pokalspiel eintragen, Probe-Pokal starten' : 'Pokalspiel eintragen', ziel: zu('spiele', { aufst: 'pokal', pokal: null }) }) : ''}`)}
+    ${ab('Mitglieder und Kasse', `${rz('Mitglieder und Ämter', { sym: 'leute', ziel: zu('mitglieder', { mitglied: null }) })}${rz('Kasse', { sym: 'euro', unter: 'Fehlwurf-Geld und Fahrgeld', ziel: zu('kasse', { kasse: 'fwgeld' }) })}
+      ${rz('Aufgaben und Bahnmeldungen', { sym: 'haken', unter: bahn ? `${bahn} ${bahn === 1 ? 'Meldung' : 'Meldungen'} zur Bahn offen` : '', ziel: zu('profil', { profil: 'aufgaben' }) })}`)}
+    ${ab('Kegelstüble und Homepage', `${rz('Bahnbelegung', { sym: 'kalender', unter: 'Training, Heimspiele, Vermietungen', ziel: zu('vorstand', { vorstand: 'bahn' }) })}${rz('Kegelstüble auf der Homepage', { sym: 'kegel', unter: 'Öffnungszeiten, Speisekarte, Fotos', ziel: zu('vorstand', { vorstand: 'kegelstueble' }) })}
+      ${anfragen === null ? '' : rz('Anfragen von der Homepage', { sym: 'brief', unter: anfragen ? `${anfragen} offen` : 'Keine offene Anfrage', ziel: zu('vorstand', { vorstand: 'anfragen' }) })}`)}
+    ${S.ich.admin ? ab('', rz('Admin', { sym: 'schild', unter: 'Rechte, Push, Sicherung', ziel: zu('admin', { admin: null }) })) : ''}`);
   bindePdfFeld('pdfStart');
   document.querySelectorAll('[data-pdfwahl]').forEach(b => b.onclick = () => $('#pdfStart').click());
 }
@@ -5427,7 +5426,7 @@ function abstimmungSeite() {
 // ---------- Einstellungen und weitere Unterseiten (S.tab „profil“) ----------
 // Je Seite: Überschrift, übergeordnete Seite
 const PSEITEN = { einstellungen: ['Einstellungen', 'verein'], daten: ['Meine Daten', 'einstellungen'], push: ['Push-Nachrichten', 'einstellungen'], darstellung: ['Schrift und Farben', 'einstellungen'], kalender: ['Handy-Kalender', 'einstellungen'],
-  abwesenheit: ['Urlaub und Abwesenheit', 'verein'], hilfe: ['Anleitung und Datenschutz', 'verein'], regeln: ['Regeln kurz erklärt', 'verein'], neues: ['Was ist neu?', 'verein'], teilen: ['App teilen', 'hilfe'], material: ['Material', 'verein'], haenger: ['Hänger je Bahn', 'verein'], wuensche: ['Wünsche an die App', 'verein'], aufgaben: ['Aufgaben', 'vorstand'], verwaltung: ['Spielplan, Orte, Saison', 'vorstand'] };
+  abwesenheit: ['Urlaub und Abwesenheit', 'verein'], bahn: ['Kegelbahn', 'verein'], hilfe: ['Hilfe und Neues', 'verein'], regeln: ['Regeln kurz erklärt', 'verein'], neues: ['Was ist neu?', 'hilfe'], teilen: ['App teilen', 'hilfe'], material: ['Material', 'bahn'], haenger: ['Hänger je Bahn', 'bahn'], wuensche: ['Wünsche an die App', 'hilfe'], aufgaben: ['Aufgaben', 'vorstand'], verwaltung: ['Spielplan, Orte, Saison', 'vorstand'] };
 function pKopf(seite) {
   const [titel, von] = PSEITEN[seite];
   return von === 'verein' ? seitenkopf(titel, 'Verein', 'verein') : von === 'vorstand' ? seitenkopf(titel, 'Vorstand', 'vorstand', { vorstand: null }) : seitenkopf(titel, PSEITEN[von][0], 'profil', { profil: von });
@@ -5442,7 +5441,9 @@ async function profil() {
   if (seite === 'hilfe') return zeigeFuer('profil')(`${pKopf('hilfe')}${ab('', `${rz('Anleitung', { sym: 'blatt', unter: 'So funktioniert die App, als PDF', href: 'anleitung/mitglieder.pdf', ziel: 'download="SKC Nordrach Anleitung Mitglieder.pdf"', pfeil: 'laden' })}
       ${kassenSicht() ? rz('Anleitung für Amtsträger', { sym: 'blatt', unter: 'Freigeben, Aufstellung, Kasse, als PDF', href: 'anleitung/vorstand.pdf', ziel: 'download="SKC Nordrach Anleitung Vorstand.pdf"', pfeil: 'laden' }) : ''}
       ${rz('Datenschutz', { sym: 'schloss', unter: 'Welche Daten die App speichert und wer sie sieht', href: 'datenschutz.html' })}${rz('App teilen', { sym: 'link', unter: 'Link für andere Mitglieder', ziel: zu('profil', { profil: 'teilen' }) })}`)}
+    ${ab('Neues und Wünsche', `${rz('Was ist neu?', { sym: 'stern', unter: 'Alle Änderungen an der App', ziel: zu('profil', { profil: 'neues' }) })}${rz('Wünsche an die App', { sym: 'brief', unter: 'Was fehlt dir, was stört dich?', ziel: zu('profil', { profil: 'wuensche', wunschVon: null }) })}`)}
     ${!installiert() && !istIOS() ? '<p class="ab fussz">Tipp: Über das Browser-Menü „App installieren“ bzw. „Zum Startbildschirm hinzufügen“ liegt die App wie eine normale App auf dem Handy.</p>' : ''}`);
+  if (seite === 'bahn') return kegelbahnSeite();
   if (seite === 'regeln') return regelSeite();
   if (seite === 'neues') return neuesSeite();
   if (seite === 'haenger') return haengerSeite();
@@ -5538,6 +5539,31 @@ async function bahnmeldungenHtml() {
     <div class="w"><b>${esc(a.titel.replace(/^🔧 Bahn: /, ''))}</b><small>${kurzDatum(a.erstellt.slice(0, 10))} von ${esc(wer(a.erstellt_von))}${a.erledigt && a.erledigt_am ? `, erledigt ${kurzDatum(a.erledigt_am.slice(0, 10))}` : ''}</small></div></div>`;
   return `${offen.length ? ab('Meldungen zur Bahn', offen.map(z).join(''), { zahl: 0, klasse: 'polster' }) : ''}
     ${erl.length ? `<details class="karte"><summary>Erledigte Bahnmeldungen (${erl.length})</summary>${erl.map(z).join('')}</details>` : ''}`;
+}
+// Formular und Haken, unter Training und auf der Seite „Kegelbahn“
+const BAHN_FORM = `<form id="bahnForm"><p class="klein">Klemmt ein Kegel, spinnt die Anzeige oder fehlt etwas? Der Vorstand bekommt es als Aufgabe mit Push.</p>
+        <textarea name="text" rows="2" maxlength="400" required placeholder="z. B. Bahn 3: Kegel 5 bleibt hängen" aria-label="Was ist kaputt?"></textarea>
+        <button class="btn voll">Melden</button></form>`;
+function bindeBahn(nachher) {
+  $('#bahnForm')?.addEventListener('submit', async e => {
+    e.preventDefault(); const k = e.target.querySelector('button'); k.disabled = true;
+    const { data: id, error } = await sb.rpc('bahn_melden', { text_: new FormData(e.target).get('text') });
+    if (error) { toast(error.message, true); k.disabled = false; return; }
+    funktion('push', { body: { typ: 'bahnmeldung', id } }).catch(() => {});
+    toast('Danke, der Vorstand ist informiert'); e.target.reset(); k.disabled = false; nachher();
+  });
+  document.querySelectorAll('[data-bmerl]').forEach(c => c.onchange = async () => {
+    const { data } = await sb.from('aufgaben').select('*').eq('id', +c.dataset.bmerl).single();
+    if (data) await aufgabeErledigt(data, c.checked); nachher();
+  });
+}
+async function kegelbahnSeite() {
+  const [meldungen, haenger] = await Promise.all([bahnmeldungenHtml(), ladeHaenger()]), monat = haenger && haengerStand(haenger, tagVor(30)).liste.length;
+  zeigeFuer('profil')(`${pKopf('bahn')}
+    ${ab('Problem melden', BAHN_FORM, { klasse: 'bahnmeld' })}
+    ${meldungen}
+    ${ab('', `${haenger ? rz('Hänger je Bahn', { sym: 'werkzeug', unter: haenger.length ? `${monat || 'Kein'} Hänger in den letzten 30 Tagen` : 'Noch nichts gezählt', ziel: zu('profil', { profil: 'haenger', haengerZeit: 'monat' }) }) : ''}${rz('Material', { sym: 'kiste', unter: 'Was da ist und was knapp wird', ziel: zu('profil', { profil: 'material' }) })}`)}`);
+  bindeBahn(kegelbahnSeite);
 }
 // Abhaken; bei Bahnmeldungen bekommt der Melder einen Push
 async function aufgabeErledigt(a, erl) {
@@ -5648,7 +5674,7 @@ async function profilSeite(seite) {
       <label>Geburtstag (freiwillig)<input type="date" name="geburtstag" value="${eigenerGeb()?.datum ?? ''}"></label>
       <label class="check"><input type="checkbox" name="gebsichtbar" ${eigenerGeb()?.sichtbar ? 'checked' : ''}> Andere Mitglieder dürfen meinen Geburtstag sehen</label>
       <p class="klein grau">Dann erscheint er mit Alter in der Mitgliederliste und unter Termine, und die App gratuliert per Push. Ohne Haken sehen ihn nur du und der Vorstand. Jederzeit änderbar.</p>
-      <div class="zwei"><label>Persönliche Bestleistung (Holz, 120 Wurf)<input type="number" name="bestleistung" min="1" max="999" inputmode="numeric" value="${S.ich.bestleistung ?? ''}" placeholder="z. B. 545"></label>
+      <div class="zwei"><label>Persönliche Bestleistung (Kegel, 120 Wurf)<input type="number" name="bestleistung" min="1" max="999" inputmode="numeric" value="${S.ich.bestleistung ?? ''}" placeholder="z. B. 545"></label>
       <label>Wann / wo (optional)<input name="bestleistung_info" maxlength="60" value="${esc(S.ich.bestleistung_info ?? '')}" placeholder="z. B. 2019 in Lahr"></label></div>
       <p class="klein grau">Wird beim Speichern von Spielberichten berücksichtigt: Schaffst du mehr, gibt es eine Glückwunsch-Meldung auf der Startseite und der Wert wird automatisch erhöht.</p>
       ${S.ich.eintritt ? `<p>Mitglied seit ${fDatum(S.ich.eintritt)}, <strong>${jahreImVerein(S.ich.eintritt)} Jahre</strong> im Verein</p>` : ''}
@@ -5827,7 +5853,7 @@ async function jhvBericht(saison) {
     liste[0] && [wert(liste[0].gesamt), 'bester Schnitt', schoenerName(liste[0].name)], top[0] && [top[0].ges, 'höchstes Ergebnis', schoenerName(top[0].name)]].filter(Boolean);
   await pdf({ titel: 'Saisonbericht', unter: saisonZeile(saison), rechts: ['Generalversammlung', staende.length === 1 ? `Stand nach Spieltag ${staende[0]}` : ''], leiste, datei: `Saisonbericht_${saison.replace('/', '-')}_${dateiDatum()}.pdf` }, doc => {
     const kapitel = t => t, ohne = (t, satz) => { ueberschrift(doc, kapitel(t)); absatz(doc, satz); }, zahlen = l => l.map(([kopf, breite]) => ({ kopf, breite, rechts: true })), platzNr = { kopf: 'Platz', breite: 14, rechts: true, grau: true };
-    tabelle(doc, { titel: kapitel('Mannschaften'), spalten: [{ kopf: 'Mannschaft', breite: 23, fett: true }, { kopf: 'Liga' }, ...zahlen([['Spiele', 15], ['Siege', 14], ['Remis', 14], ['Niederl.', 17], ['Mannschafts-\npunkte', 25], ['Ø Kegel', 16], ['Tabellen-\npunkte', 19]]), { kopf: 'Platz', breite: 13, rechts: true, fett: true }], zeilen: mannschaften,
+    tabelle(doc, { titel: kapitel('Mannschaften'), spalten: [{ kopf: 'Mannschaft', breite: 23, fett: true }, { kopf: 'Liga' }, ...zahlen([['Spiele', 15], ['Siege', 14], ['Unentsch.', 19], ['Niederl.', 17], ['Mannschafts-\npunkte', 25], ['Ø Kegel', 16], ['Tabellen-\npunkte', 19]]), { kopf: 'Platz', breite: 13, rechts: true, fett: true }], zeilen: mannschaften,
       hinweis: `${stand}Alle Zahlen in diesem Bericht stammen aus der Vereins-App. Spiele zählen nur, wenn der Spielbericht hochgeladen ist.` });
     tabelle(doc, { titel: kapitel('Schnittliste'), rechts: 'nur gewertete Spiele', spalten: [platzNr, { kopf: 'Name', fett: true }, { kopf: 'Mannschaft', breite: 26 }, ...zahlen([['Spiele', 16], ['Fehlwürfe', 21], ['Heim', 20], ['Auswärts', 20]]), { kopf: 'Gesamt', breite: 20, rechts: true, fett: true }],
       zeilen: liste.map((z, i) => [i + 1, schoenerName(z.name), MANNSCHAFTEN[z.mannschaft] ?? '', z.gesamt.spiele, wert(z.gesamt, 'fw'), wert(z.heim), wert(z.auswaerts), wert(z.gesamt)]) });
@@ -5854,7 +5880,7 @@ async function jhvBericht(saison) {
       if (sp.length) tabelle(doc, { titel: 'Meiste Spiele der Runde', rechts: 'alle Mannschaften zusammen', spalten: [platzNr, { kopf: 'Name', fett: true }, ...zahlen([1, 2, 3].map(m => [MANNSCHAFTEN[m], 26])), { kopf: 'Spiele', breite: 22, rechts: true, fett: true }],
         zeilen: sp.map(x => [x.platz, schoenerName(x.name), ...[1, 2, 3].map(m => x.je[m] || '–'), x.wert]), hinweis: 'Einwechslungen zählen mit. Bei gleicher Zahl teilen sich die Spieler den Platz.' });
     } else ohne('Die Fleißigsten der Saison', 'In dieser Saison ist noch kein Training und kein Spiel eingetragen.');
-    if (duellL.length) tabelle(doc, { titel: 'Trainings-Duelle', rechts: `${duelle.length} ${duelle.length === 1 ? 'Duell' : 'Duelle'} mit Ergebnis`, spalten: [platzNr, { kopf: 'Name', fett: true }, ...zahlen([['Duelle', 20], ['Remis', 20], ['Niederl.', 22]]), { kopf: 'Siege', breite: 20, rechts: true, fett: true }],
+    if (duellL.length) tabelle(doc, { titel: 'Trainings-Duelle', rechts: `${duelle.length} ${duelle.length === 1 ? 'Duell' : 'Duelle'} mit Ergebnis`, spalten: [platzNr, { kopf: 'Name', fett: true }, ...zahlen([['Duelle', 20], ['Unentsch.', 20], ['Niederl.', 22]]), { kopf: 'Siege', breite: 20, rechts: true, fett: true }],
       zeilen: duellL.map(z => [z.platz, nn(z.id), z.duelle, z.remis, z.niederlagen, z.siege]) });
     if (neuner.length) tabelle(doc, { titel: 'Meiste Neuner in Folge', rechts: 'von der Kamera gezählt, die besten fünf', spalten: [platzNr, { kopf: 'Name', breite: 55, fett: true }, { kopf: 'Wobei' }, { kopf: 'Datum', breite: 30 }, { kopf: 'Neuner', breite: 20, rechts: true, fett: true }],
       zeilen: neuner.map(d => [d.platz, nn(d.profile_id), d.art === 'spiel' ? d.titel || 'Heimspiel' : 'Training', am(d.datum), d.serie]) });
