@@ -1,4 +1,4 @@
--- Migration „kegelspiel_gaeste“ (vorbereitet am 02.01.2027, noch nicht ausgeführt)
+-- Migration „kegelspiel_gaeste“ (ausgeführt am 02.01.2027)
 -- Gäste starten ein Kegelspiel am eigenen Handy (Seite spiel.html, QR-Code am Tisch), der Liveticker am Streaming-PC holt den Auftrag ab.
 --
 -- Rechte: Beide Tabellen liegen im Schema intern, niemand liest oder schreibt sie direkt. Gäste haben kein Konto, sie rufen nur
