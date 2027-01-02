@@ -47,6 +47,12 @@ export function konflikte(eintrag, fest, vermietet, bis) {
   const rest = belegung(fest, vermietet.filter(v => v.id !== eintrag.id), tage[0], tage.at(-1)), eigene = tage.map(t => vermietung(eintrag, t));
   return rest.filter(r => eigene.some(e => kreuzt(e, r)));
 }
+// Anfrage von der Homepage ({ datum, von, bis, bahnen: Anzahl }): welche Bahnen sind dann frei, was ist im Weg, reicht es?
+export function pruefeAnfrage(a, fest, vermietet) {
+  const weg = konflikte({ id: null, datum: a.datum, von: a.von, bis: a.bis, bahnen: BAHNEN, anlass: '', woechentlich: false }, fest, vermietet, a.datum);
+  const frei = BAHNEN.filter(b => !weg.some(w => w.bahnen.includes(b)));
+  return { frei, weg, reicht: frei.length >= a.bahnen };
+}
 // Kalenderblatt: Tage ab Montag vor dem Ersten bis Sonntag nach dem Letzten
 export function blatt(monat) {
   const erster = `${monat}-01`, letzter = plusTage(`${plusMonate(monat, 1)}-01`, -1), wt = iso => (new Date(iso + 'T12:00:00Z').getUTCDay() + 6) % 7;
