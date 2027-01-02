@@ -10,6 +10,12 @@ select cron.schedule('aufgaben-erinnerung', '5 6,7 * * *', $cron$
 select public.cron_senden('push', '{"typ":"aufgaben"}');
 $cron$);
 
+select cron.schedule('bahnbelegung-aufraeumen', '52 2 * * *', $cron$
+delete from intern.bahn_notiz n using public.bahn_belegung b where b.id = n.belegung_id
+  and case when b.woechentlich then b.serie_bis else b.datum end < current_date - 30;
+delete from public.bahn_belegung b where case when b.woechentlich then b.serie_bis else b.datum end < current_date - 365;
+$cron$);
+
 select cron.schedule('geburtstag-jubilaeum', '0 6,7 * * *', $cron$
 select public.cron_senden('push', '{"typ":"geburtstag"}');
 $cron$);

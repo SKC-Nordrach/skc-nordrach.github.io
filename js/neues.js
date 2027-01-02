@@ -214,6 +214,7 @@ export const NEUES = [
   [210, '2027-01-02', 'Pächter Kegelstüble als Amt', 'Admin und 1./2. Vorstand vergeben den Zugang fürs Kegelstüble jetzt in der Auswahl der Ämter. Das Amt gibt keine Rechte im Verein.'],
   [211, '2027-01-02', 'Knopf „Kegelstüble“ auf der Startseite', 'Wer das Amt Pächter Kegelstüble hat, kommt oben auf der Startseite mit einem Knopf direkt zur Pflege der Kegelstüble-Seite.'],
   [212, '2027-01-02', '„Neu in der App“ verschwindet wieder nach dem Ansehen'],
+  [213, '2027-01-02', 'Bahnbelegung im Kegelstüble', 'Ein Kalender zeigt, wann die Bahnen belegt sind. Training und Heimspiele stehen von selbst darin, die Pächterin trägt Vermietungen ein, auch für einzelne Bahnen. Amtsträger finden ihn unter Verein, Vorstand.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];
