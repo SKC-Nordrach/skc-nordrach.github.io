@@ -1,22 +1,22 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, HOMEPAGE_URL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=209';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, HOMEPAGE_URL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=210';
 import { anmeldeFehler, MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=209';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=209';
-import { parseLigaTabelle } from './ligatabelle.js?v=209';
-import { parseLigaliste } from './ligaliste.js?v=209';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=209';
+         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=210';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=210';
+import { parseLigaTabelle } from './ligatabelle.js?v=210';
+import { parseLigaliste } from './ligaliste.js?v=210';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=210';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=209';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=209';
-import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=209';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=209';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=209';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=209';
-import { captcha, istCaptchaFehler } from './captcha.js?v=209';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=209';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=209';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=209';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=210';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=210';
+import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=210';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=210';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=210';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=210';
+import { captcha, istCaptchaFehler } from './captcha.js?v=210';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=210';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=210';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=210';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -144,7 +144,9 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 // Ämter: alle außer Kassenprüfer haben Verwaltungsrechte, Aufstellung nur Vorstände und Sportwarte.
 // rolle 'vorstand' ist Altbestand, bis ein Amt vergeben ist.
 const AEMTER = { vorstand1: '1. Vorstand', vorstand2: '2. Vorstand', sportwart1: '1. Sportwart', sportwart2: '2. Sportwart',
-  kassierer: 'Kassierer', schriftfuehrer: 'Schriftführer', eventmanager: 'Eventmanager', kassenpruefer1: '1. Kassenprüfer', kassenpruefer2: '2. Kassenprüfer' };
+  kassierer: 'Kassierer', schriftfuehrer: 'Schriftführer', eventmanager: 'Eventmanager', kassenpruefer1: '1. Kassenprüfer', kassenpruefer2: '2. Kassenprüfer', paechter: 'Pächter Kegelstüble' };
+// „Pächter“ ist kein Vereinsamt: gibt keine Rechte im Verein, nur die Pflege des Kegelstüble für die Homepage
+const istPaechter = p => !!p && (p.amt === 'paechter' || !!p.paechter);
 const hatAmt = (p, liste) => !!p && (p.admin || p.rolle === 'vorstand' || liste.includes(p.amt));
 const AEMTER_V = ['vorstand1', 'vorstand2', 'sportwart1', 'sportwart2', 'kassierer', 'schriftfuehrer', 'eventmanager'];
 const vorstand = () => hatAmt(S.ich, AEMTER_V);
@@ -153,7 +155,7 @@ const kassenSicht = () => vorstand() || hatAmt(S.ich, ['kassenpruefer1', 'kassen
 const sportleitung = () => hatAmt(S.ich, ['vorstand1', 'vorstand2', 'sportwart1', 'sportwart2']);
 const darfAemter = () => hatAmt(S.ich, ['vorstand1', 'vorstand2']);
 // weibliche Amtsbezeichnungen (Geschlecht pflegt der Vorstand bei „Im Verein“)
-const AEMTER_W = { ...AEMTER, sportwart1: '1. Sportwartin', sportwart2: '2. Sportwartin', kassierer: 'Kassiererin', schriftfuehrer: 'Schriftführerin', eventmanager: 'Eventmanagerin', kassenpruefer1: '1. Kassenprüferin', kassenpruefer2: '2. Kassenprüferin' };
+const AEMTER_W = { ...AEMTER, sportwart1: '1. Sportwartin', sportwart2: '2. Sportwartin', kassierer: 'Kassiererin', schriftfuehrer: 'Schriftführerin', eventmanager: 'Eventmanagerin', kassenpruefer1: '1. Kassenprüferin', kassenpruefer2: '2. Kassenprüferin', paechter: 'Pächterin Kegelstüble' };
 const amtName = (amt, p) => (p?.geschlecht === 'w' ? AEMTER_W : AEMTER)[amt];
 const amtText = p => [p.amt ? amtName(p.amt, p) : p.rolle === 'vorstand' ? 'Vorstand (Amt noch offen)' : '', p.admin ? 'Admin' : ''].filter(Boolean).join(', ');
 const name = p => p ? `${p.vorname} ${p.nachname}`.trim() : '?';
@@ -437,7 +439,7 @@ async function starteApp(leise = false) {
   const rechte = p => [p?.admin, p?.rolle, p?.amt, p?.freigegeben, p?.paechter].join('|'), vorher = rechte(S.echt);
   S.ich = data; S.echt = data;
   if (S.session.user.user_metadata?.pw_neu && data) return zeigePasswortNeu('Der Admin hat dein Passwort zurückgesetzt. Wähle jetzt ein eigenes.');
-  if (!S.ich?.freigegeben && S.ich?.paechter) return zeigePaechter();   // Zugang nur fürs Kegelstüble, sieht nichts vom Verein
+  if (!S.ich?.freigegeben && istPaechter(S.ich)) return zeigePaechter();   // Zugang nur fürs Kegelstüble, sieht nichts vom Verein
   if (!S.ich?.freigegeben) {
     // Vorstand per Push informieren; die Funktion verhindert Wiederholungen
     funktion('push', { body: { typ: 'registrierung' } }).catch(() => {});
@@ -733,7 +735,7 @@ function zeigeMenue() {
   z.hidden = h === 'start' || !S.offen; z.textContent = S.offen || '';
 }
 async function zeigeAnsicht() {
-  const views = { news, absage: absageSeite, training, spiele, schnitt, kasse: schnitt, einsatz: termineTab, verein, profil, mitglieder, ...(vorstand() ? { vorstand: vorstandSeite } : {}), ...(S.ich.admin ? { admin: adminTab } : {}) };
+  const views = { news, absage: absageSeite, training, spiele, schnitt, kasse: schnitt, einsatz: termineTab, verein, profil, mitglieder, ...(vorstand() ? { vorstand: vorstandSeite } : {}), ...(istPaechter(S.ich) ? { kegelstueble: kegelstuebleSeite } : {}), ...(S.ich.admin ? { admin: adminTab } : {}) };
   const nr = ++ansichtNr;
   if (!views[S.tab]) S.tab = 'news';
   try { await views[S.tab](); } catch (e) {
@@ -1064,7 +1066,7 @@ async function offeneWuensche(id = S.ich?.id) {
 function zuErledigen(spiele, auf, aufgaben, fehlt = [], wuensche = []) {
   if (!vorstand()) return [];
   const bis7 = isoPlus(heuteIso(), 7);
-  return [...S.mitglieder.filter(m => m.konto && !m.freigegeben && !m.paechter).map(m => ({ art: 'frei', m, kurz: 'Freigabe' })),
+  return [...S.mitglieder.filter(m => m.konto && !m.freigegeben && !istPaechter(m)).map(m => ({ art: 'frei', m, kurz: 'Freigabe' })),
     ...(sportleitung() ? spiele.filter(s => s.anpfiff && new Date(s.anpfiff) > Date.now() && berlinIso(s.anpfiff) <= bis7 && !auf.some(a => a.spiel_id === s.id)).sort((a, b) => new Date(a.anpfiff) - new Date(b.anpfiff))
       .map(s => ({ art: 'auf', s, kurz: `Aufstellung ${MANNSCHAFTEN[s.mannschaft]}` })) : []),
     ...fehlt.map(s => ({ art: 'ber', s, kurz: `Spielbericht ${MANNSCHAFTEN[s.mannschaft]}` })),
@@ -4760,8 +4762,8 @@ async function mitglieder() {
   S.pushMit = pu && !pu.error ? new Set((pu.data ?? []).map(a => a.profile_id)) : null;
   if (!S.pushMit && S.sub.mFilter === 'pushaus') S.sub.mFilter = 'alle';
   const alle = waehlbar(), f = S.sub.mFilter ?? 'alle';
-  const wartend = vorstand() ? S.mitglieder.filter(m => m.konto && !m.freigegeben && !m.paechter) : [];
-  const paechter = darfAemter() ? S.mitglieder.filter(m => m.paechter) : [];
+  const wartend = vorstand() ? S.mitglieder.filter(m => m.konto && !m.freigegeben && !istPaechter(m)) : [];
+  const paechter = darfAemter() ? S.mitglieder.filter(m => istPaechter(m) && !m.freigegeben) : [];
   let namen = null;
   if (wartend.some(m => !kandidatVon(m))) {
     try {
@@ -4774,7 +4776,7 @@ async function mitglieder() {
   }
   zeigeFuer('mitglieder', 'profil')(`${seitenkopf('Mitglieder', vorstand() ? 'Vorstand' : 'Verein', vorstand() ? 'vorstand' : 'verein', { vorstand: null })}
     ${wartend.length ? `<div class="karte"><h3>Wartet auf Freigabe (${wartend.length})</h3>${wartend.map(m => freigabeZeile(m, namen)).join('<div class="freigabe-trenn"></div>')}</div>` : ''}
-    ${paechter.length ? `<div class="karte"><h3>Zugang fürs Kegelstüble</h3>${paechter.map(m => `<div class="zeile-karte"><span class="fett">${esc(m.nachname)} ${esc(m.vorname)}</span><button class="link rot" data-paechterweg="${m.id}">Entziehen</button></div>`).join('')}<p class="klein">Pflegt die Seite des Kegelstüble auf der Homepage und sieht sonst nichts vom Verein.</p></div>` : ''}
+    ${paechter.length ? `<div class="karte"><h3>Zugang fürs Kegelstüble</h3>${paechter.map(m => `<div class="zeile-karte"><span class="fett">${esc(m.nachname)} ${esc(m.vorname)}</span><button class="link rot" data-paechterweg="${m.id}">Entziehen</button></div>`).join('')}<p class="klein">Kein Mitglied: pflegt die Seite des Kegelstüble auf der Homepage und sieht sonst nichts vom Verein. Ist die Pächterin auch Mitglied, gibst du ihr stattdessen in ihrem Mitgliedseintrag das Amt „Pächter Kegelstüble“.</p></div>` : ''}
     <div class="ab suchz"><input type="search" id="mSuche" placeholder="Name suchen …" aria-label="Name suchen" value="${esc(S.sub.mSuche ?? '')}"></div>
     <div class="chips">${mFilter().map(([id, t]) => `<button data-mfilter="${id}" class="${f === id ? 'an' : ''}">${t} (${alle.filter(m => passtFilter(m, id)).length})</button>`).join('')}</div>
     <div class="ab mliste">${alle.map(m => rz(`${esc(m.nachname)} ${esc(m.vorname)}${pokal(m.id)}${m.id === S.ich.id ? ' (du)' : ''}`, {
@@ -4816,11 +4818,11 @@ async function mitglieder() {
   });
   document.querySelectorAll('[data-paechter]').forEach(b => b.onclick = async () => {
     if (!confirm('Nur Zugang fürs Kegelstüble geben? Die Person kann dann die Seite des Kegelstüble auf der Homepage pflegen und sieht nichts vom Verein.')) return;
-    await pruef(sb.from('profiles').update({ paechter: true }).eq('id', b.dataset.paechter), 'Zugang fürs Kegelstüble gegeben'); await ladeMitglieder(); mitglieder();
+    await pruef(sb.from('profiles').update({ amt: 'paechter' }).eq('id', b.dataset.paechter), 'Zugang fürs Kegelstüble gegeben'); await ladeMitglieder(); mitglieder();
   });
   document.querySelectorAll('[data-paechterweg]').forEach(b => b.onclick = async () => {
     if (!confirm('Zugang fürs Kegelstüble entziehen? Das Konto steht danach wieder unter „Wartet auf Freigabe“ und kann dort abgelehnt werden.')) return;
-    await pruef(sb.from('profiles').update({ paechter: false }).eq('id', b.dataset.paechterweg), 'Zugang entzogen'); await ladeMitglieder(); mitglieder();
+    await pruef(sb.from('profiles').update({ amt: null, paechter: false }).eq('id', b.dataset.paechterweg), 'Zugang entzogen'); await ladeMitglieder(); mitglieder();
   });
   document.querySelectorAll('[data-namevorschlag]').forEach(b => b.onclick = async () => {
     const m = person(b.dataset.namevorschlag); if (!m) return;
@@ -4984,7 +4986,7 @@ async function verein() {
     ${ab('Für dich', `${rz('Mein Konto', { sym: 'euro', unter: kriegst ? `du bekommst noch ${euro(kriegst)} Fahrgeld` : '', rechts: offen ? `<b class="wert du">${euro(offen)} offen</b>` : '', ziel: zu('kasse', { kasse: 'konto' }) })}
       ${S.ich.rolle === 'passiv' && !sportleitung() ? '' : rz('Urlaub und Abwesenheit', { sym: 'sonne', ziel: zu('profil', { profil: 'abwesenheit' }) })}
       ${rz('Einstellungen', { sym: 'regler', unter: 'Push, Schriftgröße, Kalender, meine Daten', ziel: zu('profil', { profil: 'einstellungen' }) })}`)}
-    ${ab('Im Verein', `${rz('Mitglieder', { sym: 'leute', rechts: `<span class="wert still">${waehlbar().length}</span>`, ziel: zu('mitglieder', { mitglied: null }) })}
+    ${ab('Im Verein', `${istPaechter(S.ich) ? rz('Kegelstüble auf der Homepage', { sym: 'kegel', unter: 'Öffnungszeiten, Speisekarte, Fotos', ziel: zu('kegelstueble') }) : ''}${rz('Mitglieder', { sym: 'leute', rechts: `<span class="wert still">${waehlbar().length}</span>`, ziel: zu('mitglieder', { mitglied: null }) })}
       ${rz('Material', { sym: 'kiste', ziel: zu('profil', { profil: 'material' }) })}
       ${haenger ? rz('Hänger je Bahn', { sym: 'werkzeug', unter: haenger.length ? `${hMonat || 'Kein'} Hänger in den letzten 30 Tagen` : 'Noch nichts gezählt', ziel: zu('profil', { profil: 'haenger', haengerZeit: 'monat' }) }) : ''}
       ${rz('Vereinsshop', { sym: 'tasche', href: esc(ORTE.shop), ziel: 'target="_blank" rel="noopener"' })}
@@ -5133,8 +5135,9 @@ async function nachrichtSeite() {
 // Pflegen dürfen der Zugang „Pächter“ und die Amtsträger. Die Homepage holt die Angaben mit ihrer Kopie ab.
 const KS = 'kegelstueble', KS_TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], KS_MAX = { karte: 4, fotos: 6 };
 async function kegelstuebleSeite() {
-  zeigeFuer('vorstand')(`${seitenkopf('Kegelstüble auf der Homepage', 'Vorstand', 'vorstand', { vorstand: null })}<div id="ksPflege"></div>
-    <p class="ab fussz">Die Pächterin pflegt diese Angaben mit einem eigenen Zugang selbst: Sie registriert sich in der App wie ein Mitglied, danach gibt ihr der Admin oder der 1./2. Vorstand unter „Mitglieder und Ämter“ bei „Wartet auf Freigabe“ nur den Zugang fürs Kegelstüble.</p>`);
+  const eigen = S.tab === 'kegelstueble';   // Mitglied mit dem Amt „Pächter“: eigene Seite unter Verein
+  zeigeFuer(eigen ? 'kegelstueble' : 'vorstand')(`${eigen ? seitenkopf('Kegelstüble auf der Homepage', 'Verein', 'verein') : seitenkopf('Kegelstüble auf der Homepage', 'Vorstand', 'vorstand', { vorstand: null })}<div id="ksPflege"></div>
+    ${eigen ? '' : `<p class="ab fussz">Die Pächterin pflegt diese Angaben selbst. Ist sie Mitglied, gibt ihr der Admin oder der 1./2. Vorstand unter „Mitglieder und Ämter“ das Amt „Pächter Kegelstüble“. Ist sie kein Mitglied, registriert sie sich in der App und bekommt dort bei „Wartet auf Freigabe“ nur den Zugang fürs Kegelstüble.</p>`}`);
   await kegelstuebleFormular($('#ksPflege'));
 }
 async function kegelstuebleFormular(el) {
@@ -5518,7 +5521,7 @@ async function profilSeite(seite) {
       : ps === 'an' ? `<p>Push ist auf diesem Gerät eingeschaltet.</p><div class="knopfzeile"><button type="button" class="btn zweit" id="pushAus">Ausschalten</button>${vorstand() ? '<button type="button" class="btn zweit" id="pushTest">Test senden</button>' : ''}</div>`
       : '<p>Du bekommst dann Nachrichten zu Aufstellung, Terminen, Neuigkeiten und am Sonntag zur Trainingsumfrage.</p><button type="button" class="btn voll" id="pushAn">Push einschalten</button>'}</div>
       <div class="karte"><h3>Welche Nachrichten möchtest du?</h3>
-      ${PUSH_KATEGORIEN.filter(([k]) => k !== 'aufgaben' || S.ich.amt || S.ich.admin || S.ich.rolle === 'vorstand').map(([k, t]) => `<label class="check schalterzeile"><input type="checkbox" data-pushkat="${k}" ${(S.ich.push_aus ?? []).includes(k) ? '' : 'checked'}> ${t}</label>`).join('')}
+      ${PUSH_KATEGORIEN.filter(([k]) => k !== 'aufgaben' || S.ich.amt && S.ich.amt !== 'paechter' || S.ich.admin || S.ich.rolle === 'vorstand').map(([k, t]) => `<label class="check schalterzeile"><input type="checkbox" data-pushkat="${k}" ${(S.ich.push_aus ?? []).includes(k) ? '' : 'checked'}> ${t}</label>`).join('')}
       <p class="klein grau">Gilt für alle deine Geräte. Immer kommen: deine Aufstellung, Einteilung zum Arbeitseinsatz, persönliche Erinnerungen${vorstand() ? ' und Hinweise für den Vorstand (Absagen, Registrierungen, Spielberichte)' : ''}.</p></div>`);
     document.querySelectorAll('[data-pushkat]').forEach(c => c.onchange = async () => {
       const aus = [...document.querySelectorAll('[data-pushkat]')].filter(x => !x.checked).map(x => x.dataset.pushkat);
@@ -5818,7 +5821,7 @@ async function adminTab() {
   const s = S.sub.admin;
   if (s && ASEITEN[s]) return ASEITEN[s][2]();
   const [abos, einst, fehler, auto] = await Promise.all([sb.rpc('push_uebersicht'), sb.from('einstellungen').select('wert').eq('schluessel', 'push_aus').maybeSingle(), ladeFehler(), sb.rpc('automatik_status'), ladeMitglieder()]);
-  const aus = einst.data?.wert?.length ?? 0, konten = S.mitglieder.filter(m => m.konto && m.freigegeben).length, wartend = S.mitglieder.filter(m => m.konto && !m.freigegeben && !m.paechter).length;
+  const aus = einst.data?.wert?.length ?? 0, konten = S.mitglieder.filter(m => m.konto && m.freigegeben).length, wartend = S.mitglieder.filter(m => m.konto && !m.freigegeben && !istPaechter(m)).length;
   const rot = (auto.data ?? []).filter(j => ampel(j)[0] === 'rot').length;
   const orange = t => `<span class="orangetext">${t}</span>`;
   const unter = {
