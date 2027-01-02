@@ -224,6 +224,7 @@ export const NEUES = [
   [220, '2027-01-02', 'Ergebnis als Bild teilen', 'Im Spielbericht und in „Dein Jahr“ macht ein Knopf aus deinem Ergebnis ein Bild zum Verschicken, zum Beispiel über WhatsApp.'],
   [221, '2027-01-02', 'Trainingsverlauf', 'Unter Training, Ergebnisse siehst du deinen Schnitt, Fehlwürfe, Gasse und Tempo der letzten zwölf Wochen. Nur du siehst deinen Verlauf.'],
   [222, '2027-01-02', 'Für Amtsträger: Saisonwechsel', 'Unter Verein, Vorstand führt die App Schritt für Schritt durch den Saisonwechsel, mit Knopf zur richtigen Stelle. Er beginnt drei Wochen nach dem letzten Spieltag.'],
+  [223, '2027-01-02', 'Kegelspiele am Fernseher per QR-Code', 'Gruppen scannen am Tisch den QR-Code, wählen Bahn, eines von neun Spielen und ihre Namen, die Kamera zählt mit. Nicht an Heimspieltagen. Tischkarten folgen.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];

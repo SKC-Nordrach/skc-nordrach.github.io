@@ -1,7 +1,7 @@
 // Gäste starten ein Kegelspiel am Tisch und bedienen es am Handy (spiel.html). Kein Konto, nichts von der Vereins-App ist hier zu sehen.
 // Gesprochen wird nur mit kegelspiel_lage, _starten, _stand und _griff. Die Nummer des Auftrags liegt auf diesem Handy und ist der Ausweis für das Spiel.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js?v=222';
-import { SPIELE, bahnenJeTeam, bahnHinweis, namenHinweis, namenListe, teamzahlen } from './spiele.js?v=222';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js?v=223';
+import { SPIELE, bahnenJeTeam, bahnHinweis, namenHinweis, namenListe, teamzahlen } from './spiele.js?v=223';
 
 const $ = s => document.querySelector(s), E = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const KEY = 'skc-kegelspiel', FARBEN = ['#D9480F', '#1546D8', '#2E7D32', '#C62828'];
@@ -99,7 +99,7 @@ function laufend() {
   ${S.ende ? `<section class="karte ende" style="background:${sieger.length === 1 && T.length > 1 ? FARBEN[sieger[0]] : '#0A1F44'}"><h2>${sieger.length ? `${sieger.map(i => E(wer(i))).join(' und ')} ${sieger.length > 1 ? 'gewinnen' : 'gewinnt'}` : 'Unentschieden'}</h2></section>` : ''}
   ${T.filter((x, i) => x.neustart && T.findIndex(y => y.bahn === x.bahn && y.neustart) === i).map(x => `<p class="hinweis" role="status">Bitte Bahn ${x.bahn} neu einstellen: ${(s?.tasten || []).map(E).join(', dann ')}.</p>`).join('')}
   ${ohne >= 0 ? `<p class="hinweis" role="status">Die Kamera hat bei ${E(T[ohne].name)} einen Wurf nicht erkannt. Bitte unten die Kegel antippen.</p>` : ''}
-  <div class="teams">${T.map((x, i) => `<section class="karte" style="border-top:6px solid ${FARBEN[i]}"><h3>${E(x.name)}</h3><p>${eine ? (x.dran && !S.ende ? 'Jetzt dran' : '&nbsp;') : `Bahn ${x.bahn}`}</p><b>${E(x.rest ?? x.zahl ?? '')}</b>${x.rest != null ? '<small>noch am Baum</small>' : ''}<p>${x.wurf} ${x.wurf === 1 ? 'Wurf' : 'Würfe'}</p><p>${x.letzter ? E(x.letzter.text) : 'Noch kein Wurf'}</p></section>`).join('')}</div>
+  <div class="teams">${T.map((x, i) => `<section class="karte" style="border-top:6px solid ${FARBEN[i]}"><h3>${E(x.name)}</h3><p>${eine ? (x.dran && !S.ende ? 'Jetzt dran' : '&nbsp;') : `Bahn ${x.bahn}`}</p><b>${E(x.rest ?? x.zahl ?? '')}</b>${x.rest != null ? '<small>noch am Baum</small>' : ''}<p>${x.wurf} ${x.wurf === 1 ? 'Wurf' : 'Würfe'}</p><p>${x.letzter ? E(x.letzter.text || `Letzter Wurf: ${x.letzter.k ?? 'nicht erkannt'}`) : 'Noch kein Wurf'}</p></section>`).join('')}</div>
   ${T.length === 1 && S.zahlen?.length ? `<section class="karte"><h2>Stand</h2><ul class="stand">${S.zahlen.map((z, i) => `<li><span>${E(wer(i))}</span><b>${E(z)}</b></li>`).join('')}</ul></section>` : ''}
   <section class="karte"><h2>Etwas stimmt nicht?</h2><p class="leise">Die Kamera zählt von selbst mit. Nur wenn ein Wurf fehlt oder falsch ist, hier berichtigen.</p>
   ${eine ? `<p><b>${E(t.name)}</b>: Kegel antippen, um einen Wurf einzutragen.</p>` : T.length > 1 ? `<div class="wer" role="group" aria-label="Team">${T.map((x, i) => `<button type="button" data-team="${i}" aria-pressed="${i === team}">${E(x.name)}</button>`).join('')}</div>` : ''}

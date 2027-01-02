@@ -18,6 +18,7 @@ from datetime import date, datetime, timedelta
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import parse_qs, quote, urlsplit
 
 os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
@@ -41,6 +42,9 @@ from sponsoren import Sponsoren  # noqa: E402
 from spiel import PLAN, TEAMS, Spiel, mit_startern  # noqa: E402
 from uebertragung import Uebertragung, gleicher_gegner, meldung, passendes_spiel  # noqa: E402
 from vergleich import Vergleich  # noqa: E402
+from gaeste import Gaeste, ohne_namen  # noqa: E402
+from kegelspiel import SPIELE, Kegelspiele, wahl  # noqa: E402
+import spiele10  # noqa: E402,F401  (traegt seine Spiele in SPIELE ein)
 from kugel import erwartet, gasse, vorderer  # noqa: E402
 from video import Mitschnitt  # noqa: E402
 from tempo import Tempo, erste_reihe  # noqa: E402
@@ -192,6 +196,7 @@ class Ticker(threading.Thread):
         self._neue_zeiten()
         self.vorschau = None
         self.training = lade("training.json", None)  # laufendes Training: id und je Bahn [Spieler, Satz]
+        self.kegelspiele = Kegelspiele(lade("kegelspiel.json", None), lambda d: sichere("kegelspiel.json", d))   # Spiele von Gruppen am Fernseher
         self.plan = lade("spielplan.json", [])  # Heimspiele aus der App, fuer Tage ohne Internet
         self.modus, self.grund = "", ""
         self._gemeldet = lade("gemeldet.json", {})  # Durchgaenge, die schon in der App stehen, mit Pruefzahl
@@ -221,6 +226,7 @@ class Ticker(threading.Thread):
                                 self._naechster_durchgang, self._durchgang_gemeldet, self._namen_aus_app,
                                 self._training_fuer_app, self._trainingsnamen, self._lieder_aus_app, self._bestwerte_da, self._gaeste_da, self.verband, self.haenger)
         self.vergleich = Vergleich(self._fuer_vergleich)
+        self.gaeste = Gaeste(self.app._rpc, self._gaeste_lage, self._gast_startet, self._gast_greift_ein)
         self._probezahl, self._probe_zuletzt = [(None, 0.0, 0, None)] * 4, 0.0   # je Bahn: Zahl, seit wann, so viele Bilder lang, zuletzt gueltige
         self.stream = Stream(DATEN / "stream.json", self._frage_stream, self._stream_lage, f"http://127.0.0.1:{PORT}/youtube")
         self.highlights = Highlights(DATEN / "highlights", self.stream)
@@ -237,6 +243,7 @@ class Ticker(threading.Thread):
     def run(self):
         self.kamera.start()
         self.app.start()
+        self.gaeste.start()
         self.vergleich.start()
         self.update.start()
         self.stream.start()
@@ -810,6 +817,8 @@ class Ticker(threading.Thread):
         heute = jetzt.strftime("%Y-%m-%d")
         if self.training and (self.modus == "spiel" or not self.training["id"].startswith(heute)):
             self._beende_training()
+        for K in [k for k in self.kegelspiele.laufend if self.modus != "training" or k.still(time.time())]:
+            self._beende_kegelspiel(K)
         if self.modus == "training" and not self.training:
             self.wuerfe.beende()
             self.wuerfe.beginne("training", "Training", [], f"{heute}-training")   # am selben Tag geht es dort weiter
@@ -827,6 +836,11 @@ class Ticker(threading.Thread):
         self._probe = [n + 1 if a.probe() else 0 for n, a in zip(self._probe, ansichten)]
         for i, a in enumerate(ansichten):
             L, platz = self.leser[i], t["bahn"][i]
+            if i in self.kegelspiele.bahnen:
+                self._spiele_kegel(i, a, entzerrt[i], zeit)
+                continue
+            if str(i) in t.get("warte", {}) and not self._wieder_frei(i, a):
+                continue
             if self._probe[i]:   # Probewuerfe zaehlen nicht, danach faengt jemand neu an
                 L.lesbar = False
                 if self._probe[i] == 6:
@@ -854,6 +868,106 @@ class Ticker(threading.Thread):
             self._sieh_vorab(i, zeit, a, entzerrt[i], W.bahn[i])
         self._sieh_tagesbester()
         self._sichere_wuerfe()
+
+    # --- Kegelspiele fuer Gruppen, siehe kegelspiel.py ---
+    def _spiele_kegel(self, i, a, tafelbild, zeit):
+        """Diese Bahn gehoert einer Gruppe: kein Training, keine Videos, nichts fuer die App."""
+        L, K = self.leser[i], self.kegelspiele.auf(i)
+        if self._probe[i]:
+            L.lesbar = False
+            if self._probe[i] == 6:
+                L.neu()
+                K.probe(i)
+            return
+        L.lies(a)
+        if not L.stand or not L.lesbar:
+            return
+        lampen = gefallene(tafelbild)
+        # In den Vollen stehen vor jedem Wurf alle neun, auch wenn die Gruppe mehr als 15 davon spielt
+        # und die Kegel der Tafel bleiben hier aussen vor, damit Lampen und mittlere Zahl ein eigener Beleg sind
+        self._vorab[i].sieh(zeit, a, SimpleNamespace(stand=(L.stand[0], 0), davor=0, lesbar=True), lampen, [{"n": L.stand[0] - 1, "steht": []}])
+        K.sieh(i, zeit, L.stand, self._vorab[i].wurf, lampen)
+
+    def _beende_kegelspiel(self, K):
+        """Was danach noch auf der Tafel steht, ist kein Training: erst mit dem naechsten Start der Bahn wird wieder mitgeschrieben."""
+        if self.training:
+            self.training["warte"] = {**self.training.get("warte", {}), **{str(i): (self.leser[i].stand or (0, 0))[0] for i in K.bahnen}}
+            sichere("training.json", self.training)
+        self.kegelspiele.beende(K)
+
+    def _wieder_frei(self, i, a):
+        """Hat die Bahn seit dem Kegelspiel neu begonnen?"""
+        warte, L = self.training["warte"], self.leser[i]
+        if not self._probe[i]:
+            L.lies(a)
+            if not L.stand:
+                return False
+            if L.stand[0] >= max(1, warte[str(i)]):
+                warte[str(i)] = L.stand[0]
+                return False
+        del warte[str(i)]
+        sichere("training.json", self.training)
+        return True
+
+    def _trainiert(self, b):
+        """Wer trainiert auf dieser Bahn gerade mit Namen?"""
+        platz = self.training["bahn"][b]
+        s = self.wuerfe.d["spieler"][platz[0]] if platz and platz[0] < len(self.wuerfe.d["spieler"]) else None
+        return s["name"] if s and s["name"] and any(time.time() - z[-1]["z"] < 300 for z in s["saetze"] if z) else ""
+
+    def _starte_kegelspiel(self, p, ident="", gast=False):
+        """gast: vom Handy, dann steht im Grund kein Name eines Mitglieds."""
+        if self.modus != "training" or not self.training:
+            raise ValueError("Heute ist Heimspiel. Kegelspiele gehen nur an anderen Tagen.")
+        bahnen = [int(b) for b in p["bahnen"]]
+        for b in sorted(set(bahnen)):
+            if not 0 <= b <= 3:
+                raise ValueError("Diese Bahn gibt es nicht.")
+            if name := self._trainiert(b):
+                raise ValueError(f"Auf Bahn {b + 1} trainiert gerade {'jemand' if gast else name}. Bitte eine andere Bahn wählen.")
+            if self.kegelspiele.belegt(b, time.time()):
+                raise ValueError(f"Auf Bahn {b + 1} läuft schon ein Kegelspiel.")
+        alte = {id(k): k for b in bahnen if (k := self.kegelspiele.auf(b))}
+        K = self.kegelspiele.starte(p.get("spiel") or "tannenbaum", bahnen, p.get("spieler") or [], p.get("programm"), time.time(), ident or f"pc-{time.time_ns()}")
+        for k in alte.values():
+            self._beende_kegelspiel(k)
+        for b in K.bahnen:
+            self.training["bahn"][b] = self.wuerfe.bahn[b] = None
+            self.training.get("warte", {}).pop(str(b), None)
+            self._vorab[b] = Vorab()
+        sichere("training.json", self.training)
+        return K
+
+    def _greife_ein(self, K, was, p):
+        if was == "nochmal":
+            K.nochmal(time.time())
+        elif was == "ende":
+            self._beende_kegelspiel(K)
+        elif was == "wurf":
+            K.trage_ein(int(p["team"]), int(p["kegel"]), time.time())
+        elif was == "streichen":
+            K.streiche(int(p["team"]))
+        elif was == "weiter":
+            K.ueberspringe(int(p["team"]), time.time())
+
+    def _gaeste_lage(self):
+        """Fuer gaeste.py: Code des Geraets oder None, wenn Gaeste gerade nicht starten koennen, und was auf den Bahnen los ist."""
+        with self.sperre:
+            if not self.einst.get("gaeste", True) or self.modus != "training" or not self.training:
+                return None
+            if time.time() - self.kamera.zeit > 60:   # ohne Kamera zaehlt niemand mit
+                return None
+            lage = ["spiel" if self.kegelspiele.belegt(b, time.time()) else "training" if self._trainiert(b) else "frei" for b in range(4)]
+            return self.einst.get("app_code"), {"bahnen": lage, "spiele": list(SPIELE)}, {x["id"]: ohne_namen(x) for x in self.kegelspiele.stand()}
+
+    def _gast_startet(self, a):
+        with self.sperre:
+            self._starte_kegelspiel({**a, "bahnen": [b - 1 for b in a["bahnen"]]}, a["id"], True)
+
+    def _gast_greift_ein(self, g):
+        with self.sperre:
+            if K := self.kegelspiele.mit(g["id"]):
+                self._greife_ein(K, g["was"], g)
 
     def _suche_spieler(self, bahn, a, stand, frueh=False):
         """Steht unten rechts die Summe eines Spielers samt diesem Satz? Dann ist es dessen naechster Satz.
@@ -1116,7 +1230,8 @@ class Ticker(threading.Thread):
 
     def _training_rest(self):
         """Sekunden, bis die Bahnen im Training fuenf Minuten lang ruhig waren."""
-        return max(0.0, min(300.0, self._bewegt + 300 - time.time())) if self.training else 0.0
+        zuletzt = max([self._bewegt, *(k.d["zuletzt"] for k in self.kegelspiele.laufend)])
+        return max(0.0, min(300.0, zuletzt + 300 - time.time())) if self.training else 0.0
 
     def _update_rest(self):
         """Sekunden, bis aktualisiert werden darf, 0: sofort, None: ein Spiel sperrt, das Ende ist offen."""
@@ -1403,7 +1518,7 @@ class Ticker(threading.Thread):
                     "tv": time.time() - self.tv_zeit < 5,
                     "ersatz": d.get("ersatz", []), "naechstes": self.naechstes, "spielnr": self.spielnr, "groesse": d.get("groesse"),
                     "ohne": bool(self._ohne and time.time() - self._ohne > 45), "begonnen": any(e for t in TEAMS for z in d["erg"][t] for e in z),
-                    "update": self.update.stand(), "training": self._trainingsstand(), "haenger": self.haenger.heute(), "autostart": self.autostart, "stream": self.stream.stand(), "highlights": self.highlights.stand(),
+                    "update": self.update.stand(), "training": self._trainingsstand(), "kegelspiele": self.kegelspiele.stand(), "kegelwahl": wahl(), "gaeste": {"an": self.einst.get("gaeste", True), **self.gaeste.stand()}, "haenger": self.haenger.heute(), "autostart": self.autostart, "stream": self.stream.stand(), "highlights": self.highlights.stand(),
                     "vergleich": self.vergleich.stand(d, self.spiel.fertige()),
                     "wuerfe": d.get("wuerfe"), "lieder": self._lieder(), "tabelle": self._auswertung(vorab=True), "moment": self.momente.jetzt(time.time()), "werbung": self.einst.get("werbung", True), "sponsoren": self.sponsoren.stand(),
                     "momente": {"an": self.einst.get("momente", True), "rekord_an": bool(self.einst.get("rekord_an")), "rekorde": self._rekorde,
@@ -1570,6 +1685,17 @@ class Ticker(threading.Thread):
             lied = self._lieder()[int(p["platz"])]
             return {"programm": lieder.oeffne(lied and lied["t"])}
         with self.sperre:
+            if name == "kegelspiel":
+                if p.get("was") == "start":
+                    self._starte_kegelspiel(p)
+                elif p.get("was") == "gaeste":
+                    self.einst["gaeste"] = bool(p.get("an"))
+                    sichere("einstellungen.json", self.einst)
+                elif not (K := self.kegelspiele.mit(str(p.get("id")))):
+                    raise ValueError("Dieses Kegelspiel läuft nicht mehr.")
+                else:
+                    self._greife_ein(K, p.get("was"), p)
+                return {}
             s = self.spiel
             if name == "kamera":
                 alt = self.einst
@@ -1802,7 +1928,7 @@ class Seite(BaseHTTPRequestHandler):
         if bild and (HIER / "bilder" / bild[1]).is_file():
             typ = {"woff2": "font/woff2", "webm": "video/webm"}.get(bild[2], "image/" + bild[2])
             return self._antwort(200, typ, (HIER / "bilder" / bild[1]).read_bytes())
-        blatt = re.fullmatch(r"/anleitung/(\w+\.(html|webp))", pfad)   # erzeugt aus anleitung-drucken/bau.py
+        blatt = re.fullmatch(r"/anleitung/([\w-]+\.(html|webp))", pfad)   # erzeugt aus anleitung-drucken/bau.py
         if blatt and (HIER / "anleitung" / blatt[1]).is_file():
             typ = "text/html; charset=utf-8" if blatt[2] == "html" else "image/webp"
             return self._antwort(200, typ, (HIER / "anleitung" / blatt[1]).read_bytes())
@@ -1829,8 +1955,10 @@ class Seite(BaseHTTPRequestHandler):
             datei = DATEN / "videos" / m[1] / (m[2] + ".webm")
             if datei.is_file():
                 return self._antwort(200, "video/webm", datei.read_bytes())
-        if pfad in ("/wurfauswertung.js", "/training.js", "/logos.js", "/werbung.js", "/sponsoren.js"):
+        if pfad in ("/wurfauswertung.js", "/training.js", "/logos.js", "/werbung.js", "/sponsoren.js", "/spiele10.js"):
             return self._antwort(200, "text/javascript; charset=utf-8", (HIER / pfad[1:]).read_bytes())
+        if pfad == "/spiele10.css":
+            return self._antwort(200, "text/css; charset=utf-8", (HIER / pfad[1:]).read_bytes())
         if pfad == "/api/spiele":
             return self._json(self.ticker.spieleliste())
         if m := re.fullmatch(r"/api/spiele/([\w-]{1,60})", pfad):

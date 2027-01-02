@@ -69,9 +69,10 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
  #erg table,#erg tbody{display:block}#erg thead{display:none}#erg tr{display:grid;grid-template-columns:repeat(4,1fr) 62px;border-top:1px solid var(--linie);padding:5px 16px}#erg td,#erg td:first-child,#erg td:last-child{border:0;padding:2px;width:auto}#erg td input{width:100%}
  #erg td:first-child,#erg td:last-child{grid-column:1/-1;text-align:left}#erg td:last-child{grid-row:3}#erg .g{grid-row:4}#erg .g4{order:4}#erg .g3{order:3}#erg .g2{order:2}#erg .g1{order:1}#erg .kegel{order:5;min-width:0}}
 @media(min-width:1401px) and (min-height:850px){#erg td{padding:6px 2px}}
+.gw{display:flex;gap:10px;align-items:center;font-size:16px}.gw input{flex:none;width:22px;height:22px;min-height:0;margin:0;accent-color:var(--knopf)}#gteams textarea{display:block;width:100%;min-height:150px;margin-top:3px;padding:8px 11px;border:1px solid var(--feld);border-radius:10px;font:inherit;font-weight:500}#gteams label{margin-bottom:10px}#gteams select{width:100%}.gsp .zk{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:6px 0 12px}.gsp .zk button{padding:0}
 #anleitung .reihe{margin-bottom:12px;align-items:center}#blattd{margin:0}#anleitung [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--knopf)}#blatt{display:block;width:100%;height:calc(100vh - 190px);min-height:420px;border:1px solid var(--linie)}
 </style>
-<header class="kopf"><div class="innen"><div class="kz"><img src="/bilder/nordrach.png" alt=""><span>SKC Nordrach<small id="fnr"></small></span><nav><button type="button" class="tab" data-tab="spieltag">Liveticker</button><button type="button" class="tab" data-tab="training">Training</button><button type="button" class="tab" id="umsch" data-tab="einrichten">Einrichten</button><button type="button" class="tab" data-tab="anleitung">Anleitung</button></nav></div>
+<header class="kopf"><div class="innen"><div class="kz"><img src="/bilder/nordrach.png" alt=""><span>SKC Nordrach<small id="fnr"></small></span><nav><button type="button" class="tab" data-tab="spieltag">Liveticker</button><button type="button" class="tab" data-tab="training">Training</button><button type="button" class="tab" data-tab="gruppe">Kegelspiel</button><button type="button" class="tab" id="umsch" data-tab="einrichten">Einrichten</button><button type="button" class="tab" data-tab="anleitung">Anleitung</button></nav></div>
 <div id="held" hidden></div></div></header>
 <dialog id="ud" aria-labelledby="udt"><p class="lage" id="udt"></p><p id="udf"></p><p id="udn" class="leise"></p><div class="reihe" id="udb"><button type="button" class="jetzt" data-update>Jetzt aktualisieren</button><button type="button" id="udw">Später</button></div><p class="leise" id="udh"></p></dialog>
 <main>
@@ -134,6 +135,17 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
    <div class="reihe" id="neur" style="margin-top:10px"><button type="button" id="nxauf">Vorbereiten</button><button type="button" id="nxweg">Verwerfen</button><button type="button" id="neues">Alles leeren</button></div></section>
   <section data-hg><h2>Hänger heute</h2><div></div><p class="leise">Zählt von selbst, wenn während des Spielens jemand die Tür der Anzeigetafel öffnet. Mit − und + berichtigen.</p></section>
  </div>
+</div>
+<div id="gruppe" class="stapel" hidden>
+ <div id="glauf" class="stapel"></div>
+ <section id="gneu"><h2>Kegelspiel starten</h2><label>Spiel<select id="gwahl"></select></label><p id="gsatz" style="margin-top:10px"></p>
+  <p id="ghin" class="schlecht"></p>
+  <form id="gf"><div class="teams" id="gteams"></div>
+   <p><b>Was ist an der Bahn eingestellt?</b></p>
+   <div class="stapel" style="gap:10px"><label class="gw"><input type="radio" name="gp" value="abr" checked> 15 Volle und 15 Abräumen. Nach dem 15. Wurf startet ihr die Bahn neu, der Fernseher sagt Bescheid.</label><label class="gw"><input type="radio" name="gp" value="voll"> Nur Volle. Jeder Wurf zählt.</label></div>
+   <div class="reihe" style="margin-top:16px"><button class="jetzt" id="gstart">Spiel starten</button></div>
+   <p class="leise">Namen sind mit dem Ende des Spiels gelöscht. Es gibt keine Videos, und nichts davon geht in die Vereins-App.</p></form></section>
+ <section><h2>Gäste starten selbst</h2><label class="gw"><input type="checkbox" id="gqr"> Gäste dürfen per QR-Code am Tisch ein Kegelspiel starten</label><p class="leise" id="gqt"></p></section>
 </div>
 <div id="training" class="tr" hidden>
  <div class="stapel">
@@ -201,7 +213,7 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
  </div>
 </div>
 <section id="anleitung" hidden>
- <div class="reihe"><button type="button" data-blatt="spieltag">Für den Spieltag</button><button type="button" data-blatt="einrichten">Einrichten</button><button type="button" class="jetzt" id="blattd">Drucken</button></div>
+ <div class="reihe"><button type="button" data-blatt="spieltag">Für den Spieltag</button><button type="button" data-blatt="einrichten">Einrichten</button><button type="button" data-blatt="gruppe">Kegelspiel</button><button type="button" class="jetzt" id="blattd">Drucken</button></div>
  <iframe id="blatt" title="Anleitung"></iframe>
 </section>
 </main>
@@ -217,7 +229,7 @@ function sicher(b,text,f){if(b.dataset.frage){delete b.dataset.frage;b.textConte
 function blatt(n){$('blatt').src='/anleitung/'+n+'.html';alle('[data-blatt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.blatt==n))}
 alle('[data-blatt]').forEach(b=>b.onclick=()=>blatt(b.dataset.blatt));$('blattd').onclick=()=>$('blatt').contentWindow.print();
 let tabHand=false;
-function zeige(n){for(const b of['spieltag','training','einrichten','anleitung'])$(b).hidden=b!=n;if(n=='anleitung'&&!$('blatt').getAttribute('src'))blatt('spieltag');alle('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab==n?'page':'false'));if(S)hole()}
+function zeige(n){for(const b of['spieltag','training','gruppe','einrichten','anleitung'])$(b).hidden=b!=n;if(n=='anleitung'&&!$('blatt').getAttribute('src'))blatt('spieltag');alle('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab==n?'page':'false'));if(S)hole()}
 function bereich(ein){tabHand=true;zeige(ein?'einrichten':'spieltag')}
 alle('[data-tab]').forEach(b=>b.onclick=()=>{tabHand=true;zeige(b.dataset.tab)});zeige('spieltag');
 alle('[data-auf]').forEach(b=>b.onclick=()=>{const k=b.dataset.auf=='kam';bereich(k);const e=$(b.dataset.auf);if(!k)e.open=true;e.scrollIntoView({block:'center'})});
@@ -330,6 +342,30 @@ $('nxweg').onclick=e=>sicher(e.target,'Nochmal klicken',async()=>{await tu('verw
 $('appsp2').onchange=e=>tu('app',{naechstes:true,spiel:+e.target.value||null});
 async function oeffneTv(){const r=await tu('tv');if(r&&!r.vollbild)$('tvm').textContent='Das Fenster auf den oberen Bildschirm ziehen und F11 drücken.'}
 $('tv').onclick=oeffneTv;
+// Kegelspiel einer Gruppe, siehe kegelspiel.py
+let gspiel=null,gart='';
+function gform(){const W=S.kegelwahl,j=W.map(w=>w.spiel).join();if(j!=gart){gart=j;$('gwahl').innerHTML=W.map(w=>`<option value="${w.spiel}">${E(w.name)}</option>`).join('');gfelder()}}
+function gfelder(){const w=gspiel=S.kegelwahl.find(w=>w.spiel==$('gwahl').value);text('gsatz',w.satz);const M=w.teams[1]>w.teams[0];
+  $('gteams').innerHTML=w.seiten.map((n,t)=>`<div><h2>${E(n)}</h2><label>Bahn<select id="gb-${t}">${M&&t>=w.teams[0]?'<option value="">Spielt nicht mit</option>':''}${[1,2,3,4].map(b=>`<option value="${b-1}"${b==t+2&&t<2?' selected':''}>Bahn ${b}</option>`).join('')}</select></label><label>Namen, einer je Zeile (${w.einzeln?`${w.spieler[0]} bis ${w.spieler[1]}`:'freiwillig, höchstens 12'})<textarea id="gn-${t}" autocomplete="off"></textarea></label></div>`).join('')}
+$('gwahl').onchange=gfelder;
+let gzahl='';
+function gbau(K){const j=K.map(k=>k.id+k.teams.length).join();if(j==gzahl)return;gzahl=j;
+  $('glauf').innerHTML=K.map((k,n)=>`<section class="gsp" data-gid="${k.id}"><div class="reihe" style="justify-content:space-between;align-items:center"><h2 id="gt-${n}" style="margin:0"></h2><div class="reihe"><button type="button" data-tvauf>TV-Ansicht öffnen</button><button type="button" data-gnoch>Noch einmal von vorn</button><button type="button" data-gende>Kegelspiel beenden</button></div></div><div class="teams">${k.teams.map((_,t)=>`<div><h2 id="gs-${n}-${t}"></h2><p id="gd-${n}-${t}"></p><p id="gl-${n}-${t}"></p><p class="schlecht" id="gu-${n}-${t}"></p><p class="leise" id="ge-${n}-${t}"></p><div class="zk">${[0,1,2,3,4,5,6,7,8,9].map(x=>`<button type="button" data-gk="${x}" data-gt="${t}" aria-label="${x} Kegel eintragen">${x}</button>`).join('')}</div><div class="reihe"><button type="button" data-gw="streichen" data-gt="${t}">Letzten Wurf streichen</button><button type="button" data-gw="weiter" data-gt="${t}">Überspringen</button></div></div>`).join('')}</div></section>`).join('')}
+$('glauf').onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.gsp').dataset.gid;
+  if('tvauf'in b.dataset)return oeffneTv();if('gnoch'in b.dataset)return sicher(b,'Spielstand verwerfen?',()=>tu('kegelspiel',{was:'nochmal',id}));
+  if('gende'in b.dataset)return sicher(b,'Wirklich beenden?',()=>tu('kegelspiel',{was:'ende',id}));
+  const team=+b.dataset.gt;tu('kegelspiel',b.dataset.gk?{was:'wurf',id,team,kegel:+b.dataset.gk}:{was:b.dataset.gw,id,team})};
+$('gqr').onchange=e=>tu('kegelspiel',{was:'gaeste',an:e.target.checked});
+$('gf').onsubmit=async e=>{e.preventDefault();const T=gspiel.seiten.map((_,t)=>t).filter(t=>$('gb-'+t).value!=='');const r=await tu('kegelspiel',{was:'start',spiel:gspiel.spiel,bahnen:T.map(t=>+$('gb-'+t).value),spieler:T.map(t=>$('gn-'+t).value.split('\n')),programm:new FormData(e.target).get('gp')});if(r){for(const t of T)$('gn-'+t).value='';if(!S.tv)oeffneTv()}};
+// sieger: Nummer, mehrere bei Gleichstand, sonst null. Spielt jeder fuer sich, zeigt sie auf k.kurz statt auf die Teams
+const gname=k=>S.kegelwahl.find(w=>w.spiel==k.spiel)?.name||'Kegelspiel',gsieger=k=>{const l=[k.sieger??[]].flat(),w=k.teams.length==1&&k.kurz||k.teams;return l.length?l.map(x=>w[x].name).join(' und ')+(l.length>1?' gewinnen':' gewinnt'):'Unentschieden'};
+function gruppe(){const K=S.kegelspiele,heim=S.training.modus!=='training',q=S.gaeste;gform();gbau(K);$('gstart').disabled=heim;text('ghin',heim?'Heute ist Heimspiel. Kegelspiele gehen nur an anderen Tagen.':'');
+  $('gqr').checked=q.an;text('gqt',!q.an?'Ausgeschaltet. Spiele lassen sich nur hier am PC starten.':q.code?`Bereit. Der Code ${q.code} steht auf dem Fernseher und wechselt nach jedem Start.`:heim?'Heute ist Heimspiel.':'Gerade nicht möglich. Dafür müssen die Kamera laufen und die Vereins-App verbunden sein (unter „Einrichten“).');
+  K.forEach((k,n)=>{text('gt-'+n,k.ende?gsieger(k):gname(k)+' läuft');
+  k.teams.forEach((t,i)=>{const z=n+'-'+i;text('gs-'+z,`${t.name}, Bahn ${t.bahn}`);text('gd-'+z,`${t.wurf} ${t.wurf==1?'Wurf':'Würfe'}${t.rest==null?k.teams.length==1&&k.kurz?'. '+k.kurz.map(z=>z.name+' '+z.zahl).join(', '):t.zahl==null?'':', Stand '+t.zahl:`, noch ${t.rest} ${t.rest==1?'Zahl':'Zahlen'} am Baum`}${t.reihe.length&&!k.ende&&!t.fertig?`. ${t.dran?'Dran':'Gleich dran'}: ${t.reihe[0]}`:''}`);const l=t.letzter;text('gl-'+z,l?`Letzter Wurf: ${l.k??'nicht erkannt'}${l.k==null?'':`. ${l.text}.`}`:'Noch kein Wurf.');
+    text('gu-'+z,t.neustart?`Bitte Bahn ${t.bahn} neu starten.`:'');text('ge-'+z,t.unklar?`${t.unklar==1?'Ein Wurf wurde':t.unklar+' Würfe wurden'} nicht erkannt. Wie viele Kegel waren es?`:'Wurf von Hand eintragen, falls einer fehlt:')});
+  const e=$('glauf').children[n];e.querySelector('[data-tvauf]').hidden=S.tv;
+  e.querySelectorAll('[data-gt]').forEach(b=>{const t=k.teams[b.dataset.gt];b.disabled=b.dataset.gw=='streichen'?!t.wurf:k.ende&&!t.unklar||k.eine&&!t.dran&&!t.unklar})})}
 // Besondere Momente
 const REK=[['einzel','Einzel, 120 Wurf'],['satz','Satz, 30 Wurf'],['mannschaft6','Mannschaft mit 6'],['mannschaft4','Mannschaft mit 4']];
 $('mman').innerHTML=[1,2,3].map(n=>`<label>Mannschaft ${n}<input id="mm-${n}" inputmode="numeric" size="8"></label>`).join('');
@@ -527,7 +563,7 @@ async function hole(){
   const K=S.kamera,gut=K.bild&&K.tafeln,ein=!$('einrichten').hidden,km=K.meldung+(K.bild?(K.tafeln?' Alle vier Tafeln gefunden.':' Die vier Tafeln sind im Bild nicht zu erkennen.'):'');
   text('meld',km);$('meld').className=gut?'gut':'schlecht';
   $('wkam').hidden=gut||ein||!K.adresse;text($('wkam').firstChild,km);
-  haenger();
+  haenger();gruppe();
   stat('s-kam',gut?'gut':K.adresse?'schlecht':'leise',gut?'Kamera und Tafeln':K.adresse?'Kamera prüfen':'Kamera noch nicht eingerichtet');
   alle('.tafeln').forEach(i=>{i.hidden=!gut;if(gut&&i.parentNode.offsetParent&&(ein||$('hb').open))i.src='/tafeln.jpg?'+Date.now()});
   text('werte',gut?'Gelesen: '+S.bahnen.map((b,i)=>`Bahn ${i+1}: `+(b.kegel==null?'–':`${b.kegel} Kegel, ${b.wurf} Wurf`)).join(' · '):'');
