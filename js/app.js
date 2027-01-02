@@ -163,7 +163,7 @@ function neuesHeute() {
 }
 const neuesGesehen = () => { try { return +localStorage.getItem(NEUES_KEY) || null; } catch { return +VERSION; } };
 const neuesZeile = () => {
-  const l = VERSION && !S.ansicht ? fuerStart(neuesGesehen(), +VERSION, heuteIso()) : [];
+  const l = VERSION && !S.ansicht ? fuerStart(neuesGesehen(), +VERSION, heuteIso(), NEUES.filter(e => vorstand() || !e[2]?.startsWith('Für Amtsträger'))) : [];
   if (l.length && !neuesHeute()) return '';
   return l.length ? ab('', rz('Neu in der App', { sym: 'stern', unter: esc(kurzfassung(l)), ziel: zu('profil', { profil: 'neues' }) })) : '';
 };
@@ -451,6 +451,8 @@ async function vorratLaden() {
   try { const [v, zeit] = (localStorage.getItem(VORRAT_KEY) ?? '').split('|'); if (v === String(VERSION) && Date.now() - zeit < VORRAT_ALLE) return; } catch { return; }
   const regel = trainingstag(), naechste = isoPlus(regel, 7), id = S.ich.id;
   try {
+    // Auch die Startseite: Beim allerersten Öffnen kommen ihre Daten, bevor der Service Worker mitliest
+    zwischenWeg(); await Promise.all([ladeProfil(id), ladeMitglieder(), ladeSieger(), ladeEinstellungen(), ladeStart(id)]);
     const { spiele } = await ladeSpiele(), saison = saisonVon(), jetzt = Date.now();
     const sp = spiele.filter(s => inSaison(s.anpfiff, saison)), tage = [...new Set(sp.filter(s => new Date(s.anpfiff) > jetzt - 864e5).sort((a, b) => a.anpfiff.localeCompare(b.anpfiff)).map(s => s.spieltag))].slice(0, 2);
     for (const gruppe of [   // nacheinander, damit die offene Seite nicht warten muss
