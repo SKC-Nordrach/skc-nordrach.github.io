@@ -235,3 +235,5 @@ export function fuerStart(gesehen, version, heute, liste = NEUES) {
   const da = liste.filter(e => e[0] <= version);
   return seit(gesehen ?? neuste(da) - 1, da).filter(e => e[3] && e[1] >= ab);
 }
+// Hinweis auf der Startseite nur einmal am Tag: zuletzt = Tag der letzten Anzeige auf diesem Gerät, jetzt = Tag der Anzeige seit dem Start der App
+export const heuteDran = (zuletzt, jetzt, heute) => zuletzt !== heute || jetzt === heute;

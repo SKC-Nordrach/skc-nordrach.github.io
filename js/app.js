@@ -17,7 +17,7 @@ import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.j
 import { captcha, istCaptchaFehler } from './captcha.js?v=215';
 import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=215';
 import { belegung, konflikte, pruefeAnfrage, minuten, blatt, bahnText, uhr, plusTage, plusMonate, BAHNEN, MONATE_VORAUS } from './bahn.js?v=215';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=215';
+import { NEUES, neuste, seit, kurzfassung, fuerStart, heuteDran } from './neues.js?v=215';
 import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=215';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -132,9 +132,19 @@ async function pruefeUpdate() {
 }
 // Bis zu welcher Version der Changelog auf diesem Gerät schon angesehen wurde
 const NEUES_KEY = 'skc-neues';
+// Höchstens einmal am Tag (Wunsch vom 02.01.2027): Beim ersten Öffnen steht der Hinweis da und bleibt, bis die App neu startet; danach erst wieder am nächsten Tag, mit allem, was bis dahin dazukam
+const NEUES_TAG_KEY = 'skc-neues-tag';
+function neuesHeute() {
+  const heute = heuteIso(); let zuletzt = null;
+  try { zuletzt = localStorage.getItem(NEUES_TAG_KEY); } catch { /* privat */ }
+  if (!heuteDran(zuletzt, S.neuesTag, heute)) return false;
+  S.neuesTag = heute; try { localStorage.setItem(NEUES_TAG_KEY, heute); } catch { /* privat */ }
+  return true;
+}
 const neuesGesehen = () => { try { return +localStorage.getItem(NEUES_KEY) || null; } catch { return +VERSION; } };
 const neuesZeile = () => {
   const l = VERSION && !S.ansicht ? fuerStart(neuesGesehen(), +VERSION, heuteIso()) : [];
+  if (l.length && !neuesHeute()) return '';
   return l.length ? ab('', rz('Neu in der App', { sym: 'stern', unter: esc(kurzfassung(l)), ziel: zu('profil', { profil: 'neues' }) })) : '';
 };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; pruefeUpdate(); zwischenWeg(); if (S.ich?.freigegeben) { nutzungMelden(); ladeEinstellungen().then(zeigeHinweis).catch(() => {}); } });
