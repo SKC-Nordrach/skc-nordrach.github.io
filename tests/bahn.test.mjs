@@ -1,7 +1,7 @@
 // Bahnbelegung: Wiederholungen, Überschneidungen je Bahn, zusammengefasste Heimspiele
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { belegung, konflikte, tageVon, blatt, bahnText, uhr, plusMonate } from '../js/bahn.js';
+import { pruefeAnfrage, belegung, konflikte, tageVon, blatt, bahnText, uhr, plusMonate } from '../js/bahn.js';
 
 const fest = { training: [{ tag: '2027-01-12', von: '17:00', bis: '21:00' }], spiele: [{ tag: '2027-01-09', beginn: '16:15' }, { tag: '2027-01-09', beginn: '13:00' }, { tag: '2027-01-16', beginn: '16:00' }] };
 const v = (x = {}) => ({ id: 1, datum: '2027-01-15', von: '18:00', bis: '22:00', bahnen: [2], anlass: 'Geburtstag', woechentlich: false, serie_bis: null, ausnahmen: [], ...x });
@@ -33,3 +33,14 @@ test('Kalenderblatt beginnt montags und endet sonntags', () => {
   assert.equal(blatt('2027-02').length, 28); assert.equal(plusMonate('2026-12', 1), '2027-01'); assert.equal(plusMonate('2027-01', -1), '2026-12');
 });
 test('Text zu den Bahnen', () => assert.deepEqual([[3], [1, 2], [1, 2, 4], [1, 2, 3, 4]].map(bahnText), ['Bahn 3', 'Bahn 1 und 2', 'Bahn 1, 2 und 4', 'Alle Bahnen']));
+
+test('Anfrage von der Homepage: freie Bahnen und Überschneidung', () => {
+  const fest = { training: [{ tag: '2027-01-26', von: '17:00', bis: '21:00' }], spiele: [{ tag: '2027-01-16', beginn: '16:00' }] };
+  const miete = [{ id: 7, datum: '2027-01-22', von: '18:00', bis: '20:00', bahnen: [1, 2, 3], anlass: 'Feier', woechentlich: false, serie_bis: null, ausnahmen: [] }];
+  const a = (datum, von, bis, bahnen) => pruefeAnfrage({ datum, von, bis, bahnen }, fest, miete);
+  assert.deepEqual(a('2027-01-23', '18:00', '22:00', 4), { frei: [1, 2, 3, 4], weg: [], reicht: true });
+  assert.deepEqual([a('2027-01-22', '19:00', '22:00', 1).frei, a('2027-01-22', '19:00', '22:00', 1).reicht, a('2027-01-22', '19:00', '22:00', 2).reicht], [[4], true, false]);
+  assert.equal(a('2027-01-22', '20:00', '22:00', 4).reicht, true, 'direkt danach ist frei');
+  assert.deepEqual([a('2027-01-26', '19:00', '21:00', 1).reicht, a('2027-01-26', '19:00', '21:00', 1).weg[0].titel], [false, 'Training']);
+  assert.equal(a('2027-01-16', '18:00', '22:00', 1).reicht, false, 'Heimspiel bis etwa 19:15 Uhr');
+});
