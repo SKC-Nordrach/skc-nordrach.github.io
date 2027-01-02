@@ -1,22 +1,22 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, HOMEPAGE_URL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=208';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, HOMEPAGE_URL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=209';
 import { anmeldeFehler, MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=208';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=208';
-import { parseLigaTabelle } from './ligatabelle.js?v=208';
-import { parseLigaliste } from './ligaliste.js?v=208';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=208';
+         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=209';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=209';
+import { parseLigaTabelle } from './ligatabelle.js?v=209';
+import { parseLigaliste } from './ligaliste.js?v=209';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=209';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=208';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=208';
-import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=208';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=208';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=208';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=208';
-import { captcha, istCaptchaFehler } from './captcha.js?v=208';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=208';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=208';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=208';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=209';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=209';
+import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=209';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=209';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=209';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=209';
+import { captcha, istCaptchaFehler } from './captcha.js?v=209';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=209';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=209';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=209';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -5154,7 +5154,9 @@ async function kegelstuebleFormular(el) {
       <label>Zusatz zu den Zeiten<input name="zeiten_zusatz" maxlength="200" value="${esc(k.zeiten_zusatz)}" placeholder="z. B. Sonntage und Feiertage nach Absprache"></label></div>
     <div class="karte"><h3>Hinweis für Gäste</h3><label>Hinweis<textarea name="hinweis" rows="3" maxlength="400" placeholder="z. B. Vom 1. bis 14. August machen wir Urlaub.">${esc(k.hinweis)}</textarea></label>
       <p class="klein">Steht ganz oben auf der Seite, solange hier etwas eingetragen ist.</p></div>
-    ${bilder('karte', 'Speisekarte', 'Bis zu 4 Seiten. Am besten gerade von oben und bei gutem Licht fotografieren.', 'Seite fotografieren oder auswählen')}
+    ${bilder('karte', 'Speisekarte', 'Bis zu 4 Seiten. Am besten gerade von oben und bei gutem Licht fotografieren.', 'Seite fotografieren oder auswählen').replace(/<\/div>$/, '')}
+      <div id="ksPdf"></div><label>Oder die Speisekarte als PDF<input type="file" accept="application/pdf,.pdf" id="ksPdfNeu"></label>
+      <p class="klein">Eine PDF-Datei bis 2 MB. Sie erscheint auf der Homepage als Knopf „Speisekarte als PDF“, zusätzlich zu den Fotos.</p></div>
     ${bilder('fotos', 'Fotos', 'Bis zu 6 Fotos, zum Beispiel Gaststube, Essen, Bahnen. Bitte nur Fotos, auf denen alle Abgebildeten einverstanden sind.', 'Foto hinzufügen')}
     <div class="karte"><h3>Telefon und Texte</h3>
       <label>Telefon für Anfragen<input name="telefon" inputmode="tel" maxlength="30" pattern="[0-9 +/()\-]*" value="${esc(k.telefon)}"></label>
@@ -5170,6 +5172,22 @@ async function kegelstuebleFormular(el) {
     box.querySelectorAll('[data-ksweg]').forEach(b => b.onclick = () => { l.splice(+b.dataset.ksweg, 1); zeichne(art); });
     $(`#ksNeu_${art}`).closest('label').hidden = l.length >= KS_MAX[art];
   };
+  // PDF der Speisekarte: { datei } vorhanden, { pdf, name } neu gewählt, null keins
+  let pdf = k.karte_pdf ? { datei: k.karte_pdf } : null;
+  const zeichnePdf = () => {
+    $('#ksPdf').innerHTML = pdf ? `<div class="zeile-karte"><span class="fett">${pdf.datei ? 'PDF ist hochgeladen' : esc(pdf.name)}</span><span>${pdf.datei ? '<button type="button" class="link" id="ksPdfAuf">Ansehen</button> ' : ''}<button type="button" class="link rot" id="ksPdfWeg">Entfernen</button></span></div>` : '';
+    $('#ksPdfWeg')?.addEventListener('click', () => { pdf = null; zeichnePdf(); });
+    $('#ksPdfAuf')?.addEventListener('click', async () => { const { data } = await sb.storage.from(KS).download(pdf.datei).catch(() => ({})); if (data) window.open(URL.createObjectURL(data), '_blank', 'noopener'); else toast('Die Datei ist gerade nicht abrufbar.', true); });
+    $('#ksPdfNeu').closest('label').firstChild.textContent = pdf ? 'PDF ersetzen' : 'Oder die Speisekarte als PDF';
+  };
+  zeichnePdf();
+  $('#ksPdfNeu').addEventListener('change', async e => {
+    const datei = e.target.files[0]; e.target.value = ''; if (!datei) return;
+    const anfang = new TextDecoder().decode(await datei.slice(0, 5).arrayBuffer());
+    if (anfang !== '%PDF-') return toast('Das ist keine PDF-Datei.', true);
+    if (datei.size > 2097152) return toast('Die PDF-Datei ist größer als 2 MB. Bitte kleiner speichern oder die Seiten fotografieren.', true);
+    pdf = { pdf: datei, name: datei.name }; zeichnePdf();
+  });
   for (const art of ['karte', 'fotos']) {
     zeichne(art);
     $(`#ksNeu_${art}`).addEventListener('change', async e => {
@@ -5192,13 +5210,19 @@ async function kegelstuebleFormular(el) {
         if (error) { toast('Ein Bild konnte nicht hochgeladen werden. Bitte noch einmal versuchen.', true); return; }
         x.datei = datei;
       }
+      if (pdf && !pdf.datei) {
+        const datei = `${crypto.randomUUID()}.pdf`;
+        const { error } = await sb.storage.from(KS).upload(datei, pdf.pdf, { contentType: 'application/pdf', cacheControl: '31536000' });
+        if (error) { toast('Die PDF-Datei konnte nicht hochgeladen werden. Bitte noch einmal versuchen.', true); return; }
+        pdf = { datei }; zeichnePdf();
+      }
       const d = formDaten(f), neu = { zeiten, zeiten_zusatz: d.zeiten_zusatz.trim(), hinweis: d.hinweis.trim(), telefon: d.telefon.trim(), text_bahn: d.text_bahn.trim(), text_essen: d.text_essen.trim(),
-        karte: listen.karte.map(x => x.datei), fotos: listen.fotos.map(x => x.datei) };
+        karte: listen.karte.map(x => x.datei), fotos: listen.fotos.map(x => x.datei), karte_pdf: pdf?.datei ?? null };
       const zeilen = await pruef(sb.from(KS).update(neu).eq('id', 1).select('id'));
       if (!zeilen?.length) return toast('Das Speichern hat nicht geklappt. Bitte neu anmelden und noch einmal versuchen.', true);
       toast('Gespeichert', 'ok');
       // was nicht mehr eingetragen ist, aus dem Speicher nehmen
-      const bleibt = new Set([...neu.karte, ...neu.fotos]), weg = [...k.karte, ...k.fotos].filter(x => !bleibt.has(x));
+      const bleibt = new Set([...neu.karte, ...neu.fotos, neu.karte_pdf]), weg = [...k.karte, ...k.fotos, k.karte_pdf].filter(x => x && !bleibt.has(x));
       if (weg.length) sb.storage.from(KS).remove(weg).catch(() => {});
       k = { ...k, ...neu };
     } catch { /* Meldung kam schon */ } finally { knopf.disabled = false; }
