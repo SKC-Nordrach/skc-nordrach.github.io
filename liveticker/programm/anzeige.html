@@ -66,7 +66,7 @@
 .stat p{display:flex;justify-content:space-between;align-items:center;height:43px;border-top:1px solid var(--hell);font-size:31px;font-weight:800}.stat p small{font-size:25px}
 </style>
 <div id="b"></div><div id="mo"></div>
-<script src="/logos.js"></script><script src="/werbung.js"></script>
+<script src="/logos.js"></script><script src="/werbung.js"></script><script src="/sponsoren.js"></script>
 <script>
 // Gesamt (erg): sobald fertig, zaehlt der Mannschaftspunkt (Spieler) bzw. die Punkte (Mannschaft), vorher der Stand der Kegel
 const TV=location.pathname=='/tv',GAST=location.pathname=='/obs-gast',BAHNEN=location.pathname=='/obs-bahnen',TRAIN=location.pathname=='/obs-training',MOM=location.pathname=='/obs-momente',MO=document.getElementById('mo'),B=document.getElementById('b'),E=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),
@@ -269,12 +269,12 @@ function statistik(m){
   MO.innerHTML=`<div class="stat"><div class="or"></div><h1>${E(m.titel)}</h1><main>${P.map(p=>`<section><h2>${E(p.name)}</h2><small class="ve">${E(p.verein)}</small><div class="ke">${p.kegel}</div>${zeilen.map(([n,w])=>`<p><small>${n}</small>${oder(w(p))}</p>`).join('')}</section>`).join('')}</main></div>`;
   MO.querySelectorAll('h2,.ve').forEach(e=>{let f=parseFloat(getComputedStyle(e).fontSize);const min=f*.4;while(e.scrollWidth>e.clientWidth&&f>min)e.style.fontSize=(f-=1)+'px'})}
 function moment(m){
-  if(!m&&mom?.art=='pause')mom.dauer=Math.min(mom.dauer,(performance.now()-mom.start)/1000+.7);   // es geht weiter
+  if(!m&&(mom?.art=='pause'||mom?.art=='sponsoren'))mom.dauer=Math.min(mom.dauer,(performance.now()-mom.start)/1000+.7);   // es geht weiter
   if(!m||mom&&mom.id==m.id)return;   // laeuft schon, das Ende kennt die Seite selbst
   if((m.art=='statistik'||WERBUNG[m.art])&&!MOM||m.art=='krone'&&MOM)return;   // nur im Stream, die Krone nur am Fernseher
   mom={...m,start:performance.now()-m.alter*1000};
   if(m.art=='statistik'){statistik(m);return bewege()}
-  if(WERBUNG[m.art]){WERBUNG[m.art].baue(MO,m.alter);return bewege()}
+  if(WERBUNG[m.art]){WERBUNG[m.art].baue(MO,m.alter,m.d);return bewege()}
   if(SPIEL[m.art]){MO.innerHTML='';return bewege()}
   MO.innerHTML=`<div class="${m.gross?'rek':'bn'}${MOM?' str':''}"><div class="or"></div>${m.gross?'<div class="gl"></div>':''}<div class="za">${E(m.zahl)}</div><div class="tx"><b>${E(MOM?m.titel:m.titel.replace('sbest','s-\nbest'))}</b><span>${E(m.text)}</span><em>${E(m.unten)}</em></div>${m.eigen?'<img src="/bilder/nordrach.png" alt="">':''}</div>`;
   const pass=(e,w)=>{let f=parseFloat(getComputedStyle(e).fontSize);const min=f*.35;while(e.scrollWidth>w&&f>min)e.style.fontSize=(f-=2)+'px'};

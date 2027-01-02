@@ -22,6 +22,10 @@ $('strb').onclick = () => tu('stream', { heute: S.stream.heute_aus });
 $('stf').onsubmit = async e => { e.preventDefault(); if (await tu('stream', { kennung: $('sti').value, geheim: $('sts').value })) { e.target.reset(); $('std').open = false; } };
 $('stv').onclick = async () => { const f = window.open('', '_blank'), r = await tu('stream', { verbinden: true }); if (r?.adresse) f.location = r.adresse; else f?.close(); };
 $('stw').onclick = e => sicher(e.target, 'Vorhandene Videos löscht das Programm dann nicht mehr. Trotzdem?', () => tu('stream', { trennen: true }));
+// Highlights als Short, siehe highlights.py
+$('hlan').onchange = async e => { if (!await tu('highlights', { an: e.target.checked })) e.target.checked = !e.target.checked; };
+$('hll').onclick = () => tu('highlights', { laden: true });
+$('hlp').onclick = () => tu('highlights', { probe: true });
 
 function laufend() {
   if (!S) return;
@@ -34,6 +38,11 @@ function laufend() {
   $('stv').textContent = y.kanal ? 'Neu verbinden' : 'Mit YouTube verbinden';
   $('stk').textContent = y.kanal ? `Verbunden mit dem Kanal „${y.kanal}“.` : y.kennung ? 'Zugang gespeichert, jetzt verbinden.' : 'Zuerst unten den Zugang zum Google-Projekt eintragen.';
   $('stk').className = y.kanal ? 'gut' : '';
+  const h = S.highlights, mal = (n, t) => n ? ` ${n} ${t}.` : '';
+  $('hlan').checked = h.an; $('hlan').disabled = !y.kanal || !h.ffmpeg && !h.an;
+  $('hll').hidden = h.ffmpeg; $('hll').disabled = h.laedt; $('hlp').disabled = !y.kanal || !h.ffmpeg || h.probe || y.laeuft;
+  $('hlt').textContent = (h.text || (!y.kanal ? 'Zuerst oben mit YouTube verbinden.' : h.ffmpeg ? '' : 'Zuerst den Videoschnitt laden.')) + mal(h.wartet, 'noch nicht hochgeladen') + mal(h.oben, 'in den letzten 30 Tagen hochgeladen') + mal(h.kaputt, 'nicht gelungen');
+  $('hlt').className = h.text && !h.gut ? 'schlecht' : '';
   $('strz').hidden = !y.an || S.training.modus !== 'training';
   $('strt').textContent = 'YouTube: ' + y.text; $('strt').className = y.gut ? 'gut' : 'schlecht';
   $('strb').textContent = y.laeuft ? 'Stream beenden' : y.heute_aus ? 'Heute doch streamen' : 'Heute nicht streamen'; $('strb').className = y.laeuft ? 'jetzt' : '';

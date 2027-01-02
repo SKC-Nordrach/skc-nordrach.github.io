@@ -10,11 +10,11 @@ RUHE_WURF = 2.0
 LUECKE = .8     # Pause zwischen zwei Einblendungen
 VERFALL = 90    # wartet eine laenger, passt sie nicht mehr zum Spiel
 VERFALL_STATISTIK = 180   # sie kommt als Letzte und passt in die ganze Pause
-VERFALL_PAUSE = 600   # „Wir suchen Mitglieder“ kommt ganz zuletzt; geht es weiter, nimmt werbung.py sie weg
+VERFALL_PAUSE = 600   # Sponsoren und „Wir suchen Mitglieder“ kommen ganz zuletzt; geht es weiter, nehmen sponsoren.py und werbung.py sie weg
 DAUER = {"gutholz": 7, "krone": 7, "rekord": 8, "mannschaft": 8, "punkt": 7, "heimsieg": 9, "statistik": 20}
 BEGINN = 5      # hat schon jemand mehr Wuerfe, ist der Spielbeginn vorbei
 GROSS = ("rekord", "mannschaft")
-RANG = ("gutholz", "krone", "heimsieg", "rekord", "mannschaft", "best", "sechshundert", "punkt", "neuner", "satz", "stark", "abraeumen", "volle", "satzende", "stoerung", "statistik", "pause")
+RANG = ("gutholz", "krone", "heimsieg", "rekord", "mannschaft", "best", "sechshundert", "punkt", "neuner", "satz", "stark", "abraeumen", "volle", "satzende", "stoerung", "statistik", "sponsoren", "pause")
 VOLLE, ABRAEUMEN, STARK = 110, 60, 160   # ab so vielen Kegeln in einem Satz (Vorgabe vom 31.12.2026)
 SPIELE = 5      # so viele Ligaspiele braucht es, bevor "Neue Bestleistung" etwas heisst (wie in der App)
 SAETZE = 8      # dasselbe fuer den besten Satz: zwei Spiele
@@ -301,11 +301,11 @@ class Momente:
         """Nach dem Durchgang, nur im Stream: die Werte aller, die gespielt haben, siehe spielerwerte()."""
         self._neu(zeit, marke, gezeigt, "statistik", "", f"Durchgang {durchgang + 1}", "", d={"spieler": spieler})
 
-    def stelle_an(self, zeit, art, dauer, probe=False):
-        """Fuer Einblendungen ohne Spieler, siehe werbung.py."""
+    def stelle_an(self, zeit, art, dauer, probe=False, d=None):
+        """Fuer Einblendungen ohne Spieler, siehe werbung.py und sponsoren.py."""
         self._nr += 1
         self.warten.append({"id": f"{int(zeit)}-{self._nr}", "art": art, "zahl": "", "titel": "", "text": "", "unten": "",
-                            "gross": False, "eigen": True, "dauer": dauer, "ab": zeit, "probe": probe})
+                            "gross": False, "eigen": True, "dauer": dauer, "ab": zeit, "probe": probe, **({"d": d} if d else {})})
         self.warten.sort(key=lambda m: (RANG.index(m["art"]), m["ab"]))
 
     def brich_ab(self, art):
@@ -345,7 +345,7 @@ class Momente:
         if m and zeit - m["start"] >= m["dauer"] + LUECKE:
             m = self.laeuft = None
         if not m:
-            self.warten = [w for w in self.warten if zeit - w["ab"] < {"statistik": VERFALL_STATISTIK, "pause": VERFALL_PAUSE}.get(w["art"], VERFALL)]
+            self.warten = [w for w in self.warten if zeit - w["ab"] < {"statistik": VERFALL_STATISTIK, "sponsoren": VERFALL_PAUSE, "pause": VERFALL_PAUSE}.get(w["art"], VERFALL)]
             if self.warten:
                 m = self.laeuft = {**self.warten.pop(0), "start": zeit}
         if not m or zeit - m["start"] >= m["dauer"]:
