@@ -60,6 +60,8 @@ Ohne Netz lesbar (v218): Spiele mit Treffpunkt und Aufstellung, Ergebnislisten, 
 
 „Neu in der App“ steht höchstens einmal am Tag auf der Startseite: beim ersten Öffnen, bis zum Neustart der App; ungelesen am nächsten Tag wieder.
 
+Ehrungen (v219): Verein → Vorstand, runde Vereinsjahre je Kalenderjahr mit Haken „Urkunde da“ und „Überreicht“ (Tabelle `ehrungen`, nur `ist_vorstand()`), Nachzügler, fehlende Eintrittsdaten, PDF. Ergebnis als Bild (v220): Knopf im Spielbericht und in „Dein Jahr“, Bild entsteht im Handy (`js/teilbild.js`). Trainingsverlauf (v221): zwölf Wochen unter Training → Ergebnisse, nur für einen selbst (`js/verlauf.js`). Saisonwechsel (v222): eigene Seite beim Vorstand, acht Punkte mit Knopf zur Stelle.
+
 Entfernt am 18.12.2026: der frühere automatische Abruf von kegel-sport.info (Funktion `tabellen-abruf` aus dem Repository, Tabelle `bericht_pdfs`) und die nie genutzte Tabelle `hallen_notizen`. Die Funktion `tabellen-abruf` ist in Supabase noch angelegt und wird nicht mehr aufgerufen.
 Nicht vorhanden: Datenschutzhinweis/Impressum in der App, Mehrvereinsfähigkeit, Excel-Import, Offline-Schreiben, automatisierte Tests.
 

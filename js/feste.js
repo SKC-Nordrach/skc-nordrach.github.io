@@ -42,3 +42,14 @@ export function anstehendeFeste(personen, tage = 30, heute = new Date()) {
   }
   return liste.sort((a, b) => a.inTagen - b.inTagen || a.p.nachname.localeCompare(b.p.nachname, 'de'));
 }
+
+// Runde Vereinsjubiläen in einem Kalenderjahr, die längste Mitgliedschaft zuerst
+export function jubilare(personen, jahr) {
+  return personen.filter(p => p.eintritt).map(p => ({ p, jahr, jahre: jahr - Number(p.eintritt.slice(0, 4)) })).filter(j => JUBILAEEN.includes(j.jahre))
+    .sort((a, b) => b.jahre - a.jahre || a.p.nachname.localeCompare(b.p.nachname, 'de'));
+}
+// Seit diesem Jahr merkt sich die App, wer seine Ehrung bekommen hat
+export const EHRUNGEN_AB = 2026;
+// Ehrungen früherer Jahre, die noch nicht überreicht sind; hat(profil, jahr): schon überreicht?
+export const offeneEhrungen = (personen, jahr, hat) =>
+  Array.from({ length: Math.max(0, jahr - EHRUNGEN_AB) }, (_, i) => jubilare(personen, EHRUNGEN_AB + i)).flat().filter(j => !hat(j.p.id, j.jahr));

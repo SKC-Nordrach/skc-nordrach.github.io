@@ -218,6 +218,12 @@ export const NEUES = [
   [214, '2027-01-02', 'Bahn mieten über die Homepage', 'Gäste fragen auf der Homepage eine Bahn an. Die Pächterin bekommt eine Nachricht, sieht die Anfrage im Bereich „Kegelstüble“ und übernimmt sie in die Bahnbelegung.'],
   [215, '2027-01-02', 'App aufgeräumt', 'Abstimmen geht direkt oben auf der Startseite. Unter Verein stehen Konto, Urlaub, Mitglieder und Einstellungen als große Knöpfe, Hänger und Material unter „Kegelbahn“, Wünsche und Anleitung unter „Hilfe und Neues“. Statistik, Mehr ist in Gruppen sortiert. Überall heißt es jetzt „Kegel“ statt „Holz“.'],
   [216, '2027-01-02', 'Neues aus dem Kegelstüble', 'Die Pächterin schreibt kurze Meldungen, zum Beispiel zu Aktionen. Du findest sie unter Verein und auf der Homepage. Auf Wunsch kommt eine Nachricht aufs Handy, abschaltbar unter Verein, Einstellungen, Push-Nachrichten.'],
+  [217, '2027-01-02', 'Hilfe auf jeder Seite', 'Oben rechts steht jetzt „Hilfe“. Ein Tipp erklärt die offene Seite in wenigen Sätzen. „Neu in der App“ erscheint höchstens einmal am Tag.'],
+  [218, '2027-01-02', 'Lesen ohne Netz', 'Spiele, Treffpunkte, Training, Termine und Tabelle liegen jetzt immer auf dem Handy. Oben steht, von wann sie sind. Eintragen geht nur mit Netz.'],
+  [219, '2027-01-02', 'Für Amtsträger: Ehrungen', 'Unter Verein, Vorstand steht, wer dieses Jahr ein rundes Vereinsjubiläum hat, mit Haken für Urkunde und Übergabe und einer Liste als PDF.'],
+  [220, '2027-01-02', 'Ergebnis als Bild teilen', 'Im Spielbericht und in „Dein Jahr“ macht ein Knopf aus deinem Ergebnis ein Bild zum Verschicken, zum Beispiel über WhatsApp.'],
+  [221, '2027-01-02', 'Trainingsverlauf', 'Unter Training, Ergebnisse siehst du deinen Schnitt, Fehlwürfe, Gasse und Tempo der letzten zwölf Wochen. Nur du siehst deinen Verlauf.'],
+  [222, '2027-01-02', 'Für Amtsträger: Saisonwechsel', 'Unter Verein, Vorstand führt die App Schritt für Schritt durch den Saisonwechsel, mit Knopf zur richtigen Stelle.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];
