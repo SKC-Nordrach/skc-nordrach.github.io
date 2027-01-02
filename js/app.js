@@ -6,6 +6,7 @@ import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=21
 import { parseLigaTabelle } from './ligatabelle.js?v=215';
 import { parseLigaliste } from './ligaliste.js?v=215';
 import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN, jubilare, offeneEhrungen } from './feste.js?v=215';
+import { hilfeFuer } from './hilfe.js?v=215';
 const alterVon = geb => jahreImVerein(geb);
 import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=215';
 import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=215';
@@ -18,7 +19,7 @@ import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.j
 import { captcha, istCaptchaFehler } from './captcha.js?v=215';
 import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=215';
 import { belegung, konflikte, pruefeAnfrage, minuten, blatt, bahnText, uhr, plusTage, plusMonate, BAHNEN, MONATE_VORAUS } from './bahn.js?v=215';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=215';
+import { NEUES, neuste, seit, kurzfassung, fuerStart, heuteDran } from './neues.js?v=215';
 import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=215';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -133,9 +134,19 @@ async function pruefeUpdate() {
 }
 // Bis zu welcher Version der Changelog auf diesem Gerät schon angesehen wurde
 const NEUES_KEY = 'skc-neues';
+// Höchstens einmal am Tag (Wunsch vom 02.01.2027): Beim ersten Öffnen steht der Hinweis da und bleibt, bis die App neu startet; danach erst wieder am nächsten Tag, mit allem, was bis dahin dazukam
+const NEUES_TAG_KEY = 'skc-neues-tag';
+function neuesHeute() {
+  const heute = heuteIso(); let zuletzt = null;
+  try { zuletzt = localStorage.getItem(NEUES_TAG_KEY); } catch { /* privat */ }
+  if (!heuteDran(zuletzt, S.neuesTag, heute)) return false;
+  S.neuesTag = heute; try { localStorage.setItem(NEUES_TAG_KEY, heute); } catch { /* privat */ }
+  return true;
+}
 const neuesGesehen = () => { try { return +localStorage.getItem(NEUES_KEY) || null; } catch { return +VERSION; } };
 const neuesZeile = () => {
   const l = VERSION && !S.ansicht ? fuerStart(neuesGesehen(), +VERSION, heuteIso()) : [];
+  if (l.length && !neuesHeute()) return '';
   return l.length ? ab('', rz('Neu in der App', { sym: 'stern', unter: esc(kurzfassung(l)), ziel: zu('profil', { profil: 'neues' }) })) : '';
 };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; pruefeUpdate(); zwischenWeg(); if (S.ich?.freigegeben) { nutzungMelden(); ladeEinstellungen().then(zeigeHinweis).catch(() => {}); } });
@@ -799,8 +810,20 @@ function zeigeKopf(el) {
   if (titel) k.append(titel);
   else if (!zurueck && h !== 'start') k.insertAdjacentHTML('beforeend', `<h1>${MENUE.find(m => m[0] === h)[1]}</h1>${REITER[h] ? reiterHtml(h) : ''}`);
   k.append(...teile);
+  document.querySelector('.hilfeblatt')?.close();
+  if (hilfeFuer(S.tab, S.sub)) k.insertAdjacentHTML('beforeend', `<button type="button" class="hilfek" data-hilfe aria-haspopup="dialog">${symbol('frage')}Hilfe</button>`);
   zeigeMenue();
 }
+// Hilfe zur offenen Seite als Blatt von unten (Texte in js/hilfe.js). <dialog>: Zurück-Taste und Esc schließen es, der Rest der Seite ist solange gesperrt.
+function zeigeHilfe() {
+  const h = hilfeFuer(S.tab, S.sub, { vorstand: vorstand(), sport: sportleitung() }); if (!h || document.querySelector('.hilfeblatt')) return;
+  const d = document.createElement('dialog'); d.className = 'hilfeblatt'; d.setAttribute('aria-labelledby', 'hilfeTitel');
+  d.innerHTML = `<div><h2 id="hilfeTitel">Hilfe: ${esc(h[0])}</h2><ol>${h[1].map(t => `<li>${esc(t).replace(/\*([^*]+)\*/g, '<b>$1</b>')}</li>`).join('')}</ol><button type="button" class="btn voll" autofocus>Verstanden</button></div>`;
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('.btn')) d.close(); });   // daneben tippen schließt auch
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d); d.showModal();
+}
+document.addEventListener('click', e => { if (e.target.closest?.('[data-hilfe]')) zeigeHilfe(); });
 const formDaten = f => Object.fromEntries(new FormData(f));
 
 // ---------- Fotos zu Nachrichten ----------
