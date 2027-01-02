@@ -533,10 +533,34 @@ class Ticker(threading.Thread):
         if t - self._moment_zeit < 1 or not self.einst.get("momente", True) or not (d["laeuft"] or d.get("ruht") or self.spiel.ende()):
             return
         self._moment_zeit = t
+        if d["laeuft"] and d["durchgang"] == 0:
+            self.momente.gutholz(t, d.setdefault("gezeigt", []), self._auswertung(), self._spielzeile())
         alt = json.dumps(self._rekorde)
         self.momente.sieh(t, self._auswertung(), self.spiel.ende(), d.setdefault("gezeigt", []), self._momentwerte())
         if json.dumps(self._rekorde) != alt:
             sichere("einstellungen.json", self.einst)
+
+    def _spielzeile(self):
+        """Der Spieltag aus dem Spielplan des Verbands oder nichts."""
+        n = self.spiel.d["name"]
+        nr = str((self.verband.spiel(n["heim"], n["gast"], time.strftime("%Y-%m-%d")) or {}).get("spieltag") or "").strip()
+        return f"{nr}. Spieltag" if nr.isdecimal() else nr
+
+    def _sieh_tagesbester(self):
+        """Training: Hat jemand 120 Wurf fertig und mehr Kegel als alle vorher heute? Nur was gerade erst fertig wurde."""
+        t = time.time()
+        if t - self._moment_zeit < 1 or not self.einst.get("momente", True):
+            return
+        self._moment_zeit = t
+        gezeigt = self.training.setdefault("gezeigt", [])
+        voll = lambda s: len(z := [x for x in s["saetze"] if x]) == 4 and all(x[-1]["n"] == 30 for x in z) and ohne_offene_null(z[-1]) is z[-1]
+        fertig = [(str(i), s) for i, s in enumerate(self.wuerfe.d["spieler"]) if voll(s)]   # eine Datei je Tag
+        if all(f"krone-{m}" in gezeigt for m, _ in fertig):
+            return
+        anzahl = len(gezeigt)
+        self.momente.tagesbester(t, gezeigt, [(m, s["name"], sum(z[-1]["s"] for z in s["saetze"] if z), max(z[-1]["z"] for z in s["saetze"] if z)) for m, s in fertig])
+        if len(gezeigt) != anzahl:
+            sichere("training.json", self.training)
 
     def _sieh_statistik(self, t):
         """Nach jedem Durchgang einmal die Werte aller vier im Stream. Ist vielleicht nur unterbrochen, erst ab den naechsten Probewuerfen."""
@@ -801,6 +825,7 @@ class Ticker(threading.Thread):
             if platz[1] == 0 and L.lesbar:
                 self._suche_spieler(i, a, L.stand, L.stand[0] < 2 or L.stand[1] < 5)
             self._sieh_vorab(i, zeit, a, entzerrt[i], W.bahn[i])
+        self._sieh_tagesbester()
         self._sichere_wuerfe()
 
     def _suche_spieler(self, bahn, a, stand, frueh=False):

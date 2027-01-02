@@ -263,6 +263,8 @@ class Spiel:
             for i in (0, 1):
                 d["erg"][t][d["durchgang"] * 2 + i] = [None] * 4
         weg = tuple(f"{t}-{d['durchgang'] * 2 + i}-" for t in TEAMS for i in (0, 1))
+        if d["durchgang"] == 0:
+            weg += ("gutholz",)                    # das Spiel beginnt erst jetzt
         d["gezeigt"] = [m for m in d.get("gezeigt", []) if not m.startswith(weg)]   # auch die besonderen Momente davon
         d["bahn"] = [{"satz": 0, "gesehen": 0} for _ in range(4)]
         d["laeuft"], d["probe"], d["ruht"] = False, True, False

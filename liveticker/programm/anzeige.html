@@ -82,7 +82,7 @@ ganz=n=>teile(n).reverse().join(' ').trim(),
 // 15 Wuerfe des laufenden Satzes mit ihrer Summe, ohne Summe, wenn ein Wurf nicht lesbar war
 haelfte=(p,name,von)=>{const l=p.wuerfe.slice(von,von+15);return`<h3><span>${name}</span><span>${l.length&&!l.includes(null)?l.reduce((x,y)=>x+y,0):'–'}</span></h3><div class="wf">${felder(p.wuerfe,p.raus,von,15)}</div>`};
 // Die geworfene Neun, Kranz, Hamburger und Autobahn gross unter dem Namen
-const feld=(s,i)=>{const t=s.bahnen[i]?.tafel,b=t?.neun?'neun':t?.bild;return b?`<svg class="ne" data-i="${i}" data-art="${b.split('-')[0]}" viewBox="0 0 138 235" preserveAspectRatio="xMidYMid slice"></svg>`:''};
+const feld=(s,i)=>{const t=s.bahnen[i]?.tafel,b=t?.neun?'neun':t?.bild;return b&&!b.startsWith('geraeumt')?`<svg class="ne" data-i="${i}" data-art="${b.split('-')[0]}" viewBox="0 0 138 235" preserveAspectRatio="xMidYMid slice"></svg>`:''};
 function training(s){
   return`<div id="tb"><header class="A"><img src="/bilder/nordrach.png" alt="">Training</header><main>${s.training.bahnen.map((p,i)=>!p||!p.wuerfe.length&&!p.kegel?`<section><small>Bahn ${i+1}</small><h2>Noch kein Wurf</h2>${feld(s,i)}</section>`:
   `<section><small>Bahn ${i+1}, Wurf ${p.wuerfe.length} von 30</small><h2>${E(ganz(p.name)||'Ohne Namen')}</h2><p class="km">${[p.kmh?mittel(p.kmh):'',p.best?'Best '+p.best:''].filter(Boolean).join(' · ')}</p><small>Kegel gesamt</small><div class="ges A">${p.kegel}</div><div class="sz">${[0,1,2,3].map(n=>`<div class="${n==p.satz?'j':''}"><small>Satz ${n+1}</small><b>${p.saetze[n]??'–'}</b></div>`).join('')}</div>${haelfte(p,'Volle',0)}${haelfte(p,'Abräumen',15)}
@@ -139,7 +139,7 @@ function bahntafeln(s){
     <div class="r"><span>${t.zeit==null?'':(t.zeit/10).toFixed(1).replace('.',',')}</span><span>${t.fehl}</span><span>${wert(t.gesamt)}</span></div>${t.neun||t.bild?`<svg class="ne" data-i="${i}" data-art="${t.neun?'neun':t.bild.split('-')[0]}" viewBox="0 0 138 107"></svg>`:''}</div>`}).join('')}
 // zu lange Namen verkleinern statt abschneiden
 function passend(){B.querySelectorAll('.nn,.n,.tn b,#tb h2,#kurz u').forEach(e=>{const m=e.tagName=='B'?e.parentNode:e;let f=parseFloat(getComputedStyle(e).fontSize);const min=f*.4;while(m.scrollWidth>m.clientWidth&&f>min)e.style.fontSize=(f-=1)+'px'})}
-// Satzende, Mannschaftspunkt und Heimsieg: jedes Bild haengt nur von t (Sekunden seit Beginn) und den Werten d ab.
+// Gut Holz, Tagesbestwert, Satzende, Mannschaftspunkt und Heimsieg: jedes Bild haengt nur von t (Sekunden seit Beginn) und den Werten d ab.
 // W: 1920 am Fernseher (Leiste ueber dem Kopf), 1330 im Stream (Leiste unten im Bild)
 const OR='#FF6A13',HELLGRUEN='#7FE08C',MATT='#9FB0CC',pkt=n=>n>999?Math.floor(n/1000)+'.'+String(n%1000).padStart(3,0):''+n,beide=x=>{x=klemm(x);return x<.5?4*x**3:1-(2-2*x)**3/2},
 mess=document.createElement('canvas').getContext('2d'),breit=(f,t)=>{mess.font=f;return mess.measureText(t).width},
@@ -152,6 +152,23 @@ function leiste(t,W,D,innen,links,F=400,feld=OR){
   const rein=sanft(t/.45),voll=W+220,raus=sanft((t-D+.45)/.45),str=W<1900;
   return`<div style="position:absolute;overflow:hidden;background:var(--navy);width:${W}px;height:164px;${str?'left:295px;bottom:56px;':'left:0;top:0;'}clip-path:inset(0 ${raus?raus*100:(1-klemm(rein*1.05))*100}% 0 0 ${str?'round 18px':''})"><div style="opacity:${klemm((t-.6)/.3)}">${innen}</div><div style="position:absolute;left:-80px;top:0;bottom:0;width:${voll*rein-(voll-(F+100))*sanft((t-.45)/.5)}px;background:${feld};transform:skewX(-14deg)"></div><div style="position:absolute;left:0;top:0;width:${F}px;height:164px;text-align:center;opacity:${klemm((t-.5)/.2)};transform:scale(${.6+.4*sanft((t-.55)/.35)})">${links}</div></div>`}
 const SPIEL={
+  // Gut Holz zum Spielbeginn: die Kugel zieht das orange Band auf. Krone: Tagesbestwert im Training, nur am Fernseher
+  gutholz(t,W,d){
+  const tv=W>1900,w=tv?1920:1600,h=tv?1080:330,rein=sanft(t/.5),raus=sanft((t-6.5)/.5),y=tv?560:165,bh=tv?270:330,R=tv?120:96,
+  kx=-R+(w+2*R+60)*beide((t-.5)/1.25),f=federn((t-1.75)/.7),q=v=>`opacity:${klemm((t-v)/.3)};`,lg=tv?250:190,zu=sanft((t-.5)/.7),
+  kugel=`<div style="position:absolute;left:${kx-R}px;top:${y-R}px;width:${2*R}px;height:${2*R}px;transform:rotate(${kx/R*57.3}deg)"><svg viewBox="-50 -50 100 100"><circle r="49" fill="#1546D8"/><path d="M-49 0A49 49 0 0 0 49 0Q0 24-49 0z" fill="#0F37B0"/><circle cx="-8" cy="-20" r="6" fill="#0A1F44"/><circle cx="11" cy="-22" r="6" fill="#0A1F44"/><circle cx="2" cy="-4" r="7" fill="#0A1F44"/></svg></div>`,
+  band=`<div style="position:absolute;left:0;top:${y-bh/2}px;height:${bh}px;width:${Math.max(0,kx)}px;background:${OR}"></div>`,
+  wort=(g,z,l,b)=>box(l,y-z/2,b,z,an(g,z)+'text-align:center;'+'text-transform:uppercase;'+`opacity:${klemm((t-1.7)/.12)};transform:scale(${1.5-.5*f});`,'Gut Holz');
+  return`<div style="position:absolute;overflow:hidden;background:var(--navy);left:${tv?0:160}px;${tv?'top:0':'bottom:56px'};width:${w}px;height:${h}px;clip-path:inset(0 ${(1-rein)*100}% 0 ${raus*100}% ${tv?'':'round 22px'})">`+(tv?
+    wappen(d.h,710-lg/2-500*(1-zu),100,lg)+wappen(d.g,1210-lg/2+500*(1-zu),100,lg)+box(860,175,200,100,an(64,100,MATT)+'text-align:center;'+q(1),'gegen')+band+wort(230,270,0,1920)+kugel+
+    box(60,760,870,90,an(passt(d.h.toUpperCase(),870,62,ANT),90)+'text-transform:uppercase;'+'text-align:right;'+q(2.2),E(d.h))+box(990,760,870,90,an(passt(d.g.toUpperCase(),870,62,ANT),90)+'text-transform:uppercase;'+q(2.2),E(d.g))+box(958,770,4,70,`background:${OR};`+q(2.2))+
+    box(0,880,1920,60,it(40,60,'#DCE4F2',600)+'text-align:center;'+q(2.5),E(d.zeile))
+    :band+wort(170,330,330,940)+kugel+wappen(d.h,70,70,lg,q(2)+`transform:scale(${federn((t-2)/.6)});`)+wappen(d.g,w-70-lg,70,lg,q(2.1)+`transform:scale(${federn((t-2.1)/.6)});`))+'</div>'},
+  krone(t,W,d){
+  const f=federn((t-1.5)/.7),z=Math.round(d.k*sanft((t-.5)/.9)),x0=620,bis=`, bisher ${d.alt}${d.von?' von '+d.von:''}`,wer=d.name||'Ohne Namen',gr=passt(wer+bis,930,36,INT);
+  return leiste(t,W,7,box(x0,20,950,74,an(66,74)+'text-transform:uppercase;','Tagesbestwert')+box(x0,96,950,46,it(gr,46,'#DCE4F2',600),`${E(wer)}<span style="color:${MATT}">${E(bis)}</span>`)+
+    [0,1,2,3,4,5,6].map(i=>{const u=(t-1.7-i*.12)%2.1;if(u<0)return'';const a=.5+.5*Math.sin(i*2.4);return`<svg viewBox="-10 -10 20 20" style="position:absolute;left:${1580+i*42}px;top:${24+92*a}px;width:30px;height:30px;transform:scale(${Math.sin(Math.min(1,u/1)*Math.PI)})"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10z" fill="${i%2?'#fff':'#FFC531'}"/></svg>`}).join(''),
+    box(0,52,480,112,an(104,112),z)+`<svg viewBox="-50 -32 100 60" style="position:absolute;left:182px;top:${4-190*(1-f)}px;width:116px;height:62px"><path d="M-42 24L-48-18L-22 4L0-28L22 4L48-18L42 24z" fill="#FFC531"/><path d="M-42 15h84v9h-84z" fill="#E59A12"/><circle cx="-48" cy="-19" r="5" fill="#fff"/><circle cy="-28" r="5" fill="#fff"/><circle cx="48" cy="-19" r="5" fill="#fff"/></svg>`,480)},
   satzende(t,W,d){
     const x0=450,b=(W-x0-30)/d.duelle.length,tv=W>1900,m=b/2,zg=tv?84:64,ng=tv?34:25,u=tv?190:130,F=Math.min(m-34,300);
     return leiste(t,W,6,d.duelle.map((q,i)=>{const s=sanft((t-1.3-i*.45)/.4),g=Math.sign(q.b-q.a),f=j=>s>.5&&g?g==j?HELLGRUEN:MATT:'#fff',z=v=>Math.round(v*sanft((t-.7-i*.45)/.6)),gr=j=>1+(g==j?.12*s:0);
@@ -236,6 +253,13 @@ function autobahn(t,i,tv){
     if(!x){const v=klemm((t-.3)/.4);if(v<1)f+=kegelform(69,38+y*12+v*18,.6+.08*y,1-v);continue}
     f+=kegelform(69+Math.sign(x)*((Math.abs(x)*15+4)*(1-auf)+(Math.abs(x)==2?55:27+y*7)*auf),33+y*14,.55+.13*y)}
   return auftritt(t,i,'#123163',f)}
+// Abgeraeumt, nur im Stream: der Besen kehrt die letzten Kegel weg, danach stehen wieder alle neun
+BILD.geraeumt=(t,i)=>{
+  const b=-30+200*beide((t-.45)/1),neu=t-1.45;let f='';
+  for(const[x,y]of[[-1,1],[1,1],[2,2]]){const kx=69+x*24,u=klemm((b-kx+8)/60);f+=`<g opacity="${1-klemm((u-.6)/.4)}" transform="translate(${u*70} ${-u*u*26+u*10}) rotate(${u*130} ${kx} ${44+y*12})">${kegelform(kx,44+y*12,1)}</g>`}
+  if(neu<.2)f+=`<g transform="translate(${b} 92) rotate(${-16+7*Math.sin(t*14)}) scale(1.05)"><path d="M-2.2-92h4.4v62h-4.4z" fill="#C98B4A"/><path d="M-11-32h22v8h-22z" fill="${OR}"/><path d="M-11-24h22l6 25h-34z" fill="#FFC531"/><path d="M-6-22l-3 22M0-22v22M6-22l3 22" stroke="#D99A17" stroke-width="1.4"/></g>`;
+  else for(const[x,y]of[[0,0],[-1,1],[1,1],[-2,2],[0,2],[2,2],[-1,3],[1,3],[0,4]]){const u=federn((neu-.1-(y*.07))/.5);f+=kegelform(69+x*20,38+y*12-90*(1-u),.62+.09*y)}
+  return auftritt(t,i,'#123163',f)};
 // Besondere Momente: das Programm sagt, was gerade laeuft und seit wann, die Bewegung rechnet die Seite selbst
 const klemm=x=>Math.max(0,Math.min(1,x)),sanft=x=>1-(1-klemm(x))**3;
 let mom=null;
@@ -247,7 +271,7 @@ function statistik(m){
 function moment(m){
   if(!m&&mom?.art=='pause')mom.dauer=Math.min(mom.dauer,(performance.now()-mom.start)/1000+.7);   // es geht weiter
   if(!m||mom&&mom.id==m.id)return;   // laeuft schon, das Ende kennt die Seite selbst
-  if((m.art=='statistik'||WERBUNG[m.art])&&!MOM)return;   // nur im Stream
+  if((m.art=='statistik'||WERBUNG[m.art])&&!MOM||m.art=='krone'&&MOM)return;   // nur im Stream, die Krone nur am Fernseher
   mom={...m,start:performance.now()-m.alter*1000};
   if(m.art=='statistik'){statistik(m);return bewege()}
   if(WERBUNG[m.art]){WERBUNG[m.art].baue(MO,m.alter);return bewege()}
