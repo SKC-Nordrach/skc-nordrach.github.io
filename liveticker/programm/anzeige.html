@@ -50,6 +50,16 @@
 #tb .wf .n{background:var(--navy);color:#fff}#tb .wf .f{background:none;color:#C62828;box-shadow:inset 0 0 0 3px #C62828}#tb .wf .r{box-shadow:inset 0 -6px var(--gruen)}#tb .wf .o{background:#F2F4F7}
 #tb .un{display:grid;grid-template-columns:repeat(3,1fr);margin-top:auto;padding-top:18px;border-top:2px solid var(--hell)}#tb .un .al{grid-column:1/-1;margin-bottom:6px;color:var(--navy)}#tb .un b{display:block;font-size:76px;font-weight:400;line-height:1.2}
 #tb section{position:relative}#tb .ne{position:absolute;left:0;top:114px;width:100%;height:816px}
+/* Kegelspiel einer Gruppe auf dem Fernseher, siehe kegelspiel.py */
+#ks{width:1920px;height:1080px;display:flex;flex-direction:column;background:var(--hell)}#ks header{flex:0 0 140px;display:flex;align-items:center;gap:28px;padding:0 40px;background:var(--navy);color:#fff}#ks header img{width:110px;border-radius:50%}#ks header b{font-size:70px;text-transform:uppercase}#ks header span{margin-left:auto;font-size:38px;font-weight:600;color:#DCE4F2}
+#ks main{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:6px;min-height:0}#ks section{display:flex;flex-direction:column;min-width:0;background:#fff}#ks .kn{display:flex;align-items:center;justify-content:space-between;height:110px;padding:0 36px;color:#fff;font-size:58px;text-transform:uppercase}#ks .kn i{font-size:36px;font-weight:700;text-transform:none}#ks .kn i b{margin:0 0 0 10px;font-size:72px}#ks .kn i b+b,#ks .kn i span{margin-left:34px}
+#ks .km{flex:1;display:grid;grid-template-columns:552px minmax(0,1fr);min-height:0}#ks .tb{display:flex;flex-direction:column;align-items:center;gap:12px;padding-top:26px}#ks .tb svg{width:84px;margin-bottom:-4px}#ks .tb>div{display:flex;gap:10px}#ks .tb em{width:94px;height:110px;line-height:108px;border-radius:12px;background:var(--gruen);color:#fff;font-size:70px;font-style:normal;text-align:center}#ks .tb .w{background:#EDF0F4;color:#8D97A8}#ks .tb .neu{background:#fff;color:#C2410C;box-shadow:inset 0 0 0 7px #FF6A13}#ks .tb u{width:90px;height:60px;margin-top:-4px;background:#7A4B22}
+#ks .bi{position:relative;min-width:0;padding:36px 24px 0 6px}#ks .bi small{display:block;overflow:hidden;text-overflow:ellipsis;font-size:32px;font-weight:600;line-height:1.3;color:var(--grau)}#ks .bi h1{height:136px;overflow:hidden;font-size:100px;line-height:136px;font-weight:400}#ks .bi hr{margin:34px 0;border:0;border-top:3px solid var(--hell)}#ks .lw{display:flex;align-items:center;gap:18px;height:210px}#ks .lw b{font-size:160px;line-height:210px;font-weight:400}#ks .lw svg{width:190px}#ks .bi p{font-size:36px;line-height:1.25;font-weight:700;white-space:normal}#ks .hw{margin-top:14px;padding:12px 18px;border-radius:12px;background:#FFC531}
+#ks .wart .bi h1,#ks .wart .bi h1~small:first-of-type{color:var(--grau)}#ks .sg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff}#ks .sg b{font-size:230px;line-height:1.25;font-weight:400;text-transform:uppercase}#ks .sg span{font-size:58px;font-weight:700}#ks .sg p{margin-top:70px;font-size:40px;font-weight:600;color:#fff}
+.gc{margin-left:auto;font:600 34px Inter,"Segoe UI",sans-serif;text-transform:none;color:#DCE4F2;white-space:nowrap}.gc b,#ks header .gc b{margin-left:16px;font-size:64px;font-weight:400;letter-spacing:8px;color:#FFC531;vertical-align:-8px}#ks header span+.gc{margin-left:60px}
+#ks .kv{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0;background:var(--navy)}#ks .kv section{min-height:0}#ks h2{display:flex;align-items:baseline;gap:20px;padding:10px 30px;font-size:46px;font-weight:400}#ks h2 small{margin-left:auto;font:600 30px Inter,"Segoe UI",sans-serif;color:var(--grau)}
+#ks .kz{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px;min-height:0;text-align:center}#ks .kz>div{min-width:0}#ks .kz .kn{height:72px;padding:0 24px;font-size:42px}#ks .kz .kn i{font-size:28px}#ks .kz .kn i b{font-size:48px}#ks .kz small{display:block;margin-top:22px;font-size:32px;font-weight:600;color:var(--grau)}#ks .kz h1{height:112px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 12px;font-size:84px;line-height:112px;font-weight:400}#ks .kz .tb{gap:8px;padding-top:14px}#ks .kz .tb>div{gap:7px}#ks .kz em{width:76px;height:84px;line-height:83px;font-size:54px}#ks .kz p{margin-top:26px;font-size:32px;font-weight:700}#ks .kz mark{padding:6px 16px;border-radius:10px;background:#FFC531;color:inherit}#ks .kz .wart h1{color:var(--grau)}#ks .kv .sg b{font-size:120px}#ks .kv .sg span{font-size:44px}
+#ks .n3 h2,#ks .n4 h2{padding:4px 24px;font-size:34px}#ks .n3 h2 small,#ks .n4 h2 small{font-size:26px}#ks .n3 .kn,#ks .n4 .kn{height:50px;font-size:31px}#ks .n3 .kn i b,#ks .n4 .kn i b{font-size:36px}#ks .n3 .kz small,#ks .n4 .kz small{display:none}#ks .n3 .kz h1,#ks .n4 .kz h1{height:66px;font-size:50px;line-height:66px}#ks .n3 .kz .tb,#ks .n4 .kz .tb{gap:4px;padding-top:0}#ks .n3 .kz .tb>div,#ks .n4 .kz .tb>div{gap:4px}#ks .n3 .kz em,#ks .n4 .kz em{width:46px;height:42px;line-height:42px;border-radius:6px;font-size:30px}#ks .n3 .kz .neu,#ks .n4 .kz .neu{box-shadow:inset 0 0 0 4px #FF6A13}#ks .n3 .kz p,#ks .n4 .kz p{margin-top:5px;font-size:24px}#ks .n3 .sg b,#ks .n4 .sg b{font-size:80px}#ks .n3 .sg span,#ks .n4 .sg span{font-size:34px}
 /* Besondere Momente: Leiste ueber dem Kopf (Fernseher) oder unten im Bild (Stream), Rekorde gross */
 #mo{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;font-family:Inter,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:#fff;white-space:nowrap;pointer-events:none}
 .bn,.rek{position:absolute;overflow:hidden;background:var(--navy)}.bn .or,.rek .or,.rek .gl{position:absolute;top:0;bottom:0;transform:skewX(-14deg);background:#FF6A13}
@@ -84,9 +94,33 @@ haelfte=(p,name,von)=>{const l=p.wuerfe.slice(von,von+15);return`<h3><span>${nam
 // Die geworfene Neun, Kranz, Hamburger und Autobahn gross unter dem Namen
 const feld=(s,i)=>{const t=s.bahnen[i]?.tafel,b=t?.neun?'neun':t?.bild;return b&&!b.startsWith('geraeumt')?`<svg class="ne" data-i="${i}" data-art="${b.split('-')[0]}" viewBox="0 0 138 235" preserveAspectRatio="xMidYMid slice"></svg>`:''};
 function training(s){
-  return`<div id="tb"><header class="A"><img src="/bilder/nordrach.png" alt="">Training</header><main>${s.training.bahnen.map((p,i)=>!p||!p.wuerfe.length&&!p.kegel?`<section><small>Bahn ${i+1}</small><h2>Noch kein Wurf</h2>${feld(s,i)}</section>`:
+  return`<div id="tb"><header class="A"><img src="/bilder/nordrach.png" alt="">Training${gastcode(s)}</header><main>${s.training.bahnen.map((p,i)=>!p||!p.wuerfe.length&&!p.kegel?`<section><small>Bahn ${i+1}</small><h2>Noch kein Wurf</h2>${feld(s,i)}</section>`:
   `<section><small>Bahn ${i+1}, Wurf ${p.wuerfe.length} von 30</small><h2>${E(ganz(p.name)||'Ohne Namen')}</h2><p class="km">${[p.kmh?mittel(p.kmh):'',p.best?'Best '+p.best:''].filter(Boolean).join(' · ')}</p><small>Kegel gesamt</small><div class="ges A">${p.kegel}</div><div class="sz">${[0,1,2,3].map(n=>`<div class="${n==p.satz?'j':''}"><small>Satz ${n+1}</small><b>${p.saetze[n]??'–'}</b></div>`).join('')}</div>${haelfte(p,'Volle',0)}${haelfte(p,'Abräumen',15)}
   <div class="un"><small class="al">Gesamt aus allen Sätzen</small>${[['Volle',oder(p.volle)],['Abräumen',p.volle==null?'–':p.kegel-p.volle],['Fehlwürfe',p.fehl]].map(([n,v])=>`<div><small>${n}</small><b class="A">${v}</b></div>`).join('')}</div>${feld(s,i)}</section>`).join('')}</main></div>`}
+// Tannenbaum: links der Baum, rechts wer dran ist und der letzte Wurf. Gestrichene Zahlen sind grau, die zuletzt gestrichene hat einen Rand
+const TFARBE=['#D9480F','#1546D8'],TSTERN='<svg viewBox="-50 -50 100 100"><path d="M0-46L13-15L46-14L20 7L29 40L0 21L-29 40L-20 7L-46-14L-13-15z" fill="#FFC531"/></svg>',
+kegelbild=um=>`<svg viewBox="-56 -10 112 48">${Object.entries(KEGEL).map(([k,[x,y]])=>um.includes(+k)?`<circle cx="${x*22}" cy="${y*7}" r="6" fill="#FF6A13"/>`:`<circle cx="${x*22}" cy="${y*7}" r="5" fill="#fff" stroke="#7C879A" stroke-width="2"/>`).join('')}</svg>`,
+wuerfe1=n=>n==1?'einen Wurf':n+' Würfe';
+function tannenbaum(k,code){
+  const T=k.teams,kopf=`<header><img src="/bilder/nordrach.png" alt=""><b class="A">Tannenbaum</b><span>${k.eine?`Bahn ${T[0].bahn}, abwechselnd`:`Bahn ${T[0].bahn} gegen Bahn ${T[1].bahn}`}</span>${code}</header>`;
+  if(k.ende){const g=T[k.sieger],v=T[1-k.sieger];return`<div id="ks">${kopf}<div class="sg" style="background:${g?TFARBE[k.sieger]:'var(--navy)'}"><b class="A">${g?g.name:'Unentschieden'}</b><span>${g?`gewinnt nach ${g.fertig} Würfen`:`Beide Bäume sind nach ${T[0].fertig} Würfen leer`}</span>${g?`<p>${v.rest?`Bei ${v.name} ${v.rest==1?'steht noch eine Zahl':`stehen noch ${v.rest} Zahlen`}`:`${v.name} hat ${wuerfe1(v.fertig)} gebraucht`}</p>`:''}</div></div>`}
+  return`<div id="ks">${kopf}<main>${T.map((t,i)=>{let n=0;const l=t.letzter,hin=t.neustart?`Bitte Bahn ${t.bahn} neu starten`:t.unklar?(t.unklar==1?'Ein Wurf fehlt':t.unklar+' Würfe fehlen')+', bitte nachtragen':t.nach?`${T[1-i].name} ist fertig. Noch ${wuerfe1(t.nach)}`:t.fertig?`${T[1-i].name} darf nachwerfen`:'',
+    wer=t.fertig?['Baum leer','Fertig']:k.eine&&!t.dran?['Gleich dran',t.reihe[0]||t.name]:[t.offen?'Im Wurf':'Jetzt dran',t.reihe[0]||(k.eine?t.name:'Wurf '+(t.wurf+1))];
+    return`<section class="${t.dran?'':'wart'}"><div class="kn" style="background:${TFARBE[i]}"><b class="A">${t.name}</b><i>Wurf<b class="A">${t.wurf}</b><span>noch</span><b class="A">${t.rest}</b></i></div><div class="km"><div class="tb">${TSTERN}${[1,2,3,4,5].map(z=>`<div>${k.baum.slice(n,n+=z).map((x,j)=>{const f=n-z+j;return`<em class="A ${l&&l.feld===f?'neu':t.weg.includes(f)?'w':''}">${x}</em>`}).join('')}</div>`).join('')}<u></u></div>
+    <div class="bi"><small>${wer[0]}</small><h1 class="A kw">${E(wer[1])}</h1><small>${t.reihe.length>1&&!t.fertig?'danach '+E([...new Set(t.reihe.slice(1))].join(', ')):'&nbsp;'}</small><hr>${l?`<small>Letzter Wurf${l.wer?', '+E(l.wer):''}</small><div class="lw"><b class="A">${l.k??'?'}</b>${l.um.length?kegelbild(l.um):''}</div>${l.k==null?'':`<p>${l.text}</p>`}`:'<small>Noch kein Wurf</small>'}${hin?`<p class="hw">${hin}</p>`:''}</div></div></section>`}).join('')}</main></div>`}
+// Kleine Ansicht neben anderen Gruppen: halbe Breite bei zwei Spielen, ein Viertel bei drei und vier
+function tannenbaumKlein(k){
+  const T=k.teams,g=T[k.sieger];
+  if(k.ende)return`<div class="sg" style="background:${g?TFARBE[k.sieger]:'var(--navy)'}"><b class="A">${g?g.name:'Unentschieden'}</b><span>${g?`gewinnt nach ${g.fertig} Würfen`:`nach ${T[0].fertig} Würfen`}</span></div>`;
+  return`<div class="kz">${T.map((t,i)=>{let n=0;const l=t.letzter,wer=t.fertig?'Fertig':t.reihe[0]||t.name;
+    return`<div class="${t.dran?'':'wart'}"><div class="kn" style="background:${TFARBE[i]}"><b class="A">${k.eine?t.name:'Bahn '+t.bahn}</b><i>noch <b class="A">${t.rest}</b></i></div><small>${t.fertig?'Baum leer':k.eine&&!t.dran?'Gleich dran':t.offen?'Im Wurf':'Jetzt dran'}</small><h1 class="A kw">${E(wer)}</h1><div class="tb">${[1,2,3,4,5].map(z=>`<div>${k.baum.slice(n,n+=z).map((x,j)=>{const f=n-z+j;return`<em class="A ${l&&l.feld===f?'neu':t.weg.includes(f)?'w':''}">${x}</em>`}).join('')}</div>`).join('')}</div>
+    <p>${t.neustart?`<mark>Bitte Bahn ${t.bahn} neu starten</mark>`:t.unklar?`<mark>${t.unklar==1?'Ein Wurf fehlt':t.unklar+' Würfe fehlen'}</mark>`:l?`Wurf ${t.wurf}: ${l.text}`:'Noch kein Wurf'}</p></div>`}).join('')}</div>`}
+// Je Spiel (SPIEL in kegelspiel.py) der Name, das Bild allein und das Bild neben anderen Gruppen
+const SPIELBILD={tannenbaum:['Tannenbaum',tannenbaum,tannenbaumKlein]},
+gastcode=s=>s.gaeste&&s.gaeste.code?`<span class="gc">Kegelspiel: QR-Code am Tisch, Code<b class="A">${s.gaeste.code}</b></span>`:'';
+function kegelspiele(s){
+  const K=s.kegelspiele.filter(k=>SPIELBILD[k.spiel]);if(K.length==1)return SPIELBILD[K[0].spiel][1](K[0],gastcode(s));
+  return`<div id="ks"><header><img src="/bilder/nordrach.png" alt=""><b class="A">Kegelspiele</b>${gastcode(s)}</header><div class="kv n${K.length}">${K.map(k=>`<section><h2 class="A">${SPIELBILD[k.spiel][0]}<small>${k.eine||k.teams.length==1?'Bahn '+k.teams[0].bahn:'Bahn '+k.teams.map(t=>t.bahn).join(' gegen ')}</small></h2>${SPIELBILD[k.spiel][2](k)}</section>`).join('')}</div></div>`}
 function fernseher(s){
   const h=s.tabelle.heim,g=s.tabelle.gast,sp=z=>z.fertig?Z(z.sp):'',mp=(a,b)=>`<i class="${a>b?'sieg':a<b?'hinten':'gleich'}">${Z(a)}</i>`,
   seite=(z,i,l)=>{const a=[`<span class="tn ${l?'':'r'}">${voll(z,i,l?'Heim':'Gast')}</span>`,c('w',z.w||''),...z.saetze.map(x=>c('s '+x.art,x.k)),c('p',sp(z))];return(l?a:a.reverse()).join('')},
@@ -138,7 +172,7 @@ function bahntafeln(s){
     <svg viewBox="-50.5 -6.5 101 37">${Object.entries(KEGEL).map(([k,[x,y]])=>t.lampen.includes(+k)?`<circle cx="${x*22}" cy="${y*6}" r="4.5" fill="#FF3B24"/>`:`<circle cx="${x*22}" cy="${y*6}" r="3.2" fill="none" stroke="#fff" stroke-width="2"/>`).join('')}</svg>
     <div class="r"><span>${t.zeit==null?'':(t.zeit/10).toFixed(1).replace('.',',')}</span><span>${t.fehl}</span><span>${wert(t.gesamt)}</span></div>${t.neun||t.bild?`<svg class="ne" data-i="${i}" data-art="${t.neun?'neun':t.bild.split('-')[0]}" viewBox="0 0 138 107"></svg>`:''}</div>`}).join('')}
 // zu lange Namen verkleinern statt abschneiden
-function passend(){B.querySelectorAll('.nn,.n,.tn b,#tb h2,#kurz u').forEach(e=>{const m=e.tagName=='B'?e.parentNode:e;let f=parseFloat(getComputedStyle(e).fontSize);const min=f*.4;while(m.scrollWidth>m.clientWidth&&f>min)e.style.fontSize=(f-=1)+'px'})}
+function passend(){B.querySelectorAll('.nn,.n,.tn b,#tb h2,#kurz u,.kw').forEach(e=>{const m=e.tagName=='B'?e.parentNode:e;let f=parseFloat(getComputedStyle(e).fontSize);const min=f*.4;while(m.scrollWidth>m.clientWidth&&f>min)e.style.fontSize=(f-=1)+'px'})}
 // Gut Holz, Tagesbestwert, Satzende, Mannschaftspunkt und Heimsieg: jedes Bild haengt nur von t (Sekunden seit Beginn) und den Werten d ab.
 // W: 1920 am Fernseher (Leiste ueber dem Kopf), 1330 im Stream (Leiste unten im Bild)
 const OR='#FF6A13',HELLGRUEN='#7FE08C',MATT='#9FB0CC',pkt=n=>n>999?Math.floor(n/1000)+'.'+String(n%1000).padStart(3,0):''+n,beide=x=>{x=klemm(x);return x<.5?4*x**3:1-(2-2*x)**3/2},
@@ -301,13 +335,13 @@ function bewege(){
 let alt='',nr;
 async function neu(){
   try{
-    const s=await(await fetch('/api/stand')).json(),j=JSON.stringify([s.tabelle,s.aufstellung,s.laeuft,s.probe,s.ende,s.begonnen,s.bahnen,s.platz,s.training.an,s.training.bahnen]);
+    const s=await(await fetch('/api/stand')).json(),j=JSON.stringify([s.tabelle,s.aufstellung,s.laeuft,s.probe,s.ende,s.begonnen,s.bahnen,s.platz,s.training.an,s.training.bahnen,s.kegelspiele,s.gaeste]);
     if(nr!==undefined&&nr!==s.update.hier.nr)return location.reload();nr=s.update.hier.nr;   // nach einem Update
     if(TV||MOM){await document.fonts.ready;moment(s.moment)}
     if(BAHNEN||TV)neuner(s);
     if(!MOM&&j!==alt){alt=j;
       B.style.setProperty('--takt',-(Date.now()%2000)+'ms');   // der Punkt pulsiert auch nach einer Aenderung im selben Takt weiter
-      B.innerHTML=TV?(s.training.an?training(s):fernseher(s)):BAHNEN?bahntafeln(s):TRAIN?s.training.an?kacheln(s):'':s.aufstellung&&!s.training.an?tafel(s,!GAST):'';
+      B.innerHTML=TV?(s.kegelspiele.length?kegelspiele(s):s.training.an?training(s):fernseher(s)):BAHNEN?bahntafeln(s):TRAIN?s.training.an?kacheln(s):'':s.aufstellung&&!s.training.an?tafel(s,!GAST):'';
       if(BAHNEN||TV)malNeuner();
       await document.fonts.ready;passend();
     }
@@ -316,4 +350,4 @@ async function neu(){
 }
 (onresize=()=>{const f=TV?Math.min(innerWidth/1920,innerHeight/1080):innerWidth/(BAHNEN||MOM?1920:TRAIN?604:624);MO.style.transform=B.style.transform=TV?`translate(${(innerWidth-1920*f)/2}px,${(innerHeight-1080*f)/2}px) scale(${f})`:`scale(${f})`;if(TV)document.body.style.background='#0A1F44'})();
 neu();
-</script></html>
+</script><link rel="stylesheet" href="/spiele10.css"><script src="/spiele10.js"></script></html>
