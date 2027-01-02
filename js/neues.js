@@ -216,6 +216,14 @@ export const NEUES = [
   [212, '2027-01-02', '„Neu in der App“ verschwindet wieder nach dem Ansehen'],
   [213, '2027-01-02', 'Bahnbelegung im Kegelstüble', 'Ein Kalender zeigt, wann die Bahnen belegt sind. Training und Heimspiele stehen von selbst darin, die Pächterin trägt Vermietungen ein, auch für einzelne Bahnen. Amtsträger finden ihn unter Verein, Vorstand.'],
   [214, '2027-01-02', 'Bahn mieten über die Homepage', 'Gäste fragen auf der Homepage eine Bahn an. Die Pächterin bekommt eine Nachricht, sieht die Anfrage im Bereich „Kegelstüble“ und übernimmt sie in die Bahnbelegung.'],
+  [215, '2027-01-02', 'App aufgeräumt', 'Unter Verein stehen Konto, Urlaub, Mitglieder und Einstellungen als große Knöpfe, Hänger und Material unter „Kegelbahn“, Wünsche und Anleitung unter „Hilfe und Neues“. Statistik, Mehr ist in Gruppen sortiert. Überall heißt es jetzt „Kegel“ statt „Holz“.'],
+  [216, '2027-01-02', 'Neues aus dem Kegelstüble', 'Die Pächterin schreibt kurze Meldungen, zum Beispiel zu Aktionen. Du findest sie unter Verein und auf der Homepage. Auf Wunsch kommt eine Nachricht aufs Handy, abschaltbar unter Verein, Einstellungen, Push-Nachrichten.'],
+  [217, '2027-01-02', 'Hilfe auf jeder Seite', 'Oben rechts steht jetzt „Hilfe“. Ein Tipp erklärt die offene Seite in wenigen Sätzen. „Neu in der App“ erscheint höchstens einmal am Tag.'],
+  [218, '2027-01-02', 'Lesen ohne Netz', 'Spiele, Treffpunkte, Training, Termine und Tabelle liegen jetzt immer auf dem Handy. Oben steht, von wann sie sind. Eintragen geht nur mit Netz.'],
+  [219, '2027-01-02', 'Für Amtsträger: Ehrungen', 'Unter Verein, Vorstand steht, wer dieses Jahr ein rundes Vereinsjubiläum hat, mit Haken für Urkunde und Übergabe und einer Liste als PDF.'],
+  [220, '2027-01-02', 'Ergebnis als Bild teilen', 'Im Spielbericht und in „Dein Jahr“ macht ein Knopf aus deinem Ergebnis ein Bild zum Verschicken, zum Beispiel über WhatsApp.'],
+  [221, '2027-01-02', 'Trainingsverlauf', 'Unter Training, Ergebnisse siehst du deinen Schnitt, Fehlwürfe, Gasse und Tempo der letzten zwölf Wochen. Nur du siehst deinen Verlauf.'],
+  [222, '2027-01-02', 'Für Amtsträger: Saisonwechsel', 'Unter Verein, Vorstand führt die App Schritt für Schritt durch den Saisonwechsel, mit Knopf zur richtigen Stelle. Er beginnt drei Wochen nach dem letzten Spieltag.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];
@@ -234,3 +242,5 @@ export function fuerStart(gesehen, version, heute, liste = NEUES) {
   const da = liste.filter(e => e[0] <= version);
   return seit(gesehen ?? neuste(da) - 1, da).filter(e => e[3] && e[1] >= ab);
 }
+// Hinweis auf der Startseite nur einmal am Tag: zuletzt = Tag der letzten Anzeige auf diesem Gerät, jetzt = Tag der Anzeige seit dem Start der App
+export const heuteDran = (zuletzt, jetzt, heute) => zuletzt !== heute || jetzt === heute;

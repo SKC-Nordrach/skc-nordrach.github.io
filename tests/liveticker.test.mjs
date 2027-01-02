@@ -27,8 +27,8 @@ test('Unbrauchbare Meldungen zeigen nichts', () => {
 });
 test('Texte', () => {
   const t = liesTicker(zeile({ punkte: [4.5, 1.5] }), JETZT);
-  assert.equal(holzText(t), '1901 : 1846'); assert.equal(punkteText(t), '4,5:1,5'); assert.equal(abstandText(t), '55 Holz Vorsprung');
-  assert.equal(abstandText({ holz: [10, 12] }), '2 Holz Rückstand'); assert.equal(abstandText({ holz: [5, 5] }), 'Gleichstand');
+  assert.equal(holzText(t), '1901 : 1846'); assert.equal(punkteText(t), '4,5:1,5'); assert.equal(abstandText(t), '55 Kegel Vorsprung');
+  assert.equal(abstandText({ holz: [10, 12] }), '2 Kegel Rückstand'); assert.equal(abstandText({ holz: [5, 5] }), 'Gleichstand');
   assert.deepEqual([0, 1, 30, 31, 84, 120].map(satzText), ['', 'Satz 1, Wurf 1', 'Satz 1, Wurf 30', 'Satz 2, Wurf 1', 'Satz 3, Wurf 24', 'Satz 4, Wurf 30']);
 });
 test('Einzelne Würfe: nur im laufenden Satz, geprüft, ohne das Feld wie bisher', () => {
@@ -113,7 +113,7 @@ test('Spielverlauf in Worten', () => {
   assert.equal(verlaufText([0, -8, -21, -34, -31, -19, -6, 5, 12]), 'Ab dem 3. Satz im 2. Durchgang vorn.');
   assert.equal(verlaufText([0, 4, 9, 3, 8]), 'Vom ersten Satz an vorn.');
   assert.equal(verlaufText([0, 4, 0, -3, -8]), 'Ab dem 3. Satz im 1. Durchgang in Rückstand.');
-  assert.equal(verlaufText([0, 4, 2, 3, 0]), 'Am Ende gleich viel Holz.');
+  assert.equal(verlaufText([0, 4, 2, 3, 0]), 'Am Ende gleich viele Kegel.');
 });
 test('Live-Werte: fehlen Würfe rund um den Wechsel zum Abräumen, steht ein Strich statt einer falschen Zahl', () => {
   const am = new Date(JETZT).toISOString(), html = b => werteHtml(liesTraining({ stand: { id: 'x', bahnen: [{ i: 0, b: 1, w: 20, k: 99, ...b }] }, aktualisiert: am }, () => null, JETZT).bahnen[0], () => '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
