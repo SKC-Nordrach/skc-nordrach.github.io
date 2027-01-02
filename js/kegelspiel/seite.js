@@ -4,7 +4,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js?v=222';
 import { SPIELE, bahnenJeTeam, bahnHinweis, namenListe } from './spiele.js?v=222';
 
 const $ = s => document.querySelector(s), E = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
-const KEY = 'skc-kegelspiel', FARBEN = ['#D9480F', '#1546D8', '#2E7D32', '#6A3FA0'];
+const KEY = 'skc-kegelspiel', FARBEN = ['#D9480F', '#1546D8', '#2E7D32', '#C62828'];
 const lese = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 const merke = m => { try { m ? localStorage.setItem(KEY, JSON.stringify(m)) : localStorage.removeItem(KEY); } catch { /* privates Fenster: gilt bis zum Schließen */ } };
 let mein = lese(), lage = null, schritt = 'wahl', bahnen = [], spiel = null, namen = [], code = '', fehler = '', stand = null, uhr, gemeldet = '', team = 0, sendet = false;
@@ -73,7 +73,7 @@ async function starte() {
   try {
     const r = await rpc('starten', { tv: code, spiel: spiel.id, bahnen: bahnenJeTeam(spiel, bahnen), programm: spiel.programm, spieler: listen });
     if (r.fehler) f(r.fehler);
-    else { mein = { id: r.id, spiel: spiel.id, seit: Date.now() }; merke(mein); stand = { status: 'neu' }; code = ''; schritt = 'wahl'; zeichne(); scrollTo(0, 0); return plane(1000); }
+    else { mein = { id: r.id, spiel: spiel.id, namen: spiel.teams.length === 1 ? listen[0] : [] }; merke(mein); stand = { status: 'neu' }; code = ''; schritt = 'wahl'; zeichne(); scrollTo(0, 0); return plane(1000); }
   } catch { f('Keine Verbindung. Bitte noch einmal versuchen.'); } finally { sendet = false; }
   k.disabled = false; k.textContent = 'Spiel starten';
 }
@@ -86,16 +86,19 @@ function laufend() {
   if (stand.status === 'ende') return zeige('<section class="karte"><h2>Das Spiel ist beendet</h2><p>Die Namen sind gelöscht. Gut Holz.</p></section><button type="button" class="haupt" data-tu="neu">Neues Spiel</button>');
   if (stand.status === 'neu' || !S) return zeige('<section class="karte"><h2>Gleich geht es los</h2><p>Der Fernseher holt euer Spiel ab, das dauert bis zu 20 Sekunden. Bitte erst werfen, wenn es dort zu sehen ist.</p></section>');
   const T = S.teams, eine = T.length > 1 && T.every(t => t.bahn === T[0].bahn);
+  // Die Namen kennt nur dieses Handy. Spielt jeder für sich, stehen die Zahlen in S.zahlen in der Reihenfolge der Namen
+  const sieger = [S.sieger ?? []].flat(), wer = i => T.length > 1 ? T[i].name : mein.namen?.[i] || `Name ${i + 1}`;
   const ohne = T.findIndex(x => x.unklar);
   // Auf einer Bahn ergibt sich von selbst, wer gemeint ist: eingetragen wird für das Team, das dran ist, gestrichen beim anderen
   const dran = Math.max(0, T.findIndex(x => x.dran)), davor = (dran + T.length - 1) % T.length;
   if (eine) team = ohne >= 0 ? ohne : dran; else if (team >= T.length) team = 0;
   const t = T[team], weg = eine ? davor : team;
   zeige(`${stand.an === false ? '<p class="hinweis" role="status">Der Fernseher meldet sich gerade nicht. Der Stand hier ist vielleicht alt.</p>' : ''}
-  ${S.ende ? `<section class="karte ende" style="background:${S.sieger == null ? '#0A1F44' : FARBEN[S.sieger]}"><h2>${S.sieger == null ? 'Unentschieden' : `${E(T[S.sieger].name)} gewinnt`}</h2></section>` : ''}
+  ${S.ende ? `<section class="karte ende" style="background:${sieger.length === 1 && T.length > 1 ? FARBEN[sieger[0]] : '#0A1F44'}"><h2>${sieger.length ? `${sieger.map(i => E(wer(i))).join(' und ')} ${sieger.length > 1 ? 'gewinnen' : 'gewinnt'}` : 'Unentschieden'}</h2></section>` : ''}
   ${T.filter((x, i) => x.neustart && T.findIndex(y => y.bahn === x.bahn && y.neustart) === i).map(x => `<p class="hinweis" role="status">Bitte Bahn ${x.bahn} neu einstellen: ${(s?.tasten || []).map(E).join(', dann ')}.</p>`).join('')}
   ${ohne >= 0 ? `<p class="hinweis" role="status">Die Kamera hat bei ${E(T[ohne].name)} einen Wurf nicht erkannt. Bitte unten die Kegel antippen.</p>` : ''}
-  <div class="teams">${T.map((x, i) => `<section class="karte" style="border-top:6px solid ${FARBEN[i]}"><h3>${E(x.name)}</h3><p>${eine ? (x.dran && !S.ende ? 'Jetzt dran' : '&nbsp;') : `Bahn ${x.bahn}`}</p><b>${E(x.rest ?? x.punkte ?? '')}</b><small>${x.rest != null ? 'noch am Baum' : 'Punkte'}</small><p>${x.wurf} ${x.wurf === 1 ? 'Wurf' : 'Würfe'}</p><p>${x.letzter ? E(x.letzter.text) : 'Noch kein Wurf'}</p></section>`).join('')}</div>
+  <div class="teams">${T.map((x, i) => `<section class="karte" style="border-top:6px solid ${FARBEN[i]}"><h3>${E(x.name)}</h3><p>${eine ? (x.dran && !S.ende ? 'Jetzt dran' : '&nbsp;') : `Bahn ${x.bahn}`}</p><b>${E(x.rest ?? x.zahl ?? '')}</b>${x.rest != null ? '<small>noch am Baum</small>' : ''}<p>${x.wurf} ${x.wurf === 1 ? 'Wurf' : 'Würfe'}</p><p>${x.letzter ? E(x.letzter.text) : 'Noch kein Wurf'}</p></section>`).join('')}</div>
+  ${T.length === 1 && S.zahlen?.length ? `<section class="karte"><h2>Stand</h2><ul class="stand">${S.zahlen.map((z, i) => `<li><span>${E(wer(i))}</span><b>${E(z)}</b></li>`).join('')}</ul></section>` : ''}
   <section class="karte"><h2>Etwas stimmt nicht?</h2><p class="leise">Die Kamera zählt von selbst mit. Nur wenn ein Wurf fehlt oder falsch ist, hier berichtigen.</p>
   ${eine ? `<p><b>${E(t.name)}</b>: Kegel antippen, um einen Wurf einzutragen.</p>` : T.length > 1 ? `<div class="wer" role="group" aria-label="Team">${T.map((x, i) => `<button type="button" data-team="${i}" aria-pressed="${i === team}">${E(x.name)}</button>`).join('')}</div>` : ''}
   <div class="zahlen" role="group" aria-label="Kegel nachtragen">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => `<button type="button" data-griff="wurf" data-kegel="${k}" ${S.ende && !t.unklar ? 'disabled' : ''}>${k}</button>`).join('')}</div>
