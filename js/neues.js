@@ -211,6 +211,7 @@ export const NEUES = [
   [207, '2027-01-01', 'Symbol der App: Schild „APP“ sitzt oben', 'So bleibt es auf jedem Handy lesbar, und das Logo wird nicht mehr angeschnitten.'],
   [208, '2027-01-02', 'Kegelstüble auf der Homepage', 'Das Kegelstüble bekommt eine eigene Seite auf der Homepage. Öffnungszeiten, Speisekarte und Fotos pflegt die Pächterin mit einem eigenen Zugang selbst, Amtsträger finden die Angaben unter Verein, Vorstand.'],
   [209, '2027-01-02', 'Kegelstüble: Speisekarte auch als PDF', 'Neben Fotos der Speisekarte lässt sich jetzt eine PDF-Datei hochladen. Auf der Homepage öffnet sie ein eigener Knopf.'],
+  [210, '2027-01-02', 'Pächter Kegelstüble als Amt', 'Admin und 1./2. Vorstand vergeben den Zugang fürs Kegelstüble jetzt in der Auswahl der Ämter. Das Amt gibt keine Rechte im Verein.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];
