@@ -55,12 +55,16 @@ class Neuner:
     def __init__(self):
         self.kennung, self._wurf, self._davor, self._weg, self._voll = None, None, None, False, False
         self.bild, self._seh, self._lampen = None, None, None
+        self._ab, self._leer = None, False   # Kegel der Tafel, als zuletzt alle neun standen (ab Wurf 16), und ob jetzt alle weg sind
         self._an = self._beginn = self._dazu = 0.0   # bild: Kegelbild mit eigenem Namen, Kennung wie bei der Neun
 
     def __call__(self, wurf, kegel, letzter, lampen, jetzt):
         if wurf != self._wurf:
             einer = self._wurf is not None and wurf == self._wurf + 1
             self._davor = self._kegel if einer else 0 if wurf == 1 and self._wurf is not None else None
+            if wurf <= 16 or self._leer or not einer:
+                self._ab = self._davor if wurf >= 16 and (wurf == 16 or self._leer) else None
+            self._leer = False
             self.kennung, self.bild, self._seh, self._wurf, self._weg, self._voll = None, None, None, wurf, False, False
             self._beginn = self._dazu = jetzt
         elif letzter != 9:
@@ -80,6 +84,12 @@ class Neuner:
             self._dazu = jetzt
         elif self.bild is None and self._seh and kegel == self._davor + self._seh[1] and jetzt - self._dazu < 3:
             self.bild = f"{self._seh[0]}-{round(jetzt * 1000)}"
+        # Abraeumen: Seit alle neun standen, sind genau neun gefallen. Mit einem einzigen Wurf ist es eine Neun. Nach einem Neustart
+        # ist nicht bekannt, seit wann gezaehlt wird, dann sagen es beim ersten Mal nur die Lampen, ohne Bild
+        if wurf > 15 and self._davor is not None and kegel != self._davor:
+            self._leer = len(lampen) == 9 if self._ab is None else kegel - self._ab == 9
+            if self._leer and self.bild is None and self._ab not in (None, self._davor) and jetzt - self._dazu < 3:
+                self.bild = f"geraeumt-{round(jetzt * 1000)}"
         if self._davor is None:
             return None
         if kegel not in (self._davor, self._davor + 9):   # die Kegel sagen etwas anderes

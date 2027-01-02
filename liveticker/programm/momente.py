@@ -11,9 +11,10 @@ LUECKE = .8     # Pause zwischen zwei Einblendungen
 VERFALL = 90    # wartet eine laenger, passt sie nicht mehr zum Spiel
 VERFALL_STATISTIK = 180   # sie kommt als Letzte und passt in die ganze Pause
 VERFALL_PAUSE = 600   # „Wir suchen Mitglieder“ kommt ganz zuletzt; geht es weiter, nimmt werbung.py sie weg
-DAUER = {"rekord": 8, "mannschaft": 8, "punkt": 7, "heimsieg": 9, "statistik": 20}
+DAUER = {"gutholz": 7, "krone": 7, "rekord": 8, "mannschaft": 8, "punkt": 7, "heimsieg": 9, "statistik": 20}
+BEGINN = 5      # hat schon jemand mehr Wuerfe, ist der Spielbeginn vorbei
 GROSS = ("rekord", "mannschaft")
-RANG = ("heimsieg", "rekord", "mannschaft", "best", "sechshundert", "punkt", "neuner", "satz", "stark", "abraeumen", "volle", "satzende", "stoerung", "statistik", "pause")
+RANG = ("gutholz", "krone", "heimsieg", "rekord", "mannschaft", "best", "sechshundert", "punkt", "neuner", "satz", "stark", "abraeumen", "volle", "satzende", "stoerung", "statistik", "pause")
 VOLLE, ABRAEUMEN, STARK = 110, 60, 160   # ab so vielen Kegeln in einem Satz (Vorgabe vom 31.12.2026)
 SPIELE = 5      # so viele Ligaspiele braucht es, bevor "Neue Bestleistung" etwas heisst (wie in der App)
 SAETZE = 8      # dasselbe fuer den besten Satz: zwei Spiele
@@ -163,6 +164,31 @@ class Momente:
             "na": seiten[0][0], "nb": seiten[1][0], "team": seiten[0][1], "geteilt": not wer, "s": s,
             "a": sum(x for x, _ in s), "b": sum(y for _, y in s)})
 
+    def gutholz(self, zeit, gezeigt, tabelle, zeile):
+        """Einmal zum Spielbeginn, nicht wenn das Programm mitten im Spiel startet. zeile: Liga und Spieltag oder leer."""
+        if "gutholz" in gezeigt:
+            return
+        if max(z["w"] for t in ("heim", "gast") for z in tabelle[t]["zeilen"]) > BEGINN:
+            gezeigt.append("gutholz")
+            return
+        self._neu(zeit, "gutholz", gezeigt, "gutholz", "", "", "", d={"h": tabelle["heim"]["name"], "g": tabelle["gast"]["name"], "zeile": zeile})
+
+    def tagesbester(self, zeit, gezeigt, spieler):
+        """Training, nur am Fernseher: Wer nach 120 Wurf mehr Kegel hat als alle vorher an diesem Tag.
+
+        spieler: [(Marke, Name, Kegel, Zeit des letzten Wurfs)] aller, die heute 120 Wurf gespielt haben."""
+        for marke, name, k, z in spieler:
+            marke = f"krone-{marke}"
+            if marke in gezeigt or not self._steht(marke, k, zeit, RUHE):
+                continue
+            vorher = [(k2, n2) for m2, n2, k2, z2 in spieler if z2 < z]
+            best, von = max(vorher, key=lambda x: x[0], default=(None, ""))
+            if best is None or k <= best or zeit - z > VERFALL:   # der Erste des Tages uebertrifft niemanden
+                gezeigt.append(marke)
+                continue
+            self._neu(zeit, marke, gezeigt, "krone", "", "", "", eigen=True, d={
+                "name": schoen(name), "k": k, "alt": best, "von": "" if schluessel(von) == schluessel(name) else schoen(von)})
+
     def _heimsieg(self, zeit, tabelle, ende, gezeigt):
         h, g = tabelle["heim"], tabelle["gast"]
         zeilen = [z for t in (h, g) for z in t["zeilen"] if z["begonnen"]]
@@ -299,6 +325,8 @@ class Momente:
         d = {"satzende": {"nr": 3, "duelle": [{"na": "Muster", "nb": "Beispiel", "a": 131, "b": 128}, {"na": "Mustermann", "nb": "Gast", "a": 127, "b": 139}]},
              "punkt": {"na": "Muster", "nb": "Beispiel", "team": "SKC Nordrach 1", "geteilt": False, "a": 541, "b": 525,
                        "s": [(139, 128), (124, 130), (131, 128), (147, 139)]},
+             "gutholz": {"h": "SKC Nordrach 1", "g": "KSC Marlen 1", "zeile": "9. Spieltag"},
+             "krone": {"name": "Max Muster", "k": 570, "alt": 562, "von": "Karl Beispiel"},
              "heimsieg": {"h": "SKC Nordrach 1", "g": "KSC Marlen 1", "ph": 6, "pg": 2, "kh": 3210, "kg": 3190}}.get(art)
         if d:
             self._neu(zeit, f"probe{zeit}", [], art, "", "", "", d=d)
