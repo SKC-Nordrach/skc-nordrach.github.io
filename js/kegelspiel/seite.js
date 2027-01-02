@@ -1,13 +1,13 @@
 // Gäste starten ein Kegelspiel am Tisch und bedienen es am Handy (spiel.html). Kein Konto, nichts von der Vereins-App ist hier zu sehen.
 // Gesprochen wird nur mit kegelspiel_lage, _starten, _stand und _griff. Die Nummer des Auftrags liegt auf diesem Handy und ist der Ausweis für das Spiel.
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js?v=222';
-import { SPIELE, bahnenJeTeam, bahnHinweis, namenListe } from './spiele.js?v=222';
+import { SPIELE, bahnenJeTeam, bahnHinweis, namenHinweis, namenListe, teamzahlen } from './spiele.js?v=222';
 
 const $ = s => document.querySelector(s), E = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const KEY = 'skc-kegelspiel', FARBEN = ['#D9480F', '#1546D8', '#2E7D32', '#C62828'];
 const lese = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 const merke = m => { try { m ? localStorage.setItem(KEY, JSON.stringify(m)) : localStorage.removeItem(KEY); } catch { /* privates Fenster: gilt bis zum Schließen */ } };
-let mein = lese(), lage = null, schritt = 'wahl', bahnen = [], spiel = null, namen = [], code = '', fehler = '', stand = null, uhr, gemeldet = '', team = 0, sendet = false;
+let mein = lese(), lage = null, schritt = 'wahl', bahnen = [], spiel = null, namen = [], teams = 0, code = '', fehler = '', stand = null, uhr, gemeldet = '', team = 0, sendet = false;
 
 async function rpc(name, werte = {}) {
   const a = new AbortController(), t = setTimeout(() => a.abort(), 10000);
@@ -53,12 +53,14 @@ function felder(t) {
 }
 function formular() {
   kopf(spiel.name);
-  const b = [...bahnen].sort();
+  const b = [...bahnen].sort(), z = teamzahlen(spiel, bahnen), frei = spiel.namen[0] === 0;
+  if (!z.includes(teams)) teams = z[0];
   zeige(`<button type="button" class="zurueck" data-tu="zurueck">‹ Bahn und Spiel ändern</button>
   <section class="karte"><h2>So stellt ihr die Bahn ein</h2><ol>${spiel.tasten.map(t => `<li>Taste <kbd>${E(t)}</kbd> drücken</li>`).join('')}</ol><p class="leise">${b.length > 1 ? `An Bahn ${b.join(' und an Bahn ')}.` : `An Bahn ${b[0]}.`} Hilfe gibt es an der Theke.</p></section>
   <section class="karte"><h2>So geht es</h2><ul>${spiel.regeln.map(r => `<li>${E(r)}</li>`).join('')}</ul></section>
-  ${spiel.teams.map((t, i) => `<h2>${spiel.teams.length > 1 ? `<i style="background:${FARBEN[i]}"></i>` : ''}${E(t)}${b.length > 1 ? `, Bahn ${b[i]}` : ''}</h2><div class="namen" data-namen="${i}">${felder(i)}</div>`).join('')}
-  <p class="leise">${spiel.mindestens ? `Mindestens ${spiel.mindestens} Namen.` : 'Namen sind freiwillig.'} Sie stehen auf dem Fernseher und werden nach dem Spiel gelöscht. Vornamen genügen.</p>
+  ${z.length > 1 ? `<h2 id="ht">Wie viele Teams?</h2><div class="wahl" role="group" aria-labelledby="ht">${z.map(n => `<button type="button" data-teams="${n}" aria-pressed="${n === teams}">${n}</button>`).join('')}</div>` : ''}
+  ${spiel.teams.slice(0, teams).map((t, i) => `<h2>${spiel.teams.length > 1 ? `<i style="background:${FARBEN[i]}"></i>` : ''}${E(t)}${b.length > 1 ? `, Bahn ${b[i]}` : ''}</h2><div class="namen" data-namen="${i}">${felder(i)}</div>`).join('')}
+  <p class="leise">${frei ? 'Namen sind freiwillig.' : spiel.teams.length > 1 ? `Je Team ${spiel.namen[0]} bis ${spiel.namen[1]} Namen.` : `${spiel.namen[0]} bis ${spiel.namen[1]} Mitspieler, in der Reihenfolge, in der ihr werft.`} Sie stehen auf dem Fernseher und werden nach dem Spiel gelöscht. Vornamen genügen.</p>
   <h2><label for="code">Code vom Fernseher</label></h2><input id="code" inputmode="numeric" autocomplete="off" maxlength="4" value="${E(code)}" placeholder="0000" aria-describedby="ch"><p class="leise" id="ch">Vier Ziffern, oben rechts auf dem Fernseher.</p>
   <p class="fehler" id="ff" role="alert"></p><button type="button" class="haupt" data-tu="start">Spiel starten</button>`);
 }
@@ -67,11 +69,11 @@ async function starte() {
   const f = t => { $('#ff').textContent = t; };
   if (sendet) return;
   if (!/^\d{4}$/.test(code)) { $('#code').focus(); return f('Bitte den Code vom Fernseher eintragen, vier Ziffern.'); }
-  const listen = namen.map(namenListe);
-  if (listen.flat().length < spiel.mindestens) return f(`Bitte mindestens ${spiel.mindestens} Namen eintragen.`);
+  const listen = namen.slice(0, teams).map(namenListe), hinweis = namenHinweis(spiel, listen);
+  if (hinweis) return f(hinweis);
   f(''); const k = $('[data-tu=start]'); sendet = k.disabled = true; k.textContent = 'Wird gestartet';
   try {
-    const r = await rpc('starten', { tv: code, spiel: spiel.id, bahnen: bahnenJeTeam(spiel, bahnen), programm: spiel.programm, spieler: listen });
+    const r = await rpc('starten', { tv: code, spiel: spiel.id, bahnen: bahnenJeTeam(bahnen, teams), programm: spiel.programm, spieler: listen });
     if (r.fehler) f(r.fehler);
     else { mein = { id: r.id, spiel: spiel.id, namen: spiel.teams.length === 1 ? listen[0] : [] }; merke(mein); stand = { status: 'neu' }; code = ''; schritt = 'wahl'; zeichne(); scrollTo(0, 0); return plane(1000); }
   } catch { f('Keine Verbindung. Bitte noch einmal versuchen.'); } finally { sendet = false; }
@@ -89,10 +91,10 @@ function laufend() {
   // Die Namen kennt nur dieses Handy. Spielt jeder für sich, stehen die Zahlen in S.zahlen in der Reihenfolge der Namen
   const sieger = [S.sieger ?? []].flat(), wer = i => T.length > 1 ? T[i].name : mein.namen?.[i] || `Name ${i + 1}`;
   const ohne = T.findIndex(x => x.unklar);
-  // Auf einer Bahn ergibt sich von selbst, wer gemeint ist: eingetragen wird für das Team, das dran ist, gestrichen beim anderen
-  const dran = Math.max(0, T.findIndex(x => x.dran)), davor = (dran + T.length - 1) % T.length;
+  // Auf einer Bahn ergibt sich von selbst, wer gemeint ist: eingetragen wird für das Team, das dran ist, gestrichen beim letzten Wurf
+  const dran = Math.max(0, T.findIndex(x => x.dran));
   if (eine) team = ohne >= 0 ? ohne : dran; else if (team >= T.length) team = 0;
-  const t = T[team], weg = eine ? davor : team;
+  const t = T[team], weg = eine ? S.zuletzt ?? dran : team;
   zeige(`${stand.an === false ? '<p class="hinweis" role="status">Der Fernseher meldet sich gerade nicht. Der Stand hier ist vielleicht alt.</p>' : ''}
   ${S.ende ? `<section class="karte ende" style="background:${sieger.length === 1 && T.length > 1 ? FARBEN[sieger[0]] : '#0A1F44'}"><h2>${sieger.length ? `${sieger.map(i => E(wer(i))).join(' und ')} ${sieger.length > 1 ? 'gewinnen' : 'gewinnt'}` : 'Unentschieden'}</h2></section>` : ''}
   ${T.filter((x, i) => x.neustart && T.findIndex(y => y.bahn === x.bahn && y.neustart) === i).map(x => `<p class="hinweis" role="status">Bitte Bahn ${x.bahn} neu einstellen: ${(s?.tasten || []).map(E).join(', dann ')}.</p>`).join('')}
@@ -140,6 +142,7 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (d.bahn) { const n = +d.bahn; bahnen = bahnen.includes(n) ? bahnen.filter(x => x !== n) : [...bahnen, n]; fehler = ''; return zeichne(); }
   if (d.spiel) { spiel = SPIELE.find(s => s.id === d.spiel); fehler = ''; return zeichne(); }
+  if (d.teams) { teams = +d.teams; return zeichne(); }
   if (d.team) { team = +d.team; return zeichne(); }
   if (d.griff) {
     if (d.frage && !d.sicher) { const alt = b.textContent; d.sicher = 1; b.textContent = d.frage; setTimeout(() => { if (b.isConnected) { delete d.sicher; b.textContent = alt; } }, 4000); return; }
@@ -159,7 +162,7 @@ document.addEventListener('input', e => {
   if (f.id === 'code') { code = f.value = f.value.replace(/\D/g, ''); $('#ff').textContent = ''; return; }
   if (!f.dataset.t) return;
   const t = +f.dataset.t, liste = namen[t]; liste[+f.dataset.i] = f.value;
-  if (liste.at(-1).trim() && liste.length < 12) {   // immer ein leeres Feld mehr
+  if (liste.at(-1).trim() && liste.length < spiel.namen[1]) {   // immer ein leeres Feld mehr
     liste.push(''); const k = document.createElement('template'); k.innerHTML = felder(t); f.parentElement.append(k.content.lastElementChild);
   }
 });
