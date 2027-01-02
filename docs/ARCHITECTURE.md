@@ -48,7 +48,7 @@ Aufbau von `js/app.js` [C]:
 
 Ausgelagerte Module [C]: `logic.js` (reine Rechenlogik, testbar), `spielbericht.js`, `ligatabelle.js`, `ligaliste.js`, `historie.js` (PDF-Parser und Auswertung), `taktik.js` (Siegwahrscheinlichkeit Auswärts), `pokal.js` (Pokalwertung, Anzeige und Probe-Pokal), `pdf.js` (PDF-Layout), `design.js` (Emoji→Symbol, Gegnerlogo-Zuordnung, Bausteine der Oberfläche: `ab`, `rz`, `seitenkopf`, `standBalken`, `kegelBild`), `feste.js` (Geburtstage, Jubiläen), `config.js` (Supabase-URL, anon-Schlüssel, VAPID-Public-Key, Geldregeln als Vorgabe).
 
-Offline-Verhalten [C]: Programmdateien „cache first“ je Version; Startseite „network first“ mit 1,5 s Zeitlimit; Supabase-Lesezugriffe (`/rest/v1/`, GET) „network first“ mit 5 s Zeitlimit und Rückfall auf den Gerätecache `skc-daten-2` (max. 150 Einträge). Schreibzugriffe gehen nur online. Beim Abmelden wird der Datencache gelöscht.
+Offline-Verhalten [C]: Programmdateien „cache first“ je Version; Startseite „network first“ mit 1,5 s Zeitlimit; Supabase-Lesezugriffe (`/rest/v1/`, GET) „network first“ mit 5 s Zeitlimit und Rückfall auf den Gerätecache `skc-daten-2` (max. 150 Einträge). Meldet das Handy „offline“, liest die App ohne Wartezeit selbst aus diesem Cache (Hülle um `sb.rest.fetch` in `js/app.js`, Auswahl der Antwort in `js/netz.js`), auch mit abgelaufener Anmeldung. `vorratLaden()` holt höchstens alle 6 Stunden im Hintergrund die Abfragen von Spieltag, Spielen, Ergebnissen, Tabelle, Schnitt, Training, Terminen und Verein (rund 90 Antworten, rund 100 KB). Abfragen mit Uhrzeit in der Adresse werden nie abgelegt, daher Zeitgrenzen nur als Datum angeben. Schreibzugriffe gehen nur online. Beim Abmelden wird der Datencache gelöscht.
 
 ## Backend
 

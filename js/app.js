@@ -6,6 +6,7 @@ import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=21
 import { parseLigaTabelle } from './ligatabelle.js?v=215';
 import { parseLigaliste } from './ligaliste.js?v=215';
 import { hilfeFuer } from './hilfe.js?v=215';
+import { ersatzAdresse, istNetzfehler, VORRAT_ALLE } from './netz.js?v=215';
 import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=215';
 const alterVon = geb => jahreImVerein(geb);
 import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=215';
@@ -27,12 +28,29 @@ const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 // Solange SCHNELL.an gilt, kommen Abfragen nur von dort; fehlt etwas, wird normal geladen.
 const DATEN_CACHE = 'skc-daten-2', NICHT_DA = 'nicht im Gerätespeicher';
 const SCHNELL = { an: false };
+// Ohne Netz kommen Abfragen ebenfalls von dort (Auswahl der Antwort in js/netz.js). Nicht über sb.auth gehen: Ist die Anmeldung
+// abgelaufen, versucht Supabase bis zu 30 Sekunden lang, sie zu erneuern, und jede Seite würde so lange warten.
+const KEIN_NETZ = 'Kein Netz. Das wurde nicht gespeichert.', LANGSAM = 6000;
+let aeltester = null, letzterStand = null;   // ältester gespeicherter Stand auf der offenen Seite; Stand der letzten Abfrage
+const ohneNetz = () => navigator.onLine === false;
 { const normal = sb.rest.fetch;
+  const ausSpeicher = async url => {
+    const lager = await caches.open(DATEN_CACHE), genau = await lager.match(url, { ignoreVary: true });
+    if (genau) return genau;
+    const ersatz = ersatzAdresse(url, (await lager.keys()).map(k => k.url));
+    return ersatz ? lager.match(ersatz, { ignoreVary: true }) : undefined;
+  };
   sb.rest.fetch = async (url, opt) => {
-    if (!SCHNELL.an || (opt?.method ?? 'GET') !== 'GET') return normal(url, opt);
-    const r = await (await caches.open(DATEN_CACHE)).match(String(url), { ignoreVary: true });
-    if (!r) throw new Error(NICHT_DA);
-    return r;
+    url = String(url);
+    const lesen = (opt?.method ?? 'GET') === 'GET';
+    if (SCHNELL.an && lesen) { const r = await ausSpeicher(url); if (!r) throw new Error(NICHT_DA); return r; }
+    if (!lesen) { if (ohneNetz()) throw new Error(KEIN_NETZ); return normal(url, opt); }
+    const gespeichert = async () => { const r = await ausSpeicher(url).catch(() => null); if (r) zeigeStand(r.headers.get('x-skc-stand')); return r; };
+    if (ohneNetz()) { const r = await gespeichert(); if (!r) throw new Error(NICHT_DA); return r; }
+    const netz = normal(url, opt); netz.catch(() => {});
+    // Liefert der Service Worker den alten Stand, meldet er das über zeigeStand
+    try { const r = await Promise.race([netz, new Promise((_, nein) => setTimeout(() => nein(new Error('langsam')), LANGSAM))]); letzterStand = r.headers.get('x-skc-stand') ?? new Date().toISOString(); return r; }
+    catch { return await gespeichert() ?? netz; }
   }; }
 
 // ----- Fehlerprotokoll: Abstürze landen (ohne persönliche Inhalte) in der Tabelle fehler_log -----
@@ -42,7 +60,7 @@ function fehlerMelden(meldung, stack = '') {
     if (S?.ansicht) return;
     const m = String(meldung ?? '').slice(0, 300);
     if (!m || FEHLER_GEMELDET.has(m) || FEHLER_GEMELDET.size >= 5) return;   // je Sitzung höchstens 5, keine Doppelten
-    if (/Ansicht gewechselt|ResizeObserver|Script error\.?$|AbortError|Load failed|Failed to fetch|NetworkError/i.test(m)) return; // harmlos bzw. nur Funkloch
+    if (istNetzfehler(m) || /Ansicht gewechselt|ResizeObserver|Script error\.?$|AbortError|Load failed|Failed to fetch|NetworkError/i.test(m)) return; // harmlos bzw. nur Funkloch
     FEHLER_GEMELDET.add(m);
     const v = (document.querySelector('script[src*="app.js"]')?.src.match(/v=(\d+)/) ?? [])[1] ?? '';
     sb.from('fehler_log').insert({ meldung: m, stack: String(stack ?? '').slice(0, 1500), seite: `${S?.tab ?? ''}${S?.sub?.profil ? '/' + S.sub.profil : ''}`,
@@ -192,6 +210,7 @@ const lokalInput = berlinInput;   // Felder mit Datum und Uhrzeit zeigen und les
 
 // art: true = Fehler (rot), 'ok' = große grüne Bestätigung nach dem Speichern, sonst kleiner Hinweis unten
 function toast(text, art = false) {
+  if (art === true && (istNetzfehler(text) || ohneNetz() && /nicht (gespeichert|hochgeladen) werden|Speichern hat nicht/.test(text))) text = KEIN_NETZ;
   document.querySelectorAll('.toast.ok').forEach(x => x.remove());
   const t = document.createElement('div');
   t.className = 'toast' + (art === true ? ' fehler' : art === 'ok' ? ' ok' : ''); t.textContent = text;
@@ -397,14 +416,17 @@ async function start() {
   const subKey = { training: 'training', schnitt: 'schnitt', kasse: 'kasse', einsatz: 'termine', vorstand: 'vorstand', kegelstueble: 'ks' }[tab];
   if (sub && subKey) S.sub[subKey] = sub;
   if (tab === 'profil' && q.get('seite')) S.sub.profil = q.get('seite');
-  const [schnell, { data, error }] = await Promise.all([zeigeSchnell(), sb.auth.getSession()]);
-  S.session = data.session;
+  // Ohne Netz lässt sich eine abgelaufene Anmeldung nicht erneuern: dann mit der gespeicherten weiter, gelesen wird nur aus dem Gerätespeicher
+  const alteSitzung = gespeicherteSitzung(), weiter = { data: { session: alteSitzung } };
+  const sitzung = ohneNetz() && alteSitzung ? weiter : Promise.race([sb.auth.getSession(), ...(alteSitzung ? [new Promise(ja => setTimeout(ja, LANGSAM, weiter))] : [])]);
+  const [schnell, { data, error }] = await Promise.all([zeigeSchnell(), sitzung]);
+  S.session = data.session ?? (error?.name === 'AuthRetryableFetchError' ? alteSitzung : null);
   sb.auth.onAuthStateChange((ev, session) => {
     S.session = session;
     if (ev === 'PASSWORD_RECOVERY') return zeigePasswortNeu();
     if (ev === 'SIGNED_OUT') {   // zwischengespeicherte Daten gehören zum Konto
       S.ich = null; zwischenWeg();
-      navigator.serviceWorker?.controller?.postMessage('daten-leeren'); globalThis.caches?.delete(DATEN_CACHE).catch(() => {});
+      navigator.serviceWorker?.controller?.postMessage('daten-leeren'); globalThis.caches?.delete(DATEN_CACHE).catch(() => {}); try { localStorage.removeItem(VORRAT_KEY); } catch { /* egal */ }
       return starteApp();
     }
     // Supabase meldet SIGNED_IN auch jedes Mal, wenn die App wieder in den Vordergrund kommt: dann nur leise auffrischen
@@ -412,10 +434,37 @@ async function start() {
     if (gleich && (ev === 'SIGNED_IN' || ev === 'TOKEN_REFRESHED')) { if (Date.now() - S.geladen > 30000) starteApp(true); }
     else if (ev === 'SIGNED_IN') starteApp();
   });
-  // Funkloch beim Erneuern der Anmeldung: gespeicherte Startseite stehen lassen, bei Netz meldet sich TOKEN_REFRESHED
-  if (schnell && !data.session && error?.name === 'AuthRetryableFetchError') return;
   starteApp(schnell);
 }
+function gespeicherteSitzung() {
+  try { const s = JSON.parse(localStorage.getItem(sb.auth.storageKey)); return s?.user?.id ? s : null; } catch { return null; }
+}
+// ----- Vorrat: Was unterwegs und in der Halle wichtig ist, liegt immer auf dem Gerät -----
+// Ruft höchstens alle paar Stunden im Hintergrund dieselben Abfragen ab wie die Seiten selbst; der Service Worker legt die Antworten ab.
+// Neue Abfrage auf Spieltag, Spiel, Ergebnisse, Tabelle, Schnittliste, Training oder Termine: hier mit aufnehmen, sonst fehlt die Seite ohne Netz.
+const VORRAT_KEY = 'skc-vorrat';
+async function vorratLaden() {
+  if (ohneNetz() || S.ansicht || !S.ich?.freigegeben || !navigator.serviceWorker?.controller) return;
+  // Jede neue Version lädt neu, weil mit ihr auch die gespeicherten Vereinslogos wegfallen
+  try { const [v, zeit] = (localStorage.getItem(VORRAT_KEY) ?? '').split('|'); if (v === String(VERSION) && Date.now() - zeit < VORRAT_ALLE) return; } catch { return; }
+  const regel = trainingstag(), naechste = isoPlus(regel, 7), id = S.ich.id;
+  try {
+    const { spiele } = await ladeSpiele(), saison = saisonVon(), jetzt = Date.now();
+    const sp = spiele.filter(s => inSaison(s.anpfiff, saison)), tage = [...new Set(sp.filter(s => new Date(s.anpfiff) > jetzt - 864e5).sort((a, b) => a.anpfiff.localeCompare(b.anpfiff)).map(s => s.spieltag))].slice(0, 2);
+    for (const gruppe of [   // nacheinander, damit die offene Seite nicht warten muss
+      () => tage.map(st => ladeSpieltag(saison, st, spieleAm(sp, st).map(x => x.id))),
+      () => [ladeBerKurz(), ladeErgGewertet(), ladeForm(), ladeGvTabellen(saison), ladeLigaSpieler(saison), ladeLieder(), ladePokale()],
+      () => [...ladeTermine(regel), ladeVereinstermine(), ladeArbeitseinsaetze(), ...ladeNaechstes()],
+      () => [ladeTraining(regel, id), ladeTraining(naechste, id), ladeTrainingStart(naechste), ladeTrainingTag(naechste), ladeMeinTraining(naechste), bahnmeldungenHtml(), ladeFleiss(), wurfOffene()],
+      () => [ladeErgebnisse(), ladeSaisonTage(), ladeTabellen(saison), ...[1, 2, 3].map(ladeVerlauf), ladeBerichte(), ladeBestwerte(), ladeHistorie()],
+    ]) await Promise.all(gruppe().flat());
+    await Promise.all([...new Set(sp.map(s => gegnerLogo(s.gegner)).filter(Boolean))].map(u => fetch(u)));
+    localStorage.setItem(VORRAT_KEY, `${VERSION}|${Date.now()}`);
+  } catch { /* beim nächsten Öffnen wieder */ }
+}
+// Netz wieder da: Seite frisch zeigen, außer jemand füllt gerade etwas aus. Netz weg: Hinweis gleich zeigen
+addEventListener('online', () => { document.body.classList.remove('ohnenetz'); if (!S.ich?.freigegeben || !$('#inhalt')) return; zwischenWeg(); if (inBearbeitung()) $('#standbanner')?.remove(); else render(); vorratLaden(); });
+addEventListener('offline', () => { if (S.ich?.freigegeben) zeigeOhneNetz(); });
 // Startseite sofort aus dem Gerätespeicher zeigen; true, wenn das geklappt hat
 async function zeigeSchnell() {
   if (S.tab !== 'news' || location.hash.includes('access_token')) return false;
@@ -464,7 +513,7 @@ async function starteApp(leise = false) {
   if (!leise || vorher !== rechte(data)) render();
   else if (S.tab === tab && !inBearbeitung()) { zeigeHinweis(); if (tab === 'news') news({ leise: true }).catch(() => {}); else zeigeAnsicht(); }
   else S.vorab = null;
-  pruefeUpdate();
+  pruefeUpdate(); setTimeout(vorratLaden, 4000);
   const einfuehrung = () => { if (!S.ich.einfuehrung_gesehen) zeigeEinfuehrung(); };
   if (!S.ansicht && !schriftGefragt()) frageSchrift(einfuehrung);
   else if (!S.ich.einfuehrung_gesehen && !S.ansicht) zeigeEinfuehrung();
@@ -720,18 +769,22 @@ let rahmen = '', ansichtNr = 0, wartet = false;
 const ABBRUCH = 'Ansicht gewechselt';
 // Hinweis, wenn der Service Worker bei Funkloch gespeicherte Daten geliefert hat (sw.js, Nachricht „aus-speicher“)
 function zeigeStand(stand) {
+  if (stand && !(aeltester < stand && aeltester)) aeltester = stand;
   if (SCHNELL.an || !$('#kopf')) return;   // beim Schnellstart nicht: dort wird gleich danach frisch geladen
+  stand = aeltester;
   const d = stand ? new Date(stand) : null, heute = d && d.toDateString() === new Date().toDateString();
   const text = !d ? 'älterer Stand' : `Stand ${heute ? 'heute' : d.toLocaleDateString('de-DE', { ...TZ, day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('de-DE', { ...TZ, hour: '2-digit', minute: '2-digit' })}`;
   let el = $('#standbanner');
   if (!el) { el = document.createElement('div'); el.id = 'standbanner'; el.className = 'standbanner'; $('#kopf').before(el); }
-  el.innerHTML = `<span>Kein Netz, ${text}</span><button type="button">Neu laden</button>`;
+  el.innerHTML = `<span>Kein Netz, ${text}<small>Eintragen geht erst wieder mit Netz.</small></span><button type="button">Neu laden</button>`;
   el.querySelector('button').onclick = () => { zwischenWeg(); render(); };
 }
+// Auch wenn die Seite ohne neue Abfrage auskommt, muss zu sehen sein, dass nichts gesendet werden kann
+function zeigeOhneNetz() { document.body.classList.toggle('ohnenetz', ohneNetz()); if (ohneNetz() && !$('#standbanner')) zeigeStand(aeltester ?? letzterStand); }
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.typ === 'aus-speicher') zeigeStand(e.data.stand); });
 
 async function render() {
-  $('#standbanner')?.remove();
+  $('#standbanner')?.remove(); letzterStand = aeltester ?? letzterStand; aeltester = null;
   const alt = $('#inhalt'), altKopf = $('#kopf'), art = [S.ansicht, S.ich.admin].join('|');
   wartet = true;
   if (alt && rahmen === art) zeigeHinweis();
@@ -761,8 +814,9 @@ async function zeigeAnsicht() {
   const views = { news, absage: absageSeite, training, spiele, schnitt, kasse: schnitt, einsatz: termineTab, verein, profil, mitglieder, ...(vorstand() ? { vorstand: vorstandSeite } : {}), ...(istPaechter(S.ich) ? { kegelstueble: kegelstuebleSeite } : {}), ...(S.ich.admin ? { admin: adminTab } : {}) };
   const nr = ++ansichtNr;
   if (!views[S.tab]) S.tab = 'news';
-  try { await views[S.tab](); } catch (e) {
+  try { await views[S.tab](); if (nr === ansichtNr) zeigeOhneNetz(); } catch (e) {
     if (e.message === ABBRUCH || nr !== ansichtNr) return;   // inzwischen ist ein anderer Reiter gewählt
+    if (istNetzfehler(e.message)) { inhalt(ab('', '<div class="brauchtnetz"><h3>Diese Seite braucht Netz</h3><p>Sie liegt auf diesem Handy noch nicht bereit. Sobald du wieder Netz hast, lädt sie von selbst.</p></div>')); return zeigeOhneNetz(); }
     console.error(e); inhalt(`<p class="fehlertext">Fehler: ${esc(e.message)}</p>`);
   }
 }
@@ -892,6 +946,8 @@ function bindeReaktionen(box, reak) {
   });
 }
 // Alle Daten der Startseite in einer Runde, nichts wartet aufeinander
+const ladeTrainingTag = regel => sb.from('training_tage').select('*').eq('regeltag', regel);
+const ladeTrainingStart = regel => pruef(sb.from('training').select('uhrzeit, datum, profile_id').gte('datum', isoPlus(regel, -1)).lte('datum', isoPlus(regel, 4)));   // verlegt wird auf Mo–Sa
 async function ladeStart(id) {
   const regel = trainingstag();
   const [liste, umfragen, stimmen, termine, antworten, trTage, sp, verf, trAlle, tabs, tipps, aufgaben, rb, meinErg, unterwegs, fehlt, wuensche, lieder, duelle] = await Promise.all([
@@ -901,10 +957,10 @@ async function ladeStart(id) {
     // nur das Datum, damit die Adresse den Tag über gleich bleibt und zwischengespeichert werden kann
     pruef(sb.from('termine').select('*').gte('beginn', new Date(Date.now() - 180 * 864e5).toISOString().slice(0, 10)).order('beginn')),
     pruef(sb.from('termin_antworten').select('*')),
-    sb.from('training_tage').select('*').eq('regeltag', regel),
+    ladeTrainingTag(regel),
     ladeSpiele().then(async sp => { await Promise.all([ladeTicker(sp.spiele), ladePokale()]); return sp; }),
     pruef(sb.from('verfuegbarkeit').select('*').eq('profile_id', id)),
-    pruef(sb.from('training').select('uhrzeit, datum, profile_id').gte('datum', isoPlus(regel, -1)).lte('datum', isoPlus(regel, 4))),   // verlegt wird auf Mo–Sa
+    ladeTrainingStart(regel),
     pruef(sb.from('liga_tabellen').select('mannschaft, spieltag, daten').eq('saison', saisonVon()).order('spieltag', { ascending: false })),
     pruef(sb.from('tipps').select('spiel_id').eq('profile_id', id)),
     // Aufgaben gehören der ganzen Vorstandschaft; Bahnmeldungen (🔧) stehen auf der Seite Aufgaben
@@ -1429,6 +1485,12 @@ function bindeUmfragen(umfragen, stimmen) {
 // ---------- Training ----------
 // Eintragen (umfrage): wann komme ich. Live (live): wer spielt gerade und wer hat gespielt, für alle. Ergebnisse (schnitt): eigener Schnitt,
 // einzelne Würfe und Saison. Duell (duell): Trainings-Duelle. Dazu die Trainings-Schnittliste unter Statistik (liste)
+// Woche um den Regeltag: verlegt wird auf Mo–Sa
+const ladeTraining = (regel, id) => Promise.all([
+  pruef(sb.from('training_tage').select('*').gte('regeltag', regel).order('regeltag')),
+  pruef(sb.from('training').select('*').gte('datum', isoPlus(regel, -1)).lte('datum', isoPlus(regel, 4)).order('created_at')),
+  pruef(sb.from('training_ergebnisse').select('id, datum, ges').eq('profile_id', id).gte('datum', `${saisonVon().slice(0, 4)}-07-01`).order('id')),
+]);
 async function training() {
   if (S.sub.training === 'wuerfe') { S.sub.training = 'schnitt'; zeigeMenue(); }   // Adresse aus der Nachricht „Deine Würfe sind da“
   const sub = S.sub.training ?? 'umfrage';
@@ -1440,13 +1502,8 @@ async function training() {
   }
   if (sub === 'liste') { zeigeFuer('training')(await trainingsListeHtml()); bindeTrainingErgebnisse(); return; }
   if (sub === 'live') { const [zuordnen, videos] = await Promise.all([wurfKarte(), videoListe()]); zeigeFuer('training')(videos + werSpieltKarte(['training']) + zuordnen); bindeWuerfe(); return; }
-  const regel = trainingstag(), von = isoPlus(regel, -1), bis = isoPlus(regel, 4), y1 = +saisonVon().slice(0, 4);   // verlegt wird auf Mo–Sa
-  const [planAlle, woche, ergMein, bahnHtml, fleissHtml, wurfListe] = await Promise.all([
-    pruef(sb.from('training_tage').select('*').gte('regeltag', regel).order('regeltag')),
-    pruef(sb.from('training').select('*').gte('datum', von).lte('datum', bis).order('created_at')),
-    pruef(sb.from('training_ergebnisse').select('id, datum, ges').eq('profile_id', S.ich.id).gte('datum', `${y1}-07-01`).order('id')),
-    bahnmeldungenHtml(), fleissKarte(), wurfOffene(),
-  ]);
+  const regel = trainingstag();
+  const [[planAlle, woche, ergMein], bahnHtml, fleissHtml, wurfListe] = await Promise.all([ladeTraining(regel, S.ich.id), bahnmeldungenHtml(), fleissKarte(), wurfOffene()]);
   const ohneNamen = wurfListe.filter(d => !d.profile_id).length;
   // Ist der Trainingstag vorbei, steht schon das nächste Training da; eintragen geht erst ab Sonntag 12 Uhr
   const planTag = r => trainingAus(r, planAlle.find(t => t.regeltag === r));
@@ -2537,6 +2594,18 @@ function anfahrtHtml(s, o, lage, mitRoute) {
 
 let festNamen = new Set();   // wer im gerade bearbeiteten Spiel festgespielt ist
 let regelnPruefen = () => {};   // Hinweis zu den Durchführungsbestimmungen in der offenen Aufstellung
+const spieleAm = (liste, st) => liste.filter(x => x.spieltag === st).sort((a, b) => (a.anpfiff ?? '9').localeCompare(b.anpfiff ?? '9') || a.mannschaft - b.mannschaft);
+const ladeSpieltag = (saison, st, ids) => Promise.all([
+  pruef(sb.from('verfuegbarkeit').select('*').eq('saison', saison).eq('spieltag', st)),
+  ids.length ? pruef(sb.from('mitfahrt_angebote').select('*').in('spiel_id', ids)) : [],
+  ids.length ? pruef(sb.from('mitfahrer').select('*').in('spiel_id', ids)) : [],
+  ids.length ? pruef(sb.from('verkehr').select('*').in('spiel_id', ids)) : [],
+  pruef(sb.from('absage_gruende').select('profile_id, grund').eq('saison', saison).eq('spieltag', st)),
+]);
+const ladeBerKurz = () => zwischen('ber-kurz', ['spielberichte'], () => pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner, hinweis')), 300000);
+const ladeErgGewertet = () => zwischen('erg-gewertet', ['ergebnisse', 'spielberichte'], () => alleZeilen(() => sb.from('ergebnisse').select('bericht_id, name, gewertet, ges, sp, mp').eq('gewertet', true).order('id')), 300000);
+const ladeForm = () => pruef(sb.from('training_ergebnisse').select('profile_id, wurf, ges').gte('datum', new Date(Date.now() - 42 * 864e5).toISOString().slice(0, 10)));
+const ladeGvTabellen = saison => zwischen('gv-tabellen', ['liga_tabellen'], () => pruef(sb.from('liga_tabellen').select('saison, mannschaft, spieltag, daten').eq('saison', saison)), 300000);
 async function spiele() {
   if (S.sub.aufst === 'taktik') return taktik();
   if (S.sub.aufst === 'pokal') return pokalSeite();
@@ -2554,24 +2623,16 @@ async function spiele() {
   }
   const st = S.sub.spieltag;
   const ort = id => orte.find(o => o.id === id);
-  const tagSpiele = spListe.filter(x => x.spieltag === st).sort((a, b) => (a.anpfiff ?? '9').localeCompare(b.anpfiff ?? '9') || a.mannschaft - b.mannschaft), tagesSpiele = tagSpiele.map(x => x.id);
-  const [rueckListe, angebote, mitfahrer, berAlle, ergAlle, trForm, verkehr, absGruende] = await Promise.all([
-    pruef(sb.from('verfuegbarkeit').select('*').eq('saison', sw.saison).eq('spieltag', st)),
-    tagesSpiele.length ? pruef(sb.from('mitfahrt_angebote').select('*').in('spiel_id', tagesSpiele)) : [],
-    tagesSpiele.length ? pruef(sb.from('mitfahrer').select('*').in('spiel_id', tagesSpiele)) : [],
-    zwischen('ber-kurz', ['spielberichte'], () => pruef(sb.from('spielberichte').select('id, datum, spieltag, mannschaft, heim, gegner, mp_wir, mp_gegner, holz_wir, holz_gegner, hinweis')), 300000),
-    zwischen('erg-gewertet', ['ergebnisse', 'spielberichte'], () => alleZeilen(() => sb.from('ergebnisse').select('bericht_id, name, gewertet, ges, sp, mp').eq('gewertet', true).order('id')), 300000),
-    pruef(sb.from('training_ergebnisse').select('profile_id, wurf, ges').gte('datum', new Date(Date.now() - 42 * 864e5).toISOString().slice(0, 10))),
-    tagesSpiele.length ? pruef(sb.from('verkehr').select('*').in('spiel_id', tagesSpiele)) : [],
-    pruef(sb.from('absage_gruende').select('profile_id, grund').eq('saison', sw.saison).eq('spieltag', st)),
-  ]);
+  const tagSpiele = spieleAm(spListe, st), tagesSpiele = tagSpiele.map(x => x.id);
+  const [[rueckListe, angebote, mitfahrer, verkehr, absGruende], berAlle, ergAlle, trForm] = await Promise.all([
+    ladeSpieltag(sw.saison, st, tagesSpiele), ladeBerKurz(), ladeErgGewertet(), ladeForm()]);
   formBerechnen(berAlle, ergAlle, trForm, sw.saison);
   const lieder = gewaehlt?.heim ? await ladeLieder() : null;
   const rueck = rueckMitStandard(rueckListe);
   const abwGruende = await (
     rueckListe.some(r => r.abwesenheit_id) ? pruef(sb.from('abwesenheit_gruende').select('*').in('abwesenheit_id', rueckListe.filter(r => r.abwesenheit_id).map(r => r.abwesenheit_id))) : []);
   const [gvStaende, gvLiga] = await Promise.all([
-    zwischen('gv-tabellen', ['liga_tabellen'], () => pruef(sb.from('liga_tabellen').select('saison, mannschaft, spieltag, daten').eq('saison', sw.saison)), 300000),
+    ladeGvTabellen(sw.saison),
     ladeLigaSpieler(sw.saison),
   ]).catch(() => [[], []]);
   const statistik = spielStatistik(alleSpiele, berAlle, ergAlle, gvStaende, gvLiga);
@@ -3268,6 +3329,8 @@ async function taktik() {
 }
 
 // ---------- Schnittliste, Fehlwurf-Geld, Fahrgeld, Spielberichte ----------
+const ladeErgebnisse = () => alleZeilen(() => sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag, datum, gegner)').order('id'));
+const ladeSaisonTage = () => Promise.all([pruef(sb.from('spielberichte').select('datum')), pruef(sb.from('spiele').select('anpfiff'))]);
 async function schnitt() {
   // Der Reiter „Kasse“ nutzt dieselbe Ansicht mit den Geld-Reitern
   const kasse = S.tab === 'kasse';
@@ -3296,11 +3359,9 @@ async function schnitt() {
   if (sub === 'einsaetze') return einsaetzeAnsicht(kopf);
   if (sub === 'ergebnisse' && S.sub.bericht) return berichtSeite(S.sub.bericht);
   // Einzelergebnisse schon anstoßen, statt erst nach der Saisonauswahl
-  const ergP = ['fahrgeld', 'tabelle', 'tipp', 'liga'].includes(sub) ? null : alleZeilen(() => sb.from('ergebnisse').select('*, spielberichte(heim, mannschaft, spieltag, datum, gegner)').order('id'));
+  const ergP = ['fahrgeld', 'tabelle', 'tipp', 'liga'].includes(sub) ? null : ladeErgebnisse();
   ergP?.catch(() => {});
-  const [ber, sp0] = await Promise.all([
-    pruef(sb.from('spielberichte').select('datum')), pruef(sb.from('spiele').select('anpfiff')),
-  ]);
+  const [ber, sp0] = await ladeSaisonTage();
   const sw = saisonAuswahl([...ber.map(b => b.datum), ...sp0.map(s => s.anpfiff)]);
   const kopfS = kopf + sw.html;
   const fertig = () => { bindeSaison(schnitt); bindeKasse(sw.saison); };
@@ -3388,8 +3449,10 @@ async function schnitt() {
 }
 
 // ----- Mannschaftsergebnisse und Rekorde -----
+const ladeBerichte = () => zwischen('ber-alle', ['spielberichte'], () => pruef(sb.from('spielberichte').select('*').order('datum')), 300000);
+const ladeBestwerte = () => pruef(sb.from('ergebnisse').select('name, ges, gewertet, spielberichte(datum, spieltag, gegner)').eq('gewertet', true).order('ges', { ascending: false }).limit(5));
 async function ergebnisAnsicht(kopf, saison, erg, nurRekorde = false) {
-  const alleBerichte = await zwischen('ber-alle', ['spielberichte'], () => pruef(sb.from('spielberichte').select('*').order('datum')), 300000);
+  const alleBerichte = await ladeBerichte();
   const berichte = alleBerichte.filter(b => inSaison(b.datum, saison));
   const ausgang = b => b.tp_wir == null ? spielAusgang(b) : b.tp_wir > b.tp_gegner ? 'S' : b.tp_wir < b.tp_gegner ? 'N' : 'U';
   const zumBericht = b => zu('schnitt', { schnitt: 'ergebnisse', bericht: b.id, berichtVon: null }), mz = (n, e, m) => n ? `${n} ${n === 1 ? e : m}` : '';
@@ -3408,7 +3471,7 @@ async function ergebnisAnsicht(kopf, saison, erg, nurRekorde = false) {
   const top = (arr, f, n = 3, asc = false) => arr.slice().sort((a, b) => asc ? f(a) - f(b) : f(b) - f(a)).slice(0, n);
   const platz = (i, titel, unter, wert) => `<div class="rz"><span class="lnr">${i + 1}</span><span class="t"><b>${titel}</b><small>${unter}</small></span><b class="wert">${wert}</b></div>`;
   const zeile = (e, wert, i) => platz(i, esc(schoenerName(e.name)), `Spieltag ${e.spieltag}${e.gegner ? `, ${esc(e.gegner)}` : ''}`, wert);
-  const alleErg = (await pruef(sb.from('ergebnisse').select('name, ges, gewertet, spielberichte(datum, spieltag, gegner)').eq('gewertet', true).order('ges', { ascending: false }).limit(5)))
+  const alleErg = (await ladeBestwerte())
     .map(e => ({ ...e, spieltag: e.spielberichte.spieltag, gegner: e.spielberichte.gegner, datum: e.spielberichte.datum }));
   const besteMannschaft = top(berichte.filter(b => b.holz_wir), b => b.holz_wir, 3);
   const letzterST = Math.max(0, ...gew.map(e => e.spieltag));
@@ -3467,8 +3530,13 @@ async function berichtSeite(id) {
 const LIGA_ZU_MANNSCHAFT = Object.fromEntries(Object.entries(LIGA_VON).map(([m, l]) => [l, +m]));
 const istWir = team => /SKC Nordrach/i.test(team ?? '');
 
+const ladeTabellen = saison => pruef(sb.from('liga_tabellen').select('*').eq('saison', saison).order('spieltag', { ascending: false }));
+const ladeVerlauf = m => Promise.all([
+  pruef(sb.from('liga_tabellen').select('saison, spieltag, tabelle:daten->tabelle').eq('mannschaft', m)),
+  pruef(sb.from('spielberichte').select('datum, spieltag, holz_wir').eq('mannschaft', m)),
+]);
 async function tabellenAnsicht(kopf, saison) {
-  const alle = await pruef(sb.from('liga_tabellen').select('*').eq('saison', saison).order('spieltag', { ascending: false }));
+  const alle = await ladeTabellen(saison);
   const mannschaften = [1, 2, 3].filter(m => alle.some(t => t.mannschaft === m));
   const m = mannschaften.includes(S.sub.tabM) ? S.sub.tabM : mannschaften[0]; S.sub.tabM = m ?? null;
   const stande = alle.filter(t => t.mannschaft === m);
@@ -3477,10 +3545,7 @@ async function tabellenAnsicht(kopf, saison) {
   const d = t?.daten;
   const vz = x => x == null ? '' : (x > 0 ? '+' : '') + zahl1(x);
   // Saisonverlauf: Platz und Kegel je Spieltag, auf Wunsch mit den Vorjahren
-  const [vlTab, vlBer] = m ? await Promise.all([
-    pruef(sb.from('liga_tabellen').select('saison, spieltag, tabelle:daten->tabelle').eq('mannschaft', m)),
-    pruef(sb.from('spielberichte').select('datum, spieltag, holz_wir').eq('mannschaft', m)),
-  ]) : [[], []];
+  const [vlTab, vlBer] = m ? await ladeVerlauf(m) : [[], []];
   // Platzverlauf unserer Mannschaft aus allen hochgeladenen Ständen
   // Formkurve (letzte 5 Spiele) aus allen hochgeladenen Ständen bis zum angezeigten Spieltag
   const bisher = t ? stande.filter(x => x.spieltag <= t.spieltag).slice().reverse() : [];
@@ -4368,14 +4433,29 @@ function springe() {
   if (el) { el.scrollIntoView({ behavior: SANFT, block: 'start' }); el.classList.add('aufleuchten'); }
 }
 
+const ladeVereinstermine = () => Promise.all([pruef(sb.from('termine').select('*').order('beginn')), pruef(sb.from('termin_antworten').select('*'))]);
+const ladeMeinTraining = regel => pruef(sb.from('training').select('uhrzeit, datum').eq('profile_id', S.ich.id).gte('datum', isoPlus(regel, -1)).lte('datum', isoPlus(regel, 4)));
+// Übersicht; die Grenze ohne Uhrzeit, sonst legt der Service Worker die Antwort nicht ab
+function ladeTermine(regel) {
+  const vor60 = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+  return [
+    pruef(sb.from('spiele').select('*').gte('anpfiff', vor60).order('anpfiff')),
+    pruef(sb.from('spielorte').select('id, name, minuten_einfach')),
+    pruef(sb.from('aufstellung').select('spiel_id, position').eq('profile_id', S.ich.id)),
+    pruef(sb.from('verfuegbarkeit').select('saison, spieltag, status, nur_tag').eq('profile_id', S.ich.id)),
+    pruef(sb.from('termine').select('*').gte('beginn', vor60).order('beginn')),
+    pruef(sb.from('termin_antworten').select('termin_id, profile_id, status, personen')),
+    pruef(sb.from('einsaetze').select('*').gte('datum', vor60).order('datum')),
+    pruef(sb.from('einsatz_personen').select('einsatz_id, profile_id')),
+    pruef(sb.from('training_tage').select('*').eq('regeltag', regel)),
+    ladeMeinTraining(regel),
+  ];
+}
 async function termineTab() {
   const sub = S.sub.termine ?? 'uebersicht';
   if (sub === 'einsaetze') return einsatz();
   if (sub === 'termine') {
-    const [termine, antworten] = await Promise.all([
-      pruef(sb.from('termine').select('*').order('beginn')),
-      pruef(sb.from('termin_antworten').select('*')),
-    ]);
+    const [termine, antworten] = await ladeVereinstermine();
     zeigeFuer('einsatz')(terminKopf() + (termine.length ? termineHtml(termine, antworten) : '<p class="ab leer">Noch keine Vereinstermine.</p>'));
     bindeTerminKopf(); bindeTermine(termine, antworten); springe();
     return;
@@ -4390,19 +4470,8 @@ async function termineTab() {
     return;
   }
   // Übersicht: alles mit Datum, nach Monat
-  const vor60 = new Date(Date.now() - 60 * 864e5).toISOString(), regel = trainingstag();
-  const [spAlle, orte, aufMein, verfMein, termine, antworten, einsaetze, pers, trTage, trMein] = await Promise.all([
-    pruef(sb.from('spiele').select('*').gte('anpfiff', vor60).order('anpfiff')),
-    pruef(sb.from('spielorte').select('id, name, minuten_einfach')),
-    pruef(sb.from('aufstellung').select('spiel_id, position').eq('profile_id', S.ich.id)),
-    pruef(sb.from('verfuegbarkeit').select('saison, spieltag, status, nur_tag').eq('profile_id', S.ich.id)),
-    pruef(sb.from('termine').select('*').gte('beginn', vor60).order('beginn')),
-    pruef(sb.from('termin_antworten').select('termin_id, profile_id, status, personen')),
-    pruef(sb.from('einsaetze').select('*').gte('datum', vor60.slice(0, 10)).order('datum')),
-    pruef(sb.from('einsatz_personen').select('einsatz_id, profile_id')),
-    pruef(sb.from('training_tage').select('*').eq('regeltag', regel)),
-    pruef(sb.from('training').select('uhrzeit, datum').eq('profile_id', S.ich.id).gte('datum', isoPlus(regel, -1)).lte('datum', isoPlus(regel, 4))),
-  ]);
+  const regel = trainingstag();
+  const [spAlle, orte, aufMein, verfMein, termine, antworten, einsaetze, pers, trTage, trMein] = await Promise.all(ladeTermine(regel));
   const jetzt = Date.now();
   const e = [];
   const tr = trainingAus(regel, trTage[0]), meinTr = trMein.filter(x => x.datum === tr.tag);
@@ -4458,12 +4527,13 @@ function agendaHtml(eintraege, sortieren = true, innen = false) {
   return [...monate].map(([m, h]) => innen ? `<h3>${m}</h3>${h}` : ab(m, h)).join('');
 }
 
+const ladeArbeitseinsaetze = () => Promise.all([
+  pruef(sb.from('einsaetze').select('*').order('datum')),
+  pruef(sb.from('einsatz_personen').select('*').order('id')),
+  pruef(sb.from('einsatz_vorlagen').select('*').order('name')),
+]);
 async function einsatz() {
-  const [liste, pers, vorlagen] = await Promise.all([
-    pruef(sb.from('einsaetze').select('*').order('datum')),
-    pruef(sb.from('einsatz_personen').select('*').order('id')),
-    pruef(sb.from('einsatz_vorlagen').select('*').order('name')),
-  ]);
+  const [liste, pers, vorlagen] = await ladeArbeitseinsaetze();
   const heute = heuteIso();
   const kommend = liste.filter(e => e.datum >= heute), vorbei = liste.filter(e => e.datum < heute).reverse();
   const karte = e => {
@@ -4999,13 +5069,15 @@ async function mitgliedDetail(id) {
 const datumLinks = d => `<span class="dat"><b>${d.toLocaleDateString('de-DE', { ...TZ, day: 'numeric' })}.</b><small>${d.toLocaleDateString('de-DE', { ...TZ, month: 'short' })}</small></span>`;
 const vorstandAufgaben = () => sb.from('aufgaben').select('id, titel, faellig').eq('erledigt', false).order('faellig').then(r => r.data ?? []);
 const kachel = (sym, text, ziel, unter = '') => `<button type="button" class="tun" ${ziel}>${symbol(sym)}<span>${text}${unter}</span></button>`;
-async function verein() {
-  const heute = heuteIso();
-  const [termine, antworten, einsaetze, meineE, konto, { spiele, auf }, aufg, wuensche] = await Promise.all([
+const ladeNaechstes = (heute = heuteIso()) => [
     pruef(sb.from('termine').select('*').gte('beginn', heute).order('beginn').limit(10)),
     pruef(sb.from('termin_antworten').select('termin_id, status').eq('profile_id', S.ich.id)),
     pruef(sb.from('einsaetze').select('*').gte('datum', heute).order('datum').limit(20)),
     pruef(sb.from('einsatz_personen').select('einsatz_id').eq('profile_id', S.ich.id)),
+];
+async function verein() {
+  const [termine, antworten, einsaetze, meineE, konto, { spiele, auf }, aufg, wuensche] = await Promise.all([
+    ...ladeNaechstes(),
     meinKonto().catch(() => []), ladeSpiele(), vorstand() ? vorstandAufgaben() : [], offeneWuensche(),
   ]);
   const jetzt = Date.now(), offen = konto.reduce((x, z) => x + z.fwOffen, 0), kriegst = konto.flatMap(z => z.fgR).reduce((x, r) => x + r.offen, 0);
@@ -5553,7 +5625,7 @@ function einstellungen() {
 
 // ---------- Bahnmeldungen (Aufgaben mit 🔧, für alle sichtbar) ----------
 async function bahnmeldungenHtml() {
-  const seit = new Date(Date.now() - 120 * 864e5).toISOString();
+  const seit = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);   // nur das Datum, sonst legt der Service Worker die Antwort nicht ab
   const l = (await sb.from('aufgaben').select('id, titel, notiz, erledigt, erledigt_am, erstellt, erstellt_von').like('titel', '🔧 %').or(`erledigt.eq.false,erledigt_am.gte.${seit}`).order('erstellt', { ascending: false })).data ?? [];
   if (!l.length) return '';
   const offen = l.filter(a => !a.erledigt), erl = l.filter(a => a.erledigt);
