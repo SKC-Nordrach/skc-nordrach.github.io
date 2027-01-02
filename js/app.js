@@ -1,7 +1,7 @@
 import { createClient } from './supabase.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, HOMEPAGE_URL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=222';
 import { anmeldeFehler, MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=222';
+         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive, saisonwechsel } from './logic.js?v=222';
 import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=222';
 import { parseLigaTabelle } from './ligatabelle.js?v=222';
 import { parseLigaliste } from './ligaliste.js?v=222';
@@ -5199,7 +5199,7 @@ async function vorstandSeite() {
   // Anfragen über das Kontaktformular der Homepage. null: Tabelle nicht abrufbar, dann fehlt die Zeile
   const anfr = await sb.from('kontakt_anfragen').select('id', { count: 'exact', head: true }).is('erledigt_am', null), anfragen = anfr.error ? null : anfr.count ?? 0;
   const tun = zuErledigen(spiele, auf, aufg.filter(x => !x.titel.startsWith('🔧')), await ohneBericht(spiele), wuensche), bahn = aufg.filter(x => x.titel.startsWith('🔧')).length;
-  const sw = swZeit() ? (await swStand()).schritte.filter(x => !x.fertig).length : null;   // nur in der Zeit des Saisonwechsels abfragen
+  const swWann = saisonwechsel(spiele, heuteIso()), sw = swWann.offen ? (await swStand(swWann.neue)).schritte.filter(x => !x.fertig).length : null;   // nur in der Zeit des Saisonwechsels abfragen
   const fehlend = tun.filter(x => x.art === 'auf').map(x => x.s);
   const verf = fehlend.length ? await pruef(sb.from('verfuegbarkeit').select('*').eq('saison', saisonVon(fehlend[0].anpfiff)).in('spieltag', [...new Set(fehlend.map(s => s.spieltag))])) : [];
   const da = s => spielend().filter(m => m.mannschaft === s.mannschaft && statusAm(verf.find(v => v.profile_id === m.id && v.spieltag === s.spieltag), berlinIso(s.anpfiff)) !== 'nein').length;
@@ -5214,7 +5214,7 @@ async function vorstandSeite() {
       ${kachel('liste', 'Aufstellung und Fahrer', zu('spiele', { aufst: 'spieltag', spiel: null, spieltag: null }))}${kachel('brief', 'Nachricht', zu('vorstand', { vorstand: 'nachricht', newsEdit: null }))}${kachel('wahl', 'Abstimmung', zu('vorstand', { vorstand: 'abstimmung' }))}
       ${kachel('kalender', 'Termin', zu('einsatz', { termine: 'termine', terminNeu: true, terminEdit: null }))}${kachel('werkzeug', 'Arbeitseinsatz', zu('einsatz', { termine: 'einsaetze', einsatzNeu: true, einsatzForm: null }))}</div>`)}
     ${ab('Spielbetrieb', `${rz('Spielberichte prüfen und speichern', { sym: 'blatt', unter: S.entwurf?.length ? `${S.entwurf.length} noch nicht gespeichert` : '', ziel: zu('schnitt', { schnitt: 'berichte' }) })}${rz('Spielplan, Orte, Saisonbericht', { sym: 'regler', ziel: zu('profil', { profil: 'verwaltung' }) })}
-      ${rz('Saisonwechsel', { sym: 'kurve', unter: sw == null ? 'Schritt für Schritt, ab April' : sw ? `${sw} ${sw === 1 ? 'Schritt' : 'Schritte'} offen` : 'Alles erledigt', ziel: zu('vorstand', { vorstand: 'saison', swSchritt: null }) })}
+      ${rz('Saisonwechsel', { sym: 'kurve', unter: sw == null ? `Schritt für Schritt, ab ${swWann.ab ? tagMonat(isoTag(swWann.ab)) : 'Saisonende'}` : sw ? `${sw} ${sw === 1 ? 'Schritt' : 'Schritte'} offen` : 'Alles erledigt', ziel: zu('vorstand', { vorstand: 'saison', swSchritt: null }) })}
       ${sportleitung() ? rz('Pokal', { sym: 'pokal', unter: S.ich.admin ? 'Pokalspiel eintragen, Probe-Pokal starten' : 'Pokalspiel eintragen', ziel: zu('spiele', { aufst: 'pokal', pokal: null }) }) : ''}`)}
     ${ab('Mitglieder und Kasse', `${rz('Mitglieder und Ämter', { sym: 'leute', ziel: zu('mitglieder', { mitglied: null }) })}${rz('Ehrungen', { sym: 'medaille', unter: 'Runde Jahre im Verein, mit PDF', ziel: zu('vorstand', { vorstand: 'ehrungen', ehrJahr: null }) })}
       ${rz('Kasse', { sym: 'euro', unter: 'Fehlwurf-Geld und Fahrgeld', ziel: zu('kasse', { kasse: 'fwgeld' }) })}
@@ -6009,10 +6009,10 @@ async function profilSeite(seite) {
 // ---------- Verwaltung (nur Vorstand) ----------
 // ----- Bericht für die Generalversammlung (PDF) -----
 // ----- Saisonwechsel: ein Schritt nach dem anderen (automatisch geprüft, wo möglich; sonst abhaken, Tabelle saisonwechsel) -----
-// Ab April zählt die kommende Saison, bis September ist Zeit
-const swSaison = () => saisonVon(new Date(Date.now() + 90 * 864e5)), swZeit = () => { const m = +heuteIso().slice(5, 7); return m >= 4 && m <= 9; };
-async function swStand() {
-  const neue = swSaison(), y = +neue.slice(0, 4), alte = `${y - 1}/${y}`;
+// Beginn: drei Wochen nach dem letzten Spieltag laut Spielplan (saisonwechsel in js/logic.js)
+const swAb = w => w.ab ? `am ${tagMonat(isoTag(w.ab))}, drei Wochen nach dem letzten Spieltag` : 'drei Wochen nach dem letzten Spieltag';
+async function swStand(neue) {
+  const y = +neue.slice(0, 4), alte = `${y - 1}/${y}`;
   const [erl, spNeu] = await Promise.all([pruef(sb.from('saisonwechsel').select('*').eq('saison', neue)),
     sb.from('spiele').select('id', { count: 'exact', head: true }).gte('anpfiff', `${y}-07-01`).lt('anpfiff', `${y + 1}-07-01`)]);
   const verw = springe => zu('profil', { profil: 'verwaltung', springe }), leute = zu('mitglieder', { mitglied: null });
@@ -6030,8 +6030,8 @@ async function swStand() {
   return { neue, schritte };
 }
 async function saisonSeite() {
-  await ladeMitglieder();
-  const { neue, schritte } = await swStand(), n = schritte.length, offen = schritte.filter(s => !s.fertig);
+  const [{ spiele }] = await Promise.all([ladeSpiele(), ladeMitglieder()]), wann = saisonwechsel(spiele, heuteIso());
+  const { neue, schritte } = await swStand(wann.neue), n = schritte.length, offen = schritte.filter(s => !s.fertig);
   const s = schritte.find(x => x.k === S.sub.swSchritt) ?? offen[0], nr = schritte.indexOf(s) + 1;
   // Nächster offener Schritt hinter diesem, nach dem letzten wieder von vorn
   const danach = s && ([...schritte.slice(nr), ...schritte.slice(0, nr - 1)].find(x => !x.fertig));
@@ -6039,7 +6039,7 @@ async function saisonSeite() {
   const zeile = x => rz(x.titel, { links: `<span class="swk ${x.fertig ? 'da' : ''}">${x.fertig ? symbol('haken') : schritte.indexOf(x) + 1}</span>`, unter: x.fertig ? wer(x) : '', ziel: `data-sw="${x.k}"` });
   const rest = offen.filter(x => x !== s), da = schritte.filter(x => x.fertig && x !== s);
   zeigeFuer('vorstand')(`${seitenkopf(`Saisonwechsel ${neue.replace('/20', '/')}`, 'Vorstand', 'vorstand', { vorstand: null })}
-    ${swZeit() ? '' : `<p class="ab hinweisz">${symbol('info')}Der nächste Saisonwechsel beginnt im April. Hier steht noch der Stand für ${neue}.</p>`}
+    ${wann.offen ? '' : `<p class="ab hinweisz">${symbol('info')}Der nächste Saisonwechsel beginnt ${swAb(wann)}. Hier steht noch der Stand für ${neue}.</p>`}
     <div class="swfort" role="img" aria-label="${n - offen.length} von ${n} Schritten erledigt">${schritte.map(x => `<i class="${x === s ? 'jetzt' : x.fertig ? 'da' : ''}"></i>`).join('')}</div>
     ${s ? ab(`Schritt ${nr} von ${n}`, `<div class="swschritt"><h3>${s.titel}</h3><p>${s.text}</p>${s.fertig ? `<p class="swda">${symbol('haken')}Erledigt: ${wer(s)}</p>` : ''}</div>
       ${rz(s.hin[0], { sym: s.hin[1], ziel: s.hin[2] })}

@@ -11,6 +11,17 @@ export function saisonVon(datum) {
   return m >= 7 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
 }
 
+// Saisonwechsel: beginnt drei Wochen nach dem letzten Spiel aller Mannschaften laut Spielplan und läuft bis Ende September.
+// neue: Saison, für die die Schritte gelten; offen: läuft gerade; ab: erster Tag des nächsten Saisonwechsels (null: kein Spielplan)
+export const WECHSEL_NACH = 21;
+export function saisonwechsel(spiele, heute) {   // heute: JJJJ-MM-TT
+  const jetzt = saisonVon(heute + 'T12:00:00Z'), monat = +heute.slice(5, 7);
+  const letztes = spiele.filter(s => s.anpfiff && saisonVon(s.anpfiff) === jetzt).map(s => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date(s.anpfiff))).sort().at(-1);
+  const ab = letztes ? new Date(Date.parse(letztes + 'T12:00:00Z') + WECHSEL_NACH * 864e5).toISOString().slice(0, 10) : null;
+  const begonnen = !!ab && heute >= ab, y = +jetzt.slice(0, 4);
+  return { neue: begonnen ? `${y + 1}/${y + 2}` : jetzt, offen: begonnen || (monat >= 7 && monat <= 9), ab };
+}
+
 export const MANNSCHAFTEN = { 1: 'Männer 1', 2: 'Mixed 1', 3: 'Mixed 2' };
 // Beträge und Trainingsregeln: Vorgabe aus config.js, der Admin kann sie in der App ändern (Tabelle einstellungen, Schlüssel regeln).
 // geld: je Eintrag gültig ab der Saison „ab“, bis ein späterer Eintrag übernimmt; frühere Saisons bleiben so unverändert.

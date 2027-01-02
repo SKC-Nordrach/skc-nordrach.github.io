@@ -199,7 +199,7 @@ So ist es beim SKC eingerichtet: Die GitHub-Organisation heißt `SKC-Nordrach`, 
 
 **Einführung:** Wer neu freigeschaltet wird, sieht beim ersten Öffnen kurze Hinweise (Start, Training, Verein, Push).
 
-**Saisonwechsel:** Unter Verein → Vorstand → Saisonwechsel führt die App ab April Schritt für Schritt durch die acht Punkte für die kommende Saison: Saisonbericht, Fehlwurf-Geld, Fahrgeld, Tippspiel-Sieger, Datensicherung, Mannschaften, Spielplan und Trainingszeiten. Jeder Schritt hat einen Knopf zur richtigen Stelle. Mit „Erledigt, weiter“ geht es zum nächsten offenen Schritt, mit „Später, nächster Schritt“ bleibt er offen. Tippspiel-Sieger und Spielplan erkennt die App selbst, den Rest hakt der Vorstand ab (mit Name und Datum). Ein Haken lässt sich wieder entfernen.
+**Saisonwechsel:** Unter Verein → Vorstand → Saisonwechsel führt die App ab drei Wochen nach dem letzten Spieltag (letztes Spiel aller Mannschaften im Spielplan, bis Ende September) Schritt für Schritt durch die acht Punkte für die kommende Saison: Saisonbericht, Fehlwurf-Geld, Fahrgeld, Tippspiel-Sieger, Datensicherung, Mannschaften, Spielplan und Trainingszeiten. Jeder Schritt hat einen Knopf zur richtigen Stelle. Mit „Erledigt, weiter“ geht es zum nächsten offenen Schritt, mit „Später, nächster Schritt“ bleibt er offen. Tippspiel-Sieger und Spielplan erkennt die App selbst, den Rest hakt der Vorstand ab (mit Name und Datum). Ein Haken lässt sich wieder entfernen.
 
 **Ehrungen:** Unter Verein → Vorstand → Ehrungen stehen die runden Mitgliedsjahre (10, 20, 25, 30, 40, 50, 60, 70) je Kalenderjahr, mit Haken für „Urkunde da“ und „Überreicht“ und als PDF. Mitglieder ohne Eintrittsdatum sind eigens aufgeführt. Die Haken sieht nur der Vorstand.
 
