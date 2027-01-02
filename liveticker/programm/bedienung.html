@@ -176,15 +176,25 @@ dialog{width:520px;max-width:calc(100vw - 24px);border:0;border-top:5px solid va
   <section><h2>Wir suchen Mitglieder</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="wan"><span>Im Stream einblenden</span></label>
    <p>In der Pause nach einem Durchgang das ganze Bild, 15 Sekunden. Geht im Spiel vorne eine Tür der Anzeigetafel auf, eine Leiste unten, 12 Sekunden. Beides kommt von selbst.</p>
    <div class="reihe"><button type="button" id="wpause">Pause einmal zeigen</button><button type="button" id="wtuer">Leiste einmal zeigen</button></div></section>
+  <section><h2>Sponsoren im Stream</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="span"><span>Nach jedem Durchgang zeigen</span></label>
+   <p>Das ganze Bild, 10 Sekunden, alle Firmen zusammen. Im Spiel erscheint nichts. Ohne Firmen in der Liste bleibt die Tafel weg.</p>
+   <div id="sponsl"></div>
+   <form id="spf" class="reihe"><label>Firma<input id="spn" size="24" maxlength="40" autocomplete="off" required></label><label>Logo (PNG, JPG oder SVG)<input id="spd" type="file" accept="image/*"></label><button>Hinzufügen</button></form>
+   <p class="leise">Ohne Logo steht der Name auf der Tafel. Höchstens 12 Firmen. Alles bleibt auf diesem PC.</p>
+   <div class="reihe"><button type="button" id="spp">Einmal zeigen</button></div></section>
   <section><h2>Update</h2><p id="uei"></p><p id="uen" class="gut"></p><p id="ueh" class="leise"></p><p id="uet" class="schlecht" role="status"></p><p class="uhr" data-uhr hidden></p><p data-warten hidden></p>
    <div class="reihe"><button type="button" class="jetzt" id="uej" data-update>Jetzt aktualisieren</button><button type="button" id="uez">Vorige Fassung zurückholen</button></div></section>
   <section><h2>Livestream auf YouTube</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="stansp"><span>Heimspiele von selbst streamen</span></label>
-   <p>Öffentlich und mit Ton, ein Video für den ganzen Tag. Beginnt mit den ersten Probewürfen und endet 15 Minuten nach dem letzten Spiel. Der Titel kommt aus dem Spielplan.</p>
+   <p>Öffentlich und mit Ton, ein Video für den ganzen Tag. Beginnt mit den ersten Probewürfen und endet 15 Minuten nach dem letzten Spiel. Der Titel kommt aus dem Spielplan. Danach trägt das Programm Kapitel in die Beschreibung ein, für jeden Durchgang eins mit den Namen unserer Spieler.</p>
    <label class="reihe" style="align-items:center"><input type="checkbox" id="stan"><span>Training von selbst streamen</span></label>
    <p>Nicht gelistet und ohne Ton. Beginnt mit dem ersten Probewurf, wenn jemand in der App zum Training angemeldet ist, und endet 15 Minuten nach dem letzten Wurf. Nach 14 Tagen löscht das Programm die Videos.</p>
    <p id="stk" role="status"></p><div class="reihe"><button type="button" id="stv">Mit YouTube verbinden</button><button type="button" id="stw">Trennen</button></div>
    <details style="margin-top:12px" id="std"><summary>Zugang zum Google-Projekt</summary><form id="stf" class="reihe"><label>Client-ID<input id="sti" autocomplete="off" size="34" required></label><label>Clientschlüssel<input id="sts" type="password" autocomplete="new-password" size="24" required></label><button>Speichern</button></form><p class="leise">Bleibt auf diesem PC.</p></details>
    <p class="leise">In OBS einmal nötig: unter „Werkzeuge“ den WebSocket-Server einschalten. Für Heimspiele das Profil kopieren und die Kopie „Spieltag“ nennen. Fürs Training Profil und Szenensammlung kopieren und beide Kopien „Training“ nennen.</p></section>
+  <section><h2>Highlights als Short</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="hlan"><span>Schwierige Kegelbilder als Short hochladen</span></label>
+   <p>Zählt, wenn mit einem Wurf geräumt wird: 4+6, 7+8, 2+3, 4+5+6 oder jedes Bild ab 5 Kegeln. Nur bei Heimspielen, die das Programm selbst streamt, auch bei Gästen. Geschnitten und hochgeladen wird nach dem Stream, immer privat. Freigeben in YouTube Studio.</p>
+   <p id="hlt" role="status"></p><div class="reihe"><button type="button" id="hll">Videoschnitt laden (30 MB)</button><button type="button" id="hlp">Probe-Short erstellen</button></div>
+   <p class="leise">In OBS einmal nötig: im Profil „Spieltag“ unter „Einstellungen“, „Ausgabe“ den Wiedergabepuffer einschalten, 30 Sekunden.</p></section>
   <section><h2>Start</h2><label class="reihe" style="align-items:center"><input type="checkbox" id="astart"><span>Zusammen mit dem PC starten</span></label></section>
   <section><h2>OBS</h2><p>Zwei Quellen vom Typ „Browser“ hinzufügen, jeweils Breite 960 und Höhe 720:<br>Heim <code id="obs1"></code><br>Gast <code id="obs2"></code></p><p>Bahnanzeigen über den echten Tafeln: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, über dem ganzen Kamerabild:<br>Bahnen <code id="obs3"></code></p><p>Training: noch eine Quelle „Browser“, Breite 960 und Höhe 210. Sie zeigt nur im Training etwas, Heim und Gast nur im Spiel:<br>Training <code id="obs5"></code></p><p>Besondere Momente: noch eine Quelle „Browser“, Breite 1920 und Höhe 1080, ganz oben über allen anderen:<br>Momente <code id="obs4"></code></p>
    <p>Danach an der Ecke auf die gewünschte Größe ziehen und in die Bildecke schieben.</p></section>
@@ -326,12 +336,27 @@ $('mman').innerHTML=[1,2,3].map(n=>`<label>Mannschaft ${n}<input id="mm-${n}" in
 $('mrl').innerHTML=REK.map(([k,n])=>`<div class="reihe" style="margin-top:8px"><label>${n}<input id="mr-${k}" inputmode="numeric" size="8" placeholder="Kegel"></label><label>Name, Verein, Jahr<input id="mw-${k}" size="26" maxlength="60"></label></div>`).join('');
 $('man').onchange=e=>tu('momente',{momente:e.target.checked});$('mrek').onchange=e=>tu('momente',{rekord_an:e.target.checked});$('mprobe').onclick=()=>tu('momente',{probe:$('mart').value});
 $('wan').onchange=e=>tu('werbung',{an:e.target.checked});$('wpause').onclick=()=>tu('werbung',{probe:'pause'});$('wtuer').onclick=()=>tu('werbung',{probe:'stoerung'});
+// Sponsoren, siehe sponsoren.py. Jedes Bild wird hier zu einem kleinen PNG ohne leeren Rand
+async function logoPng(datei){
+  const u=URL.createObjectURL(datei),b=new Image();
+  try{b.src=u;await b.decode()}catch{throw new Error('Das Logo lässt sich nicht lesen. Bitte ein anderes Bild nehmen.')}finally{URL.revokeObjectURL(u)}
+  const male=(w,h,...q)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(...q,0,0,c.width,c.height);return c};
+  const bw=b.naturalWidth||800,bh=b.naturalHeight||400,f=Math.min(1600/bw,1600/bh,Math.max(1,800/Math.max(bw,bh))),c=male(bw*f,bh*f,b),p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+  let l=c.width,r=-1,o=c.height,n=-1;
+  for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){const i=(y*c.width+x)*4,a=p[i+3];if(a>20&&(a<255||p[i]<245||p[i+1]<245||p[i+2]<245)){l=Math.min(l,x);r=Math.max(r,x);o=Math.min(o,y);n=Math.max(n,y)}}
+  if(r<0)throw new Error('Auf dem Logo ist nichts zu erkennen, es ist ganz weiß oder durchsichtig.');
+  const w=r-l+1,h=n-o+1,k=Math.min(1,900/w,450/h);return male(w*k,h*k,c,l,o,w,h).toDataURL('image/png')}
+$('span').onchange=e=>tu('sponsoren',{an:e.target.checked});$('spp').onclick=()=>tu('sponsoren',{probe:true});
+$('spf').onsubmit=async e=>{e.preventDefault();const d=$('spd').files[0];try{if(await tu('sponsoren',{name:$('spn').value,logo:d?await logoPng(d):null}))$('spf').reset()}catch(x){fehler(x.message)}};
+$('sponsl').onclick=e=>{const w=e.target.dataset.weg;if(w)sicher(e.target,'Wirklich entfernen?',()=>tu('sponsoren',{weg:w}))};
+let spStand;function sponsoren(){const P=S.sponsoren;$('span').checked=P.an;$('spp').disabled=!P.liste.length;const n=JSON.stringify(P.liste);if(n==spStand)return;spStand=n;
+  $('sponsl').innerHTML=P.liste.map(f=>`<div class="reihe" style="align-items:center;margin:8px 0"><span style="display:flex;align-items:center;justify-content:center;width:110px;height:48px;background:#fff;border:1px solid #cfd6e2;border-radius:6px;padding:5px">${f.logo?`<img src="/sponsoren/${f.id}.png" alt="" style="max-width:100%;max-height:100%">`:'<span class="leise">ohne</span>'}</span><span style="flex:1;min-width:0;overflow-wrap:anywhere">${E(f.name)}</span><button type="button" data-weg="${f.id}">Entfernen</button></div>`).join('')||'<p class="leise">Noch keine Firma eingetragen.</p>'}
 let mVoll=false;
 $('mwe').onclick=e=>{const w=e.target.dataset.w;if(w){const[t,i]=w.split('-');tu('momente',{kein_wechsel:[t,+i]})}};
 $('mok').onclick=async()=>{const m={},r={};for(const n of[1,2,3])m[n]=$('mm-'+n).value;for(const[k]of REK)r[k]={kegel:$('mr-'+k).value,wer:$('mw-'+k).value};if(await tu('momente',{mannschaft:m,rekorde:r})){text('mokm','Gespeichert.');setTimeout(()=>text('mokm',''),4000)}};
 function momente(){const M=S.momente;
   html($('mwe'),T.flatMap(t=>S.tabelle[t].zeilen.map((z,i)=>z.wechsel==null?'':`<p>${E(z.name)} wurde eingewechselt. Das Gesamtergebnis zählt nicht als persönliche Bestleistung. <button type="button" data-w="${t}-${i}">Kein Wechsel, nur der Name war falsch</button></p>`)).join(''));
-$('man').checked=M.an;$('wan').checked=S.werbung;$('mrek').checked=M.rekord_an;
+sponsoren();$('man').checked=M.an;$('wan').checked=S.werbung;$('mrek').checked=M.rekord_an;
   text('mwert',M.spieler?`Aus der App: Bestleistungen (${M.spieler} Spieler) und beste Sätze (${M.saetze} Spieler).`:'Bestleistungen sind noch nicht da. Sie kommen, sobald die Vereins-App verbunden ist.');
   for(const n of[1,2,3])$('mm-'+n).placeholder=M.app[n+(n==3?'-4':'-6')]??'';
   if(!mVoll){mVoll=true;for(const n of[1,2,3])$('mm-'+n).value=M.hand[n]??'';for(const[k]of REK){$('mr-'+k).value=M.rekorde[k]?.kegel??'';$('mw-'+k).value=M.rekorde[k]?.wer??''}}}

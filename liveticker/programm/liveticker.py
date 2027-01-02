@@ -31,10 +31,13 @@ import excelbericht  # noqa: E402
 from bahntafel import Bahntafel  # noqa: E402
 import fernseher  # noqa: E402
 from haenger import Haenger  # noqa: E402
+from highlights import Highlights, wer  # noqa: E402
+import kapitel  # noqa: E402
 import lieder  # noqa: E402
 from momente import EIGENE, Momente, aus_spielen, schluessel, spielerwerte  # noqa: E402
 from werbung import Werbung  # noqa: E402
 from leser import Ansicht, Bahnleser, entzerre, finde_tafeln, gefallene  # noqa: E402
+from sponsoren import Sponsoren  # noqa: E402
 from spiel import PLAN, TEAMS, Spiel, mit_startern  # noqa: E402
 from uebertragung import Uebertragung, gleicher_gegner, meldung, passendes_spiel  # noqa: E402
 from vergleich import Vergleich  # noqa: E402
@@ -200,7 +203,7 @@ class Ticker(threading.Thread):
         self._wurf_da = [(None, 0.0)] * 4   # laufender Wurf je Bahn und seit wann er zu sehen ist
         self._fertige_wuerfe = {}   # Wurfdatei eines Spiels, das nach einem Neustart nur noch angezeigt wird
         self.momente, self._moment_zeit = Momente(), 0.0
-        self.werbung = Werbung(self.momente)
+        self.werbung, self.sponsoren = Werbung(self.momente), Sponsoren(DATEN / "sponsoren", self.momente)
         self._app_werte = lade("bestwerte.json", {})   # aus der App, fuer Tage ohne Internet
         self._gast_werte = lade("gaeste.json", {})     # ebenso, Bestleistungen der Gaeste eines Spiels
         self._satz_werte = None
@@ -220,6 +223,7 @@ class Ticker(threading.Thread):
         self.vergleich = Vergleich(self._fuer_vergleich)
         self._probezahl, self._probe_zuletzt = [(None, 0.0, 0, None)] * 4, 0.0   # je Bahn: Zahl, seit wann, so viele Bilder lang, zuletzt gueltige
         self.stream = Stream(DATEN / "stream.json", self._frage_stream, self._stream_lage, f"http://127.0.0.1:{PORT}/youtube")
+        self.highlights = Highlights(DATEN / "highlights", self.stream)
         self.update = Update(self._update_gesperrt, self._beende_fuer_update, self._update_rest)
         self.autostart = autostart.setze(self.einst.get("autostart", True), STARTER)
         # nach einem Neustart dort weitermachen, wo es aufgehoert hat
@@ -236,6 +240,7 @@ class Ticker(threading.Thread):
         self.vergleich.start()
         self.update.start()
         self.stream.start()
+        self.highlights.start()
         self.mitschnitt.start()
         self.tempo.start()
         letzte = geraeumt = 0
@@ -393,6 +398,7 @@ class Ticker(threading.Thread):
                 saetze[b[2]] = [{f: w[f] for f in ("n", "k", "s", "steht", "kmh") if f in w} for w in liste]
                 if stand and stand[0] == vorher + 1:
                     self._miss_gast(zeit, bahn, g, saetze, stand[0])
+                self._sieh_highlight(zeit, bahn, b, liste)
             return
         self.wuerfe.d["titel"] = "gegen " + s.d["name"]["gast"]
         if self.einst.get("app_spiel"):
@@ -400,6 +406,22 @@ class Ticker(threading.Thread):
         self._benenne(self.wuerfe.d)
         # Videos nur, wenn der Name am PC eingetragen ist: in der App kann ihn jedes Mitglied waehlen
         self._sieh_wurf(bahn, zeit, tafelbild, b[1:], "" if s.aus_app(b[1]) else namen[b[1]])
+        if g := self.wuerfe.bahn[bahn]:
+            self._sieh_highlight(zeit, bahn, b, g.wuerfe())
+
+    def _sieh_highlight(self, zeit, bahn, platz, liste):
+        """Schwierige Kegelbilder, mit einem Wurf geraeumt, siehe highlights.py."""
+        team, i, satz = platz
+
+        def angaben():
+            d = self.spiel.d
+            return {"name": wer(d["spieler"][team][i], d["name"][team]), "spiel": f"{d['name']['heim']} - {d['name']['gast']}", **self._tafel_anteile(bahn)}
+        self.highlights.sieh(zeit, (self.spiel.d.get("wuerfe"), team, i, satz), liste, angaben)
+
+    def _tafel_anteile(self, bahn):
+        b = self.kamera.bild.shape[1]
+        t = [[float(v) / b for v in x] for x in self.tafeln]
+        return {"tafel": t[bahn], "tafeln": t}
 
     def _benenne(self, d):
         """Die Wurfauswertung des Spiels bekommt die Namen aus der Aufstellung. "app": aus der Vereins-App."""
@@ -593,12 +615,17 @@ class Ticker(threading.Thread):
             self.momente.statistik(t, marke, gezeigt, g, spieler)
 
     def _sieh_werbung(self):
-        """„Wir suchen Mitglieder“: in der Pause zwischen zwei Durchgaengen und wenn vorne eine Tuer aufgeht."""
+        """Sponsoren nach jedem Durchgang. „Wir suchen Mitglieder“: in der Pause zwischen zwei Durchgaengen und wenn vorne eine Tuer aufgeht."""
         s, d = self.spiel, self.spiel.d
+        spielt = d["laeuft"] or d["probe"]
+        pause = not spielt and not any(self._probe) and s.durchgang_gespielt()
+        weiter = d["durchgang"] < s.letzter_durchgang()
+        # Nach dem letzten Durchgang nur gleich danach, nicht nach einem Neustart Stunden spaeter
+        danach = weiter or time.time() - d.get("zeiten", {}).get("letzter", 0) < STATISTIK_BIS
+        self.sponsoren.sieh(time.time(), pause and danach, d["durchgang"], d.setdefault("gezeigt", []))
         if not self.einst.get("werbung", True):
             return
-        spielt = d["laeuft"] or d["probe"]
-        pause = not spielt and not any(self._probe) and s.durchgang_gespielt() and d["durchgang"] < s.letzter_durchgang()
+        pause = pause and weiter
         self.werbung.sieh(time.time(), pause, d["durchgang"], self.haenger.offen() if spielt else [], d.setdefault("gezeigt", []))
 
     def _setze_werbung(self, p):
@@ -1376,9 +1403,9 @@ class Ticker(threading.Thread):
                     "tv": time.time() - self.tv_zeit < 5,
                     "ersatz": d.get("ersatz", []), "naechstes": self.naechstes, "spielnr": self.spielnr, "groesse": d.get("groesse"),
                     "ohne": bool(self._ohne and time.time() - self._ohne > 45), "begonnen": any(e for t in TEAMS for z in d["erg"][t] for e in z),
-                    "update": self.update.stand(), "training": self._trainingsstand(), "haenger": self.haenger.heute(), "autostart": self.autostart, "stream": self.stream.stand(),
+                    "update": self.update.stand(), "training": self._trainingsstand(), "haenger": self.haenger.heute(), "autostart": self.autostart, "stream": self.stream.stand(), "highlights": self.highlights.stand(),
                     "vergleich": self.vergleich.stand(d, self.spiel.fertige()),
-                    "wuerfe": d.get("wuerfe"), "lieder": self._lieder(), "tabelle": self._auswertung(vorab=True), "moment": self.momente.jetzt(time.time()), "werbung": self.einst.get("werbung", True),
+                    "wuerfe": d.get("wuerfe"), "lieder": self._lieder(), "tabelle": self._auswertung(vorab=True), "moment": self.momente.jetzt(time.time()), "werbung": self.einst.get("werbung", True), "sponsoren": self.sponsoren.stand(),
                     "momente": {"an": self.einst.get("momente", True), "rekord_an": bool(self.einst.get("rekord_an")), "rekorde": self._rekorde,
                                 "hand": self.einst.get("beste_mannschaft", {}), "app": self._app_werte.get("mannschaft", {}),
                                 "spieler": len(self._app_werte.get("spieler", {})), "saetze": len(self._beste_saetze())}}
@@ -1444,6 +1471,7 @@ class Ticker(threading.Thread):
         # Es folgt noch eins, solange dessen Beginn nicht laenger als anderthalb Stunden vorbei ist
         folgt = any(s["id"] != self.einst.get("app_spiel") and jetzt - _beginn(s) < timedelta(minutes=90) for s in heute)
         return {"aktiv": d["laeuft"] or d["probe"], "folgt": folgt, "ende": self.spiel.ende(), "ab": _beginn(heute[0]).timestamp() - VORHER,
+                "kapitel": kapitel.aktuell(self.spiel, self._mannschaft_nr(), self.einst.get("app_spiel") or d["name"]["heim"]),
                 "titel": titel(paare, [(self.verband.spiel(h, g, tag) or {}).get("spieltag") for h, g in paare])}
 
     def wurfliste(self):
@@ -1528,6 +1556,11 @@ class Ticker(threading.Thread):
             return {}
         if name == "stream":
             return self.stream.aktion(p)
+        if name == "highlights":
+            if p.get("probe"):
+                with self.sperre:
+                    p = {"probe": True, "tafeln": self._tafel_anteile(1) if self.tafeln and self.kamera.bild is not None else None}
+            return self.highlights.aktion(p)
         if name == "vergleich":
             self.vergleich.lies()
             return {}
@@ -1648,6 +1681,8 @@ class Ticker(threading.Thread):
                 sichere("einstellungen.json", self.einst)
             elif name == "momente":
                 self._setze_momente(p)
+            elif name == "sponsoren":
+                self.sponsoren.aktion(time.time(), p)
             elif name == "werbung":
                 self._setze_werbung(p)
             elif name == "haenger":
@@ -1771,6 +1806,8 @@ class Seite(BaseHTTPRequestHandler):
         if blatt and (HIER / "anleitung" / blatt[1]).is_file():
             typ = "text/html; charset=utf-8" if blatt[2] == "html" else "image/webp"
             return self._antwort(200, typ, (HIER / "anleitung" / blatt[1]).read_bytes())
+        if (m := re.fullmatch(r"/sponsoren/(\w{12})\.png", pfad)) and (logo := self.ticker.sponsoren.logo(m[1])):
+            return self._antwort(200, "image/png", logo.read_bytes())
         if pfad == "/youtube":   # Rueckkehr von der Anmeldung bei Google
             w = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
             try:
@@ -1792,7 +1829,7 @@ class Seite(BaseHTTPRequestHandler):
             datei = DATEN / "videos" / m[1] / (m[2] + ".webm")
             if datei.is_file():
                 return self._antwort(200, "video/webm", datei.read_bytes())
-        if pfad in ("/wurfauswertung.js", "/training.js", "/logos.js", "/werbung.js"):
+        if pfad in ("/wurfauswertung.js", "/training.js", "/logos.js", "/werbung.js", "/sponsoren.js"):
             return self._antwort(200, "text/javascript; charset=utf-8", (HIER / pfad[1:]).read_bytes())
         if pfad == "/api/spiele":
             return self._json(self.ticker.spieleliste())
@@ -1819,7 +1856,7 @@ class Seite(BaseHTTPRequestHandler):
             return self._antwort(403, "text/plain", b"")
         try:
             n = int(self.headers.get("Content-Length", 0))
-            if n > (5_000_000 if self.path == "/api/excel" else 100_000):
+            if n > (5_000_000 if self.path in ("/api/excel", "/api/sponsoren") else 100_000):
                 raise ValueError("Die Datei ist zu groß.")
             p = json.loads(self.rfile.read(n) or b"{}")
             if self.path == "/api/excel":

@@ -13,6 +13,7 @@ import urllib.request
 from datetime import datetime, timezone
 from urllib.parse import urlencode
 
+HOCH = os.environ.get("LIVETICKER_YT_HOCH", "https://www.googleapis.com/upload/youtube/v3")
 API = os.environ.get("LIVETICKER_YT_API", "https://www.googleapis.com/youtube/v3")
 TOKEN = os.environ.get("LIVETICKER_YT_TOKEN", "https://oauth2.googleapis.com/token")
 ANMELDEN = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -34,9 +35,9 @@ class YoutubeFehler(Exception):
         self.code, self.abgemeldet = code, abgemeldet
 
 
-def _hole(anfrage):
+def _hole(anfrage, warte=20):
     try:
-        with urllib.request.urlopen(anfrage, timeout=20) as r:
+        with urllib.request.urlopen(anfrage, timeout=warte) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         try:
@@ -136,6 +137,35 @@ class Youtube:
             if e.abgemeldet or sicher and (l := self.lage(ident)) and l[0] not in ("complete", "revoked"):
                 raise
             # sonst beendet YouTube es selbst eine Minute nach dem letzten Bild
+
+    def beschreibe(self, ident, text):
+        """Haengt den Text an die Beschreibung an. Stehen dort schon Kapitel, bleibt alles, wie es ist."""
+        v = self.ruf("GET", "videos", part="snippet", id=ident).get("items")
+        if not v:
+            return   # inzwischen geloescht
+        s = v[0]["snippet"]
+        alt = s.get("description", "").rstrip()
+        if re.search(r"^\s*(0?0:)?0?0:00\b", alt, re.M):
+            return
+        # Was hier fehlt, wuerde YouTube leeren
+        neu = {k: s[k] for k in ("title", "categoryId", "tags", "defaultLanguage", "defaultAudioLanguage") if k in s}
+        self.ruf("PUT", "videos", {"id": ident, "snippet": {**neu, "description": f"{alt}\n\n{text}".strip()[:4900]}}, part="snippet")
+
+    def lade_hoch(self, video, titel, text):
+        """Ein kurzes Video, immer privat: oeffentlich macht es ein Mensch in YouTube Studio. Liefert die Kennung."""
+        sauber = lambda t, n: re.sub(r"[<>]", "", t)[:n]
+        if time.time() > self._bis:
+            self._token(grant_type="refresh_token", refresh_token=self.z["dauer"])
+        grenze = secrets.token_hex(16)
+        kopf = json.dumps({"snippet": {"title": sauber(titel, 100), "description": sauber(text, 1000), "categoryId": "17"},
+                           "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False}}, ensure_ascii=False)
+        inhalt = (f"--{grenze}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{kopf}\r\n--{grenze}\r\nContent-Type: video/mp4\r\n\r\n".encode()
+                  + video + f"\r\n--{grenze}--\r\n".encode())
+        d = _hole(urllib.request.Request(f"{HOCH}/videos?{urlencode({'uploadType': 'multipart', 'part': 'snippet,status'})}", inhalt, method="POST", headers={
+            "Authorization": f"Bearer {self._kurz}", "Content-Type": f"multipart/related; boundary={grenze}"}), 600)
+        if not ID.fullmatch(d.get("id", "")):
+            raise YoutubeFehler("YouTube hat den Short nicht angenommen.")
+        return d["id"]
 
     def loesche(self, ident):
         for was in ("videos", "liveBroadcasts"):   # ein nie gestarteter Stream ist vielleicht noch kein Video
