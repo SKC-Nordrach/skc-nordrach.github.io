@@ -1,23 +1,23 @@
 import { createClient } from './supabase.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, HOMEPAGE_URL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=215';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, TURNSTILE_KEY, VAPID_PUBLIC_KEY, VEREIN, KONTAKT_MAIL, HOMEPAGE_URL, STREAM_URL, SHOP_URL, TREFF_HEIM, TREFF_AUSW } from './config.js?v=216';
 import { anmeldeFehler, MANNSCHAFTEN, UHRZEITEN, MAX_PRO_UHRZEIT, GELD, setzeRegeln, geldRegel, geldAm, trainingstag, umfrageOffen, abfahrt, ankunft,
-         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=215';
-import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=215';
-import { parseLigaTabelle } from './ligatabelle.js?v=215';
-import { parseLigaliste } from './ligaliste.js?v=215';
-import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=215';
+         schnittliste, punkteListe, ligaRangliste, spielerDesSpieltags, spieltagsSieger, bahnSaetze, bahnWerte, gegnerVorschau, ZIELE, zielStand, fahrgeld, kasseStand, rundeVon, RUNDEN, parseSpielplanCsv, importAbgleich, saisonVon, berlinZeit, berlinInput, verlauf, TRAININGSPHASEN, trainingsAuswertung, fleissigste, erinnerungStandard, REGELN, FEST_AB_EINSAETZE, festspielen, festFuer, pruefeAufstellung, liedName, durchgangZeit, nachBeginn, trainingstage, haengerStand, haengerImSpiel, videoLink, videoLive } from './logic.js?v=216';
+import { parseSpielbericht, mannschaftAusTeamname } from './spielbericht.js?v=216';
+import { parseLigaTabelle } from './ligatabelle.js?v=216';
+import { parseLigaliste } from './ligaliste.js?v=216';
+import { anstehendeFeste, jahreImVerein, naechstesDatum, tageBis, JUBILAEEN } from './feste.js?v=216';
 const alterVon = geb => jahreImVerein(geb);
-import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=215';
-import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=215';
-import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=215';
-import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=215';
-import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=215';
-import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=215';
-import { captcha, istCaptchaFehler } from './captcha.js?v=215';
-import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=215';
-import { belegung, konflikte, pruefeAnfrage, minuten, blatt, bahnText, uhr, plusTage, plusMonate, BAHNEN, MONATE_VORAUS } from './bahn.js?v=215';
-import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=215';
-import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=215';
+import { MIN_SPIELE, ohneLaufende, platziere, saisonAusErgebnissen, saisonListe, saisons as histSaisons, spielerSaisons, spielerNamen, bestenliste, neunerListe } from './historie.js?v=216';
+import { LIGA_VON, spielerZahl, clubAusGegner, modellAusLiga, modellAusErgebnissen, bewerte, simuliere, besteAufstellung, unbekannterGegner } from './taktik.js?v=216';
+import { imFenster, tickerFenster, meldeFenster, handDurchgaenge, imStream, liesTicker, mitNamen, plaetze, holzText, punkteText, abstandText, marke, aktivMarke, liesTraining, werteHtml, duelleHtml, spielverlauf, verlaufText, verlaufHtml, kmhText, TOLERANZ } from './liveticker.js?v=216';
+import { NORDRACH, pokalImFenster, liesPokal, platzText, punkteKegel, pokalAbstand, rangHtml, durchgaengeHtml, pokalKopfHtml, gegnerVon, gegnerHtml, teamText, rundeText, ligaMannschaften, ligaVon, neueProbe } from './pokal.js?v=216';
+import { ausSicht, neueste, bilanz, gegnerVon as duellGegner, offenMit, standText, duellRang } from './duell.js?v=216';
+import { werte, tempo, raeumt, prozent, komma, GASSEN } from './wurfauswertung.js?v=216';
+import { captcha, istCaptchaFehler } from './captcha.js?v=216';
+import { symbol, symboleAn, gegnerLogo, zu, ab, rz, standBalken, seitenkopf, kegelBild, restBild, gasseBild } from './design.js?v=216';
+import { belegung, konflikte, pruefeAnfrage, minuten, blatt, bahnText, uhr, plusTage, plusMonate, BAHNEN, MONATE_VORAUS } from './bahn.js?v=216';
+import { NEUES, neuste, seit, kurzfassung, fuerStart } from './neues.js?v=216';
+import { pdf, bild, ueberschrift, absatz, kennzahlen, angaben, tabelle, namensliste, aufstellung, spielPdf, wurflisteWahl, platz, KASTEN } from './pdf.js?v=216';
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -204,7 +204,7 @@ async function alleZeilen(bau, seite = 1000) {
 }
 // kat: Kategorie, die jeder unter Verein → Einstellungen → Push-Nachrichten abschalten kann (ohne kat geht die Nachricht immer raus)
 const PUSH_KATEGORIEN = [['training', 'Trainingsumfrage am Sonntag'], ['training_ergebnis', 'Erinnerung, das Trainingsergebnis einzutragen'], ['wuerfe', 'Deine Würfe nach dem Durchgang'], ['duell', 'Trainings-Duelle: Anfragen und Ergebnisse'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Erinnerung zum Zu-/Absagen (Montag)'],
-  ['news', 'Nachrichten und Abstimmungen'], ['ergebnisse', 'Ergebnisse und Bestleistungen'], ['termine', 'Vereinstermine'], ['geburtstag', 'Geburtstage und Jubiläen'], ['stau', 'Stau-Hinweis vor Auswärtsfahrten'], ['aufgaben', 'Erinnerung an fällige Aufgaben (nur Vorstandschaft)']];
+  ['news', 'Nachrichten und Abstimmungen'], ['ergebnisse', 'Ergebnisse und Bestleistungen'], ['termine', 'Vereinstermine'], ['geburtstag', 'Geburtstage und Jubiläen'], ['stau', 'Stau-Hinweis vor Auswärtsfahrten'], ['kegelstueble', 'Neues aus dem Kegelstüble'], ['aufgaben', 'Erinnerung an fällige Aufgaben (nur Vorstandschaft)']];
 // Push-Arten, die der Admin im Admin-Tab vereinsweit abschalten kann (einstellungen.push_aus)
 const PUSH_ARTEN = [
   ['Automatisch', [['training', 'Trainingsumfrage (Sonntag 12 Uhr)'], ['training_ergebnis', 'Trainingsergebnis eintragen (1 Stunde nach Trainingsbeginn)'], ['wuerfe', 'Würfe nach dem Durchgang (Training und Heimspiel)'], ['duell', 'Trainings-Duelle (Anfrage, Zusage, Ergebnis)'], ['erinnerung', 'Erinnerung am Vortag eines Spiels'], ['rueckmeldung', 'Montags-Erinnerung zum Zu-/Absagen'],
@@ -213,7 +213,7 @@ const PUSH_ARTEN = [
   ['Vom Vorstand ausgelöst', [['aufstellung', 'Aufstellung an die Eingeteilten'], ['spielaenderung', 'Geändertes Spiel an die Mannschaft'], ['news', 'Nachrichten und Abstimmungen'], ['termine', 'Vereinstermine'],
     ['ergebnisse', 'Ergebnisse und Wochenend-Rückblick'], ['bestleistung', 'Bestleistungen'], ['arbeitseinsatz', 'Einteilung zum Arbeitseinsatz'],
     ['fehlwurf', 'Erinnerung an offenes Fehlwurf-Geld'], ['aufgabe_neu', 'Neue Aufgabe an die Vorstandschaft'], ['bahn_erledigt', 'Bahnmeldung erledigt (an den Melder)']]],
-  ['Von Mitgliedern ausgelöst', [['absage', 'Absage-Alarm an Vorstand und Sportwarte'], ['notiz', 'Notiz eines Aufgestellten'], ['bahnmeldung', 'Problem an der Bahn gemeldet'],
+  ['Von Mitgliedern ausgelöst', [['absage', 'Absage-Alarm an Vorstand und Sportwarte'], ['notiz', 'Notiz eines Aufgestellten'], ['bahnmeldung', 'Problem an der Bahn gemeldet'], ['kegelstueble', 'Neues aus dem Kegelstüble (Pächterin)'],
     ['registrierung', 'Neue Registrierung an den Vorstand']]],
 ];
 async function pushSchalterHtml() {
@@ -4978,12 +4978,12 @@ const vorstandAufgaben = () => sb.from('aufgaben').select('id, titel, faellig').
 const kachel = (sym, text, ziel, unter = '') => `<button type="button" class="tun" ${ziel}>${symbol(sym)}<span>${text}${unter}</span></button>`;
 async function verein() {
   const heute = heuteIso();
-  const [termine, antworten, einsaetze, meineE, konto, { spiele, auf }, aufg, wuensche] = await Promise.all([
+  const [termine, antworten, einsaetze, meineE, konto, { spiele, auf }, aufg, wuensche, ksNeu] = await Promise.all([
     pruef(sb.from('termine').select('*').gte('beginn', heute).order('beginn').limit(10)),
     pruef(sb.from('termin_antworten').select('termin_id, status').eq('profile_id', S.ich.id)),
     pruef(sb.from('einsaetze').select('*').gte('datum', heute).order('datum').limit(20)),
     pruef(sb.from('einsatz_personen').select('einsatz_id').eq('profile_id', S.ich.id)),
-    meinKonto().catch(() => []), ladeSpiele(), vorstand() ? vorstandAufgaben() : [], offeneWuensche(),
+    meinKonto().catch(() => []), ladeSpiele(), vorstand() ? vorstandAufgaben() : [], offeneWuensche(), ladeKsNeues(),
   ]);
   const jetzt = Date.now(), offen = konto.reduce((x, z) => x + z.fwOffen, 0), kriegst = konto.flatMap(z => z.fgR).reduce((x, r) => x + r.offen, 0);
   const naechste = [...termine.filter(t => terminEnde(t) > jetzt).map(t => {
@@ -4994,6 +4994,7 @@ async function verein() {
       unter: `${x.von ? zeitText(x) : wochentag(isoTag(x.datum))}, du bist eingeteilt`, ziel: zu('einsatz', { termine: 'einsaetze', springe: `[data-einsatz-karte="${x.id}"]` }) }) }))].sort((x, y) => x.d - y.d).slice(0, 3);
   const amt = zuErledigen(spiele, auf, aufg.filter(x => !x.titel.startsWith('🔧')), vorstand() ? await ohneBericht(spiele) : [], wuensche);
   zeigeFuer('verein')(`${ab('Nächste Termine', `${naechste.map(x => x.html).join('')}${rz('Alle Termine und Geburtstage', { ziel: zu('einsatz', { termine: 'uebersicht' }), klasse: naechste.length ? '' : 'erste' })}`)}
+    ${ksNeu.length ? ab('', rz('Neues aus dem Kegelstüble', { sym: 'kegel', unter: esc(ksNeu.map(n => n.titel).join(', ')), ziel: zu('profil', { profil: 'kegelstueble' }) })) : ''}
     ${vorstand() ? ab('', rz('Vorstand', { sym: 'schild', unter: amt.length ? `${amt.length === 1 ? 'eine Sache' : `${amt.length} Dinge`} zu erledigen` : 'Eintragen, Kasse, Verwalten', ziel: zu('vorstand', { vorstand: null }) }))
       : kassenSicht() ? ab('', rz('Kasse', { sym: 'schild', unter: 'Fehlwurf-Geld und Fahrgeld, für Kassenprüfer', ziel: zu('kasse', { kasse: 'fwgeld' }) })) : ''}
     ${ab('', `<div class="tunr vtun">${kachel('euro', 'Mein Konto', zu('kasse', { kasse: 'konto' }), offen ? `<small class="du">${euro(offen)} offen</small>` : kriegst ? `<small>du bekommst ${euro(kriegst)}</small>` : '')}
@@ -5162,6 +5163,41 @@ async function kegelstuebleSeite() {
     ${eigen ? '' : `<p class="ab fussz">Die Pächterin pflegt diese Angaben selbst. Ist sie Mitglied, gibt ihr der Admin oder der 1./2. Vorstand unter „Mitglieder und Ämter“ das Amt „Pächter Kegelstüble“. Ist sie kein Mitglied, registriert sie sich in der App und bekommt dort bei „Wartet auf Freigabe“ nur den Zugang fürs Kegelstüble.</p>`}`);
   await kegelstuebleFormular($('#ksPflege'));
 }
+// Neues aus dem Kegelstüble: kurze Meldungen mit Ablaufdatum (Tabelle kegelstueble_neues). Schreiben kann nur die Pächterin, Amtsträger können löschen.
+// Zu sehen auf der Homepage und in der App unter Verein; Ablauf auch hier prüfen, gelöscht wird erst nachts.
+const ladeKsNeues = () => sb.from('kegelstueble_neues').select('*').gte('bis', heuteIso()).order('am', { ascending: false }).then(({ data }) => data ?? [], () => []);
+async function kegelstuebleNeues(el, offen = null) {
+  const liste = await ladeKsNeues(), schreibt = istPaechter(S.ich);
+  if (!el.isConnected) return;
+  const voll = !offen && liste.length >= 3;
+  el.innerHTML = `${!schreibt ? '' : `<form class="karte" id="ksnForm"><h3>${offen ? 'Meldung ändern' : 'Neues schreiben'}</h3>${voll ? '<p>Es stehen schon drei Meldungen da. Lösche zuerst eine, dann kannst du eine neue schreiben.</p>' : `
+      <label>Überschrift<input name="titel" minlength="3" maxlength="60" required value="${esc(offen?.titel ?? '')}" placeholder="z. B. Schlachtplatte am Samstag"></label>
+      <label>Text (freiwillig)<textarea name="text" rows="3" maxlength="300">${esc(offen?.text ?? '')}</textarea></label>
+      <label>Zeigen bis<input type="date" name="bis" required min="${heuteIso()}" max="${plusTage(heuteIso(), 90)}" value="${offen?.bis ?? plusTage(heuteIso(), 7)}"></label>
+      ${offen ? '' : '<label class="check"><input type="checkbox" name="push"> Auch als Nachricht ans Handy der Mitglieder</label>'}
+      <button class="btn voll">${offen ? 'Speichern' : 'Veröffentlichen'}</button>${offen ? '<button type="button" class="btn zweit voll" id="ksnAb">Abbrechen</button>' : ''}
+      <p class="klein">Steht in der App sofort unter „Verein“, auf der Homepage in der Regel noch am selben Tag. Nach dem letzten Tag verschwindet die Meldung von selbst. Eine Nachricht ans Handy geht höchstens einmal am Tag.</p>`}</form>`}
+    ${schreibt || liste.length ? `<div class="karte"><h3>Gerade zu sehen</h3>${liste.map(n => `<div class="wunsch"><p class="wt">${esc(n.titel)}</p>${n.text ? `<span style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.text)}</span>` : ''}<small>bis ${tagMonat(isoTag(n.bis))}</small>
+      <div>${schreibt ? `<button type="button" class="link" data-ksnauf="${n.id}">Ändern</button> ` : ''}<button type="button" class="link rot" data-ksnweg="${n.id}">Löschen</button></div></div>`).join('') || '<p class="klein grau">Im Moment steht keine Meldung da.</p>'}</div>` : ''}`;
+  const f = $('#ksnForm');
+  if (f) f.onsubmit = async e => {
+    e.preventDefault(); const d = formDaten(f), knopf = f.querySelector('.btn'); if (voll) return; knopf.disabled = true;
+    try {
+      const wie = await pruef(sb.rpc('kegelstueble_neues_speichern', { p_id: offen?.id ?? null, p_titel: d.titel, p_text: d.text, p_bis: d.bis, p_push: !!f.push?.checked }));
+      toast(wie === 'push' ? 'Veröffentlicht, die Mitglieder bekommen eine Nachricht' : offen ? 'Gespeichert' : 'Veröffentlicht', 'ok'); kegelstuebleNeues(el);
+    } catch { knopf.disabled = false; /* Meldung kam schon */ }
+  };
+  if ($('#ksnAb')) $('#ksnAb').onclick = () => kegelstuebleNeues(el);
+  el.querySelectorAll('[data-ksnauf]').forEach(b => b.onclick = async () => { await kegelstuebleNeues(el, liste.find(n => n.id === +b.dataset.ksnauf)); el.scrollIntoView({ block: 'start' }); });
+  el.querySelectorAll('[data-ksnweg]').forEach(b => b.onclick = async () => { if (!confirm('Diese Meldung löschen? Auf der Homepage verschwindet sie in der Regel noch am selben Tag.')) return;
+    try { await pruef(sb.from('kegelstueble_neues').delete().eq('id', +b.dataset.ksnweg), 'Gelöscht'); } catch { /* Meldung kam schon */ } kegelstuebleNeues(el); });
+}
+// Ziel der Push-Nachricht und des Eintrags unter Verein
+async function ksNeuesSeite() {
+  const liste = await ladeKsNeues();
+  zeigeFuer('profil')(`${pKopf('kegelstueble')}${ab('', liste.map(n => `<div class="wunsch"><p class="wt">${esc(n.titel)}</p>${n.text ? `<span style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.text)}</span>` : ''}<small>${vorTagen(n.am)}</small></div>`).join('') || '<p class="leerz">Gerade gibt es nichts Neues.</p>')}
+    ${ab('', rz('Öffnungszeiten, Speisekarte, Bahn mieten', { sym: 'link', unter: 'auf der Homepage', href: `${HOMEPAGE_URL}kegelstueble.html`, ziel: neuesFenster }))}`);
+}
 async function kegelstuebleFormular(el) {
   let k;
   try { k = await pruef(sb.from(KS).select('*').eq('id', 1).single()); }
@@ -5171,7 +5207,7 @@ async function kegelstuebleFormular(el) {
   const listen = { karte: k.karte.map(datei => ({ datei })), fotos: k.fotos.map(datei => ({ datei })) };
   const bilder = (art, titel, text, knopf) => `<div class="karte"><h3>${titel}</h3><div class="ksbilder" id="ks_${art}"></div>
       <label>${knopf}<input type="file" accept="image/*" id="ksNeu_${art}"></label><p class="klein">${text}</p></div>`;
-  el.innerHTML = `<form id="ksForm">
+  el.innerHTML = `<div id="ksNeues"></div><form id="ksForm">
     <div class="karte"><h3>Öffnungszeiten</h3>
       ${KS_TAGE.map((t, i) => { const z = k.zeiten[i]; return `<div class="kstag"><label class="check"><input type="checkbox" name="auf${i}" ${z ? 'checked' : ''}> ${t}</label>
         <span class="kszeit" ${z ? '' : 'hidden'}><input type="time" name="von${i}" value="${esc(z?.von ?? '17:30')}" aria-label="${t} von"><span>bis</span><input type="time" name="bis${i}" value="${esc(z?.bis ?? '23:00')}" aria-label="${t} bis"></span>
@@ -5189,6 +5225,7 @@ async function kegelstuebleFormular(el) {
       <label>Essen und Trinken<textarea name="text_essen" rows="4" maxlength="800">${esc(k.text_essen)}</textarea></label>
       <button class="btn voll" id="ksLos">Speichern</button>
       <p class="klein">Alles hier ist danach für jeden im Internet zu lesen. Die Homepage übernimmt die Angaben von selbst, in der Regel noch am selben Tag. <a href="${HOMEPAGE_URL}kegelstueble.html" ${neuesFenster}>Seite ansehen</a></p></div></form>`;
+  kegelstuebleNeues($('#ksNeues'));
   const f = $('#ksForm');
   const zeichne = art => {
     const box = $(`#ks_${art}`), l = listen[art];
@@ -5393,12 +5430,12 @@ async function anfragenSeite() {
   const eintrag = a => `<div class="wunsch${a.erledigt_am ? ' zu' : ''}"><p class="wt" style="white-space:pre-wrap">${esc(a.nachricht)}</p>
       <small>${esc(a.name)}, ${wochentag(a.am)}, ${tagMonat(a.am)}, ${fZeit(a.am)} Uhr</small><small>${esc(a.email)}</small>
       ${a.erledigt_am ? `<small>Erledigt am ${tagMonat(a.erledigt_am)}${person(a.erledigt_von) ? ` von ${esc(name(person(a.erledigt_von)))}` : ''}</small><button class="link" data-aweg="${a.id}">Löschen</button>`
-        : `<div class="zweik"><a class="btn" style="text-decoration:none" href="mailto:${esc(a.email)}?subject=${encodeURIComponent('Deine Anfrage an den SKC Nordrach')}">Antworten</a><button class="btn zweit" data-aerledigt="${a.id}">Erledigt</button></div>`}</div>`;
+        : `<div class="zweik"><a class="btn" style="text-decoration:none" href="${a.email.includes('@') ? `mailto:${esc(a.email)}?subject=${encodeURIComponent('Deine Anfrage an den SKC Nordrach')}` : `tel:${esc(a.email.replace(/[^0-9+]/g, ''))}`}">${a.email.includes('@') ? 'Antworten' : 'Anrufen'}</a><button class="btn zweit" data-aerledigt="${a.id}">Erledigt</button></div>`}</div>`;
   const offen = liste.filter(a => !a.erledigt_am), fertig = liste.filter(a => a.erledigt_am);
   zeigeFuer('vorstand')(`${seitenkopf('Anfragen von der Homepage', 'Vorstand', 'vorstand', { vorstand: null })}
     ${ab('Offen', offen.map(eintrag).join('') || '<p class="leerz">Gerade ist keine Anfrage offen.</p>', { zahl: offen.length })}
     ${fertig.length ? ab('Erledigt', fertig.map(eintrag).join('')) : ''}
-    <p class="ab fussz">Die Anfragen kommen aus dem Kontaktformular der Homepage und sind nur für Amtsträger sichtbar. Nach sechs Monaten werden sie automatisch gelöscht.</p>`);
+    <p class="ab fussz">Die Anfragen kommen von der Homepage, aus „Kontakt“ und „Mitglied werden“, und sind nur für Amtsträger sichtbar. Nach sechs Monaten werden sie automatisch gelöscht.</p>`);
   document.querySelectorAll('[data-aerledigt]').forEach(b => b.onclick = async () => { b.disabled = true;
     try { await pruef(sb.from('kontakt_anfragen').update({ erledigt_am: new Date().toISOString(), erledigt_von: S.ich.id }).eq('id', +b.dataset.aerledigt), 'Erledigt'); } catch { /* Meldung kam schon */ } anfragenSeite(); });
   document.querySelectorAll('[data-aweg]').forEach(b => b.onclick = async () => { if (!confirm('Diese Anfrage löschen?')) return;
@@ -5425,7 +5462,7 @@ function abstimmungSeite() {
 
 // ---------- Einstellungen und weitere Unterseiten (S.tab „profil“) ----------
 // Je Seite: Überschrift, übergeordnete Seite
-const PSEITEN = { einstellungen: ['Einstellungen', 'verein'], daten: ['Meine Daten', 'einstellungen'], push: ['Push-Nachrichten', 'einstellungen'], darstellung: ['Schrift und Farben', 'einstellungen'], kalender: ['Handy-Kalender', 'einstellungen'],
+const PSEITEN = { kegelstueble: ['Neues aus dem Kegelstüble', 'verein'], einstellungen: ['Einstellungen', 'verein'], daten: ['Meine Daten', 'einstellungen'], push: ['Push-Nachrichten', 'einstellungen'], darstellung: ['Schrift und Farben', 'einstellungen'], kalender: ['Handy-Kalender', 'einstellungen'],
   abwesenheit: ['Urlaub und Abwesenheit', 'verein'], bahn: ['Kegelbahn', 'verein'], hilfe: ['Hilfe und Neues', 'verein'], regeln: ['Regeln kurz erklärt', 'verein'], neues: ['Was ist neu?', 'hilfe'], teilen: ['App teilen', 'hilfe'], material: ['Material', 'bahn'], haenger: ['Hänger je Bahn', 'bahn'], wuensche: ['Wünsche an die App', 'hilfe'], aufgaben: ['Aufgaben', 'vorstand'], verwaltung: ['Spielplan, Orte, Saison', 'vorstand'] };
 function pKopf(seite) {
   const [titel, von] = PSEITEN[seite];
@@ -5446,6 +5483,7 @@ async function profil() {
   if (seite === 'bahn') return kegelbahnSeite();
   if (seite === 'regeln') return regelSeite();
   if (seite === 'neues') return neuesSeite();
+  if (seite === 'kegelstueble') return ksNeuesSeite();
   if (seite === 'haenger') return haengerSeite();
   if (seite === 'wuensche') return wunschSeite();
   return profilSeite(seite);

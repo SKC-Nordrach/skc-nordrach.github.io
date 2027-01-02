@@ -1,5 +1,5 @@
 // Reine Rechenlogik ohne Oberfläche (wird auch in Tests benutzt)
-import { EINSTELLUNGEN } from './config.js?v=215';
+import { EINSTELLUNGEN } from './config.js?v=216';
 
 // Saison aus einem Datum: Juli bis Juni, z. B. 15.11.2026 -> "2026/2027"
 // Gerechnet wird in deutscher Zeit, damit die Saison auch auf einem Gerät im Ausland stimmt

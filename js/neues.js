@@ -217,6 +217,7 @@ export const NEUES = [
   [213, '2027-01-02', 'Bahnbelegung im Kegelstüble', 'Ein Kalender zeigt, wann die Bahnen belegt sind. Training und Heimspiele stehen von selbst darin, die Pächterin trägt Vermietungen ein, auch für einzelne Bahnen. Amtsträger finden ihn unter Verein, Vorstand.'],
   [214, '2027-01-02', 'Bahn mieten über die Homepage', 'Gäste fragen auf der Homepage eine Bahn an. Die Pächterin bekommt eine Nachricht, sieht die Anfrage im Bereich „Kegelstüble“ und übernimmt sie in die Bahnbelegung.'],
   [215, '2027-01-02', 'App aufgeräumt', 'Abstimmen geht direkt oben auf der Startseite. Unter Verein stehen Konto, Urlaub, Mitglieder und Einstellungen als große Knöpfe, Hänger und Material unter „Kegelbahn“, Wünsche und Anleitung unter „Hilfe und Neues“. Statistik, Mehr ist in Gruppen sortiert. Überall heißt es jetzt „Kegel“ statt „Holz“.'],
+  [216, '2027-01-02', 'Neues aus dem Kegelstüble', 'Die Pächterin schreibt kurze Meldungen, zum Beispiel zu Aktionen. Du findest sie unter Verein und auf der Homepage. Auf Wunsch kommt eine Nachricht aufs Handy, abschaltbar unter Verein, Einstellungen, Push-Nachrichten.'],
 ];
 // Versionen, die nur den Admin betreffen: erscheinen nirgends in der App
 export const NUR_ADMIN = [184, 189];
