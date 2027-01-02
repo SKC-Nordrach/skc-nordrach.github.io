@@ -49,6 +49,7 @@
 #tb .km{height:44px;margin:0 0 18px;font-size:32px;font-weight:700}#tb .ges{font-size:176px;line-height:1.16}#tb .sz{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:2px}#tb .sz div{padding:4px 0 6px;border-radius:8px;background:#F2F4F7;text-align:center}#tb .sz small{display:block;font-size:20px;line-height:1.3}#tb .sz b{font-size:36px;line-height:1.15}#tb .sz .j{background:var(--navy);color:#fff}#tb .sz .j small{color:#DCE4F2}#tb h3{display:flex;justify-content:space-between;margin:18px 0 6px;font-size:24px;line-height:28px}#tb .wf{display:grid;grid-template-columns:repeat(15,1fr);gap:3px}#tb .wf i{height:50px;border-radius:4px;background:#E6EAF2;font-size:27px;font-weight:700;font-style:normal;line-height:50px;text-align:center}
 #tb .wf .n{background:var(--navy);color:#fff}#tb .wf .f{background:none;color:#C62828;box-shadow:inset 0 0 0 3px #C62828}#tb .wf .r{box-shadow:inset 0 -6px var(--gruen)}#tb .wf .o{background:#F2F4F7}
 #tb .un{display:grid;grid-template-columns:repeat(3,1fr);margin-top:auto;padding-top:18px;border-top:2px solid var(--hell)}#tb .un .al{grid-column:1/-1;margin-bottom:6px;color:var(--navy)}#tb .un b{display:block;font-size:76px;font-weight:400;line-height:1.2}
+#tb section{position:relative}#tb .ne{position:absolute;left:0;top:114px;width:100%;height:816px}
 /* Besondere Momente: Leiste ueber dem Kopf (Fernseher) oder unten im Bild (Stream), Rekorde gross */
 #mo{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;font-family:Inter,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:#fff;white-space:nowrap;pointer-events:none}
 .bn,.rek{position:absolute;overflow:hidden;background:var(--navy)}.bn .or,.rek .or,.rek .gl{position:absolute;top:0;bottom:0;transform:skewX(-14deg);background:#FF6A13}
@@ -80,10 +81,12 @@ const felder=(l,raus=[],von=0,zahl=30)=>Array.from({length:zahl},(_,i)=>i+von).m
 ganz=n=>teile(n).reverse().join(' ').trim(),
 // 15 Wuerfe des laufenden Satzes mit ihrer Summe, ohne Summe, wenn ein Wurf nicht lesbar war
 haelfte=(p,name,von)=>{const l=p.wuerfe.slice(von,von+15);return`<h3><span>${name}</span><span>${l.length&&!l.includes(null)?l.reduce((x,y)=>x+y,0):'–'}</span></h3><div class="wf">${felder(p.wuerfe,p.raus,von,15)}</div>`};
+// Kranz, Hamburger und Autobahn gross unter dem Namen, solange das Kegelbild steht
+const feld=(s,i)=>{const b=s.bahnen[i]?.tafel?.bild;return b?`<svg class="ne" data-i="${i}" data-art="${b.split('-')[0]}" viewBox="0 0 138 235" preserveAspectRatio="xMidYMid slice"></svg>`:''};
 function training(s){
-  return`<div id="tb"><header class="A"><img src="/bilder/nordrach.png" alt="">Training</header><main>${s.training.bahnen.map((p,i)=>!p||!p.wuerfe.length&&!p.kegel?`<section><small>Bahn ${i+1}</small><h2>Noch kein Wurf</h2></section>`:
+  return`<div id="tb"><header class="A"><img src="/bilder/nordrach.png" alt="">Training</header><main>${s.training.bahnen.map((p,i)=>!p||!p.wuerfe.length&&!p.kegel?`<section><small>Bahn ${i+1}</small><h2>Noch kein Wurf</h2>${feld(s,i)}</section>`:
   `<section><small>Bahn ${i+1}, Wurf ${p.wuerfe.length} von 30</small><h2>${E(ganz(p.name)||'Ohne Namen')}</h2><p class="km">${[p.kmh?mittel(p.kmh):'',p.best?'Best '+p.best:''].filter(Boolean).join(' · ')}</p><small>Kegel gesamt</small><div class="ges A">${p.kegel}</div><div class="sz">${[0,1,2,3].map(n=>`<div class="${n==p.satz?'j':''}"><small>Satz ${n+1}</small><b>${p.saetze[n]??'–'}</b></div>`).join('')}</div>${haelfte(p,'Volle',0)}${haelfte(p,'Abräumen',15)}
-  <div class="un"><small class="al">Gesamt aus allen Sätzen</small>${[['Volle',oder(p.volle)],['Abräumen',p.volle==null?'–':p.kegel-p.volle],['Fehlwürfe',p.fehl]].map(([n,v])=>`<div><small>${n}</small><b class="A">${v}</b></div>`).join('')}</div></section>`).join('')}</main></div>`}
+  <div class="un"><small class="al">Gesamt aus allen Sätzen</small>${[['Volle',oder(p.volle)],['Abräumen',p.volle==null?'–':p.kegel-p.volle],['Fehlwürfe',p.fehl]].map(([n,v])=>`<div><small>${n}</small><b class="A">${v}</b></div>`).join('')}</div>${feld(s,i)}</section>`).join('')}</main></div>`}
 function fernseher(s){
   const h=s.tabelle.heim,g=s.tabelle.gast,sp=z=>z.fertig?Z(z.sp):'',mp=(a,b)=>`<i class="${a>b?'sieg':a<b?'hinten':'gleich'}">${Z(a)}</i>`,
   seite=(z,i,l)=>{const a=[`<span class="tn ${l?'':'r'}">${voll(z,i,l?'Heim':'Gast')}</span>`,c('w',z.w||''),...z.saetze.map(x=>c('s '+x.art,x.k)),c('p',sp(z))];return(l?a:a.reverse()).join('')},
@@ -122,7 +125,7 @@ function neuner(s){
 }
 function malNeuner(){
   let an=false;
-  B.querySelectorAll('.ne').forEach(e=>{const t=(performance.now()-neun[e.dataset.i].start)/1000;if(t<3.5)an=true;e.innerHTML=e.dataset.art=='neun'?neunerbild(t,e.dataset.i):t<3.2?BILD[e.dataset.art](t,e.dataset.i):''});
+  B.querySelectorAll('.ne').forEach(e=>{const t=(performance.now()-neun[e.dataset.i].start)/1000;if(t<3.5)an=true;e.innerHTML=e.dataset.art=='neun'?neunerbild(t,e.dataset.i):t<3.2?BILD[e.dataset.art](t,e.dataset.i,TV):''});
   cancelAnimationFrame(malNeuner.r);if(an)malNeuner.r=requestAnimationFrame(malNeuner)}
 function bahntafeln(s){
   if(!s.platz)return'';   // ohne Kamerabild bleiben die echten Tafeln zu sehen
@@ -198,23 +201,35 @@ function konfetti(k,t){
     const y=-40+(tv?150:60)*u+(tv?55:22)*u*u*(.5+z(i+900));if(y>h+20)continue;
     const g=(tv?12:8)+z(i+40)*(tv?14:8),x=z(i+500)*w+70*Math.sin(u*2+i),b=(u*440*(z(i+7)-.5)+i*40)*Math.PI/180,s=.35+.65*Math.abs(Math.cos(u*5+i));
     c.setTransform(Math.cos(b),Math.sin(b),-Math.sin(b)*s,Math.cos(b)*s,x,y);c.fillStyle=['#fff',OR,'#1546D8','#FFC29E'][i%4];c.fillRect(-g/2,-g*.275,g,g*.55)}}
-// Kegelbilder mit eigenem Namen auf der Bahnanzeige, je 3,2 Sekunden. Kranz: die acht Lampen laufen drei Sekunden um den stehenden Koenig und kehren an ihren Platz zurueck
+// Kegelbilder mit eigenem Namen auf der Bahnanzeige, je 3,2 Sekunden, im Training auch am Fernseher (tv: hohe Flaeche statt breiter). Kranz: die acht Lampen laufen drei Sekunden um den stehenden Koenig und kehren an ihren Platz zurueck
 const KEGELPFAD="M0-15c4 0 5.4 3.2 4.4 6.6-.8 2.7-.6 4.2 1.5 7.7C8.5 3.5 8.3 10 5 15H-5C-8.3 10-8.5 3.5-5.9-.7-3.8-4.2-3.6-5.7-4.4-8.4-5.4-11.8-4-15 0-15z",BILD={kranz:kranzbild,hamburger,autobahn},kegelform=(x,y,s,o=1)=>`<g transform="translate(${x} ${y}) scale(${s})" opacity="${o}"><path d="${KEGELPFAD}" fill="#fff"/><path d="M-4.2-6.5h8.4" stroke="${OR}" stroke-width="2"/></g>`,
-auftritt=(t,i,g,f)=>{const h=43.5*sanft(t/.3)*(1-sanft((t-2.85)/.35));return`<clipPath id="m${i}"><path d="M0 ${63.5-h}h138v${2*h}H0z"/></clipPath><g clip-path="url(#m${i})"><path d="M0 20h138v87H0z" fill="${g}"/>${f}</g>`};
-function kranzbild(t){
+auftritt=(t,i,g,f,tv)=>{const m=tv?117.5:63.5,h=(tv?117.5:43.5)*sanft(t/.3)*(1-sanft((t-2.85)/.35));return`<clipPath id="m${i}"><path d="M0 ${m-h}h138v${2*h}H0z"/></clipPath><g clip-path="url(#m${i})"><path d="M0 ${tv?0:20}h138v${tv?235:87}H0z" fill="${g}"/>${f}</g>`};
+function kranzbild(t,i,tv){
+  if(tv){
+    const r=sanft((t-.15)/.5),d=beide((Math.min(t,2.7)-.3)/2.4)*Math.PI*2;
+    return auftritt(t,i,'#0A1F44',Array.from({length:8},(_,j)=>{const w=j*Math.PI/4+Math.PI/2-d;return`<circle cx="${69+50*r*Math.cos(w)}" cy="${117.5+50*r*Math.sin(w)}" r="${12*r}" fill="${Math.cos(w-t*6)>.6?'#FFB489':OR}"/>`}).join('')+kegelform(69,119,Math.max(.01,r*2*(1+.06*Math.sin(t*7)))),tv)}
   const r=sanft(t/.45)*(1-beide((t-2.7)/.45)),dreh=beide((Math.min(t,2.7)-.3)/2.4)*Math.PI*2;
   return`<path d="M0 20h138v87H0z" fill="#0A1F44" opacity="${Math.min(1,r*1.3)}"/>`+(r<1?`<path d="M0 44h138v37H0z" fill="#050B18" opacity="${1-r}"/>`:'')+
   [[0,4],[1,3],[2,2],[1,1],[0,0],[-1,1],[-2,2],[-1,3]].map(([x,y],i)=>{const w=i*Math.PI/4+Math.PI/2-dreh,a=69+x*22,b=50.5+y*6;
     return`<circle cx="${a+(69+32*Math.cos(w)-a)*r}" cy="${b+(63.5+32*Math.sin(w)-b)*r}" r="${4.5+4*r}" fill="${r>.5&&Math.cos(w-t*6)>.6?'#FFB489':r>.02?OR:'#FF3B24'}"/>`}).join('')+
   `<circle cx="69" cy="62.5" r="3.2" fill="none" stroke="#fff" stroke-width="2" opacity="${1-r}"/><g transform="translate(69 65.5) scale(${Math.max(.01,r*1.05*(1+.08*Math.sin(t*7)))})"><path d="${KEGELPFAD}" fill="#fff"/><path d="M-4.2-6.5h8.4" stroke="${OR}" stroke-width="2"/></g>`}
 // Hamburger: linker, mittlerer und rechter Kegel stehen noch und werden zum Belag
-function hamburger(t,i){
-  const zu=federn((t-.7)/.6);
-  return auftritt(t,i,'#0A1F44','<g transform="translate(69 65) scale(1.32) translate(-69 -51)">'+[-2,0,2].map(x=>kegelform(69+x*14,54,.72)).join('')+
-  `<g transform="translate(0 ${40*(1-zu)})"><path d="M28 65h82v4c0 5-4 8-9 8H37c-5 0-9-3-9-8z" fill="#D98A3D"/><path d="M26 64q5.4 5 10.8 0t10.8 0 10.8 0 10.8 0 10.8 0 10.8 0 10.8 0 10.8 0v-3H26z" fill="#4CAF50"/></g>
-  <g transform="translate(0 ${-42*(1-zu)})"><path d="M28 44c0-13 18-19 41-19s41 6 41 19z" fill="#E79B4B"/><path d="M27 43h84v3.5H27z" fill="#FFC531"/><path d="M84 46.5h16l-8 6z" fill="#FFC531"/>${[[48,36],[58,31],[69,35],[80,30.5],[90,36]].map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="2.2" ry="1.3" fill="#FFF1D6"/>`).join('')}</g></g>`)}
+function hamburger(t,i,tv){
+  const zu=federn((t-.7)/.6),weg=(tv?90:40)*(1-zu);
+  return auftritt(t,i,'#0A1F44',`<g transform="translate(69 ${tv?117:65}) scale(${tv?1.5:1.32}) translate(-69 -51)">`+[-2,0,2].map(x=>kegelform(69+x*14,54,.72)).join('')+
+  `<g transform="translate(0 ${weg})"><path d="M28 65h82v4c0 5-4 8-9 8H37c-5 0-9-3-9-8z" fill="#D98A3D"/><path d="M26 64q5.4 5 10.8 0t10.8 0 10.8 0 10.8 0 10.8 0 10.8 0 10.8 0 10.8 0v-3H26z" fill="#4CAF50"/></g>
+  <g transform="translate(0 ${-weg})"><path d="M28 44c0-13 18-19 41-19s41 6 41 19z" fill="#E79B4B"/><path d="M27 43h84v3.5H27z" fill="#FFC531"/><path d="M84 46.5h16l-8 6z" fill="#FFC531"/>${[[48,36],[58,31],[69,35],[80,30.5],[90,36]].map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="2.2" ry="1.3" fill="#FFF1D6"/>`).join('')}</g></g>`,tv)}
 // Autobahn: Vorderster, Koenig und Hinterster sind raus, durch die freie Gasse laeuft eine Strasse
-function autobahn(t,i){
+function autobahn(t,i,tv){
+  if(tv){
+    const a=sanft((t-.45)/.5),o=2+4*a,u=8+40*a,y0=62,H=173;
+    let f=`<path d="M0 ${y0}h138v173H0z" fill="#1B4285"/><path d="M${69-o} ${y0}h${2*o}L${69+u} 235H${69-u}z" fill="#3A4252"/><path d="M${69-o} ${y0}L${69-u} 235M${69+o} ${y0}L${69+u} 235" stroke="#fff" stroke-width="2.4"/>`;
+    for(let j=-1;j<6;j++){const z=(j+t*1.5%1)/5;if(z<0||z>1)continue;const w=1+4*z,h=4+26*z;f+=`<path d="M${69-w/2} ${y0+H*z*z}h${w}l${.5*z} ${h}h${-w-z}z" fill="#fff" opacity="${a}"/>`}
+    for(const[x,y]of[[0,0],[-1,1],[1,1],[0,2],[-2,2],[2,2],[-1,3],[1,3],[0,4]]){
+      const v=klemm((t-.3)/.4);
+      if(!x){if(v<1)f+=kegelform(69,74+y*36+v*30,.72+.15*y,1-v);continue}
+      f+=kegelform(69+Math.sign(x)*(Math.abs(x)*24*(1-a)+[0,36,54,55][y]*a),74+y*36,.72+.15*y)}
+    return auftritt(t,i,'#0A1F44',f,tv)}
   const auf=sanft((t-.45)/.5),o=2+4*auf,u=10+34*auf;let f=`<path d="M${69-o} 20h${2*o}L${69+u} 107H${69-u}z" fill="#3A4252"/><path d="M${69-o} 20L${69-u} 107M${69+o} 20L${69+u} 107" stroke="#fff" stroke-width="2"/>`;
   for(let j=-1;j<5;j++){const z=(j+t*1.5%1)/4;if(z<0||z>1)continue;const w=1+2.6*z,h=3+13*z;f+=`<path d="M${69-w/2} ${20+87*z*z}h${w}l${.3*z} ${h}h${-w-.6*z}z" fill="#fff" opacity="${auf}"/>`}
   for(const[x,y]of[[0,0],[-1,1],[1,1],[0,2],[-2,2],[2,2],[-1,3],[1,3],[0,4]]){
@@ -265,11 +280,11 @@ async function neu(){
     const s=await(await fetch('/api/stand')).json(),j=JSON.stringify([s.tabelle,s.aufstellung,s.laeuft,s.probe,s.ende,s.begonnen,s.bahnen,s.platz,s.training.an,s.training.bahnen]);
     if(nr!==undefined&&nr!==s.update.hier.nr)return location.reload();nr=s.update.hier.nr;   // nach einem Update
     if(TV||MOM){await document.fonts.ready;moment(s.moment)}
-    if(BAHNEN)neuner(s);
+    if(BAHNEN||TV)neuner(s);
     if(!MOM&&j!==alt){alt=j;
       B.style.setProperty('--takt',-(Date.now()%2000)+'ms');   // der Punkt pulsiert auch nach einer Aenderung im selben Takt weiter
       B.innerHTML=TV?(s.training.an?training(s):fernseher(s)):BAHNEN?bahntafeln(s):TRAIN?s.training.an?kacheln(s):'':s.aufstellung&&!s.training.an?tafel(s,!GAST):'';
-      if(BAHNEN)malNeuner();
+      if(BAHNEN||TV)malNeuner();
       await document.fonts.ready;passend();
     }
   }catch(e){if(BAHNEN)B.innerHTML=alt=''}
