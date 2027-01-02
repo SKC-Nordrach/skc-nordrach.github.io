@@ -175,6 +175,54 @@ class Obs:
     def stellung(self):
         return self._geduldig("GetProfileList")["currentProfileName"], self._geduldig("GetSceneCollectionList")["currentSceneCollectionName"]
 
+    # --- Wiedergabepuffer: OBS haelt die letzten Sekunden im Speicher, siehe highlights.py ---
+    def puffert(self):
+        try:
+            return bool(self.ruf("GetReplayBufferStatus")["outputActive"])
+        except ObsFehler:   # im Profil nicht eingeschaltet
+            return False
+
+    def starte_puffer(self):
+        try:
+            self.ruf("StartReplayBuffer")
+        except ObsFehler:
+            raise ObsFehler("In OBS im Profil „Spieltag“ unter „Einstellungen“, „Ausgabe“ den Wiedergabepuffer einschalten, 30 Sekunden.") from None
+        for _ in range(20):
+            if self.puffert():
+                return
+            time.sleep(.5)
+        raise ObsFehler("Der Wiedergabepuffer in OBS startet nicht.")
+
+    def beende_puffer(self):
+        """Muss vor dem Wechsel des Profils aus sein."""
+        if self.puffert():
+            self.ruf("StopReplayBuffer")
+            for _ in range(20):
+                if not self.puffert():
+                    return
+                time.sleep(.5)
+
+    def _letzter_puffer(self):
+        try:
+            return self.ruf("GetLastReplayBufferReplay").get("savedReplayPath") or ""
+        except ObsFehler:   # noch nichts gespeichert
+            return ""
+
+    def speichere_puffer(self):
+        """Pfad der neuen Datei, sobald OBS sie fertig geschrieben hat."""
+        if not self.puffert():
+            raise ObsFehler("Der Wiedergabepuffer in OBS läuft nicht, das Highlight fehlt.")
+        vorher, gross = self._letzter_puffer(), -1
+        self.ruf("SaveReplayBuffer")
+        for _ in range(40):
+            time.sleep(.5)
+            neu = self._letzter_puffer()
+            if neu and neu != vorher and (p := Path(neu)).is_file():
+                if p.stat().st_size == gross > 0:
+                    return p
+                gross = p.stat().st_size
+        raise ObsFehler("OBS hat den Wiedergabepuffer nicht gespeichert.")
+
     def stumm(self):
         """Schaltet jede Tonquelle stumm und prueft es nach. Liefert, wie viele noch zu hoeren waren."""
         laut = 0

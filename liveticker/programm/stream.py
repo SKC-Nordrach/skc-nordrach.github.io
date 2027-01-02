@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 
+import kapitel
 import obs
 from youtube import Youtube, YoutubeFehler
 
@@ -46,15 +47,17 @@ class Stream(threading.Thread):
             self.d = json.loads(datei.read_text("utf-8"))
         except (OSError, ValueError):
             self.d = {}
-        for k, v in (("an", False), ("an_spiel", False), ("zugang", {}), ("videos", []), ("geloescht", []), ("verworfen", []), ("laeuft", None), ("zurueck", None), ("aus_am", "")):
+        for k, v in (("an", False), ("an_spiel", False), ("zugang", {}), ("videos", []), ("geloescht", []), ("verworfen", []), ("kapitel", []), ("laeuft", None), ("zurueck", None), ("aus_am", "")):
             self.d.setdefault(k, v)
         self.yt = Youtube(self.d["zugang"], rueck)
         self.text, self.gut = "", False
         self.neu = threading.Event()
         self._sperre = threading.RLock()   # nur fuer die Datei
+        self.obs_sperre = threading.RLock()   # solange die Probe der Highlights das Profil gewechselt hat
         self._antwort, self._gefragt, self._erst_ab, self._ton_ab = None, 0.0, 0.0, 0.0
         self._app_fehler, self._raeum_ab, self._yt_ab = "", 0.0, 0.0
         self._vorab_ab, self._vorab, self._gesucht = 0.0, ("", True), False
+        self._kapitel_ab = 0.0
 
     def sichere(self):
         with self._sperre:
@@ -158,6 +161,8 @@ class Stream(threading.Thread):
                 return False, "Nach elf Stunden beendet."
             if not s:   # der Plan kann sich aendern, waehrend gestreamt wird
                 s = {"aktiv": False, "folgt": False, "ende": False}
+            if s.get("kapitel") and kapitel.merke(v.setdefault("kapitel", []), jetzt, s["kapitel"]):
+                self.sichere()
             ende = s["ende"] or v.get("ende", False) and not s["aktiv"]   # auch wenn nach dem Spiel schon alles geleert wurde
             # Neue Probewuerfe zaehlen sofort: Nach einer langen Pause ist der erste Wurf noch nicht gelesen, wenn das Spiel schon beginnt
             letzter = max(wurf, v.get("wurf", 0), v["seit"], jetzt if s["aktiv"] and not v.get("aktiv", True) else 0)
@@ -220,6 +225,9 @@ class Stream(threading.Thread):
                     raise
                 self._raeum_ab = jetzt + 600
                 print("Videos nicht aufgeräumt:", e, file=sys.stderr)
+        if self.d["kapitel"] and jetzt >= self._kapitel_ab:
+            self._kapitel_ab = jetzt + 600
+            self._trage_kapitel_ein(jetzt)
         if not an:
             return
         if self.d["laeuft"]:
@@ -300,6 +308,7 @@ class Stream(threading.Thread):
     def _halte_an(self, o):
         """Nur den eigenen Stream: ein Stream aus einem anderen Profil gehoert jemand anderem."""
         if o.sendet() and o.stellung()[0] == self._profil():
+            o.beende_puffer()   # Highlights, siehe highlights.py
             o.ruf("StopStream")
             for _ in range(30):
                 if not o.sendet():
@@ -385,6 +394,9 @@ class Stream(threading.Thread):
                 x["bis"] = int(time.time())
         if not v["von"]:
             self.d["verworfen"].append(v["id"])
+        elif t := kapitel.text(v.get("kapitel", []), v["von"], int(time.time())):
+            self.d["kapitel"].append({"id": v["id"], "text": t, "seit": int(time.time())})
+            self._kapitel_ab = 0.0
         self.d["laeuft"] = None
         self.sichere()
         self._gefragt = self._erst_ab = 0.0
@@ -399,12 +411,28 @@ class Stream(threading.Thread):
             with obs.verbinde() as o:
                 if o.sendet() or o.ruf("GetRecordStatus")["outputActive"]:
                     return
+                if o.stellung()[0] == PROFIL["spiel"]:
+                    o.beende_puffer()   # OBS wechselt das Profil sonst nicht
                 if o.stellung()[0] in PROFIL.values() or o.stellung()[1] == NAME:   # sonst hat schon jemand umgestellt
                     o.wechsle(*self.d["zurueck"])
         except (obs.ObsFehler, OSError):
             return
         self.d["zurueck"] = None
         self.sichere()
+
+    def _trage_kapitel_ein(self, jetzt):
+        """Kapitel der beendeten Streams in die Beschreibung, siehe kapitel.py. Klappt es nicht, alle zehn Minuten wieder, drei Tage lang."""
+        for k in list(self.d["kapitel"]):
+            try:
+                self.yt.beschreibe(k["id"], k["text"])
+            except (YoutubeFehler, OSError) as e:
+                if getattr(e, "abgemeldet", False):
+                    raise
+                print("Kapitel nicht eingetragen:", e, file=sys.stderr)
+                if jetzt - k["seit"] < 3 * 86400:
+                    continue
+            self.d["kapitel"].remove(k)
+            self.sichere()
 
     def _raeume_auf(self, jetzt):
         """Loeschen, was aelter als 14 Tage ist oder nie richtig lief."""
@@ -423,7 +451,8 @@ class Stream(threading.Thread):
     def run(self):
         while True:
             try:
-                self.schritt()
+                with self.obs_sperre:
+                    self.schritt()
             except YoutubeFehler as e:
                 self.text, self.gut = str(e), False
                 if e.abgemeldet:
