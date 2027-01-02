@@ -19,6 +19,12 @@ test('Tage gültig und aufsteigend, Titel vorhanden', () => {
   });
 });
 
+// Die letzte Zeile gilt als neueste Version und wird als gesehen gemerkt: Steht sie nicht am Ende, bleibt „Neu in der App“ für immer auf der Startseite
+test('Aufsteigend nach Nummer, nach dem Ansehen ist nichts mehr neu', () => {
+  NEUES.forEach(([nr], i) => assert.ok(!i || nr > NEUES[i - 1][0], `Version ${nr} steht in js/neues.js an der falschen Stelle`));
+  assert.deepEqual(fuerStart(neuste(NEUES), lies()[0].v, NEUES.at(-1)[1]), []);
+});
+
 const L = [[1, '2026-12-01', 'Alt', 'Text'], [2, '2026-12-20', 'Neu A', 'Text'], [3, '2026-12-21', 'Klein'], [4, '2026-12-22', 'Neu B', 'Text'], [5, '2026-12-23', 'Neu C', 'Text']];
 test('Kurzfassung nennt Neues zuerst und zählt den Rest', () => {
   assert.equal(kurzfassung(seit(4, L)), 'Neu C');
